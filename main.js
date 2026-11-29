@@ -4666,13 +4666,13 @@ async function communityJoin(code) {
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   let next = null;
   if (c) {
-    if (c.length < 4 || c.length > 12) return { ok: false, err: '초대 코드를 확인해 주세요' };
+    if (c.length < 4 || c.length > 12) return { ok: false, err: '입장 코드를 확인해 주세요' };
     let id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null), pass = null;
     if ((!id || typeof id !== 'string') && c.length === 8) {   // 🎟️ v0.1.300 입장 코드 하나로 그 서버를 찾음(초대 코드 없이)
       const pid = await getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => null);
       if (typeof pid === 'string' && /^[a-z0-9_-]{2,24}$/.test(pid)) { id = pid; pass = c; }
     }
-    if (!id || typeof id !== 'string') return { ok: false, err: '없는 코드입니다' };
+    if (!id || typeof id !== 'string') return { ok: false, err: '없는 입장 코드입니다' };
     const info = await getJson(`${FIREBASE_DB}/${T}/communities/${id}.json`).catch(() => null);
     if (!info || !info.name) return { ok: false, err: '없는 서버입니다' };
     next = { id, name: String(info.name).slice(0, 20) }; const db = cdbOk(info.db); if (db) next.db = db;   // 🏘️ v0.1.259 전용 서버
@@ -4687,7 +4687,7 @@ async function communityJoin(code) {
 async function communitySwitch(id) {
   id = id ? String(id) : null; let next = null;
   if (id) {
-    const S = config.servers || {}; if (!S[id]) return { ok: false, err: '목록에 없는 서버입니다 · 초대 코드로 들어가 주세요' };
+    const S = config.servers || {}; if (!S[id]) return { ok: false, err: '목록에 없는 서버입니다 · 입장 코드로 들어가 주세요' };
     next = Object.assign({}, S[id]);
     const info = await getJson(`${FIREBASE_DB}/${T}/communities/${id}.json`).catch(() => undefined);
     if (info === null) { delete S[id]; saveConfig(); return { ok: false, err: '없어진 서버입니다 · 목록에서 뺐습니다' }; }

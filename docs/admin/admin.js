@@ -77,7 +77,7 @@ function renderMembers() {
   const rest = all.filter(([, m]) => m.st !== 'wait');
   $('mem-n').textContent = on && wait.length ? wait.length : '';
   $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
-  $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '승인 받기 켜짐' : '승인 받기 꺼짐'}</span>`
+  $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '입장 코드 필요 · 켜짐' : '입장 코드 필요 · 꺼짐'}</span>`
     + `<p>${on ? '입장 코드를 쓴 사람만 방에 들어갑니다 · 코드의 기간이 끝나면 저절로 보기만' : '켜면 입장 코드를 쓴 사람만 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
     + `<button class="btn${on ? '' : ' gold'}" id="gate-tg">${on ? '끄기' : '켜기'}</button></div>`;
   $('mw-sec').classList.toggle('hide', !wait.length);   // 🎟️ v0.1.300 승인 기다림은 옛 신청이 남아 있을 때만(이제 입장 코드로 들어옴)
@@ -110,10 +110,10 @@ $('sec-mem').onclick = async e => {
   try {
     if (b.id === 'gate-tg') {
       const on = !(S.gate && S.gate.on === true), name = (COMMS[COMM] || {}).name || COMM;
-      if (!confirm(on ? `「${name}」 서버에 가입 승인을 켤까요?\n\n이미 이 서버를 쓰던 사람도 승인 전엔 보기만 합니다 · 켜고 나서 롤에 로그인한 사람의 신청이 「승인 기다림」에 모이니 한 번에 승인해 주세요` : `「${name}」 서버의 가입 승인을 끌까요?\n초대 코드만 있으면 누구나 방에 들어갑니다 · 회원 기록은 그대로 남습니다`)) return;
+      if (!confirm(on ? `「${name}」 서버에 입장 코드를 켤까요?\n\n켜면 입장 코드를 쓴 사람만 방에 들어갑니다 · 이미 이 서버를 쓰던 사람도 코드를 넣어야 하니, 먼저 아래 「입장 코드」에서 코드를 만들어 나눠 주세요` : `「${name}」 서버의 입장 코드를 끌까요?\n코드 없이도 누구나 방에 들어갑니다 · 회원 기록·만든 코드는 그대로 남습니다`)) return;
       const g = { on, at: Date.now(), by: ME.name.slice(0, 40) };
       await api('PUT', `${CT}/gate`, g); S.gate = g; await logIt({ act: on ? 'gateon' : 'gateoff', target: COMM });
-      toast(on ? '가입 승인을 켰습니다' : '가입 승인을 껐습니다');
+      toast(on ? '입장 코드를 켰습니다' : '입장 코드를 껐습니다');
     } else if (b.id === 'mw-all') {
       const W = Object.entries(S.members || {}).filter(([k, m]) => m && m.st === 'wait' && PKEY.test(k));
       if (!confirm(`기다리는 ${W.length}명을 모두 승인할까요?`)) return;
@@ -125,7 +125,7 @@ $('sec-mem').onclick = async e => {
       const body = {}, have = S.passes || {}, now = Date.now();
       while (Object.keys(body).length < n) { const r = crypto.getRandomValues(new Uint8Array(8)); let c = ''; for (const v of r) c += PASS_AB[v % PASS_AB.length]; if (!have[c] && !body[c]) body[c] = Object.assign({ d, at: now, by: ME.name.slice(0, 40) }, memo ? { memo } : {}); }
       await api('PATCH', `${CT}/passes`, body); S.passes = Object.assign({}, have, body); PS_NEW = Object.keys(body);
-      try { await api('PATCH', 'today/passIdx', Object.fromEntries(PS_NEW.map(c => [c, COMM]))); } catch (er) { toast('코드는 만들었지만 서버 찾기 칸을 못 썼습니다 · 회원은 초대 코드로 먼저 들어와야 합니다 · ' + er.message, true); }   // 🎟️ v0.1.300 코드 하나로 이 서버를 찾게(기본 서버)
+      try { await api('PATCH', 'today/passIdx', Object.fromEntries(PS_NEW.map(c => [c, COMM]))); } catch (er) { toast('코드는 만들었지만 서버 찾기 칸을 못 썼습니다 · 회원은 서버를 먼저 고른 뒤 방 목록 위 칸에 코드를 넣어야 합니다 · ' + er.message, true); }   // 🎟️ v0.1.300 코드 하나로 이 서버를 찾게(기본 서버)
       await logIt({ act: 'passmake', target: COMM, name: `${n}개 · ${dLabel(d)}`, reason: memo || undefined });
       toast(`입장 코드 ${n}개를 만들었습니다`);
     } else if (b.id === 'ps-copy') { copyText(PS_NEW.map(codeFmt).join('\n')); return; }
@@ -329,7 +329,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '가입 승인 켬', gateoff: '가입 승인 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}

@@ -18,7 +18,7 @@
     return list.map(s => {
       const on = !first && (s.id || null) === cur;
       return `<button class="tn-srv-row${on ? ' on' : ''}" type="button" data-id="${esc(s.id || '')}"><i class="tn-srv-dot"></i>`
-        + `<span class="tn-srv-rt"><b>${esc(s.name)} 서버</b><small>${s.base ? '누구나 · 초대 코드 없이' : '초대 코드로 들어간 서버'}</small></span>`
+        + `<span class="tn-srv-rt"><b>${esc(s.name)} 서버</b><small>${s.base ? '누구나 · 코드 없이' : '입장 코드로 들어간 서버'}</small></span>`
         + `<em>${on ? '지금' : first ? '시작' : '접속'}</em></button>`;
     }).join('');
   }
@@ -26,11 +26,11 @@
     let adding = !!o.first && !(C && C.list && C.list.length), msg = '';
     const draw = () => {
       const keep = host.querySelector('.tn-srv-in') ? host.querySelector('.tn-srv-in').value : '';
-      host.innerHTML = (o.first ? `<span class="tn-srv-en">SERVER</span><b class="tn-srv-q">어느 서버로 들어갈까요?</b><small class="tn-srv-d">운영진에게 받은 코드(초대 코드·입장 코드)가 있으면 그 서버로 · 없으면 투데이 내전 서버로 시작합니다 · 서버마다 방·기록·순위가 따로입니다</small>`
+      host.innerHTML = (o.first ? `<span class="tn-srv-en">SERVER</span><b class="tn-srv-q">어느 서버로 들어갈까요?</b><small class="tn-srv-d">운영진에게 받은 입장 코드가 있으면 그 서버로 · 없으면 투데이 내전 서버로 시작합니다 · 서버마다 방·기록·순위가 따로입니다</small>`
           : `<div class="tn-srv-hd"><span class="tn-srv-en">SERVER</span><b>서버 바꾸기</b></div>`)
         + `<div class="tn-srv-list">${rows(C, o.first)}</div>`
-        + (adding ? `<div class="tn-srv-add"><input class="tn-srv-in" maxlength="12" placeholder="초대 코드 또는 입장 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-srv-go" type="button">들어가기</button></div>`
-          : `<button class="tn-srv-plus" type="button">＋ 코드로 서버 추가(초대 코드·입장 코드)</button>`)
+        + (adding ? `<div class="tn-srv-add"><input class="tn-srv-in" maxlength="12" placeholder="입장 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-srv-go" type="button">들어가기</button></div>`
+          : `<button class="tn-srv-plus" type="button">＋ 입장 코드로 서버 추가</button>`)
         + (msg ? `<span class="tn-srv-msg">${esc(msg)}</span>` : `<span class="tn-srv-ft">${o.first ? '나중에 맨 위 서버 표시를 눌러 바꿀 수 있습니다' : '바꾸면 앱이 다시 켜집니다 · 방에 있으면 나갑니다'}</span>`);
       const inp = host.querySelector('.tn-srv-in'); if (inp) { inp.value = keep; if (adding && !o.first) setTimeout(() => inp.focus(), 0); inp.addEventListener('keydown', e => { if (e.key === 'Enter') join(inp.value); if (e.key === 'Escape' && o.close) o.close(); }); }
     };
@@ -39,7 +39,7 @@
       msg = r.restart ? `${r.community ? r.community.name : nameOf({ base: C && C.base })} 서버로 다시 켜는 중입니다${r.pass ? ' · 롤에 로그인하면 입장 코드가 그 계정에 묶입니다' : ''}` : r.pass ? '입장 코드를 넣었습니다 · 롤에 로그인하면 그 계정에 묶입니다' : ''; draw();
       if (!r.restart && !r.pass && o.close) o.close();
     };
-    const join = code => { if (!String(code || '').trim()) { msg = '코드를 넣어 주세요'; draw(); return; } msg = '확인하는 중…'; draw(); (api().communityJoin ? api().communityJoin(code) : Promise.resolve(null)).then(done, () => done(null)); };
+    const join = code => { if (!String(code || '').trim()) { msg = '입장 코드를 넣어 주세요'; draw(); return; } msg = '확인하는 중…'; draw(); (api().communityJoin ? api().communityJoin(code) : Promise.resolve(null)).then(done, () => done(null)); };
     const go = async id => {
       const cur = C && C.id ? C.id : null;
       if (!o.first && (id || null) === cur) { if (o.close) o.close(); return; }
