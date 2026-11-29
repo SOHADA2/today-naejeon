@@ -3,10 +3,11 @@
 //   로그인 = 익명(이 브라우저에 갱신 증표를 남겨 다시 씀 · 못 쓰면 매번 새로) · 서버 모양(로고·강조색) = STYLE(없으면 금색 + 이름 첫 글자)
 (() => {
   const BASE = { db: 'https://today-naejeon-sohada-default-rtdb.asia-southeast1.firebasedatabase.app', key: 'AIzaSyDhVbSzNQ306LUTcPo44Ru9G4_RqV9Dl_E' };
-  const STYLE = { queue: { logo: 'img/server/queue.png', ac: '46,230,200' } };
+  const STYLE = { queue: { logo: 'img/server/queue.png', ac: '46,230,200' } };   // 로고 = 이 페이지 기준 상대 주소(초대장 전용 주소는 <base href="/">)
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const pm = location.pathname.match(/\/j\/([A-Za-z0-9-]{4,16})\/?$/);   // 🎟️ 짧은 주소 …/j/Q7KM-3XPA(초대장 전용 주소) 또는 …/join.html?c=코드(홈페이지)
+  const code = ((pm && pm[1]) || new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const fmt = c => c.slice(0, 4) + '-' + c.slice(4);
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   async function anon(key) {   // 익명 로그인 표식(이 브라우저에 갱신 증표 · 실패하면 새로)

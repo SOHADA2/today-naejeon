@@ -48,7 +48,7 @@ function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.classNam
 //   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
 const PASS_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codeFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
-const inviteUrl = c => `https://sohada2.github.io/today-naejeon/join.html?c=${encodeURIComponent(c)}`;   // 🎟️ v0.1.307 초대장(홈페이지 join.html · 앱 바로 열기)
+const inviteUrl = c => `https://todaynaejeon.pages.dev/j/${codeFmt(c)}`;   // 🎟️ v0.1.307 초대장 · 전용 주소(Cloudflare Pages · tools/invite-build.cjs · 사장님: 아이디가 보이는 긴 링크 싫음) · 예전 join.html?c= 링크도 그대로 열림
 const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
 const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
 let PS_NEW = [];
