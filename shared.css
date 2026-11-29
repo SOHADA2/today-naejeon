@@ -282,6 +282,14 @@ body.can-fold #ov-min, body.can-fold #close, body.can-fold #s-min, body.can-fold
 .tn-srv-n { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:800; }
 .tn-srv-s { flex:none; font-size:11px; color:var(--dim); font-weight:600; }
 .tn-srv-cr { flex:none; width:10px; height:10px; color:var(--dim); }
+/* 🖧 v0.1.302 작은 칩(오른쪽 창 맨 아래 버전 옆 · 잘 안 보이게) */
+.tn-srv.mini { height:auto; padding:1px 3px; gap:4px; background:none; border:0; clip-path:none; color:var(--mute); }
+.tn-srv.mini:hover { background:none; color:var(--ink-soft); }
+.tn-srv.mini .tn-srv-dot { width:4px; height:4px; box-shadow:none; opacity:0.7; }
+.tn-srv.mini .tn-srv-n { font-size:10px; font-weight:600; }
+.tn-srv.mini .tn-srv-s { font-size:10px; color:inherit; font-weight:400; }
+.tn-srv.mini .tn-srv-cr { width:8px; height:8px; color:inherit; }
+.tn-srv-slot.mini { min-width:0; }
 @media (max-width:340px) { .tn-srv .tn-srv-s { display:none; } .tn-srv { padding:0 7px; gap:5px; } }   /* 300px 도킹 폭 = 「서버」 글자 빼고 이름에 자리 */
 .tn-srv-pop { position:fixed; z-index:9000; padding:12px; background:linear-gradient(160deg, #13202b, #0a1219); border:1px solid var(--line-2); clip-path:var(--cut); box-shadow:0 10px 30px rgba(0,0,0,0.55); color:var(--ink); }
 .tn-srv-hd { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; } .tn-srv-hd b { font-size:14px; }

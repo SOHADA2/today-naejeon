@@ -10,7 +10,7 @@
   const nameOf = C => (C && C.name) || (C && C.base) || '투데이 내전';
   const CARET = '<svg class="tn-srv-cr" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
   window.tnServerName = nameOf;
-  window.tnServerChip = C => C ? `<button class="tn-srv" type="button" title="지금 서버 · 눌러서 다른 서버로"><i class="tn-srv-dot"></i><span class="tn-srv-n">${esc(nameOf(C))}</span><span class="tn-srv-s">서버</span>${CARET}</button>` : '';
+  window.tnServerChip = (C, mini) => C ? `<button class="tn-srv${mini ? ' mini' : ''}" type="button" title="지금 서버 · 눌러서 다른 서버로"><i class="tn-srv-dot"></i><span class="tn-srv-n">${esc(nameOf(C))}</span><span class="tn-srv-s">서버</span>${CARET}</button>` : '';
 
   // 서버 목록(작은 창·처음 카드 공용)
   function rows(C, first) {
@@ -70,7 +70,7 @@
     const r = anchor.getBoundingClientRect(), W = Math.min(280, window.innerWidth - 16);
     pop.style.width = W + 'px';
     pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8)) + 'px';
-    pop.style.top = Math.round(r.bottom + 6) + 'px';
+    const h = pop.offsetHeight; pop.style.top = Math.round(r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + 'px';   // 🖧 v0.1.302 맨 아래 칩 = 위로 열림
     pop.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 140, easing: 'ease-out' });
     setTimeout(() => { document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', esck, true); }, 0);
   };
@@ -78,7 +78,7 @@
   // 머리에 붙이기(설정이 바뀌면 = 다른 서버로 바뀌거나 목록이 늘면 다시 그림)
   window.tnServerMount = el => {
     if (!el) return; let C = null, sig = '';
-    const draw = () => { const s = JSON.stringify(C); if (s === sig) return; sig = s; el.innerHTML = window.tnServerChip(C); el.hidden = !C; };
+    const draw = () => { const s = JSON.stringify(C); if (s === sig) return; sig = s; el.innerHTML = window.tnServerChip(C, el.classList.contains('mini')); el.hidden = !C; };
     el.onclick = e => { const b = e.target.closest('.tn-srv'); if (b && C) window.tnServerMenu(b, C); };
     el.__set = c => { C = c || null; draw(); };
     const a = api();

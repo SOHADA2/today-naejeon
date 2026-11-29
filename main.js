@@ -4015,7 +4015,7 @@ async function gateNeed() {   // 방 만들기·들어가기 전 — null = 통�
   if (!gateWant()) return null;
   if (_gate === null) await gateRead(true);
   if (!_gate) return null;
-  if (!memLive(_mem)) await memberCheck(true);
+  if (!memLive(_mem) || Date.now() - _memAt > 30000) await memberCheck(true);   // 운영진이 기간을 줄이거나 막았을 수 있음 → 방 만들기·들어가기 직전엔 최신으로(30초 안에 본 건 그대로)
   if (gateOk()) return null;
   const v = gateView() || {};
   return v.st === 'exp' ? `${community.name} 서버 이용 기간이 끝났습니다 · 새 입장 코드를 넣어 주세요`
