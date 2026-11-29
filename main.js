@@ -2215,6 +2215,7 @@ function createCpingWin() {
   cpingWin.on('closed', () => { cpingWin = null; _cpReady = false; });
 }
 function cpingHide() { if (cpingWin && !cpingWin.isDestroyed() && cpingWin.isVisible()) cpingWin.hide(); _cpSig = ''; }
+const CPING_PAD = 240;   // 🩹 v0.1.309 핑 창 = 롤 클라보다 사방 240(롤 기준 px · slot/cping.html #root와 같게) 크게 — 바퀴(반지름 216)가 클라 가장자리에서 열려도 안 잘림 · 클릭 통과라 우리 옆 창 위로 그려져도 됨
 function cpingK() { const p = _lastRect, sf = screen.getPrimaryDisplay().scaleFactor || 1; return p ? Math.max(0.5, Math.min(3, (p[2] - p[0]) / sf / 1280)) : 1; }
 function cpingSync(p) {   // 클라 창 좌표가 오거나 상태가 바뀔 때마다(updateSlotMarker·hideSlotMarker에서)
   if (!cpingWant()) { cpingHookStop(); cpingHide(); return; }
@@ -2222,7 +2223,8 @@ function cpingSync(p) {   // 클라 창 좌표가 오거나 상태가 바뀔 때
   if (!p || !clientFg || _floating) { cpingHide(); return; }
   if (!cpingWin || cpingWin.isDestroyed()) createCpingWin();
   const sf = screen.getPrimaryDisplay().scaleFactor || 1, k = cpingK();
-  const b = { x: Math.round(p[0] / sf), y: Math.round(p[1] / sf), width: Math.round((p[2] - p[0]) / sf), height: Math.round((p[3] - p[1]) / sf) };
+  const pad = Math.round(CPING_PAD * k);
+  const b = { x: Math.round(p[0] / sf) - pad, y: Math.round(p[1] / sf) - pad, width: Math.round((p[2] - p[0]) / sf) + pad * 2, height: Math.round((p[3] - p[1]) / sf) + pad * 2 };
   const sig = `${b.x},${b.y},${b.width},${b.height}`;
   if (sig !== _cpSig) { _cpSig = sig; cpingWin.setBounds(b); try { cpingWin.webContents.setZoomFactor(k); } catch (_) {} }
   if (_cpReady && !cpingWin.isVisible()) { cpingWin.showInactive(); try { cpingWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {} }
@@ -2240,6 +2242,7 @@ function cpingLine(ln) {
     if (!l || l.fx < 0 || l.fx > 1 || l.fy < 0 || l.fy > 1) return;
     _cpDrag = { fx: l.fx, fy: l.fy, x: l.x, y: l.y, sel: 'look' };
     if (_lastRect && !(cpingWin && cpingWin.isVisible())) { clientFg = true; cpingSync(_lastRect); }
+    try { cpingWin.setAlwaysOnTop(true, 'screen-saver'); cpingWin.moveTop(); } catch (_) {}   // 🩹 v0.1.309 바퀴를 열 때 우리 왼쪽·오른쪽 창보다 위로
     cpingSend({ type: 'wheel', x: l.x, y: l.y });
   } else if ((m = /^M (-?\d+) (-?\d+)$/.exec(ln)) && _cpDrag) {
     const l = cpingLocal(+m[1], +m[2]); if (!l) return;

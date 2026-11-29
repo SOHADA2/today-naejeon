@@ -11,7 +11,7 @@
        좌표 = 롤 기준 1280×720(main이 zoom = 클라 폭/1280 으로 키움) · 바퀴·핑 모양은 왼쪽 대기실 핑과 같음(v0.1.256 스케치 그림 · 대기실용 뜻 8방향 + 가운데)
        main → cping {type:'wheel'(x,y) | 'move'(x,y,sel) | 'end' | 'show'(k,fx,fy,name) | 'err'(x,y,text)}
        ⚠️ 무한 애니메이션 금지(투명 창) — 핑·바퀴 효과는 한 번만 */
-    #root { position:absolute; inset:0; }
+    #root { position:absolute; left:240px; top:240px; width:1280px; height:720px; }   /* 🩹 v0.1.309 창 = 롤 클라보다 사방 240(롤 기준 px) 크게(사장님: 클라 가장자리에서 핑 바퀴가 잘림) · 좌표는 그대로 롤 1280×720 · main CPING_PAD와 같게 */
     .pw { position:absolute; left:0; top:0; width:0; height:0; display:none; --pc:#22a7f0; --R:216px; --cr:76px; }
     .pw.open { display:block; }
     .pw .bg { position:absolute; left:calc(var(--R) * -1); top:calc(var(--R) * -1); width:calc(var(--R) * 2); height:calc(var(--R) * 2); background:url(../assets/ping/wheel.png) center / 100% 100% no-repeat; opacity:.92; }   /* ✏️ v0.1.256 손그림 바퀴 */
