@@ -78,6 +78,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await click('#mw-all'); await sleep(600);
   check('모두 승인(2명)', (await db(M + '/p6')).st === 'ok' && (await db(M + '/p7')).st === 'ok');
   check('기다림 없음', (await js(`return document.querySelectorAll('#mw .m').length`)) === 0 && (await js(`return document.getElementById('mem-n').textContent`)) === '');
+  check('기다리는 사람 없으면 그 칸 숨김', await js(`return document.getElementById('mw-sec').classList.contains('hide')`));
   await js(`document.getElementById('mq').value = '바다'; document.getElementById('mq').dispatchEvent(new Event('input'))`); await sleep(200);
   check('찾기', (await js(`return document.querySelectorAll('#mo tr').length`)) === 1);
   await js(`document.getElementById('mq').value = ''; document.getElementById('mq').dispatchEvent(new Event('input'))`);
@@ -90,6 +91,8 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   let P = (await db('today/c/queue/passes')) || {}, PK = Object.keys(P);
   check('코드 3개 · 8자 · 7일 · 메모', PK.length === 3 && PK.every(k => /^[A-Z0-9]{8}$/.test(k) && P[k].d === 7 && P[k].memo === '12월 신규' && P[k].by === '시험'), P);
   check('방금 만든 코드 상자', (await js(`return document.querySelectorAll('#ps-new .code').length`)) === 3);
+  const PX = (await db('today/passIdx')) || {};
+  check('코드 → 서버 찾기 칸(기본 서버 passIdx)', PK.every(k => PX[k] === 'queue'), PX);
   check('코드 표 3줄(안 씀)', (await js(`return document.querySelectorAll('#ps tr').length`)) === 3);
   await shot('4-passes');
   await click(`[data-psdel="${PK[2]}"]`); await sleep(300);

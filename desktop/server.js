@@ -26,20 +26,20 @@
     let adding = !!o.first && !(C && C.list && C.list.length), msg = '';
     const draw = () => {
       const keep = host.querySelector('.tn-srv-in') ? host.querySelector('.tn-srv-in').value : '';
-      host.innerHTML = (o.first ? `<span class="tn-srv-en">SERVER</span><b class="tn-srv-q">어느 서버로 들어갈까요?</b><small class="tn-srv-d">운영진에게 받은 초대 코드가 있으면 그 서버로 · 없으면 투데이 내전 서버로 시작합니다 · 서버마다 방·기록·순위가 따로입니다</small>`
+      host.innerHTML = (o.first ? `<span class="tn-srv-en">SERVER</span><b class="tn-srv-q">어느 서버로 들어갈까요?</b><small class="tn-srv-d">운영진에게 받은 코드(초대 코드·입장 코드)가 있으면 그 서버로 · 없으면 투데이 내전 서버로 시작합니다 · 서버마다 방·기록·순위가 따로입니다</small>`
           : `<div class="tn-srv-hd"><span class="tn-srv-en">SERVER</span><b>서버 바꾸기</b></div>`)
         + `<div class="tn-srv-list">${rows(C, o.first)}</div>`
-        + (adding ? `<div class="tn-srv-add"><input class="tn-srv-in" maxlength="12" placeholder="초대 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-srv-go" type="button">들어가기</button></div>`
-          : `<button class="tn-srv-plus" type="button">＋ 초대 코드로 서버 추가</button>`)
+        + (adding ? `<div class="tn-srv-add"><input class="tn-srv-in" maxlength="12" placeholder="초대 코드 또는 입장 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-srv-go" type="button">들어가기</button></div>`
+          : `<button class="tn-srv-plus" type="button">＋ 코드로 서버 추가(초대 코드·입장 코드)</button>`)
         + (msg ? `<span class="tn-srv-msg">${esc(msg)}</span>` : `<span class="tn-srv-ft">${o.first ? '나중에 맨 위 서버 표시를 눌러 바꿀 수 있습니다' : '바꾸면 앱이 다시 켜집니다 · 방에 있으면 나갑니다'}</span>`);
       const inp = host.querySelector('.tn-srv-in'); if (inp) { inp.value = keep; if (adding && !o.first) setTimeout(() => inp.focus(), 0); inp.addEventListener('keydown', e => { if (e.key === 'Enter') join(inp.value); if (e.key === 'Escape' && o.close) o.close(); }); }
     };
     const done = r => {
       if (!r || !r.ok) { msg = (r && r.err) || '잠깐 문제가 생겼습니다'; draw(); return; }
-      msg = r.restart ? `${r.community ? r.community.name : nameOf({ base: C && C.base })} 서버로 다시 켜는 중입니다` : ''; draw();
-      if (!r.restart && o.close) o.close();
+      msg = r.restart ? `${r.community ? r.community.name : nameOf({ base: C && C.base })} 서버로 다시 켜는 중입니다${r.pass ? ' · 롤에 로그인하면 입장 코드가 그 계정에 묶입니다' : ''}` : r.pass ? '입장 코드를 넣었습니다 · 롤에 로그인하면 그 계정에 묶입니다' : ''; draw();
+      if (!r.restart && !r.pass && o.close) o.close();
     };
-    const join = code => { if (!String(code || '').trim()) { msg = '초대 코드를 넣어 주세요'; draw(); return; } msg = '확인하는 중…'; draw(); (api().communityJoin ? api().communityJoin(code) : Promise.resolve(null)).then(done, () => done(null)); };
+    const join = code => { if (!String(code || '').trim()) { msg = '코드를 넣어 주세요'; draw(); return; } msg = '확인하는 중…'; draw(); (api().communityJoin ? api().communityJoin(code) : Promise.resolve(null)).then(done, () => done(null)); };
     const go = async id => {
       const cur = C && C.id ? C.id : null;
       if (!o.first && (id || null) === cur) { if (o.close) o.close(); return; }
@@ -93,18 +93,20 @@
     if (!el) return;
     const soon = G && G.st === 'ok' && G.exp && G.exp - Date.now() < 3 * 86400e3;
     const show = !!G && (G.st !== 'ok' || soon);
-    const sig = JSON.stringify(show ? [G.st, G.name, soon ? Math.ceil((G.exp - Date.now()) / 3600e3) : 0] : null);
+    const sig = JSON.stringify(show ? [G.st, G.name, G.pend, G.me, G.err, soon ? Math.ceil((G.exp - Date.now()) / 3600e3) : 0] : null);
     if (sig === el.__sig) return; el.__sig = sig;
     el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
-    const nm = esc(G.name || ''), code = ['wait', 'exp'].includes(G.st);
+    const nm = esc(G.name || ''), code = ['guest', 'none', 'wait', 'exp'].includes(G.st);
+    const dTx = d => d == null ? '' : d ? ` · 이용 ${d % 7 === 0 ? d / 7 + '주일' : d + '일'}(묶인 때부터)` : ' · 기간 제한 없음';
     if (soon) { el.innerHTML = `<div class="tn-gate slim"><span class="tn-gate-en">MEMBERSHIP</span><span>${nm} 서버 이용 · <b>${when(G.exp)}까지</b> · 끝나면 새 입장 코드가 필요합니다</span></div>`; return; }
-    const [t, d] = G.st === 'wait' ? ['입장 코드를 넣어 주세요', `${nm} 서버 운영진에게 받은 코드 · 코드가 없으면 운영진 승인을 기다립니다 · 지금은 보기만`]
+    const [t, d] = G.st === 'pend' ? [`입장 코드 ${esc(G.pend.code)} 확인됨`, G.me ? '이 롤 계정에 묶는 중입니다 · 묶이면 바로 참가할 수 있습니다' : `롤 클라이언트에 로그인하면 그 계정에 묶이고 바로 참가할 수 있습니다${dTx(G.pend.d)}`]
       : G.st === 'exp' ? ['이용 기간이 끝났습니다', `${nm} 서버 운영진에게 새 입장 코드를 받아 넣어 주세요 · 지금은 보기만`]
-      : G.st === 'no' ? ['가입이 승인되지 않았습니다', `${nm} 서버 운영진에게 문의해 주세요 · 지금은 보기만`]
-      : G.st === 'guest' ? ['롤에 로그인하면 입장 코드를 넣을 수 있습니다', `${nm} 서버는 운영진이 준 입장 코드나 승인이 있어야 내전에 참가합니다`]
-      : ['가입 정보를 확인하는 중입니다', '롤 계정 확인이 끝나면 바로 이어집니다'];
+      : G.st === 'no' ? ['운영진이 막은 계정입니다', `${nm} 서버 운영진에게 문의해 주세요 · 지금은 보기만`]
+      : G.st === 'load' ? ['가입 정보를 확인하는 중입니다', '롤 계정 확인이 끝나면 바로 이어집니다']
+      : ['입장 코드를 넣어 주세요', `${nm} 서버 운영진에게 받은 코드 · ${G.me ? '넣으면 이 롤 계정에 묶입니다' : '롤을 켜기 전에 넣어도 되고, 롤에 로그인하면 그 계정에 묶입니다'} · 지금은 보기만`];
     el.innerHTML = `<div class="tn-gate ${esc(G.st)}"><span class="tn-gate-en">MEMBERSHIP</span><b>${t}</b><span class="tn-gate-d">${d}</span>`
-      + (code ? `<div class="tn-gate-add"><input class="tn-gate-in" maxlength="12" placeholder="입장 코드 8자리" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-gate-go" type="button">넣기</button></div><span class="tn-gate-msg" hidden></span>` : '') + '</div>';
+      + (code ? `<div class="tn-gate-add"><input class="tn-gate-in" maxlength="12" placeholder="입장 코드 8자리" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-gate-go" type="button">넣기</button></div>` : '')
+      + `<span class="tn-gate-msg${G.err ? ' bad' : ''}"${G.err ? '' : ' hidden'}>${esc(G.err || '')}</span></div>`;
     if (!code) return;
     const inp = el.querySelector('.tn-gate-in'), go = el.querySelector('.tn-gate-go'), msg = el.querySelector('.tn-gate-msg');
     const say = (m, bad) => { msg.hidden = !m; msg.textContent = m || ''; msg.classList.toggle('bad', !!bad); };
@@ -114,7 +116,7 @@
       const r = await (api().gateRedeem ? api().gateRedeem(v) : Promise.resolve(null)).catch(() => null);
       go.disabled = false;
       if (!r || !r.ok) { say((r && r.err) || '잠깐 문제가 생겼습니다', true); return; }
-      say(r.exp ? `입장 코드를 썼습니다 · ${when(r.exp)}까지 이용` : '입장 코드를 썼습니다 · 기간 제한 없음');
+      say(r.restart ? `${r.community ? r.community.name : ''} 서버 코드입니다 · 그 서버로 다시 켜는 중입니다` : r.pending ? '코드 확인됨 · 롤에 로그인하면 그 계정에 묶입니다' : r.exp ? `이 계정에 묶었습니다 · ${when(r.exp)}까지 이용` : '이 계정에 묶었습니다 · 기간 제한 없음');
     };
     go.onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
   };

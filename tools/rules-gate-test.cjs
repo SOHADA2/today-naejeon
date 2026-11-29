@@ -46,6 +46,14 @@ async function riot() {   // 롤 계정 로그인 표식(롤이 켜져 있을 �
     await t('N', '남의 신청 읽기', 'deny', 'GET', `${C}/members/${OTHER}`);
     await t('N', '익명으로 신청', 'deny', 'PUT', `${C}/members/${NU}`, { st: 'wait', at: now });
 
+    console.log('— 입장 코드 → 서버 찾기(기본 서버 passIdx)');
+    await t('N', '코드 → 서버 칸 새로 쓰기', 'ok', 'PUT', 'today/passIdx/RTIDX001', 'rt_g');
+    await t('N', '한 칸 읽기', 'ok', 'GET', 'today/passIdx/RTIDX001');
+    await t('N', '목록 읽기 못 함', 'deny', 'GET', 'today/passIdx');
+    await t('N', '남의 코드를 다른 서버로 덮어쓰기 못 함', 'deny', 'PUT', 'today/passIdx/RTIDX001', 'queue');
+    await t('N', '지우기 못 함(주인 운영자만)', 'deny', 'DELETE', 'today/passIdx/RTIDX001');
+    await t('N', '없는 서버로 못 씀', 'deny', 'PUT', 'today/passIdx/RTIDX002', 'rt_nope');
+    await t('N', '코드 모양이 아니면 못 씀', 'deny', 'PUT', 'today/passIdx/short', 'rt_g');
     console.log('— 롤 계정 · 신청');
     await t('R', '승인 켜고 끄기 못 함', 'deny', 'PUT', `${C}/gate`, { on: false, at: now });
     await t('R', '회원 목록 읽기 못 함', 'deny', 'GET', `${C}/members`);
@@ -104,7 +112,7 @@ async function riot() {   // 롤 계정 로그인 표식(롤이 켜져 있을 �
     await t('R', '꺼지면 거절된 사람도 들어감', 'ok', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
     await t('N', '꺼져도 게스트는 신청 못 함', 'deny', 'PUT', `${C}/members/${NU}`, { st: 'wait', at: now });
   } finally {
-    try { admin('DELETE', C); admin('DELETE', 'today/communities/rt_g'); } catch (e) { console.log('⚠️ 정리 실패', e.message); }
+    try { admin('DELETE', C); admin('DELETE', 'today/communities/rt_g'); admin('DELETE', 'today/passIdx/RTIDX001'); admin('DELETE', 'today/passIdx/RTIDX002'); } catch (e) { console.log('⚠️ 정리 실패', e.message); }
     const left = admin('GET', C);
     console.log(`\n가입 승인 규칙 시험 · 통과 ${pass} · 실패 ${fail}${R ? '' : ' (롤 꺼짐 = 익명만)'} · 시험 칸 정리 ${left === 'null' || /null$/.test(left) ? '됨' : '확인 필요 ' + left.slice(0, 80)}`);
     process.exit(fail ? 1 : 0);

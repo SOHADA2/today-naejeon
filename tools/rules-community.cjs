@@ -28,7 +28,7 @@ function tr(x) {
   return y.split('\u0001').join(CADMIN).split('\u0002').join(NOTBAN_C);
 }
 const copy = o => { if (o === null || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) r[k] = k.startsWith('.') ? tr(v) : copy(v); return r; };
-delete t.c; delete t.communities; delete t.communityCodes;
+delete t.c; delete t.communities; delete t.communityCodes; delete t.passIdx;
 const C = { '.read': CADMIN, '.validate': `$cid.matches(${ID_RE})` };
 for (const k of SCOPED) if (t[k]) C[k] = copy(t[k]);
 // 🛡️ v0.1.293 아는 칸만(name·at·owner) — 예전 = name만 있으면 아무 모양이나 통과(운영 보드가 조작된 경로로 정지 칸 모양을 여기에 쓰게 만들 수 있었음)
@@ -74,5 +74,8 @@ C.passes = { $code: {
   $other: { '.validate': false } } };
 t.c = { $cid: C };
 t.communities = { $cid: { '.read': AUTH, '.write': OWNER, '.validate': `$cid.matches(${ID_RE}) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20` } };
+// 🎟️ v0.1.300 today/passIdx/{입장 코드} = 서버 이름표 — 앱이 입장 코드 하나로 그 서버를 찾음(초대 코드 없이) · 기본 서버에만 의미(전용 서버 운영진도 기본 서버 구글 로그인으로 씀)
+//   읽기 = 그 코드를 아는 사람만(목록 못 읽음) · 새로 쓰기만(있는 서버 이름표 · 덮어쓰기 못 함 = 남의 코드를 다른 서버로 못 돌림) · 지우기 = 주인 운영자
+t.passIdx = { $code: { '.read': AUTH, '.write': `auth != null && ((!data.exists() && newData.isString() && newData.val().matches(${ID_RE}) && root.child('today/communities/' + newData.val() + '/name').exists()) || (!newData.exists() && ${OWNER.replace('auth != null && ', '')}))`, '.validate': "$code.matches(/^[A-Z0-9]{8}$/) && newData.isString()" } };
 t.communityCodes = { $code: { '.read': AUTH, '.write': OWNER, '.validate': `$code.matches(${CODE_RE}) && newData.isString() && newData.val().matches(${ID_RE})` } };
 process.stdout.write(JSON.stringify(src, null, 2) + '\n');

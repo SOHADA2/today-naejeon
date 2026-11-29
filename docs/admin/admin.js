@@ -55,7 +55,7 @@ function renderPasses() {
   const P = Object.entries(S.passes || {}).filter(([k, p]) => p && /^[A-Z0-9]{8}$/.test(k));
   const unused = P.filter(([, p]) => !p.u), only = $('ps-unused').checked;
   $('ps-n2').textContent = `안 씀 ${unused.length}개 · 쓴 것 ${P.length - unused.length}개`;
-  $('ps-new').innerHTML = PS_NEW.length ? `<div class="ps-new"><b>방금 만든 코드 ${PS_NEW.length}개</b> <span class="mute">· 회원에게 하나씩 전달 · 앱 방 목록 위 「입장 코드」 칸에 넣으면 끝</span><div class="codes">${PS_NEW.map(c => `<span class="code">${codeFmt(c)}</span>`).join('')}</div><button class="btn sm gold" id="ps-copy">모두 복사</button></div>` : '';
+  $('ps-new').innerHTML = PS_NEW.length ? `<div class="ps-new"><b>방금 만든 코드 ${PS_NEW.length}개</b> <span class="mute">· 회원에게 하나씩 전달 · 앱 첫 화면 「코드」 칸(또는 맨 위 서버 표시 → 「＋ 코드로 서버 추가」)에 넣으면 이 서버로 들어오고, 롤 로그인하면 그 계정에 묶임</span><div class="codes">${PS_NEW.map(c => `<span class="code">${codeFmt(c)}</span>`).join('')}</div><button class="btn sm gold" id="ps-copy">모두 복사</button></div>` : '';
   const rows = (only ? unused : P).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   $('ps').innerHTML = rows.length ? rows.map(([k, p]) => `<tr><td><span class="code">${codeFmt(k)}</span></td><td>${dLabel(p.d)}</td><td class="mute">${fmt(p.at || 0)}${p.by ? ' · ' + esc(p.by) : ''}${p.memo ? '<br>' + esc(p.memo) : ''}</td>`
     + `<td>${p.u ? `<b>${esc(memName(p.u, (S.members || {})[p.u]))}</b> <span class="mute">${p.ua ? fmt(p.ua) : ''}</span>` : '<span class="tag gold">안 씀</span>'}</td>`
@@ -78,8 +78,9 @@ function renderMembers() {
   $('mem-n').textContent = on && wait.length ? wait.length : '';
   $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
   $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '승인 받기 켜짐' : '승인 받기 꺼짐'}</span>`
-    + `<p>${on ? '입장 코드를 넣었거나 운영진이 승인한 사람만 방에 들어갑니다 · 기간이 끝나면 저절로 보기만' : '켜면 초대 코드로 들어온 사람도 입장 코드(또는 운영진 승인)가 있어야 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
+    + `<p>${on ? '입장 코드를 쓴 사람만 방에 들어갑니다 · 코드의 기간이 끝나면 저절로 보기만' : '켜면 입장 코드를 쓴 사람만 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
     + `<button class="btn${on ? '' : ' gold'}" id="gate-tg">${on ? '끄기' : '켜기'}</button></div>`;
+  $('mw-sec').classList.toggle('hide', !wait.length);   // 🎟️ v0.1.300 승인 기다림은 옛 신청이 남아 있을 때만(이제 입장 코드로 들어옴)
   $('mw-n').textContent = wait.length ? `${wait.length}명 · 먼저 신청한 순` : '';
   $('mw').innerHTML = wait.length ? `<div class="mw">${wait.map(([k, m]) => `<div class="m"><span class="t"><b title="${esc(memName(k, m))}">${esc(memName(k, m))}</b><small>${fmt(m.at || 0)} 신청</small></span><button class="btn sm gold" data-mok="${esc(k)}">승인</button><button class="btn sm" data-mno="${esc(k)}">거절</button></div>`).join('')}</div>`
     + (wait.length > 1 ? `<button class="btn sm mw-all" id="mw-all">기다리는 ${wait.length}명 모두 승인</button>` : '')
@@ -124,6 +125,7 @@ $('sec-mem').onclick = async e => {
       const body = {}, have = S.passes || {}, now = Date.now();
       while (Object.keys(body).length < n) { const r = crypto.getRandomValues(new Uint8Array(8)); let c = ''; for (const v of r) c += PASS_AB[v % PASS_AB.length]; if (!have[c] && !body[c]) body[c] = Object.assign({ d, at: now, by: ME.name.slice(0, 40) }, memo ? { memo } : {}); }
       await api('PATCH', `${CT}/passes`, body); S.passes = Object.assign({}, have, body); PS_NEW = Object.keys(body);
+      try { await api('PATCH', 'today/passIdx', Object.fromEntries(PS_NEW.map(c => [c, COMM]))); } catch (er) { toast('코드는 만들었지만 서버 찾기 칸을 못 썼습니다 · 회원은 초대 코드로 먼저 들어와야 합니다 · ' + er.message, true); }   // 🎟️ v0.1.300 코드 하나로 이 서버를 찾게(기본 서버)
       await logIt({ act: 'passmake', target: COMM, name: `${n}개 · ${dLabel(d)}`, reason: memo || undefined });
       toast(`입장 코드 ${n}개를 만들었습니다`);
     } else if (b.id === 'ps-copy') { copyText(PS_NEW.map(codeFmt).join('\n')); return; }

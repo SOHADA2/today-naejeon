@@ -287,14 +287,14 @@ textarea{width:100%;min-height:62px;resize:vertical}
     <!-- 🛂 v0.1.298 가입 승인(커뮤니티 서버만) -->
     <section data-p="members" class="hide" id="sec-mem">
       <div class="sec card"><div class="sec-h"><span class="en">MEMBERSHIP</span><h2>가입 승인</h2><span class="sp" id="gate-sp"></span></div><div id="gate-box"></div></div>
-      <div class="sec card"><div class="sec-h"><span class="en">PASSES</span><h2>입장 코드</h2><span class="sp" id="ps-sp">코드 하나 = 한 계정 · 넣은 때부터 기간이 흐르고 끝나면 저절로 보기만</span></div>
+      <div class="sec card"><div class="sec-h"><span class="en">PASSES</span><h2>입장 코드</h2><span class="sp" id="ps-sp">코드 하나 = 한 계정 · 이 코드 하나로 서버에 들어옴(초대 코드 따로 없이) · 롤 로그인 때 그 계정에 묶이고 그때부터 기간이 흐름 · 끝나면 저절로 보기만</span></div>
         <div class="row ps-form"><select id="ps-d"><option value="3">3일</option><option value="7" selected>1주일(7일)</option><option value="14">2주일(14일)</option><option value="30">30일</option><option value="0">기간 없음</option></select>
           <input class="in" id="ps-n" type="number" min="1" max="50" value="5" style="width:80px" title="몇 개"><span class="mute">개</span>
           <input class="in" id="ps-memo" maxlength="40" placeholder="메모(예: 12월 신규 · 운영진만 봄)" style="flex:1;min-width:160px"><button class="btn gold" id="ps-go">코드 만들기</button></div>
         <div id="ps-new"></div>
         <div class="ps-tools"><label class="mute"><input type="checkbox" id="ps-unused" checked> 안 쓴 코드만</label><span class="sp" id="ps-n2"></span></div>
         <table class="ps-t"><thead><tr><th>코드</th><th>기간</th><th>만든 때</th><th>쓴 사람</th><th></th></tr></thead><tbody id="ps"></tbody></table></div>
-      <div class="sec card"><div class="sec-h"><span class="en">WAITING</span><h2>승인 기다림</h2><span class="sp" id="mw-n"></span></div><div id="mw"></div></div>
+      <div class="sec card" id="mw-sec"><div class="sec-h"><span class="en">WAITING</span><h2>승인 기다림</h2><span class="sp" id="mw-n"></span></div><div id="mw"></div></div>
       <div class="sec card tw"><div class="sec-h"><span class="en">MEMBERS</span><h2>회원</h2><span class="sp" id="mo-n"></span></div>
         <div class="search" style="margin:0 0 8px"><input id="mq" placeholder="이름 또는 이름#태그로 찾기" autocomplete="off"></div>
         <table><thead><tr><th>이름</th><th>상태</th><th>이용 기간</th><th>승인·코드</th><th>메모</th><th></th></tr></thead><tbody id="mo"></tbody></table></div>

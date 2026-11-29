@@ -1536,7 +1536,7 @@ function startLive() {   // v0.1.110: 실시간 연결 1개 = 방 밖이면 방 
   connBeat(); _connIv = setInterval(connBeat, CONN_MS);
   guestBeat(); _guestIv = setInterval(guestBeat, PRESENCE_MS);   // 👤 v0.1.127 롤 로그인 전 = 게스트 접속 표시
   noticeCheck().catch(() => {});
-  if (gateWant()) gateRead(true).then(() => memberCheck(true)).then(() => { broadcastRooms(); sendHome(); }).catch(() => {});   // 🛂 v0.1.298
+  if (gateWant()) gateRead(true).then(() => passPendFill()).then(() => memberCheck(true)).then(() => { broadcastRooms(); sendHome(); }).catch(() => {});   // 🛂🎟️ v0.1.298·300
   console.log('[live] 서버 연결 시작');
 }
 async function stopLive() {
@@ -3931,15 +3931,18 @@ async function pubSet(on) {
   return { ok: true, saved: !!(w && w.ok), at };
 }
 const PUB_ERR = '내전에 참가하려면 기록 공개에 동의해야 합니다';
-// 🛂 v0.1.298 가입 승인(사장님: 큐 같은 서버는 회원 승인을 거치게) — 그 서버 운영진이 운영 보드에서 켬(`${CT}/gate` = {on, at, by})
-//   켜져 있으면 승인된 사람만 방 만들기·들어가기(서버 규칙도 같이 막음 = tools/rules-community.cjs) · 승인 전 = 보기만 · 기본 서버(투데이 내전)는 없음
-//   내 신청 = `${CT}/members/{puuid}` = {st 'wait'|'ok'|'no', n 「이름#태그」, at, by(승인한 운영자), ra, memo} · 저장하는 것 = 롤 이름#태그·계정 번호·시각뿐
-//   순서: 앱만 켬(게스트) = 누군지 몰라 신청 안 함 → 롤 로그인 = 그 서버 로그인도 롤 계정으로 바뀐 뒤(uid = puuid 확인) 신청이 저절로 써짐
-//         → 대기 중엔 30초마다 확인(승인되면 바로 참가) · 승인 뒤엔 5분마다(취소되면 방에서 나감) · 계정이 바뀌면 그 계정으로 다시
-// 🎟️ v0.1.299 입장 코드(사장님: 매번 실시간 승인은 불편) — 운영진이 미리 만든 코드(`${CT}/passes/{코드}` = {d 기간 일수 · 0 = 무제한})를 넣으면
-//   그 롤 계정에 묶여 바로 승인(members.code·exp = 지금 + d일) · 한 번 쓴 코드는 다시 못 씀(서버 규칙) · 기간이 끝나면 저절로 보기만(게임 중이면 끝난 뒤 방에서 나감)
-let _gate = null, _gateAt = 0, _mem = null, _memAt = 0, _memBusy = false;   // _gate: null = 아직 모름 · _mem: null = 모름 · false = 신청 없음 · {st…}
+// 🛂🎟️ 서버 입장 코드(v0.1.300 · 사장님: 매번 승인 절차는 불편 → 코드로 · 롤 없이 앱만 켰을 때 먼저 넣어도 되고 롤 로그인하면 그 계정에 묶임 · 3일·5일·한 달 같은 기간을 붙여서)
+//   그 서버 운영진이 운영 보드에서 켬(`${CT}/gate` = {on, at, by}) · 켜져 있으면 「코드를 쓴(또는 운영진이 기간을 준) + 기간이 남은」 사람만 방 만들기·들어가기(서버 규칙도 같이) · 그 밖엔 보기만
+//   코드 = 운영진이 미리 만듦(`${CT}/passes/{8자}` = {d 기간 일수 · 0 = 없음, u 쓴 계정, ua}) · 기본 서버 `today/passIdx/{코드}` = 서버 이름표(초대 코드 없이 이 코드 하나로 그 서버를 찾음)
+//   순서: ① 코드 넣기(처음 서버 고르기·맨 위 서버 창의 「코드」 칸 또는 방 목록 위 칸 · 롤 없이도 됨) → 이 PC에 「묶을 코드」로 기억(config.passPend[서버] = {c, d}) · 다른 서버 코드면 그 서버로 다시 켬
+//         ② 롤 로그인(계정 잡힘) → 그 서버 로그인이 롤 계정으로 바뀐 걸 확인(uid = puuid)한 뒤 코드를 그 계정에 묶음(members/{나} = {st ok, code, exp = 묶은 때 + d일} + passes/{코드}/u = 나 · 한 번에)
+//         ③ 기간 끝 = 저절로 보기만(게임 중이면 끝난 뒤 방에서 나감) · 새 코드를 넣으면 다시 · 한 번 쓴 코드는 다른 계정이 못 씀(서버 규칙)
+//   가입 칸 = `${CT}/members/{puuid}` = {st ok|no(운영진이 막음)|wait(v0.1.298 옛 신청), n 「이름#태그」, at, code, exp, by·ra·memo(운영진)} · 저장 = 롤 이름#태그·계정 번호·시각뿐
+let _gate = null, _gateAt = 0, _mem = null, _memAt = 0, _memBusy = false;   // _gate: null = 아직 모름 · _mem: null = 모름 · {st: ok|no|wait|none(기록 없음), exp}
 const gateWant = () => !!(community && community.id);
+const passFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
+const passPend = () => (gateWant() && config.passPend && config.passPend[community.id]) || null;
+function passPendSet(v) { config.passPend = config.passPend || {}; if (v) config.passPend[community.id] = v; else delete config.passPend[community.id]; saveConfig(); }
 async function gateRead(force) {
   if (!gateWant()) { _gate = false; return false; }
   if (!force && _gate !== null && Date.now() - _gateAt < 5 * 60 * 1000) return _gate;
@@ -3949,85 +3952,108 @@ async function gateRead(force) {
 }
 async function memberCheck(force) {
   if (!gateWant() || !account || _memBusy) return;
-  if (!force && _mem && Date.now() - _memAt < (_mem.st === 'wait' ? 25000 : 5 * 60 * 1000)) return;
+  if (!force && _mem && !passPend() && Date.now() - _memAt < (_mem.st === 'ok' ? 5 * 60 * 1000 : 60000)) return;
   _memBusy = true;
   const a = account, before = JSON.stringify(_mem);
+  let bound = null;
   try {
     const on = await gateRead(force);
-    if (!on || a !== account) return;
     const path = `${CT}/members/${a.puuid}`;
     await tokFor(path);
-    if (uidFor(path) !== a.puuid) return;   // 그 서버 로그인이 아직 롤 계정이 아님(롤 로그인 확인 중) → 다음에 다시
-    let m = await getJson(`${FIREBASE_DB}/${path}.json`).catch(() => undefined);
+    if (a !== account || uidFor(path) !== a.puuid) return;   // 그 서버 로그인이 아직 롤 계정이 아님(롤 로그인 확인 중) → 다음에 다시
+    const pend = passPend();
+    if (pend) { const r = await passBind(a, pend.c); if (r.ok) bound = r; else if (r.drop) { console.log('[gate] 묶을 코드 버림 ·', r.err); passPendSet(null); _passErr = r.err; } }
+    if (!on && !bound) return;
+    const m = bound ? bound.rec : await getJson(`${FIREBASE_DB}/${path}.json`).catch(() => undefined);
     if (a !== account) return;
-    if (m === null) {   // 신청 없음 → 저절로 신청(이미 있으면 서버 규칙이 덮어쓰기를 막음)
-      const rec = { st: 'wait', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: Date.now() };
-      const w = await fbSet(path, rec).catch(() => null);
-      if (w && w.ok) { m = rec; console.log('[gate] 가입 신청함'); }
-      else m = undefined;
-    }
-    if (m && typeof m === 'object' && ['wait', 'ok', 'no'].includes(m.st)) { _mem = { st: m.st, at: Number(m.at) || 0, exp: Number(m.exp) || 0 }; _memAt = Date.now(); }
+    if (m === null) { _mem = { st: 'none' }; _memAt = Date.now(); }
+    else if (m && typeof m === 'object' && ['wait', 'ok', 'no'].includes(m.st)) { _mem = { st: m.st, at: Number(m.at) || 0, exp: Number(m.exp) || 0 }; _memAt = Date.now(); }
   } finally { _memBusy = false; }
-  if (JSON.stringify(_mem) !== before) {
+  if (JSON.stringify(_mem) !== before || bound) {
     const was = before && JSON.parse(before);
     console.log('[gate] 가입', _mem ? _mem.st : '모름');
-    if (was && was.st === 'ok' && !gateOk() && room) await roomLeave(false).catch(() => {});   // 승인이 취소됨 = 보기만
-    if (gateOk() && _mem && _mem.st === 'ok' && !room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);   // 업데이트·재시작 뒤 승인 전이라 못 들어간 방 → 승인되면 그 방으로
-    broadcastRooms(); sendHome();
+    if (was && memLive(was) && !gateOk() && room) await roomLeave(false).catch(() => {});   // 운영진이 막음 = 보기만
+    if (gateOk() && memLive(_mem) && !room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);   // 업데이트·재시작 뒤 못 들어간 방 → 그 방으로
+    broadcastRooms(); sendHome(); broadcastSettings();
   }
 }
-const memLive = m => !!(m && m.st === 'ok' && (!m.exp || m.exp > Date.now()));   // 🎟️ 승인 + 기간 남음(exp 없음 = 무제한)
+// 코드를 이 계정에 묶음 — {ok, rec, d} | {ok:false, err, drop(이 코드는 버림)}
+async function passBind(a, c) {
+  if (_mem && _mem.st === 'no') return { ok: false, err: '운영진이 막은 계정입니다 · 운영진에게 문의해 주세요', drop: true };
+  const ps = await getJson(`${FIREBASE_DB}/${CT}/passes/${c}.json`).catch(() => undefined);
+  if (ps === undefined) return { ok: false, err: '서버에 연결하지 못했습니다' };
+  if (!ps || typeof ps !== 'object' || typeof ps.d !== 'number') return { ok: false, err: '없어진 입장 코드입니다', drop: true };
+  if (ps.u) return { ok: false, err: ps.u === a.puuid ? '이미 이 계정에 쓴 코드입니다' : '이미 다른 계정에 묶인 코드입니다', drop: true };
+  const now = Date.now(), d = Math.max(0, Math.min(365, Math.floor(ps.d)));
+  const rec = { st: 'ok', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: now, code: c };
+  if (d) rec.exp = now + d * 86400000;
+  const w = await fbUpdate(CT, { [`members/${a.puuid}`]: rec, [`passes/${c}/u`]: a.puuid, [`passes/${c}/ua`]: now }).catch(() => null);
+  if (!w || !w.ok) return { ok: false, err: '코드를 묶지 못했습니다 · 잠시 뒤 다시 합니다' };
+  passPendSet(null); _passErr = '';
+  console.log('[gate] 입장 코드를 계정에 묶음 ·', d ? `${d}일` : '기간 없음');
+  return { ok: true, rec, d };
+}
+let _passErr = '';
+async function passPendFill() {   // 서버를 고를 때 넣은 코드(기간 모름) → 기간을 읽어 둠 · 없어졌거나 이미 다른 계정에 묶였으면 버리고 알림
+  const p = passPend(); if (!p || p.d != null) return;
+  const ps = await getJson(`${FIREBASE_DB}/${CT}/passes/${p.c}.json`).catch(() => undefined);
+  if (ps === undefined) return;
+  if (!ps || typeof ps.d !== 'number') { passPendSet(null); _passErr = '없어진 입장 코드입니다'; }
+  else if (ps.u && (!account || ps.u !== account.puuid)) { passPendSet(null); _passErr = '이미 다른 계정에 묶인 코드입니다'; }
+  else passPendSet({ c: p.c, d: Math.max(0, Math.min(365, Math.floor(ps.d))) });
+  broadcastRooms(); sendHome();
+}
+const memLive = m => !!(m && m.st === 'ok' && (!m.exp || m.exp > Date.now()));   // 코드를 썼고(또는 운영진이 줌) 기간 남음(exp 없음 = 기간 없음)
 function gateOk() { return !gateWant() || _gate === false || memLive(_mem); }
 function gateView() {
   if (!gateWant() || !_gate) return null;
-  const st = !account ? 'guest' : !_mem ? 'load' : _mem.st === 'ok' && !memLive(_mem) ? 'exp' : _mem.st;
-  return { st, name: community.name, exp: _mem && _mem.st === 'ok' ? _mem.exp || 0 : 0 };
+  const p = passPend();
+  const st = memLive(_mem) ? 'ok' : _mem && _mem.st === 'no' ? 'no' : p ? 'pend' : !account ? 'guest' : !_mem ? 'load' : _mem.st === 'ok' ? 'exp' : 'none';
+  return { st, name: community.name, exp: memLive(_mem) ? _mem.exp || 0 : 0, pend: p ? { code: passFmt(p.c), d: p.d } : null, me: !!account, err: _passErr || '' };
 }
 async function gateNeed() {   // 방 만들기·들어가기 전 — null = 통과 · 아니면 막는 글
   if (!gateWant()) return null;
   if (_gate === null) await gateRead(true);
   if (!_gate) return null;
-  if (!_mem || _mem.st === 'wait' || !memLive(_mem)) await memberCheck(true);
+  if (!memLive(_mem)) await memberCheck(true);
   if (gateOk()) return null;
-  const st = _mem ? (_mem.st === 'ok' ? 'exp' : _mem.st) : 'load';
-  return st === 'wait' ? `${community.name} 서버 입장 코드를 넣거나 운영진 승인을 기다려 주세요`
-    : st === 'exp' ? `${community.name} 서버 이용 기간이 끝났습니다 · 새 입장 코드를 넣어 주세요`
-    : st === 'no' ? `${community.name} 서버 가입이 승인되지 않았습니다 · 운영진에게 문의해 주세요`
-    : '가입 정보를 확인하는 중입니다 · 잠시 뒤 다시 해 주세요';
+  const v = gateView() || {};
+  return v.st === 'exp' ? `${community.name} 서버 이용 기간이 끝났습니다 · 새 입장 코드를 넣어 주세요`
+    : v.st === 'no' ? `${community.name} 서버 운영진이 막은 계정입니다 · 운영진에게 문의해 주세요`
+    : v.st === 'pend' ? '입장 코드를 이 계정에 묶는 중입니다 · 잠시 뒤 다시 해 주세요'
+    : v.st === 'load' ? '가입 정보를 확인하는 중입니다 · 잠시 뒤 다시 해 주세요'
+    : `${community.name} 서버는 입장 코드가 있어야 참가합니다 · 운영진에게 받은 코드를 넣어 주세요`;
 }
 let _expSeen = 0;
 setInterval(() => {
   if (!_live || !gateWant()) return;
   gateRead().then(() => memberCheck()).catch(() => {});
-  if (_gate && _mem && _mem.st === 'ok' && _mem.exp && _mem.exp <= Date.now()) {   // 🎟️ 기간 끝 = 보기만 · 게임 중이면 끝난 뒤 방에서 나감
+  if (_gate && _mem && _mem.st === 'ok' && _mem.exp && _mem.exp <= Date.now()) {   // 기간 끝 = 보기만 · 게임 중이면 끝난 뒤 방에서 나감
     if (_expSeen !== _mem.exp) { _expSeen = _mem.exp; console.log('[gate] 이용 기간 끝'); broadcastRooms(); sendHome(); }
     if (room && !inGame) roomLeave(false).catch(() => {});
   }
 }, 30000);
-// 🎟️ v0.1.299 입장 코드 넣기 — 코드 한 칸을 읽어 기간을 보고 → 내 가입 칸 + 코드의 「쓴 계정」을 한 번에 씀(서버 규칙이 한 번만 · 기간 확인)
+// 코드 넣기(이 서버의 방 목록 위 칸) — 코드가 있는지·안 썼는지 확인 → 롤 로그인돼 있으면 바로 묶음 · 아니면 기억해 두고 롤 로그인 때 묶음
 async function gateRedeem(code) {
   if (!gateWant()) return { ok: false, err: '입장 코드는 커뮤니티 서버에서만 씁니다' };
-  if (!account) return { ok: false, err: '롤에 로그인한 뒤에 넣을 수 있습니다(어느 계정인지 알아야 해서)' };
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (c.length !== 8) return { ok: false, err: '입장 코드 8자리를 확인해 주세요' };
-  if (_mem && _mem.st === 'no') return { ok: false, err: '가입이 승인되지 않은 계정입니다 · 운영진에게 문의해 주세요' };
-  const a = account, base = CT, path = `${base}/members/${a.puuid}`;
-  await tokFor(path);
-  if (uidFor(path) !== a.puuid) return { ok: false, err: '롤 계정 확인 중입니다 · 잠시 뒤 다시 넣어 주세요' };
-  const ps = await getJson(`${FIREBASE_DB}/${base}/passes/${c}.json`).catch(() => undefined);
+  const ps = await getJson(`${FIREBASE_DB}/${CT}/passes/${c}.json`).catch(() => undefined);
   if (ps === undefined) return { ok: false, err: '서버에 연결하지 못했습니다 · 잠시 뒤 다시 해 주세요' };
-  if (!ps || typeof ps !== 'object' || typeof ps.d !== 'number') return { ok: false, err: '없는 입장 코드입니다' };
-  if (ps.u) return { ok: false, err: ps.u === a.puuid ? '이미 이 계정에 쓴 코드입니다' : '이미 다른 계정이 쓴 코드입니다' };
-  const now = Date.now(), d = Math.max(0, Math.min(365, Math.floor(ps.d)));
-  const rec = { st: 'ok', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: now, code: c };
-  if (d) rec.exp = now + d * 86400000;
-  const w = await fbUpdate(base, { [`members/${a.puuid}`]: rec, [`passes/${c}/u`]: a.puuid, [`passes/${c}/ua`]: now }).catch(() => null);
-  if (!w || !w.ok) return { ok: false, err: '코드를 쓰지 못했습니다 · 방금 다른 계정이 썼거나 연결이 끊겼습니다' };
-  _mem = { st: 'ok', at: now, exp: rec.exp || 0 }; _memAt = Date.now(); _gate = true;
-  console.log('[gate] 입장 코드', d ? `${d}일` : '무제한');
-  broadcastRooms(); sendHome(); broadcastSettings();
-  if (!room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);
-  return { ok: true, d, exp: rec.exp || 0 };
+  if (!ps || typeof ps !== 'object' || typeof ps.d !== 'number') {   // 이 서버 코드가 아님 → 다른 서버 코드인지(그 서버로 다시 켬)
+    const id = await getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => null);
+    if (typeof id === 'string' && id !== community.id) return communityJoin(c);
+    return { ok: false, err: '없는 입장 코드입니다' };
+  }
+  if (ps.u && (!account || ps.u !== account.puuid)) return { ok: false, err: '이미 다른 계정에 묶인 코드입니다' };
+  if (ps.u) return { ok: false, err: '이미 이 계정에 쓴 코드입니다' };
+  const d = Math.max(0, Math.min(365, Math.floor(ps.d)));
+  passPendSet({ c, d }); _passErr = '';
+  if (!account) { broadcastRooms(); sendHome(); return { ok: true, pending: true, d }; }   // 롤 로그인하면 묶음
+  await memberCheck(true);
+  const v = gateView();
+  if (memLive(_mem)) return { ok: true, d, exp: _mem.exp || 0 };
+  return v && v.err ? { ok: false, err: v.err } : { ok: true, pending: true, d };   // 롤 계정 확인 중 = 곧 묶음
 }
 ipcMain.handle('gate-redeem', (_e, code) => gateRedeem(code));
 let _profIdx = null, _profAt = 0;
@@ -4641,14 +4667,21 @@ async function communityJoin(code) {
   let next = null;
   if (c) {
     if (c.length < 4 || c.length > 12) return { ok: false, err: '초대 코드를 확인해 주세요' };
-    const id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null);
-    if (!id || typeof id !== 'string') return { ok: false, err: '없는 초대 코드입니다' };
+    let id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null), pass = null;
+    if ((!id || typeof id !== 'string') && c.length === 8) {   // 🎟️ v0.1.300 입장 코드 하나로 그 서버를 찾음(초대 코드 없이)
+      const pid = await getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => null);
+      if (typeof pid === 'string' && /^[a-z0-9_-]{2,24}$/.test(pid)) { id = pid; pass = c; }
+    }
+    if (!id || typeof id !== 'string') return { ok: false, err: '없는 코드입니다' };
     const info = await getJson(`${FIREBASE_DB}/${T}/communities/${id}.json`).catch(() => null);
     if (!info || !info.name) return { ok: false, err: '없는 서버입니다' };
     next = { id, name: String(info.name).slice(0, 20) }; const db = cdbOk(info.db); if (db) next.db = db;   // 🏘️ v0.1.259 전용 서버
     serverList(); config.servers[id] = Object.assign({}, next);   // 🖧 v0.1.297 들어가 본 서버 목록에
+    if (pass) { config.passPend = config.passPend || {}; config.passPend[id] = { c: pass, d: null }; }   // 🎟️ 그 서버에서 롤 로그인하면 이 계정에 묶음
   }
-  return communityApply(next);
+  const r = communityApply(next);
+  if (pass && !r.restart && community && community.id === next.id) setTimeout(() => { memberCheck(true).catch(() => {}); broadcastRooms(); sendHome(); }, 0);   // 이미 그 서버 = 바로
+  return Object.assign({}, r, pass ? { pass: true } : {});
 }
 // 🖧 v0.1.297 목록에서 서버 바꾸기(코드 없이 · id 없음 = 투데이 내전 서버) — 바꾸기 전에 그 서버 이름·전용 서버를 다시 읽음(없어졌으면 목록에서 뺌)
 async function communitySwitch(id) {
