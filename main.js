@@ -2229,7 +2229,15 @@ function cpingSync(p) {   // 클라 창 좌표가 오거나 상태가 바뀔 때
   if (sig !== _cpSig) { _cpSig = sig; cpingWin.setBounds(b); try { cpingWin.webContents.setZoomFactor(k); } catch (_) {} }
   if (_cpReady && !cpingWin.isVisible()) { cpingWin.showInactive(); try { cpingWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {} }
 }
-function cpingSend(d) { try { if (cpingWin && !cpingWin.isDestroyed() && _cpReady) cpingWin.webContents.send('cping', d); } catch (_) {} }
+// 🩹 v0.1.310 핑 창을 맨 앞에 붙잡아 둠(사장님 캡처: 바퀴가 롤 클라 뒤로 가려짐) — 롤 클라가 챔피언 선택 등에서 스스로 맨 위로 올라와 한 번 올린 것만으로는 다시 덮임
+//   바퀴가 열려 있는 동안 + 핑이 보이는 동안(3초) 0.2초마다 「항상 위」 + 맨 앞 · 끝나면 멈춤(평소엔 안 돎)
+let _cpTopIv = null, _cpTopUntil = 0;
+function cpingTop(ms) {
+  _cpTopUntil = Math.max(_cpTopUntil, Date.now() + ms);
+  const f = () => { if (!cpingWin || cpingWin.isDestroyed() || Date.now() > _cpTopUntil) { clearInterval(_cpTopIv); _cpTopIv = null; return; } try { cpingWin.setAlwaysOnTop(true, 'screen-saver'); cpingWin.moveTop(); } catch (_) {} };
+  f(); if (!_cpTopIv) _cpTopIv = setInterval(f, 200);
+}
+function cpingSend(d) { try { if (cpingWin && !cpingWin.isDestroyed() && _cpReady) { if (d && (d.type === 'wheel' || d.type === 'show' || d.type === 'err')) cpingTop(d.type === 'wheel' ? 60000 : 3000); else if (d && d.type === 'end') _cpTopUntil = Date.now() + 3000; cpingWin.webContents.send('cping', d); } } catch (_) {} }
 function cpingLocal(x, y) {   // 실제 픽셀 → 롤 기준 좌표(1280×720)
   const p = _lastRect; if (!p) return null;
   const fx = (x - p[0]) / (p[2] - p[0]), fy = (y - p[1]) / (p[3] - p[1]);
@@ -2242,7 +2250,6 @@ function cpingLine(ln) {
     if (!l || l.fx < 0 || l.fx > 1 || l.fy < 0 || l.fy > 1) return;
     _cpDrag = { fx: l.fx, fy: l.fy, x: l.x, y: l.y, sel: 'look' };
     if (_lastRect && !(cpingWin && cpingWin.isVisible())) { clientFg = true; cpingSync(_lastRect); }
-    try { cpingWin.setAlwaysOnTop(true, 'screen-saver'); cpingWin.moveTop(); } catch (_) {}   // 🩹 v0.1.309 바퀴를 열 때 우리 왼쪽·오른쪽 창보다 위로
     cpingSend({ type: 'wheel', x: l.x, y: l.y });
   } else if ((m = /^M (-?\d+) (-?\d+)$/.exec(ln)) && _cpDrag) {
     const l = cpingLocal(+m[1], +m[2]); if (!l) return;
