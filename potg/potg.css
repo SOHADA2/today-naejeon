@@ -714,3 +714,7 @@ html.ended .pg-fx, html.ended .pg-wait { visibility:hidden; }   /* 끝 화면엔
 .pe-stats.in .ring .fg { animation:ringIn 1.2s cubic-bezier(.2,.8,.2,1) both; animation-delay:1s; }
 .pe-stats.in .mb i { transform-origin:left; animation:wrGrow 1s cubic-bezier(.2,.8,.2,1) both; animation-delay:.95s; }
 @media (max-width:1000px) { .ps { padding:10px 14px; } .ps-kda > b, .ps-dmg > b { font-size:36px; } .ps-ring b { font-size:24px; } .ps-ring .ring { width:44px; height:44px; } .ps-dmg { min-width:150px; } }
+/* v0.1.314 들썩임 고침 — 올라오는 동안 본문 스크롤 막대 안 생기게 · 머리줄 높이 고정(퍼센트 칸 유무와 상관없이) · 숫자 폭 고정(차오를 때 옆이 흔들리지 않게) */
+.wr-body.anim { overflow:hidden; }
+html.wcover .wr-top { min-height:50px; align-items:center; }
+.wr-pc b, .me2-big > b, .me2-grid .c > b, .tp-v, .ps b, .ps-kda > b, .cu { font-variant-numeric:tabular-nums; }

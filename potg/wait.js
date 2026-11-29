@@ -14,7 +14,7 @@
   const num = n => Math.round(n || 0).toLocaleString('en-US');
   const mmss = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
   const room = $('pg-room');
-  let V = null, tab = null, autoAt = 0, holdUntil = 0, sigs = {}, timer = null, picked = false;   // picked = 사람이 탭을 직접 고름(그 전엔 「내 판」이 생기면 그리로)
+  let lastP = null, V = null, tab = null, autoAt = 0, holdUntil = 0, sigs = {}, timer = null, picked = false;   // picked = 사람이 탭을 직접 고름(그 전엔 「내 판」이 생기면 그리로)
 
   const TABS = [
     { k: 'me', t: '내 판', ok: v => !!myStat(v) },
@@ -39,6 +39,8 @@
   function prog(p) {
     if (!V) return;
     p = p || V.prog || {};
+    if (p.pct == null && lastP && lastP.g === V.gameId) p = lastP.p;   // v0.1.314 다시 보낸 내용에 진행 값이 비면 마지막 값 유지(퍼센트 칸이 사라졌다 돌아오며 본문이 들썩이던 것)
+    else if (p.pct != null) lastP = { g: V.gameId, p };
     const pct = p.pct == null ? null : p.pct;
     $('wr-pct').innerHTML = pct == null ? '' : `${pct}<small>%</small>`;
     $('wr-left').textContent = pct == null ? '' : `약 ${p.left}초 남음`;
@@ -203,6 +205,7 @@
   }
   // ✨ v0.1.311 탭을 열 때 한 번 — 줄·카드가 차례로 올라옴(--i) · 막대가 자라남(CSS) · 「내 판」 큰 숫자가 0부터 올라감 · 카드 위 빛이 한 번 훑음
   function enter(body) {
+    body.classList.add('anim'); clearTimeout(body._anim); body._anim = setTimeout(() => body.classList.remove('anim'), room.classList.contains('enter') ? 2600 : 1900);   // v0.1.314 올라오는 동안 넘침 → 스크롤 막대가 생겼다 사라지며 폭이 바뀌던 것
     body.querySelectorAll('.wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me2-big, .me2-grid > .c, .me2-gear, .tp, .fn').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
     body.querySelectorAll('.cu').forEach((n, i) => {   // 숫자가 0부터 올라감(한 번)
       const raw = String(n.textContent), m = raw.match(/^([0-9,]+)(.*)$/); if (!m) return;
