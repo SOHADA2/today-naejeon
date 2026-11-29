@@ -575,30 +575,66 @@ async function showCard(my) {   // 영상 없을 때: 킬 타임라인
   await sleep(400 + ks.length * 380 + 2600);
 }
 
+// 🏁 v0.1.312 끝 화면 주인공 기록 판 — K/D/A(크게) · 챔피언에게 준 피해(크게 + 이번 판 최고 대비 막대) · 킬 관여·팀 피해 비중(고리) · 숫자가 0부터 올라감
+function peStats(st, chips) {
+  const box = el('pe-stats'); if (!box) return;
+  if (!st) { box.innerHTML = `<div class="pe-chips">${chips}</div>`; box.classList.add('in', 'fb'); return; }
+  const N = v => Math.round(Number(v) || 0), kda = ((N(st.k) + N(st.a)) / Math.max(1, N(st.d))).toFixed(1), pct = v => Math.max(0, Math.min(100, Number(v) || 0)).toFixed(1);
+  const ring = v => `<svg class="ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" cx="22" cy="22" r="18" pathLength="100" style="stroke-dasharray:${pct(v)} 100"/></svg>`;
+  box.innerHTML = `<div class="ps ps-kda"><small>K / D / A</small><b class="num"><span class="cu">${N(st.k)}</span><i>/</i><span class="d cu">${N(st.d)}</span><i>/</i><span class="cu">${N(st.a)}</span></b><em>KDA <b class="num">${esc(kda)}</b></em></div>`
+    + `<div class="ps ps-dmg"><small>챔피언에게 준 피해</small><b class="num cu">${N(st.dmg).toLocaleString('en-US')}</b><span class="mb"><i style="width:${st.dmax ? pct(Math.max(3, st.dmg / st.dmax * 100)) : 0}%"></i></span>${st.dmgRank === 1 ? '<em class="top">이번 판 1위</em>' : st.dmgRank && st.dmgRank <= 3 ? `<em>이번 판 ${N(st.dmgRank)}위</em>` : ''}</div>`
+    + `<div class="ps ps-ring">${ring(st.kp)}<div><small>킬 관여</small><b class="num"><span class="cu">${N(st.kp)}</span>%</b></div></div>`
+    + `<div class="ps ps-ring">${ring(st.share)}<div><small>팀 피해 비중</small><b class="num"><span class="cu">${N(st.share)}</span>%</b></div></div>`;
+  box.classList.add('in');
+  box.querySelectorAll('.cu').forEach((n, i) => {   // 숫자가 0부터 올라감(한 번)
+    const to = Number(String(n.textContent).replace(/,/g, '')) || 0, t0 = performance.now() + 250 + i * 70, D = 900; if (!to) return;
+    n.textContent = '0';
+    const step = () => { const k = Math.max(0, Math.min(1, (performance.now() - t0) / D)), e = 1 - Math.pow(1 - k, 3); n.textContent = Math.round(to * e).toLocaleString('en-US'); if (k < 1 && n.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  });
+}
+
 function end(my) {
   if (my !== run) return;
   const c = card;
   setTeam(c.team);
   [...el('pg-card').children].forEach(n => { n.getAnimations().forEach(x => x.cancel()); go(n, [{ opacity: 0 }], { duration: 400, easing: 'ease-out' }); });   // 영상 없던 판 = 킬·지표 카드 글자는 걷고 일러스트 바탕만(끝 화면 카드와 안 겹치게)
   { const h = document.documentElement; h.classList.remove('cover'); if (!EXPORT) { h.classList.add('ended'); try { window.api.potgMode('end'); } catch (_) {} } }   // v0.1.311 정산 화면 가운데 칸으로
-  // v0.1.311 끝 화면 = 상 카드(팟지 · 숨은 영웅) — 스킨 일러스트 · 얼굴 · 이름 · 챔피언·이름표·시각
-  const tmc = w => w.team === 'teamB' ? ' t2' : w.team === 'teamA' ? ' t1' : '';
-  const aw = (w, en, t, hero) => `<div class="pg-aw${tmc(w)}${hero ? ' hero' : ''}"><i class="sp"></i><i class="sheen"></i>${av(w.championId)}<div class="tx"><small>${en}</small><b>${esc(w.name)}</b><span>${[w.champ, w.label].filter(Boolean).map(esc).join(' · ')}${t != null ? ` · <em class="num">${mmss(t)}</em>` : ''}</span></div></div>`;
-  el('pg-sum').innerHTML = `<div class="pg-aws">${aw(c, 'PLAY OF THE GAME', c.t0, false)}${c.hero ? aw(c.hero, 'UNSUNG HERO · 숨은 영웅', c.hero.peak, true) : ''}</div>`
-    + (c.guess && c.guess.n ? `<div class="pg-guess"><span class="hs">예측</span> ${c.guess.right.length ? `맞힌 사람 <b>${c.guess.right.map(esc).join(', ')}</b>` : '아무도 못 맞혔습니다'} · ${c.guess.right.length}/${Number(c.guess.n) || 0}명</div>` : '');   // ⏳ 기다림 화면 예측 결과
-  [...el('pg-sum').querySelectorAll('.pg-aw')].forEach((n, i) => {
-    const w = i ? c.hero : c; n.querySelector('.sp').style.setProperty('--sp', w && w.splash ? `url("${w.splash}")` : 'none');
-    go(n, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 120 + i * 140 });
-    go(n.querySelector('.sheen'), [{ transform: 'translateX(-120%) skewX(-20deg)' }, { transform: 'translateX(420%) skewX(-20deg)' }], { duration: 900, delay: 420 + i * 140, easing: 'cubic-bezier(.5,0,.3,1)' });
-  });
-  go(el('pg-end').querySelector('.pg-btns'), [{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 260 });
+  // 🏁 v0.1.312 끝 화면(사장님: 너무 밋밋함) — 롤 클라 전체 · 왼쪽 = 주인공 크게(머리글·이름·이름표·태그·큰 수치 칸 · 킬 타임라인은 톤이 안 맞아 뺌(사장님)) · 오른쪽 = 숨은 영웅 카드·예측·큰 버튼 3개(닫기 = 자동 닫힘 막대)
+  //   배경 = 끝맺음에서 어둡게 멈춘 장면 + 주인공 스킨 일러스트(오른쪽) · 나타날 때 = 차례로 들어옴(한 번)
+  const pe = el('pg-end'), team = c.normal ? '' : c.team === 'teamA' ? '1팀' : c.team === 'teamB' ? '2팀' : '';
+  const day = String((c.clip && c.clip.day) || (c.normal && c.normal.day) || c.day || ''), dd = /^\d{4}-(\d\d)-(\d\d)$/.exec(day);
+  const meta = [c.normal ? c.normal.queue : null, c.normal && c.normal.win != null ? (c.normal.win ? '승리' : '패배') : null, dd ? `${+dd[1]}/${+dd[2]}` : null].filter(Boolean);
+  const ks = (c.kills || []).slice().sort((x, y) => x.t - y.t), lab = c.label || '';
+  const dur = ks.length > 1 ? ks[ks.length - 1].t - ks[0].t : 0;
+  const chips = [`<span><em>시각</em><b class="num">${mmss(c.t0)}</b></span>`, ks.length ? `<span><em>처치</em><b class="num">${ks.length}</b></span>` : '', dur >= 1 ? `<span><em>걸린 시간</em><b class="num">${Math.round(dur)}초</b></span>` : ''].join('');
+  el('pg-sum').innerHTML = `<div class="pe-main">
+      <div class="pe-eb"><i></i>PLAY OF THE GAME${meta.length ? `<span>${meta.map(esc).join(' · ')}</span>` : ''}</div>
+      <div class="pe-who">${av(c.championId)}<div><b class="pe-name">${esc(c.name)}</b><span>${[c.champ, team].filter(Boolean).map(esc).join(' · ')}</span></div></div>
+      <div class="pe-lab"><i class="en">${esc(enLabel(lab))}</i><div class="ko">${lab ? `<b>${esc(lab)}</b>` : ''}${(c.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>
+      <div class="pe-stats" id="pe-stats"></div>
+    </div>`;
+  { // 🏁 주인공의 그 판 기록(경기 기록에서) — 못 받으면 예전 칩(시각·처치·걸린 시간)
+    const gid = String(c.gameId || (c.clip && c.clip.gameId) || '');
+    Promise.resolve(EXPORT ? null : window.api.potgStats && window.api.potgStats({ day, gameId: gid, normal: !!c.normal, name: c.name, championId: c.championId })).catch(() => null)
+      .then(st => { if (my === run) peStats(st, chips); });
+  }
+  { // 숨은 영웅 카드 · 예측
+    const h = c.hero;
+    el('pe-hero').innerHTML = (h ? `<div class="pe-hc"><i class="sp"></i><small>UNSUNG HERO · 숨은 영웅</small><div class="pe-hw">${av(h.championId)}<div><b>${esc(h.name)}</b><span>${[h.champ, h.label].filter(Boolean).map(esc).join(' · ')}${h.peak != null ? ` · <em class="num">${mmss(h.peak)}</em>` : ''}</span></div></div></div>` : '')
+      + (c.guess && c.guess.n ? `<div class="pg-guess"><span class="hs">예측</span> ${c.guess.right.length ? `맞힌 사람 <b>${c.guess.right.map(esc).join(', ')}</b>` : '아무도 못 맞혔습니다'} · ${c.guess.right.length}/${Number(c.guess.n) || 0}명</div>` : '');
+    const sp = el('pe-hero').querySelector('.sp'); if (sp) sp.style.setProperty('--sp', h && h.splash ? `url("${h.splash}")` : 'none');
+  }
+  pe.style.setProperty('--sp', c.splash ? `url("${c.splash}")` : 'none');
+  pe.classList.toggle('auto', !touched && !EXPORT); el('pe-auto').textContent = !touched ? '15초 뒤 자동으로 닫힘' : '자동 닫힘 멈춤';
+  pe.classList.remove('show'); void pe.offsetWidth; pe.classList.add('show');   // 나타나는 효과(CSS · 한 번)
+  setTimeout(() => { const n = pe.querySelector('.pe-lab .en'); if (n && my === run) go(n, rgbIn('translateX(-24px)'), { duration: 520, easing: 'cubic-bezier(.15,.9,.3,1)' }); }, 380);
   el('pg-save').style.display = EXPORT ? 'none' : '';   // 💾 v0.1.251 영상 저장 = 오른쪽 창 「기록」에서(진행 막대)
   el('pg-end').style.display = '';
   bgm.timers.push(setTimeout(() => bgmEnd(2500), 2500));   // 터진 뒤 조금 더 들려주고 서서히
   if (!touched) idleTimer = setTimeout(() => window.api.potgClose(), 15000);   // 아무도 안 누르면 15초 뒤 닫힘
 }
 
-document.addEventListener('pointerdown', () => { touched = true; clearTimeout(idleTimer); });
+document.addEventListener('pointerdown', () => { touched = true; clearTimeout(idleTimer); const pe = el('pg-end'); if (pe.classList.contains('auto')) { pe.classList.remove('auto'); el('pe-auto').textContent = '자동 닫힘 멈춤'; } });
 el('pg-x').onclick = el('pg-close').onclick = () => { bgmStop(); window.api.potgClose(); };
 el('pg-again').onclick = () => play();
 // 💾 v0.1.251 영상 저장 = 오른쪽 창 「기록」 탭에서(사장님: 기록에서 저장하게 안내 · 진행 막대) — 이 버튼은 기록 탭의 그 판을 열고 「영상 저장」을 밝혀 줌

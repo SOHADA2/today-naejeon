@@ -59,13 +59,18 @@
       <div id="wr-body" class="wr-body"></div>
       <div id="wr-skipped" class="wr-skipped" hidden><span class="wr-sk-en">POTG SKIPPED</span><b>팟지 건너뜀</b><p id="wr-sk-who"></p><small>이번 판은 팟지 없이 넘어갑니다</small></div>
     </section>
+    <!-- 🏁 v0.1.312 끝 화면(사장님: 저장되는 부분이 너무 밋밋함) = 롤 클라 전체 · 왼쪽 주인공(이름·이름표·태그) · 오른쪽 숨은 영웅·예측·버튼 · 배경 = 멈춘 장면 + 주인공 일러스트 -->
     <footer id="pg-end" class="pg-end" style="display:none;">
+      <i class="pe-sp"></i><i class="pe-shine"></i>
       <div id="pg-sum" class="pg-sum"></div>
-      <div class="pg-btns">
-        <button id="pg-save" class="ui-btn-gold" style="display:none;" title="오른쪽 창 「기록」에서 진행 막대와 함께 영상 파일로 저장합니다">영상 저장 ›</button>
-        <button id="pg-again" class="ui-btn-ghost">다시 보기</button>
-        <button id="pg-close" class="ui-btn-ghost">닫기</button>
-      </div>
+      <aside class="pe-side">
+        <div id="pe-hero"></div>
+        <div class="pg-btns">
+          <button id="pg-save" class="pe-b pri" style="display:none;" title="오른쪽 창 「기록」에서 진행 막대와 함께 영상 파일로 저장합니다"><b>영상 저장</b><small>오른쪽 창 「기록」에서 받기</small><i class="sheen"></i></button>
+          <button id="pg-again" class="pe-b"><b>다시 보기</b><small>소개부터 한 번 더</small></button>
+          <button id="pg-close" class="pe-b ghost"><b>닫기</b><small id="pe-auto">잠시 뒤 자동으로 닫힘</small><i class="pe-cd"></i></button>
+        </div>
+      </aside>
       <div id="pg-msg" class="pg-msg"></div>
     </footer>
   </div>

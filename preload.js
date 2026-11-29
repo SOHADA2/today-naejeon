@@ -168,7 +168,8 @@ contextBridge.exposeInMainWorld('api', {
   potgExportTick: (sec) => ipcRenderer.send('potg-export-tick', sec),   // 영상 만드는 창 → 진행 초
   potgReveal: (p) => ipcRenderer.send('potg-reveal', p),   // 📂 v0.1.250 저장한 영상 폴더 열기
   potgClose: () => ipcRenderer.send('potg-close'),
-  potgMode: (m) => ipcRenderer.send('potg-mode', m),   // 🎬 v0.1.311 'play' = 클라 전체 덮기 · 'end' = 정산 화면 가운데 칸
+  potgMode: (m) => ipcRenderer.send('potg-mode', m),
+  potgStats: (a) => ipcRenderer.invoke('potg-stats', a),   // 🏁 v0.1.312 끝 화면 주인공 기록   // 🎬 v0.1.311 'play' = 클라 전체 덮기 · 'end' = 정산 화면 가운데 칸
   onPotgWait: (cb) => ipcRenderer.on('potg-wait', (_e, d) => cb(d)),           // ⏳ 팟지 기다림 화면
   onPotgWaitProg: (cb) => ipcRenderer.on('potg-wait-prog', (_e, d) => cb(d)),
   potgGuess: (i) => ipcRenderer.send('potg-guess', i),                          // 🔮 팟지 예측

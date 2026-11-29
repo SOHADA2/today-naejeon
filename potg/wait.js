@@ -18,7 +18,7 @@
 
   const TABS = [
     { k: 'me', t: '내 판', ok: v => !!myStat(v) },
-    { k: 'stats', t: '기록', ok: v => v.stats && v.stats.length },
+    { k: 'stats', t: '이번 판 1위', ok: v => v.stats && v.stats.length },
     { k: 'fun', t: '재미', ok: v => v.stats && v.stats.length },
     { k: 'map', t: '킬 지도', ok: v => v.kills && v.kills.length },
     { k: 'aug', t: '증강', ok: v => v.stats && v.stats.some(p => p.aug && p.aug.length) },
@@ -61,70 +61,92 @@
   $('wr-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.go) { go(+b.dataset.go); return; } tab = b.dataset.k; picked = true; render(true); });
   document.addEventListener('keydown', e => { if (!V || room.style.display === 'none') return; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
 
-  // ── 📇 내 판(v0.1.238) — 내 챔피언 스킨 일러스트 위에 승패·피해량·K/D/A·킬 관여·증강·아이템 ──
+  // ── 📇 내 판(v0.1.238 · v0.1.312 다시 짬) — 왼쪽 = 내 챔피언 스킨 일러스트(승패·모드·시간·챔피언·배지) · 오른쪽 = 큰 피해량 + 수치 6칸(칸마다 「전체 n위 · 팀 n위」) + 증강(이름)·아이템 ──
   //   자료 = 정산(10명 · 서버 경기 기록) + 게임 끝 순간 내 능력치(이 PC 라이브 클라이언트 · 없으면 그 칸만 빠짐)
+  // 📊 v0.1.312 숫자만으로는 가늠이 안 됨(사장님) → 그래프: 고리(%·전체 중 비율) · 막대(이번 판 최고 대비 · 흰 눈금 = 10명 평균) · K/D/A 띠 · 10명 막대
+  const pctOf = x => Math.max(0, Math.min(100, x)).toFixed(1);
+  const ring = (pct, cls) => `<svg class="ring ${cls || ''}" viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="${cls === 'big' ? 20.5 : 18}"/><circle class="fg" cx="22" cy="22" r="${cls === 'big' ? 20.5 : 18}" pathLength="100" style="stroke-dasharray:${pctOf(pct)} 100"/></svg>`;
+  const mbar = (val, max, avg) => `<span class="mb"><i style="width:${max ? pctOf(Math.max(3, val / max * 100)) : 0}%"></i>${avg && max ? `<u style="left:${pctOf(avg / max * 100)}%"></u>` : ''}</span>`;
+  const rankIn = (list, p, f) => list.slice().sort((a, b) => (+f(b) || 0) - (+f(a) || 0)).indexOf(p) + 1;
+  const rkChip = (all, team) => all && all <= 3 ? `<span class="rk${all === 1 ? ' top' : ''}">전체 ${all}위${team && team !== all ? ` · 팀 ${team}위` : ''}</span>` : team && team <= 2 ? `<span class="rk tm">팀 ${team}위</span>` : '';   // 좋은 순위만(전체 3위·팀 2위 안) — 낮은 순위는 안 붙임
   function me(v) {
     const p = myStat(v), M = v.meCard || {}, f = M.fin, S = v.stats;
     const team = S.filter(x => x.tm === p.tm), tk = team.reduce((a, x) => a + x.k, 0), td = team.reduce((a, x) => a + x.dmg, 0);
     const kp = tk ? Math.round((p.k + p.a) / tk * 100) : 0, share = td ? Math.round(p.dmg / td * 100) : 0;
-    const rank = f2 => S.slice().sort((a, b) => f2(b) - f2(a)).indexOf(p) + 1;
+    const R = fn => [rankIn(S, p, fn), rankIn(team, p, fn)];
     const badges = [];
-    if (p.dmg && rank(x => x.dmg) === 1) badges.push('피해량 1위');
+    if (p.dmg && R(x => x.dmg)[0] === 1) badges.push('피해량 1위');
     if (p.multi >= 3) badges.push(['', '', '', '트리플킬', '쿼드라킬', '펜타킬'][p.multi]);
-    if (p.tk && rank(x => x.tk) === 1) badges.push('받아낸 피해 1위');
-    if (p.heal >= 2000 && rank(x => x.heal) === 1) badges.push('힐·보호막 1위');
-    if (p.cc >= 20 && rank(x => x.cc) === 1) badges.push('CC 1위');
+    if (p.tk && R(x => x.tk)[0] === 1) badges.push('받아낸 피해 1위');
+    if (p.heal >= 2000 && R(x => x.heal)[0] === 1) badges.push('힐·보호막 1위');
+    if (p.cc >= 20 && R(x => x.cc)[0] === 1) badges.push('CC 1위');
     if (p.fb) badges.push('퍼스트 블러드');
+    const kda = ((p.k + p.a) / Math.max(1, p.d)).toFixed(1);
+    const cell = (l, val, chip, cu, viz, rc) => `<div class="c${rc ? ' rc' : ''}"><small>${E(l)}</small><b class="num${cu ? ' cu' : ''}">${E(val)}</b>${viz || ''}${chip || ''}</div>`;
+    const mx = fn => Math.max(0, ...S.map(x => +fn(x) || 0)), avg = fn => S.reduce((a, x) => a + (+fn(x) || 0), 0) / Math.max(1, S.length);
+    const vs = (fn, label) => { const m = mx(fn), mine = +fn(p) || 0; return mbar(mine, m, avg(fn)) + `<em class="mbl">${m && mine >= m ? '이번 판 최고' : `최고 ${num(m)}${label || ''}의 ${m ? Math.round(mine / m * 100) : 0}%`}</em>`; };
+    const kdab = `<span class="kdab"><i class="k" style="flex:${p.k || 0.0001}"></i><i class="d" style="flex:${p.d || 0.0001}"></i><i class="a" style="flex:${p.a || 0.0001}"></i></span>`;
     const cells = [
-      { v: `${p.k} / ${p.d} / ${p.a}`, l: 'K / D / A' },
-      { v: kp + '%', l: '킬 관여' },
-      { v: share + '%', l: '팀 피해 비중' },
-      p.crit > 0 ? { v: num(p.crit), l: '가장 큰 치명타' } : null,
-      { v: num(p.tk), l: '받아낸 피해' },
-      f && (f.ad || f.ap) ? (f.ap > f.ad ? { v: num(f.ap), l: '주문력' } : { v: num(f.ad), l: '공격력' }) : null,
-      f && f.hp ? { v: num(f.hp), l: '최대 체력' } : null,
-      { v: num(p.gold), l: '골드' },
+      cell('K / D / A', `${p.k} / ${p.d} / ${p.a}`, `<span class="rk">KDA ${E(kda)}</span>`, 0, kdab),
+      cell('킬 관여', kp + '%', '', 0, ring(kp) + `<em class="mbl">팀 킬 ${tk}개 중 ${p.k + p.a}개</em>`, 1),
+      cell('팀 피해 비중', share + '%', '', 0, ring(share) + `<em class="mbl">팀 피해 중 내 몫</em>`, 1),
+      cell('받아낸 피해', num(p.tk), rkChip(...R(x => x.tk)), 1, vs(x => x.tk)),
+      p.heal >= 1000 ? cell('아군 힐·보호막', num(p.heal), rkChip(...R(x => x.heal)), 1, vs(x => x.heal)) : p.crit > 0 ? cell('가장 큰 치명타', num(p.crit), rkChip(...R(x => x.crit)), 1, vs(x => x.crit)) : null,
+      p.cc >= 5 ? cell('CC 건 시간', num(p.cc) + '초', rkChip(...R(x => x.cc)), 0, vs(x => x.cc, '초')) : cell('골드', num(p.gold), rkChip(...R(x => x.gold)), 1, vs(x => x.gold)),
     ].filter(Boolean).slice(0, 6);
-    const aug = id => { const a = (v.augs || {})[id] || {}; return `<i class="me-aug ${E(a.rarity || '')}" title="${E(a.name || '')}">${a.icon ? `<img src="${E(a.icon)}" alt="" data-err="rm">` : ''}</i>`; };
+    const dsort = S.slice().sort((a, b) => b.dmg - a.dmg), dmax = Math.max(1, dsort[0] ? dsort[0].dmg : 1);
+    const dist = `<div class="me2-dist"><div class="bars">${dsort.map((x, j) => `<i class="tm${x.tm === 200 ? 2 : 1}${x === p ? ' me' : ''}" style="height:${pctOf(Math.max(3, x.dmg / dmax * 100))}%;--j:${j}" title="${E(x.n)} ${num(x.dmg)}"></i>`).join('')}</div><small>이번 판 10명 피해량 · <b>금색 = 나</b></small></div>`;
+    const aug = id => { const a = (v.augs || {})[id] || {}; return `<span class="ag2 ${E(a.rarity || '')}"><i>${a.icon ? `<img src="${E(a.icon)}" alt="" data-err="rm">` : ''}</i><em>${E(a.name || '')}</em></span>`; };
     const item = id => `<i class="me-it">${M.itemBase ? `<img src="${E(M.itemBase + id + '.png')}" alt="" data-err="rm">` : ''}</i>`;
-    const lvl = (f && f.lvl) || p.lvl;
-    return `<div class="me-card tm${p.tm === 200 ? 2 : 1} ${p.win ? 'win' : 'lose'}${M.splash ? ' has-sp' : ''}"${M.splash ? ` style="--sp:url('${E(M.splash)}')"` : ''}>
-      <i class="me-sheen"></i><div class="me-top"><span class="me-mode">${E(v.mode || '')}</span><b class="me-res">${p.win ? '승리' : '패배'}</b>${v.gameTime ? `<span class="num me-t">${mmss(v.gameTime)}</span>` : ''}${badges.slice(0, 3).map(b => `<em class="me-bd">${E(b)}</em>`).join('')}</div>
-      <div class="me-who">${face(p.c, 'md', p.cn)}<div><b>${E(p.cn)}</b><small>${E(p.n)}${lvl ? ` · 레벨 ${E(lvl)}` : ''}</small></div></div>
-      <div class="me-big"><b class="num">${num(p.dmg)}</b><span>챔피언에게 준 피해</span></div>
-      <div class="me-stats">${cells.map(c => `<div><b class="num">${E(c.v)}</b><small>${E(c.l)}</small></div>`).join('')}</div>
-      ${(p.aug || []).length || (p.it || []).length ? `<div class="me-gear">${(p.aug || []).length ? `<span class="me-augs">${p.aug.map(aug).join('')}</span>` : ''}${(p.it || []).length ? `<span class="me-items">${p.it.map(item).join('')}</span>` : ''}</div>` : ''}
+    const lvl = (f && f.lvl) || p.lvl, [dA, dT] = R(x => x.dmg);
+    return `<div class="me2 tm${p.tm === 200 ? 2 : 1} ${p.win ? 'win' : 'lose'}">
+      <div class="me2-art${M.splash ? ' has-sp' : ''}"${M.splash ? ` style="--sp:url('${E(M.splash)}')"` : ''}><i class="me-sheen"></i>
+        <div class="me2-res"><b>${p.win ? '승리' : '패배'}</b><span>${E(v.mode || '')}${v.gameTime ? ` · <em class="num">${mmss(v.gameTime)}</em>` : ''}</span></div>
+        <div class="me2-who">${face(p.c, 'md', p.cn)}<div><b>${E(p.cn)}</b><small>${E(p.n)}${lvl ? ` · 레벨 ${E(lvl)}` : ''}</small></div></div>
+        ${badges.length ? `<div class="me2-bds">${badges.slice(0, 3).map(b => `<em>${E(b)}</em>`).join('')}</div>` : ''}
+      </div>
+      <div class="me2-main">
+        <div class="me2-top"><div class="me2-big"><small>챔피언에게 준 피해</small><b class="num cu">${num(p.dmg)}</b>${rkChip(dA, dT)}</div>${dist}</div>
+        <div class="me2-grid">${cells.join('')}</div>
+        ${(p.aug || []).length || (p.it || []).length ? `<div class="me2-gear">${(p.aug || []).length ? `<div class="augs">${p.aug.map(aug).join('')}</div>` : ''}${(p.it || []).length ? `<div class="me-items">${p.it.map(item).join('')}</div>` : ''}</div>` : ''}
+      </div>
     </div>`;
   }
 
-  // ── 📊 이번 판 기록 ──
+  // ── 🏆 이번 판 1위(v0.1.312 · 예전 「기록」 막대 차트 4개) — 피해량·받아낸 피해·힐·보호막·CC 1위를 카드로 크게 + 2~5위는 작게 ──
   function stats(v) {
-    const box = (title, f, unit) => {
-      const g = p => +f(p) || 0, xs = v.stats.slice().sort((a, b) => g(b) - g(a)).filter(p => g(p) > 0).slice(0, 5), top = xs.length ? g(xs[0]) : 1;   // v0.1.240 빈 값(NaN)이 섞여도 순서가 안 깨지게
-      return `<div class="wr-chart"><h4>${E(title)}</h4>${xs.map(p => `<div class="row tm${p.tm === 200 ? 2 : 1}">${face(p.c, 'sm', p.cn)}<span class="nm">${E(p.n)}</span>
-        <span class="bar"><i style="width:${Math.min(100, Math.max(3, g(p) / top * 100))}%"></i></span><b class="num">${num(g(p))}${unit || ''}</b></div>`).join('') || '<div class="none">기록 없음</div>'}</div>`;
+    const card = (title, desc, f, unit) => {
+      const g = p => +f(p) || 0, xs = v.stats.slice().sort((a, b) => g(b) - g(a)).filter(p => g(p) > 0).slice(0, 5);
+      if (!xs.length) return `<div class="tp none"><div class="tp-h"><b class="tp-k">${E(title)} 1위</b><span class="tp-d">${E(desc)}</span></div><div class="none">기록 없음</div></div>`;
+      const top = xs[0], second = xs[1], x = second && g(second) ? g(top) / g(second) : 0, tot = v.stats.reduce((a, p) => a + g(p), 0), sh = tot ? g(top) / tot * 100 : 0;
+      return `<div class="tp tm${top.tm === 200 ? 2 : 1}"><i class="sheen"></i>
+        <div class="tp-h"><b class="tp-k">${E(title)} <span>1위</span></b><span class="tp-d">${E(desc)}</span></div>
+        <div class="tp-who"><div class="tp-ring">${ring(sh, 'big')}${face(top.c, 'big', top.cn)}</div><div><b>${E(top.n)}</b><span>${E(top.cn)}</span></div></div>
+        <b class="tp-v num"><span class="cu">${num(g(top))}</span>${unit ? `<small>${E(unit)}</small>` : ''}</b>
+        <span class="tp-x">10명 전체의 <b>${Math.round(sh)}%</b> · ${x >= 1.05 ? `2위의 <b>${x.toFixed(1)}배</b>` : second ? `2위와 ${num(g(top) - g(second))}${E(unit || '')} 차이` : '혼자 기록'}</span>
+        <ol class="tp-rest">${xs.slice(1).map((p, i) => `<li class="tm${p.tm === 200 ? 2 : 1}"><b class="num">${i + 2}</b>${face(p.c, 'sm', p.cn)}<span class="nm">${E(p.n)}</span><span class="bar"><i style="width:${Math.max(4, g(p) / g(top) * 100).toFixed(1)}%"></i></span><em class="num">${num(g(p))}</em></li>`).join('')}</ol>
+      </div>`;
     };
-    return `<div class="wr-grid4">${box('피해량', p => p.dmg)}${box('받은 피해', p => p.tk)}${box('아군 힐·보호막', p => p.heal || p.selfHeal)}${box('CC 건 시간', p => p.cc, '초')}</div>`;
+    return `<div class="top4">${card('피해량', '챔피언에게 가장 많은 피해를 줌', p => p.dmg)}${card('받아낸 피해', '받은 피해 + 막아 낸 피해가 가장 많음', p => p.tk)}${card('힐·보호막', '아군을 가장 많이 회복·보호함', p => p.heal || p.selfHeal)}${card('CC', '적을 가장 오래 묶어 둠', p => p.cc, '초')}</div>`;
   }
 
-  // ── 🎉 재미 지표 ──
+  // ── 🎉 재미 지표(v0.1.312 · 이모지 대신 영문 라벨 + 팀 색 · 카드 크게) ──
   function fun(v) {
     const S = v.stats, by = f => S.slice().sort((a, b) => f(b) - f(a))[0], out = [];
-    const add = (ic, t, p, val) => { if (p) out.push({ ic, t, p, val }); };
-    const carry = by(p => p.dmg); add('⚔️', '캐리', carry, `피해량 ${num(carry.dmg)}`);
-    const tank = by(p => p.tk); if (tank !== carry) add('🛡️', '탱커', tank, `받은 피해 ${num(tank.tk)}`);
-    const heal = by(p => p.heal); if (heal && heal.heal >= 2000) add('💚', '힐러', heal, `힐·보호막 ${num(heal.heal)}`);
-    const cc = by(p => p.cc); if (cc && cc.cc >= 20) add('🌀', 'CC 장인', cc, `CC ${num(cc.cc)}초`);
-    const multi = by(p => p.multi); if (multi && multi.multi >= 2) add('🔥', ['', '', '더블킬', '트리플킬', '쿼드라킬', '펜타킬'][multi.multi], multi, '이번 판 최고 연속 처치');
-    const kda = by(p => (p.k + p.a) / Math.max(1, p.d)); add('🎯', 'KDA 왕', kda, `${kda.k}/${kda.d}/${kda.a}`);
-    const fb = S.find(p => p.fb); add('🩸', '퍼스트 블러드', fb, '첫 킬');
-    const gold = by(p => p.gold); add('💰', '골드왕', gold, `${num(gold.gold)} 골드`);
-    // ⚖️ v0.1.262 「버스 탑승」(이긴 팀 피해량 꼴찌)·「최다 데스」 뺌(라이엇 정책: 지표로 망신 주기 금지)
-    // 천적 = 킬 지도 기록에서 같은 사람이 같은 사람을 2번 이상(챔피언 기준)
+    const add = (en, t, d, p, val) => { if (p) out.push({ en, t, d, p, val }); };
+    const carry = by(p => p.dmg); add('CARRY', '캐리', '피해량 1위', carry, `${num(carry.dmg)}`);
+    const tank = by(p => p.tk); if (tank !== carry) add('TANK', '탱커', '받아낸 피해 1위', tank, `${num(tank.tk)}`);
+    const heal = by(p => p.heal); if (heal && heal.heal >= 2000) add('HEALER', '힐러', '아군 회복·보호 1위', heal, `${num(heal.heal)}`);
+    const cc = by(p => p.cc); if (cc && cc.cc >= 20) add('CC MASTER', 'CC 장인', '적을 가장 오래 묶음', cc, `${num(cc.cc)}초`);
+    const multi = by(p => p.multi); if (multi && multi.multi >= 2) { const ko = ['', '', '더블킬', '트리플킬', '쿼드라킬', '펜타킬'][multi.multi]; add(['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUADRA KILL', 'PENTA KILL'][multi.multi], ko, '이번 판 최고 연속 처치', multi, ko); }
+    const kda = by(p => (p.k + p.a) / Math.max(1, p.d)); add('KDA KING', 'KDA 왕', '(킬 + 어시) ÷ 데스 1위', kda, `${kda.k} / ${kda.d} / ${kda.a}`);
+    const fb = S.find(p => p.fb); add('FIRST BLOOD', '퍼스트 블러드', '이번 판 첫 킬', fb, '첫 킬');
+    const gold = by(p => p.gold); add('GOLD KING', '골드왕', '골드 1위', gold, `${num(gold.gold)} 골드`);
+    // ⚖️ v0.1.262 「버스 탑승」·「최다 데스」 뺌(라이엇 정책: 지표로 망신 주기 금지)
     const pair = {}; for (const k of (v.kills || [])) if (k.k && k.v) pair[k.k + '>' + k.v] = (pair[k.k + '>' + k.v] || 0) + 1;
     const best = Object.entries(pair).sort((a, b) => b[1] - a[1])[0];
-    if (best && best[1] >= 2) { const [kc, vc] = best[0].split('>').map(Number), kp = S.find(p => p.c === kc), vp = S.find(p => p.c === vc); if (kp && vp) out.push({ ic: '😈', t: '천적', p: kp, val: `${vp.n}(${vp.cn})을 ${best[1]}번`, vs: vp }); }
-    return `<div class="wr-fun">${out.slice(0, 10).map(x => `<div class="wr-card tm${x.p.tm === 200 ? 2 : 1}"><span class="ic">${x.ic}</span><div class="tx"><em>${E(x.t)}</em><b>${E(x.p.n)}</b><small>${E(x.p.cn)} · ${E(x.val)}</small></div>${face(x.p.c, 'md', x.p.cn)}</div>`).join('')}</div>`;
+    if (best && best[1] >= 2) { const [kc, vc] = best[0].split('>').map(Number), kp = S.find(p => p.c === kc), vp = S.find(p => p.c === vc); if (kp && vp) out.push({ en: 'NEMESIS', t: '천적', d: '같은 상대를 여러 번 처치', p: kp, val: `${vp.n}(${vp.cn})을 ${best[1]}번` }); }
+    return `<div class="fn-grid n${Math.min(out.length, 8)}">${out.slice(0, 8).map(x => `<div class="fn tm${x.p.tm === 200 ? 2 : 1}"><div class="fn-h"><span class="fn-en">${E(x.en)}</span><strong>${E(x.t)}</strong><em>${E(x.d)}</em></div>${face(x.p.c, 'big', x.p.cn)}<b>${E(x.p.n)}</b><small>${E(x.p.cn)} · <span class="num">${E(x.val)}</span></small></div>`).join('')}</div>`;
   }
 
   // ── 🗺️ 킬 지도 — 칼바람 다리(replayrec.js LANE12·TOWERS12와 같은 지도: 이 PC 전적 20판 위치) 가로로 펼침 · 블루 기지 왼쪽 ──
@@ -147,7 +169,8 @@
 
   // ── 🧩 증강 ──
   function aug(v) {
-    const col = tm => v.stats.filter(p => p.tm === tm).map(p => `<div class="wr-arow">${face(p.c, 'sm', p.cn)}<span class="nm">${E(p.n)}</span><span class="augs">${(p.aug || []).map(id => { const a = v.augs[id] || {}; return `<span class="ag ${E(a.rarity || '')}" title="${E(a.name || '#' + id)}">${a.icon ? `<img src="${E(a.icon)}" alt="">` : '?'}</span>`; }).join('')}</span></div>`).join('');
+    // v0.1.312 = 줄마다 얼굴·이름·챔피언 + 증강 칸(아이콘 + 이름 · 2열)
+    const col = tm => v.stats.filter(p => p.tm === tm).map(p => `<div class="wr-arow">${face(p.c, 'md', p.cn)}<span class="who"><b>${E(p.n)}</b><small>${E(p.cn)}</small></span><span class="augs">${(p.aug || []).map(id => { const a = v.augs[id] || {}; return `<span class="ag2 ${E(a.rarity || '')}" title="${E(a.name || '#' + id)}"><i>${a.icon ? `<img src="${E(a.icon)}" alt="" data-err="rm">` : ''}</i><em>${E(a.name || '?')}</em></span>`; }).join('')}</span></div>`).join('');
     const cnt = {}; for (const p of v.stats) for (const id of (p.aug || [])) cnt[id] = (cnt[id] || 0) + 1;
     const pop = Object.entries(cnt).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => `${E((v.augs[id] || {}).name || '#' + id)} ×${n}`).join(' · ');
     return `<div class="wr-h"><b>이번 판 증강</b><span>${pop ? '여럿이 고른 증강 · ' + pop : '아이콘에 마우스를 올리면 이름'}</span></div>
@@ -180,18 +203,21 @@
   }
   // ✨ v0.1.311 탭을 열 때 한 번 — 줄·카드가 차례로 올라옴(--i) · 막대가 자라남(CSS) · 「내 판」 큰 숫자가 0부터 올라감 · 카드 위 빛이 한 번 훑음
   function enter(body) {
-    body.querySelectorAll('.wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me-stats > div, .me-gear, .me-who, .me-big').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
-    const big = body.querySelector('.me-big b');
-    if (big) {
-      const to = Number(String(big.textContent).replace(/[^0-9]/g, '')) || 0, t0 = performance.now(), D = 900;
-      if (to > 0) { const step = () => { const k = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - k, 3); big.textContent = num(to * e); if (k < 1 && big.isConnected) requestAnimationFrame(step); }; step(); }
-    }
+    body.querySelectorAll('.wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me2-big, .me2-grid > .c, .me2-gear, .tp, .fn').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
+    body.querySelectorAll('.cu').forEach((n, i) => {   // 숫자가 0부터 올라감(한 번)
+      const raw = String(n.textContent), m = raw.match(/^([0-9,]+)(.*)$/); if (!m) return;
+      const to = Number(m[1].replace(/,/g, '')) || 0, t0 = performance.now() + 120 + i * 60 + (room.classList.contains('enter') ? 600 : 0), D = 900; if (!to) return;
+      n.textContent = '0' + m[2];
+      const step = () => { const k = Math.max(0, Math.min(1, (performance.now() - t0) / D)), e = 1 - Math.pow(1 - k, 3); n.textContent = num(to * e) + m[2]; if (k < 1 && n.isConnected) requestAnimationFrame(step); }; requestAnimationFrame(step);
+    });
   }
 
   function show(v) {
     const first = !V;
-    document.documentElement.classList.remove('cover', 'ended');   // v0.1.311 기다림 = 정산 화면 가운데 칸
+    document.documentElement.classList.remove('cover', 'ended'); document.documentElement.classList.add('wcover');   // v0.1.312 기다림도 롤 클라 전체를 덮음(사장님) · 배치 1280×720
+    if (v.meCard && v.meCard.splash) room.style.setProperty('--wsp', `url("${v.meCard.splash}")`); else room.style.removeProperty('--wsp');   // 바탕 = 내 챔피언 일러스트를 아주 흐리게
     V = v; room.style.display = '';
+    if (first) { room.classList.add('enter'); clearTimeout(room._ent); room._ent = setTimeout(() => room.classList.remove('enter'), 2200); if (typeof coverIn === 'function') coverIn(); }   // v0.1.312 뜰 때 효과(재생과 같은 금빛 닦기)
     if (first) { autoAt = Date.now(); $('wr-steps').innerHTML = STEPS(v).map(s => `<span>${E(s)}</span>`).join(''); }
     $('wr-who').textContent = v.skipped ? '이 창은 닫을 때까지 계속 볼 수 있습니다'   // 🚫 v0.1.240 건너뛴 사람은 아래 알림 줄에
       : v.who && v.me && v.who === v.me ? '내 PC에서 리플레이로 찍는 중' : v.who ? `${v.who}님 PC에서 리플레이로 찍는 중` : '리플레이로 찍는 중';   // v0.1.92: 방장 본인은 자기 PC가 찍는 걸 알게
@@ -217,7 +243,7 @@
       try { window.api.potgCancel(); } catch (_) {}
     };
   }
-  function hide() { room.style.display = 'none'; V = null; { const sk = $('wr-skipped'); if (sk) sk.hidden = true; } sigs = {}; tab = null; picked = false; clearInterval(timer); const b = $('wr-skip'); if (b) { b.hidden = true; b.disabled = false; b.classList.remove('arm'); b.textContent = '팟지 건너뛰기'; } }
+  function hide() { document.documentElement.classList.remove('wcover'); room.style.display = 'none'; V = null; { const sk = $('wr-skipped'); if (sk) sk.hidden = true; } sigs = {}; tab = null; picked = false; clearInterval(timer); const b = $('wr-skip'); if (b) { b.hidden = true; b.disabled = false; b.classList.remove('arm'); b.textContent = '팟지 건너뛰기'; } }
   if (window.api && window.api.onPotgWait) {
     window.api.onPotgWait(show);
     window.api.onPotgWaitProg(p => { if (V) prog(p); });

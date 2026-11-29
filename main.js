@@ -2649,16 +2649,14 @@ function potgBounds() {
 }
 let _potgMode = null;   // 'wait'(⏳ 녹화 기다림 화면) · 'play'(팟지 재생)
 // 🎬 v0.1.311 팟지 창 자리(사장님: 정산 창이 보기 어려움 → 롤 다음 화면과 맞추기 · A안 = 다 덮는 형식)
-//   롤 클라에 붙어 있으면 — 기다림·끝 화면 = 롤 정산 화면 「가운데 칸」(1280×720 기준 · 「승리」 머리줄 아래 ~ 채팅·계속하기 위 · 친구 목록 왼쪽 · 2026-11-30 실제 캡처로 잼)에 딱 붙음
+//   롤 클라에 붙어 있으면 — 기다림·재생·끝 화면 모두 롤 클라 전체를 같은 자리·크기로 덮음(v0.1.312 · v0.1.311엔 기다림·끝 = 정산 화면 가운데 칸이었음)
 //   · 재생(소개·영상·숨은 영웅) = 클라 전체를 같은 자리·크기로 덮음 · 화면 배치는 확대(zoomFactor)로 맞춤 = 재생은 늘 960×540 배치(저장 영상 makeFinal과 같음) · 가운데 칸은 클라 배율 그대로
 //   클라에 안 붙어 있으면 예전처럼 화면 가운데(potgBounds · 확대 1)
-const POTG_MID = { x: 0, y: 88, w: 1053, h: 534 };
 function potgPlace(mode) {
   if (_lastRect && !_floating) {
     const sf = screen.getPrimaryDisplay().scaleFactor || 1, cx = _lastRect[0] / sf, cy = _lastRect[1] / sf, cw = (_lastRect[2] - _lastRect[0]) / sf, ch = (_lastRect[3] - _lastRect[1]) / sf, k = cw / 1280;
     if (cw >= 640 && ch >= 360) {
-      if (mode === 'play') return { b: { x: Math.round(cx), y: Math.round(cy), width: Math.round(cw), height: Math.round(ch) }, z: cw / 960 };
-      return { b: { x: Math.round(cx + POTG_MID.x * k), y: Math.round(cy + POTG_MID.y * k), width: Math.round(POTG_MID.w * k), height: Math.round(POTG_MID.h * k) }, z: k };
+      return { b: { x: Math.round(cx), y: Math.round(cy), width: Math.round(cw), height: Math.round(ch) }, z: mode === 'play' ? cw / 960 : k };   // v0.1.312 기다림·끝 화면도 클라 전체(배치 1280×720 · 사장님: 덮는 형식) · 재생 = 960×540 배치
     }
   }
   return { b: potgBounds(), z: 1 };
@@ -4927,6 +4925,20 @@ ipcMain.handle('vote-close', async () => {   // ⏭️ 방장: 미투표자 있�
 ipcMain.handle('today-data', async (_e, arg) => getToday(arg && arg.day));
 ipcMain.handle('profile', (_e, arg) => getProfile(arg || { me: true }));
 ipcMain.handle('augments', () => getAugments());   // 🧩 증강 번호 → {name, icon, rarity}
+ipcMain.handle('potg-stats', async (_e, a) => {   // 🏁 v0.1.312 팟지 끝 화면 = 주인공의 그 판 기록(K/D/A·딜량·킬 관여·팀 피해 비중 · 사장님)
+  try {
+    const day = String((a && a.day) || ''), gid = String((a && a.gameId) || '');
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day) || !/^[0-9A-Za-z_-]{1,40}$/.test(gid)) return null;
+    const rec = await getJson(`${FIREBASE_DB}/${CT}/days/${day}/${a.normal ? 'normals' : 'matches'}/${gid}.json`);
+    const S = rec && Array.isArray(rec.stats) ? rec.stats : null; if (!S || !S.length) return null;
+    const n = v => Number(v) || 0, nm = normName(String(a.name || '')), cid = n(a.championId);
+    const p = S.find(x => n(x.championId) === cid && normName(String(x.summonerName || '')) === nm) || S.find(x => nm && normName(String(x.summonerName || '')) === nm) || S.find(x => cid && n(x.championId) === cid);
+    if (!p) return null;
+    const team = S.filter(x => x.teamId === p.teamId), tk = team.reduce((t, x) => t + n(x.kills), 0), td = team.reduce((t, x) => t + n(x.damage), 0);
+    return { k: n(p.kills), d: n(p.deaths), a: n(p.assists), dmg: n(p.damage), dmax: Math.max(...S.map(x => n(x.damage))), dmgRank: S.slice().sort((x, y) => n(y.damage) - n(x.damage)).indexOf(p) + 1,
+      kp: tk ? Math.round((n(p.kills) + n(p.assists)) / tk * 100) : 0, share: td ? Math.round(n(p.damage) / td * 100) : 0 };
+  } catch (_) { return null; }
+});
 ipcMain.handle('potg-clip', async (_e, meta) => { const p = potg && await potg.getClip(meta); return p ? { url: pathToFileURL(p).href } : null; });   // 🎬 영상 → 내 PC 임시 파일
 ipcMain.handle('potg-save', async (_e, { meta, name, hero }) => {   // 🎬 「내 컴퓨터에 저장」
   const p = potg && await potg.getClip(meta); if (!p) return { ok: false };
