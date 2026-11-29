@@ -31,6 +31,7 @@
         + `<div class="tn-srv-list">${rows(C, o.first)}</div>`
         + (adding ? `<div class="tn-srv-add"><input class="tn-srv-in" maxlength="12" placeholder="입장 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-srv-go" type="button">들어가기</button></div>`
           : `<button class="tn-srv-plus" type="button">＋ 입장 코드로 서버 추가</button>`)
+        + (!o.first && C && C.id ? `<button class="tn-srv-page" type="button">${esc(C.name || C.id)} 서버 소개 페이지 ↗</button>` : '')   // 🖧 v0.1.308
         + (msg ? `<span class="tn-srv-msg">${esc(msg)}</span>` : `<span class="tn-srv-ft">${o.first ? '나중에 맨 위 서버 표시를 눌러 바꿀 수 있습니다' : '바꾸면 앱이 다시 켜집니다 · 방에 있으면 나갑니다'}</span>`);
       const inp = host.querySelector('.tn-srv-in'); if (inp) { inp.value = keep; if (adding && !o.first) setTimeout(() => inp.focus(), 0); inp.addEventListener('keydown', e => { if (e.key === 'Enter') join(inp.value); if (e.key === 'Escape' && o.close) o.close(); }); }
     };
@@ -52,6 +53,7 @@
     host.onclick = e => {
       const r = e.target.closest('.tn-srv-row'); if (r) return go(r.dataset.id || null);
       if (e.target.closest('.tn-srv-plus')) { adding = true; msg = ''; draw(); return; }
+      if (e.target.closest('.tn-srv-page')) { if (api().openServerPage && C && C.id) api().openServerPage(C.id); if (o.close) o.close(); return; }   // 🖧 v0.1.308
       if (e.target.closest('.tn-srv-go')) { const i = host.querySelector('.tn-srv-in'); join(i ? i.value : ''); }
     };
     draw();

@@ -4782,6 +4782,7 @@ ipcMain.handle('inquiry-list', async () => {
   return r;
 });
 setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInterval(() => { if (_live) inquiryCheck().catch(() => {}); }, 30 * 60e3);
+ipcMain.on('open-server-page', (_e, id) => { const s = String(id || ''); if (/^[a-z0-9_-]{2,24}$/.test(s)) shell.openExternal(`https://todaynaejeon.pages.dev/s/${s}`).catch(() => {}); });   // 🖧 v0.1.308 서버 소개 페이지(커뮤니티 서버만)
 ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303
 // 📜 v0.1.303 이용 약관(사장님: 처음 받을 때 약관에 동의하게 · 설치가 어려우면 처음 켰을 때) — 글 = desktop/terms-text.js(ver = TERMS_VER · tools/terms-build.cjs가 맞춤)
 //   v0.1.305 사장님: 설치할 때는 안 나와도 됨 · 실제로 쓸 때 뜨는 것만 → 설치 프로그램 약관 화면 뺌

@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld('api', {
   privacyWipe: () => ipcRenderer.invoke('privacy-wipe'),   // 🔐 v0.1.236 내 정보 지우기
   openPrivacy: () => ipcRenderer.send('open-privacy'),
   openTerms: () => ipcRenderer.send('open-terms'),
+  openServerPage: (id) => ipcRenderer.send('open-server-page', id),   // 🖧 v0.1.308 서버 소개 페이지
   inquirySend: (o) => ipcRenderer.invoke('inquiry-send', o),   // 💬 v0.1.306 문의하기
   inquiryList: () => ipcRenderer.invoke('inquiry-list'),
   onJoinResult: (cb) => ipcRenderer.on('join-result', (_e, d) => cb(d)),   // 🎟️ v0.1.307 초대장 링크 결과   // 📜 v0.1.303 이용 약관(홈페이지)

@@ -26,6 +26,7 @@
       info = (await get(BASE.db, btok, `today/communities/${id}`)) || {};
       const name = String(info.name || id).slice(0, 20);
       look(id, name);
+      { const a = $('about'); a.href = /pages\.dev$/.test(location.hostname) ? `/s/${id}` : `server.html?s=${encodeURIComponent(id)}`; a.textContent = `${name} 서버 소개 보기 →`; a.hidden = false; }   // 🖧 v0.1.308 서버 페이지
       const db = window.tnCdb(info);
       const tok = db ? await anon(db.key) : btok;
       pass = await get(db ? db.url : BASE.db, tok, `today/c/${id}/passes/${code}`);

@@ -138,7 +138,7 @@
   };
   function tabAcct() {
     const P = S.pub, C = S.comm;
-    return grp('서버 · 기록', (C ? row(`서버 · ${esc(C.name || C.base || '투데이 내전')}`, '바꾸면 앱이 다시 켜집니다', '<button class="tn-btn" data-act="comm">바꾸기</button>', '', '방·기록·순위가 이 서버 것만 보입니다') : '')
+    return grp('서버 · 기록', (C ? row(`서버 · ${esc(C.name || C.base || '투데이 내전')}`, '바꾸면 앱이 다시 켜집니다', (C.id ? '<button class="tn-btn" data-act="spage">소개</button> ' : '') + '<button class="tn-btn" data-act="comm">바꾸기</button>', '', '방·기록·순위가 이 서버 것만 보입니다') : '')
         + (P ? row(`기록 공개 · ${P.need ? '동의 안 함' : '동의함'}`, P.need ? '동의해야 내전에 참가할 수 있습니다' : `${pubDay(P.at)} 동의`, P.need ? '<button class="ui-btn-gold tn-ver-go" data-act="pubon">동의하기</button>' : '<button class="tn-btn" data-act="puboff">철회</button>', P.need ? 'tn-need' : '', P.need ? '지금은 보기만 할 수 있습니다' : '내 전적이 앱을 쓰는 다른 사람에게 보입니다') : ''))
       + grp('개인정보', row('이용 약관', '앱을 쓰는 조건 · 처음 켤 때 동의함', '<button class="tn-btn" data-act="terms">보기</button>') + row('개인정보 처리방침', '저장하는 것·보관 기간·지우는 방법', '<button class="tn-btn" data-act="privacy">보기</button>')
         + row('내 정보 지우기', '서버의 내 계정·디스코드·전적 점수', '<button class="tn-btn tn-danger" data-act="wipe">지우기</button>'))
@@ -169,6 +169,7 @@
       else if (b.dataset.act === 'dcroom' && api.discordJoin && S.discord && S.discord.room) { const R = S.discord.room; api.discordJoin(R.ch ? { gid: R.gid, ch: R.ch } : { gid: R.gid, code: R.code }); }   // v0.1.157 「이 방 디스코드」
       else if (b.dataset.act === 'dcgo' && api.discordConnect) api.discordConnect().then(r => { if (r && !r.ok && r.err) tnAlert('디스코드 서버 연결 · ' + r.err); else if (r && r.ok && r.lack && r.lack.length) tnAlert(`연결됐습니다 · 서버에 음성 채널 ${r.lack.join('·')}을 만들어 주세요`); }).catch(() => {});
       else if (b.dataset.act === 'unmute' && api.chatMute) api.chatMute(null, false).then(v => { if (v) { S = v; renderPanel(); } });
+      else if (b.dataset.act === 'spage' && api.openServerPage && S.comm && S.comm.id) api.openServerPage(S.comm.id);   // 🖧 v0.1.308 서버 소개 페이지
       else if (b.dataset.act === 'comm' && window.tnServerMenu && S.comm) window.tnServerMenu(b, S.comm);   // 🖧 v0.1.297 서버 목록(투데이 내전 + 들어가 본 서버 · 초대 코드로 추가)
       else if (b.dataset.act === 'pubon' && api.pubSet) tnPubAsk().then(y => { if (y) api.pubSet(true).catch(() => {}); });
       else if (b.dataset.act === 'puboff' && api.pubSet) tnConfirm('내전 기록 공개 동의를 철회할까요?\n\n철회하면 내 프로필·순위가 다른 사람에게 안 보이고, 내전에는 참가할 수 없습니다(보기만).\n지금 방에 있으면 방에서 나갑니다. 언제든 다시 동의할 수 있습니다.', { ok: '철회', danger: true }).then(y => { if (y) api.pubSet(false).catch(() => {}); });
