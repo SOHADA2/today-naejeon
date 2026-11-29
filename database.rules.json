@@ -1370,6 +1370,40 @@
                 ".validate": false
               }
             }
+          },
+          "page": {
+            ".read": "auth != null",
+            ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
+            ".validate": "newData.hasChildren(['at'])",
+            "tag": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "intro": {
+              ".validate": "newData.isString() && newData.val().length <= 600"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "links": {
+              "$i": {
+                ".validate": "$i.matches(/^[0-2]$/) && newData.hasChildren(['t', 'u'])",
+                "t": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
+                },
+                "u": {
+                  ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       },

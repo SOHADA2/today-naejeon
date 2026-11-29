@@ -72,6 +72,14 @@ C.passes = { $code: {
   u: { '.write': `${USE} && newData.val() === auth.uid && newData.parent().parent().parent().child('members/' + auth.uid + '/code').val() === $code`, '.validate': 'newData.isString() && newData.val().length <= 100' },
   ua: { '.write': `${USE} && newData.parent().child('u').val() === auth.uid`, '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
   $other: { '.validate': false } } };
+// 🖧 v0.1.308 서버 페이지 글(docs/server.html · /s/{서버}) — page = {tag ≤60, intro ≤600, links/{0~2} = {t 이름 1~16, u https 주소 ≤300}, at, by}
+//   읽기 = 로그인한 누구나(게스트·웹 익명 포함) · 쓰기 = 그 서버 운영자
+C.page = { '.read': AUTH, '.write': CADMIN, '.validate': "newData.hasChildren(['at'])",
+  tag: { '.validate': 'newData.isString() && newData.val().length <= 60' }, intro: { '.validate': 'newData.isString() && newData.val().length <= 600' },
+  at: { '.validate': 'newData.isNumber()' }, by: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+  links: { $i: { '.validate': "$i.matches(/^[0-2]$/) && newData.hasChildren(['t', 'u'])", t: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 16' },
+    u: { '.validate': "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)" }, $other: { '.validate': false } } },
+  $other: { '.validate': false } };
 t.c = { $cid: C };
 t.communities = { $cid: { '.read': AUTH, '.write': OWNER, '.validate': `$cid.matches(${ID_RE}) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20` } };
 // 🎟️ v0.1.300 today/passIdx/{입장 코드} = 서버 이름표 — 앱이 입장 코드 하나로 그 서버를 찾음(초대 코드 없이) · 기본 서버에만 의미(전용 서버 운영진도 기본 서버 구글 로그인으로 씀)

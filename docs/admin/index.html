@@ -128,6 +128,10 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .mw .m{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid rgba(62,199,167,.35);background:rgba(62,199,167,.05);clip-path:var(--cut-sm)}
 .mw .m .t{flex:1;min-width:0;display:flex;flex-direction:column} .mw .m b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mw .m small{color:var(--ink-3);font-size:11.5px}
 .mw-all{margin-top:10px}
+.pg-f{display:flex;flex-direction:column;gap:10px} .pg-f label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-2)}
+.pg-f textarea{min-height:90px;resize:vertical;font:inherit} .pg-l{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.pg-l .row{display:flex;gap:6px} .pg-l .row input:first-child{width:150px;flex:none} .pg-l .row input:last-child{flex:1;min-width:0}
+.pg-b{display:flex;gap:6px;flex-wrap:wrap} .pg-b a.btn{text-decoration:none}
 .ps-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .ps-new{border:1px solid rgba(214,179,106,.5);background:rgba(214,179,106,.06);padding:10px 12px;margin-bottom:12px;clip-path:var(--cut-sm)}
 .ps-new .codes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -295,6 +299,14 @@ textarea{width:100%;min-height:62px;resize:vertical}
     <!-- 🛂 v0.1.298 가입 승인(커뮤니티 서버만) -->
     <section data-p="members" class="hide" id="sec-mem">
       <div class="sec card"><div class="sec-h"><span class="en">MEMBERSHIP</span><h2>입장 코드로만 참가</h2><span class="sp" id="gate-sp"></span></div><div id="gate-box"></div></div>
+      <div class="sec card"><div class="sec-h"><span class="en">PAGE</span><h2>서버 페이지</h2><span class="sp" id="pg-url"></span></div>
+        <div class="pg-f"><label>한 줄 소개<input class="in" id="pg-tag" maxlength="60" placeholder="예: 매주 금요일 밤 내전 · 누구나 환영"></label>
+          <label>소개 글<textarea class="in" id="pg-intro" maxlength="600" placeholder="서버 소개 · 내전 시간 · 규칙 같은 것(600자)"></textarea></label>
+          <div class="pg-l"><span class="mute">링크(디스코드·카톡 오픈채팅 등 · 3개까지 · https 주소)</span>
+            <div class="row"><input class="in" id="pg-t0" maxlength="16" placeholder="이름(예: 디스코드)"><input class="in" id="pg-u0" maxlength="300" placeholder="https://…"></div>
+            <div class="row"><input class="in" id="pg-t1" maxlength="16" placeholder="이름"><input class="in" id="pg-u1" maxlength="300" placeholder="https://…"></div>
+            <div class="row"><input class="in" id="pg-t2" maxlength="16" placeholder="이름"><input class="in" id="pg-u2" maxlength="300" placeholder="https://…"></div></div>
+          <div class="row pg-b"><button class="btn gold" id="pg-save">저장</button><button class="btn" id="pg-copy">페이지 주소 복사</button><a class="btn" id="pg-open" target="_blank" rel="noopener">페이지 열기</a></div></div></div>
       <div class="sec card"><div class="sec-h"><span class="en">PASSES</span><h2>입장 코드</h2><span class="sp" id="ps-sp">코드 하나 = 한 계정 · 이 코드 하나로 서버에 들어옴(초대 코드 따로 없이) · 롤 로그인 때 그 계정에 묶이고 그때부터 기간이 흐름 · 끝나면 저절로 보기만</span></div>
         <div class="row ps-form"><select id="ps-d"><option value="3">3일</option><option value="7" selected>1주일(7일)</option><option value="14">2주일(14일)</option><option value="30">30일</option><option value="0">기간 없음</option></select>
           <input class="in" id="ps-n" type="number" min="1" max="50" value="5" style="width:80px" title="몇 개"><span class="mute">개</span>

@@ -48,6 +48,7 @@ function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.classNam
 //   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
 const PASS_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codeFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
+const pageUrl = id => `https://todaynaejeon.pages.dev/s/${encodeURIComponent(id)}`;   // 🖧 v0.1.308 서버 페이지
 const inviteUrl = c => `https://todaynaejeon.pages.dev/j/${codeFmt(c)}`;   // 🎟️ v0.1.307 초대장 · 전용 주소(Cloudflare Pages · tools/invite-build.cjs · 사장님: 아이디가 보이는 긴 링크 싫음) · 예전 join.html?c= 링크도 그대로 열림
 const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
 const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
@@ -77,6 +78,7 @@ function renderMembers() {
   const wait = all.filter(([, m]) => m.st === 'wait').sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   const rest = all.filter(([, m]) => m.st !== 'wait');
   $('mem-n').textContent = on && wait.length ? wait.length : '';
+  renderPage();
   $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
   $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '입장 코드 필요 · 켜짐' : '입장 코드 필요 · 꺼짐'}</span>`
     + `<p>${on ? '입장 코드를 쓴 사람만 방에 들어갑니다 · 코드의 기간이 끝나면 저절로 보기만' : '켜면 입장 코드를 쓴 사람만 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
@@ -106,6 +108,29 @@ async function memSet(k, st, quiet) {
   return true;
 }
 $('mq').oninput = () => renderMembers();
+// 🖧 v0.1.308 서버 페이지 글(today/c/{서버}/page · docs/server.html) — 한 줄 소개·소개 글·링크 3개
+let PG_SIG = '';
+function renderPage() {
+  const P = S.page || {}, sig = COMM + '|' + JSON.stringify(P); if (sig === PG_SIG) return; PG_SIG = sig;   // 고치는 중인 글을 다시 그리기로 안 지움(자료가 바뀔 때만)
+  $('pg-url').textContent = pageUrl(COMM); $('pg-open').href = pageUrl(COMM);
+  $('pg-tag').value = P.tag || ''; $('pg-intro').value = P.intro || '';
+  const L = Array.isArray(P.links) ? P.links : Object.values(P.links || {});
+  for (let i = 0; i < 3; i++) { $('pg-t' + i).value = (L[i] && L[i].t) || ''; $('pg-u' + i).value = (L[i] && L[i].u) || ''; }
+}
+$('pg-copy').onclick = () => copyText(pageUrl(COMM));
+$('pg-save').onclick = async () => {
+  const links = [];
+  for (let i = 0; i < 3; i++) {
+    const t = $('pg-t' + i).value.trim().slice(0, 16), u = $('pg-u' + i).value.trim().slice(0, 300);
+    if (!t && !u) continue;
+    if (!t || !/^https:\/\/[^\s]+$/i.test(u)) { toast(`링크 ${i + 1} · 이름과 https:// 로 시작하는 주소를 같이 넣어 주세요`, true); return; }
+    links.push({ t, u });
+  }
+  const v = { at: Date.now(), by: ME.name.slice(0, 40) }, tag = $('pg-tag').value.trim().slice(0, 60), intro = $('pg-intro').value.trim().slice(0, 600);
+  if (tag) v.tag = tag; if (intro) v.intro = intro; if (links.length) v.links = links;
+  try { await api('PUT', `${CT}/page`, v); S.page = v; PG_SIG = ''; renderPage(); await logIt({ act: 'pageedit', target: COMM }); toast('저장했습니다 · 서버 페이지에 바로 보입니다'); }
+  catch (er) { toast('저장하지 못했습니다 · ' + er.message, true); }
+};
 $('sec-mem').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   try {
@@ -280,7 +305,7 @@ async function load() {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
     Object.assign(S, { presence: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
-    if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
+    if (COMM) { const [gt, mb, ps, pg] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`, `${CT}/page`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; S.page = pg || null; } else { S.gate = null; S.members = {}; S.passes = {}; S.page = null; }   // 🛂🎟️ v0.1.298·299
     PS_NEW = [];
     S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
     S.at = Date.now();
@@ -373,7 +398,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
