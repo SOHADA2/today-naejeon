@@ -1,5 +1,5 @@
 // 📜 이용 약관 만들기 — 원본 desktop/terms-text.js 하나에서
-//   docs/terms.html(홈페이지) · build/terms.txt(설치 프로그램 약관 화면 · UTF-8 BOM · CRLF) · build/installer.nsh의 TN_TERMS_VER · main.js의 TERMS_VER를 맞춤
+//   docs/terms.html(홈페이지) · main.js의 TERMS_VER를 맞춤
 //   사용(리포 루트): node tools/terms-build.cjs   (멱등 · 바뀐 파일만 씀)
 const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..');
@@ -51,17 +51,7 @@ ${body}  </div>
 `;
 write('docs/terms.html', html);
 
-// ② 설치 프로그램 약관 화면(NSIS 글 상자 · UTF-8 BOM · CRLF)
-const lines = [T.title, `시행일 ${verKo}`, '', T.lead, ''];
-for (const s of T.sections) { lines.push(s.h); for (const x of s.p || []) lines.push(x); (s.ol || []).forEach((x, i) => lines.push(`  ${i + 1}. ${x}`)); for (const x of s.p2 || []) lines.push(x); lines.push(''); }
-lines.push(`전문(홈페이지) ${SITE}terms.html`, `개인정보 처리방침 ${SITE}privacy.html`, '', T.legal, '');
-write('build/terms.txt', '﻿' + lines.join('\r\n'));
-
-// ③ 설치 프로그램이 「설치하며 동의함」 표시에 쓰는 버전 · 앱이 비교하는 버전
-const nshP = path.join(R, 'build', 'installer.nsh'); let nsh = fs.readFileSync(nshP, 'utf8');
-const def = `!define TN_TERMS_VER "${T.ver}"`;
-nsh = /!define TN_TERMS_VER "[^"]*"/.test(nsh) ? nsh.replace(/!define TN_TERMS_VER "[^"]*"/, def) : nsh;
-if (!nsh.includes(def)) { console.log('⚠️ build/installer.nsh에 TN_TERMS_VER 줄이 없음'); process.exitCode = 1; } else write('build/installer.nsh', nsh);
+// ② 앱이 비교하는 버전(v0.1.305 설치 프로그램 약관 화면은 뺌 · build/terms.txt·installer.nsh 안 씀)
 const mainP = path.join(R, 'main.js'); const mj = fs.readFileSync(mainP, 'utf8');
 const m2 = mj.match(/const TERMS_VER = '([^']*)'/);
 if (!m2) { console.log('⚠️ main.js에 TERMS_VER가 없음'); process.exitCode = 1; }
