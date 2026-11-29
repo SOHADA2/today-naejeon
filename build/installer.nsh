@@ -84,7 +84,7 @@
 ; v0.1.303: 이용 약관(사장님: 처음 받을 때 약관에 동의하게) — 설치 프로그램 첫 화면 = 약관(package.json nsis.license = build/terms.txt · 「동의함」을 눌러야 설치)
 ;   직접 설치(조용한 설치·자동 업데이트가 아님)면 그 화면에서 동의한 것 → 앱 설정 폴더에 표시 파일을 남김 → 앱이 처음 켤 때 다시 묻지 않음(main.js termsGate)
 ;   TN_TERMS_VER = desktop/terms-text.js의 ver(tools/terms-build.cjs가 맞춤)
-!define TN_TERMS_VER "2026-11-29"
+!define TN_TERMS_VER "2026-11-29.2"
 !macro customInstall
   ${ifNot} ${isUpdated}
     IfSilent tn_terms_done

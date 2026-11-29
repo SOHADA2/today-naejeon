@@ -5,8 +5,8 @@ const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..');
 const T = require(path.join(R, 'desktop', 'terms-text.js'));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const link = s => esc(s).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" rel="noopener">$1</a>');
-const [y, m, d] = T.ver.split('-').map(Number);
+const link = s => esc(s).replace(/(https:\/\/[^\s<)]+)/g, '<a href="$1" rel="noopener">$1</a>');
+const [y, m, d] = T.ver.slice(0, 10).split('-').map(Number);   // ver = 「YYYY-MM-DD」 또는 같은 날 고친 「YYYY-MM-DD.n」
 const verKo = `${y}년 ${m}월 ${d}일`;
 const SITE = 'https://sohada2.github.io/today-naejeon/';
 const write = (f, s) => { const p = path.join(R, f); const old = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; if (old === s) { console.log('그대로', f); return; } fs.writeFileSync(p, s); console.log('씀', f); };
@@ -14,7 +14,7 @@ const write = (f, s) => { const p = path.join(R, f); const old = fs.existsSync(p
 // ① 홈페이지 = 개인정보 처리방침과 같은 모양(머리 스타일을 거기서 가져옴)
 const priv = fs.readFileSync(path.join(R, 'docs', 'privacy.html'), 'utf8');
 const style = (priv.match(/<style>[\s\S]*?<\/style>/) || [''])[0].replace('/* 🔐 v0.1.236 개인정보 처리방침 — 홈페이지(index.html)와 같은 색·글꼴 · 글 위주 한 쪽 */', '/* 📜 이용 약관 — tools/terms-build.cjs가 desktop/terms-text.js로 만듦(직접 고치지 말 것) · 모양은 개인정보 처리방침과 같음 */');
-const body = T.sections.map(s => `    <h2>${esc(s.h)}</h2>\n` + (s.p || []).map(x => `    <p>${link(x)}</p>\n`).join('') + (s.ul ? `    <ul>\n${s.ul.map(x => `      <li>${link(x)}</li>`).join('\n')}\n    </ul>\n` : '')).join('');
+const body = T.sections.map(s => `    <h2>${esc(s.h)}</h2>\n` + (s.p || []).map(x => `    <p>${link(x)}</p>\n`).join('') + (s.ol ? `    <ol>\n${s.ol.map(x => `      <li>${link(x)}</li>`).join('\n')}\n    </ol>\n` : '') + (s.p2 || []).map(x => `    <p>${link(x)}</p>\n`).join('')).join('');
 const html = `<!doctype html>
 <html lang="ko">
 <head>
@@ -34,7 +34,7 @@ ${style}
     <a class="back" href="./">← 투데이 내전 홈페이지</a>
     <h1>${esc(T.title.replace('투데이 내전 ', ''))}</h1>
     <p class="lead">${esc(T.lead)}</p>
-    <p class="date">시행일 ${verKo} · 앱에서는 처음 켤 때(또는 설치할 때) 동의합니다 · <a href="privacy.html">개인정보 처리방침</a></p>
+    <p class="date">시행일 ${verKo} · <a href="privacy.html">개인정보 처리방침</a></p>
   </div>
 </header>
 <main>
@@ -53,7 +53,7 @@ write('docs/terms.html', html);
 
 // ② 설치 프로그램 약관 화면(NSIS 글 상자 · UTF-8 BOM · CRLF)
 const lines = [T.title, `시행일 ${verKo}`, '', T.lead, ''];
-for (const s of T.sections) { lines.push(s.h); for (const x of s.p || []) lines.push(x); for (const x of s.ul || []) lines.push('  · ' + x); lines.push(''); }
+for (const s of T.sections) { lines.push(s.h); for (const x of s.p || []) lines.push(x); (s.ol || []).forEach((x, i) => lines.push(`  ${i + 1}. ${x}`)); for (const x of s.p2 || []) lines.push(x); lines.push(''); }
 lines.push(`전문(홈페이지) ${SITE}terms.html`, `개인정보 처리방침 ${SITE}privacy.html`, '', T.legal, '');
 write('build/terms.txt', '﻿' + lines.join('\r\n'));
 

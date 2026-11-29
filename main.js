@@ -4742,7 +4742,7 @@ ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/t
 //   ① 설치 프로그램 첫 화면 = 약관(동의해야 설치) → 직접 설치면 설정 폴더에 terms-installer.txt(버전)를 남김 → 앱이 그걸 보고 「설치할 때 동의함」으로 저장(다시 안 물음)
 //   ② 그 밖(자동 업데이트로 온 사람 · 약관 버전이 바뀜 · 표시 파일 없음) = 창을 띄우기 전에 약관 창 → 동의해야 앱 시작 · 동의 안 함/닫기 = 앱 끔
 //   저장 = 이 PC 설정 config.terms = {v, at, via: installer|app} · 개발 시험(TN_HIDDEN·TN_TERMS_SKIP)은 묻지 않음(저장도 안 함)
-const TERMS_VER = '2026-11-29';
+const TERMS_VER = '2026-11-29.2';
 let _termsWin = null;
 function termsGate() {
   if (config.terms && config.terms.v === TERMS_VER) return Promise.resolve(true);
