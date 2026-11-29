@@ -2648,20 +2648,43 @@ function potgBounds() {
   return { x: Math.round(cx + (cw - W) / 2), y: Math.round(cy + (ch - H) / 2), width: W, height: H };
 }
 let _potgMode = null;   // 'wait'(⏳ 녹화 기다림 화면) · 'play'(팟지 재생)
+// 🎬 v0.1.311 팟지 창 자리(사장님: 정산 창이 보기 어려움 → 롤 다음 화면과 맞추기 · A안 = 다 덮는 형식)
+//   롤 클라에 붙어 있으면 — 기다림·끝 화면 = 롤 정산 화면 「가운데 칸」(1280×720 기준 · 「승리」 머리줄 아래 ~ 채팅·계속하기 위 · 친구 목록 왼쪽 · 2026-11-30 실제 캡처로 잼)에 딱 붙음
+//   · 재생(소개·영상·숨은 영웅) = 클라 전체를 같은 자리·크기로 덮음 · 화면 배치는 확대(zoomFactor)로 맞춤 = 재생은 늘 960×540 배치(저장 영상 makeFinal과 같음) · 가운데 칸은 클라 배율 그대로
+//   클라에 안 붙어 있으면 예전처럼 화면 가운데(potgBounds · 확대 1)
+const POTG_MID = { x: 0, y: 88, w: 1053, h: 534 };
+function potgPlace(mode) {
+  if (_lastRect && !_floating) {
+    const sf = screen.getPrimaryDisplay().scaleFactor || 1, cx = _lastRect[0] / sf, cy = _lastRect[1] / sf, cw = (_lastRect[2] - _lastRect[0]) / sf, ch = (_lastRect[3] - _lastRect[1]) / sf, k = cw / 1280;
+    if (cw >= 640 && ch >= 360) {
+      if (mode === 'play') return { b: { x: Math.round(cx), y: Math.round(cy), width: Math.round(cw), height: Math.round(ch) }, z: cw / 960 };
+      return { b: { x: Math.round(cx + POTG_MID.x * k), y: Math.round(cy + POTG_MID.y * k), width: Math.round(POTG_MID.w * k), height: Math.round(POTG_MID.h * k) }, z: k };
+    }
+  }
+  return { b: potgBounds(), z: 1 };
+}
+let _potgZoom = 1;
+function potgSet(mode) {   // 'wait' · 'play' · 'end'
+  if (!potgWin || potgWin.isDestroyed()) return;
+  const p = potgPlace(mode); _potgZoom = p.z;
+  try { potgWin.setBounds(p.b); potgWin.webContents.setZoomFactor(p.z); } catch (_) {}
+}
+ipcMain.on('potg-mode', (e, m) => { if (potgWin && !potgWin.isDestroyed() && e.sender === potgWin.webContents) potgSet(m === 'play' ? 'play' : 'end'); });
 function openPotg(card, manual) {
   if (inGame || !card || card.none) return;
   _potgMode = 'play';
   const send = () => { try { potgWin.webContents.send('potg', { card, manual: !!manual }); } catch (_) {} };
-  if (potgWin && !potgWin.isDestroyed()) { potgWin.setBounds(potgBounds()); send(); potgWin.showInactive(); return; }
-  makePotgWin(send);
+  if (potgWin && !potgWin.isDestroyed()) { send(); potgWin.showInactive(); return; }   // v0.1.311 넓히기 = 렌더러 play()가 potg-mode play(showAt까지 기다리는 동안 빈 화면이 클라를 덮지 않게)
+  makePotgWin(send, 'end');
 }
-function makePotgWin(send) {
-  potgWin = new BrowserWindow(Object.assign(potgBounds(), {
+function makePotgWin(send, mode) {
+  const P = potgPlace(mode); _potgZoom = P.z;
+  potgWin = new BrowserWindow(Object.assign(P.b, {
     show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, roundedCorners: false, backgroundColor: '#060b10',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
   }));
   try { potgWin.setAlwaysOnTop(true, 'floating'); } catch (_) {}
-  potgWin.webContents.on('did-finish-load', () => { send(); if (potgWin) potgWin.showInactive(); });
+  potgWin.webContents.on('did-finish-load', () => { try { potgWin.webContents.setZoomFactor(_potgZoom); } catch (_) {} send(); if (potgWin) potgWin.showInactive(); });
   potgWin.loadFile('potg/potg.html');
   potgWin.on("closed", () => { potgWin = null; _potgMode = null; });
 }
@@ -2762,8 +2785,8 @@ async function openPotgWait(W) {
   if (_potgMode === 'play' && potgWin && !potgWin.isDestroyed()) return;
   _potgMode = 'wait';
   const send = () => { try { potgWin.webContents.send('potg-wait', v); } catch (_) {} };
-  if (potgWin && !potgWin.isDestroyed()) { send(); if (!potgWin.isVisible()) { potgWin.setBounds(potgBounds()); potgWin.showInactive(); } return; }
-  makePotgWin(send);
+  if (potgWin && !potgWin.isDestroyed()) { send(); if (!potgWin.isVisible()) { potgSet('wait'); potgWin.showInactive(); } return; }
+  makePotgWin(send, 'wait');
 }
 function waitProgPush() {   // 0.5초마다(녹화하는 앱) — 진행 막대만
   if (_potgMode !== 'wait' || !potgWin || potgWin.isDestroyed()) return;
@@ -4929,7 +4952,7 @@ let _exportProg = null;
 ipcMain.on('potg-export-tick', (e, sec) => { if (_exportWin && !_exportWin.isDestroyed() && e.sender === _exportWin.webContents && _exportProg) _exportProg(Number(sec) || 0); });
 async function makeFinal(card, onProg) {   // → {ok, buf, ext, w} · 하나씩만
   if (_exportWin && !_exportWin.isDestroyed()) return { ok: false, busy: true };
-  const refW = Math.max(560, Math.min(960, potgBounds().width)) - 2, zoom = 1280 / refW, est = potgEst(card);
+  const refW = 960, zoom = 1280 / refW, est = potgEst(card);   // v0.1.311 화면 재생 배치 = 늘 960×540(potgPlace play)
   const w = _exportWin = new BrowserWindow({ width: 1280, height: 720, show: false, frame: false, skipTaskbar: true, backgroundColor: '#000000',
     webPreferences: { offscreen: true, preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, zoomFactor: zoom } });
   _exportProg = sec => { try { onProg && onProg(Math.min(0.99, sec / est)); } catch (_) {} };

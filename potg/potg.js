@@ -91,13 +91,38 @@ async function play() {
   const my = ++run;
   clearTimeout(idleTimer);
   el('pg-msg').textContent = '';
+  coverOn();
   if (await runShow(my, card)) end(my);
+}
+// 🎬 v0.1.311 A안 — 재생 = 롤 클라 전체를 같은 자리·크기로 덮음(main potg-mode play · 배치 960×540) · 끝 화면 = 롤 정산 화면 가운데 칸으로 돌아감(potg-mode end)
+function coverOn() {
+  const h = document.documentElement; h.classList.remove('ended');
+  if (EXPORT) return;
+  h.classList.add('cover'); try { window.api.potgMode('play'); } catch (_) {}
+}
+function coverIn() {   // 덮는 순간 = 검은 막을 금빛 선이 왼쪽에서 오른쪽으로 닦아 냄(한 번)
+  const n = el('pg-cvin'), sh = n.querySelector('.sh'), ln = n.querySelector('.ln');
+  [sh, ln].forEach(x => x.getAnimations().forEach(a => a.cancel()));
+  n.style.display = '';
+  const o = { duration: 640, delay: 80, easing: 'cubic-bezier(.75,0,.2,1)' };
+  go(sh, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], o);
+  go(ln, [{ left: '0%', opacity: 1 }, { left: '100%', opacity: 1, offset: 0.92 }, { left: '100%', opacity: 0 }], o).onfinish = () => { n.style.display = 'none'; };
+}
+// 정지 화면 = 팀 색 빛살 + 충격파 두 겹(한 번 · v0.1.311)
+function burst() {
+  const b = el('pg-burst'); b.innerHTML = '<i class="rays"></i><i class="ring"></i><i class="ring r2"></i><i class="core"></i>';
+  const [rays, r1, r2, core] = b.children, C = 'translate(-50%,-50%) ';
+  go(rays, [{ opacity: 0, transform: C + 'scale(.55) rotate(-10deg)' }, { opacity: 1, transform: C + 'scale(.9) rotate(-2deg)', offset: 0.16 }, { opacity: 0, transform: C + 'scale(1.35) rotate(8deg)' }], { duration: 1700, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  go(r1, [{ opacity: 1, transform: C + 'scale(.15)' }, { opacity: 0, transform: C + 'scale(2.8)' }], { duration: 760, easing: 'cubic-bezier(.1,.75,.3,1)' });
+  go(r2, [{ opacity: 0.8, transform: C + 'scale(.1)' }, { opacity: 0, transform: C + 'scale(2.1)' }], { duration: 980, delay: 110, easing: 'cubic-bezier(.1,.75,.3,1)' });
+  go(core, [{ opacity: 0.9, transform: C + 'scale(.4)' }, { opacity: 0, transform: C + 'scale(1.8)' }], { duration: 520, easing: 'ease-out' });
 }
 // 🎬 팟지 한 편(소개 → 장면 → 숨은 영웅) — 화면에 띄울 때와 영상 파일로 저장할 때가 **같은 함수**(v0.1.251 · 사장님: 저장본과 방장 화면이 달랐음)
 async function runShow(my, c) {
   el('pg-end').style.display = 'none';
   el('pg-stage').style.display = 'none'; el('pg-card').style.display = 'none'; el('pg-wait').style.display = 'none';
   const v = el('pg-video'); v.pause(); v.removeAttribute('src'); v.load(); resetFx();
+  coverIn();
   // ① 소개
   bgmStart(3.2 + (c.clip ? 0.25 + realToFreeze(c) : cardDropAt(c)));   // 영상이면 정지 화면, 카드면 마지막 킬 칸에서 「터짐」
   if (!await showIntro(my, c, { eyebrow: 'PLAY OF THE GAME', en: enLabel(c.label), ko: c.label, tags: c.tags, dur: 3200 })) return false;
@@ -133,7 +158,13 @@ async function showIntro(my, c, o) {
   const k = o.dur / 3200;   // 짧은 소개(숨은 영웅)는 같은 순서로 빠르게
   if (c.splash) go(sp, [{ opacity: 0, transform: 'scale(1.14)', filter: 'brightness(1.6) blur(3px)' }, { opacity: 1, transform: 'scale(1.06)', filter: 'brightness(1) blur(0)', offset: 0.18 }, { opacity: 1, transform: 'scale(1)', filter: 'brightness(1) blur(0)' }], { duration: o.dur + 300, easing: 'cubic-bezier(.2,.7,.3,1)' });   // 천천히 다가오는 줌(한 번만)
   go(slash, [{ opacity: 0, transform: 'skewX(-18deg) translateX(-60%)' }, { opacity: 1, transform: 'skewX(-18deg) translateX(0)' }], { duration: 520, delay: 80 * k, easing: 'cubic-bezier(.15,.9,.25,1)' });
-  go(en, [{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: 420, delay: 120 * k });   // 「쿵」(효과음 0.17초)에 맞춰
+  go(en, [{ opacity: 0, clipPath: 'inset(0 100% 0 0)', letterSpacing: '0.75em' }, { opacity: 1, clipPath: 'inset(0 0 0 0)', letterSpacing: '0.32em' }], { duration: 520, delay: 120 * k });   // 「쿵」(효과음 0.17초)에 맞춰 · v0.1.311 자간이 모이며
+  { // v0.1.311 위아래 금빛 선이 가운데서 펼쳐짐 · 이름표가 박힐 때 빛줄기가 한 번 훑음
+    const fr = [...intro.querySelectorAll('.pg-frame i')], st = intro.querySelector('.pg-streak');
+    [...fr, st].forEach(n => n.getAnimations().forEach(a => a.cancel()));
+    fr.forEach((n, i) => go(n, [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: 900, delay: (140 + i * 90) * k, easing: 'cubic-bezier(.2,.9,.2,1)' }));
+    go(st, [{ opacity: 0, transform: 'translateX(-140%) skewX(-24deg)' }, { opacity: 1, offset: 0.35 }, { opacity: 0, transform: 'translateX(330%) skewX(-24deg)' }], { duration: 760, delay: 930 * k, easing: 'cubic-bezier(.55,0,.25,1)' });
+  }
   go(hero, [{ opacity: 0, transform: 'translateY(18px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' }], { duration: 420, delay: 480 * k, easing: 'cubic-bezier(.2,1.2,.4,1)' });
   go(lab, rgbIn('translateX(-30px)'), { duration: 460, delay: 950 * k, easing: 'cubic-bezier(.15,.9,.3,1)' });
   playSfx('intro');   // 머리글이 들어올 때 「쿵」(파일 0.17초)
@@ -221,7 +252,7 @@ function playHeroVideo(my) {
       if (h.kind === 'engage' && !hitFired && t >= peak) { hitFired = true; stampHits(); }
       if (!frozen && !slowFired && t < peak && (peak - t) / 0.35 <= SFX.slow.hit + 0.05) { slowFired = true; playSfx('slow'); }
       if (!frozen && t >= freezeAt) {   // 핵심 순간 = 정지 화면(1.4초) + 판 전체 지표
-        frozen = 1; v.pause(); playSfx('slam');
+        frozen = 1; v.pause(); playSfx('slam'); burst();
         go(el('pg-flash'), [{ opacity: 0.45 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
         v.animate([{ filter: 'none' }, { filter: 'saturate(1.4) contrast(1.12) brightness(1.06)' }], { duration: 200, fill: 'forwards' });
         [meter, hits, el('pg-tag')].forEach(n => go(n, [{ opacity: 0 }], { duration: 150 }));   // 정지 화면 글자와 겹치지 않게 잠깐 숨김
@@ -458,7 +489,8 @@ function playVideo(my) {
       }
       if (!frozen && t >= last + FREEZE_AFTER) {   // 마지막 킬 = 정지 화면
         frozen = 1; v.pause();
-        playSfx('slam'); bgmDropNow();
+        playSfx('slam'); bgmDropNow(); burst();
+        go(el('pg-flash'), [{ opacity: 0.32 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' });
         v.animate([{ filter: 'none' }, { filter: 'saturate(1.5) contrast(1.15) brightness(1.08)' }], { duration: 200, fill: 'forwards' });
         const lab = c.label || MULTI[Math.min(ms.length, 5) - 1];
         el('pg-kb').className = 'pg-kb final';
@@ -521,7 +553,7 @@ function resetFx() {
   el('pg-stage').getAnimations().forEach(a => a.cancel());   // 끝맺음 페이드(fill) 되돌림
   fx.style.display = 'none';
   fx.querySelectorAll('*').forEach(n => n.getAnimations().forEach(a => a.cancel()));
-  el('pg-feed').innerHTML = ''; el('pg-kb').innerHTML = ''; el('pg-kb').className = 'pg-kb'; el('pg-meter').innerHTML = ''; el('pg-hits').innerHTML = ''; el('pg').classList.remove('hero');
+  el('pg-feed').innerHTML = ''; el('pg-kb').innerHTML = ''; el('pg-burst').innerHTML = ''; el('pg-kb').className = 'pg-kb'; el('pg-meter').innerHTML = ''; el('pg-hits').innerHTML = ''; el('pg').classList.remove('hero');
   v.getAnimations().forEach(a => a.cancel()); v.style.transform = ''; v.playbackRate = 1; fxOff();
   el('pg-vwrap').getAnimations().forEach(a => a.cancel());
 }
@@ -547,9 +579,19 @@ function end(my) {
   if (my !== run) return;
   const c = card;
   setTeam(c.team);
-  el('pg-sum').innerHTML = `<b>${esc(c.name)}</b>${c.champ ? ' · ' + esc(c.champ) : ''} · ${esc(c.label)} · <span class="num">${mmss(c.t0)}</span>`
-    + (c.hero ? `<br><span class="hs">숨은 영웅</span> <b>${esc(c.hero.name)}</b> · ${esc(c.hero.label)} · <span class="num">${mmss(c.hero.peak)}</span>` : '')
-    + (c.guess && c.guess.n ? `<br><span class="hs">🔮 예측</span> ${c.guess.right.length ? `맞힌 사람 <b>${c.guess.right.map(esc).join(', ')}</b>` : '아무도 못 맞혔습니다'} · ${c.guess.right.length}/${Number(c.guess.n) || 0}명` : '');   // ⏳ 기다림 화면 예측 결과
+  [...el('pg-card').children].forEach(n => { n.getAnimations().forEach(x => x.cancel()); go(n, [{ opacity: 0 }], { duration: 400, easing: 'ease-out' }); });   // 영상 없던 판 = 킬·지표 카드 글자는 걷고 일러스트 바탕만(끝 화면 카드와 안 겹치게)
+  { const h = document.documentElement; h.classList.remove('cover'); if (!EXPORT) { h.classList.add('ended'); try { window.api.potgMode('end'); } catch (_) {} } }   // v0.1.311 정산 화면 가운데 칸으로
+  // v0.1.311 끝 화면 = 상 카드(팟지 · 숨은 영웅) — 스킨 일러스트 · 얼굴 · 이름 · 챔피언·이름표·시각
+  const tmc = w => w.team === 'teamB' ? ' t2' : w.team === 'teamA' ? ' t1' : '';
+  const aw = (w, en, t, hero) => `<div class="pg-aw${tmc(w)}${hero ? ' hero' : ''}"><i class="sp"></i><i class="sheen"></i>${av(w.championId)}<div class="tx"><small>${en}</small><b>${esc(w.name)}</b><span>${[w.champ, w.label].filter(Boolean).map(esc).join(' · ')}${t != null ? ` · <em class="num">${mmss(t)}</em>` : ''}</span></div></div>`;
+  el('pg-sum').innerHTML = `<div class="pg-aws">${aw(c, 'PLAY OF THE GAME', c.t0, false)}${c.hero ? aw(c.hero, 'UNSUNG HERO · 숨은 영웅', c.hero.peak, true) : ''}</div>`
+    + (c.guess && c.guess.n ? `<div class="pg-guess"><span class="hs">예측</span> ${c.guess.right.length ? `맞힌 사람 <b>${c.guess.right.map(esc).join(', ')}</b>` : '아무도 못 맞혔습니다'} · ${c.guess.right.length}/${Number(c.guess.n) || 0}명</div>` : '');   // ⏳ 기다림 화면 예측 결과
+  [...el('pg-sum').querySelectorAll('.pg-aw')].forEach((n, i) => {
+    const w = i ? c.hero : c; n.querySelector('.sp').style.setProperty('--sp', w && w.splash ? `url("${w.splash}")` : 'none');
+    go(n, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 120 + i * 140 });
+    go(n.querySelector('.sheen'), [{ transform: 'translateX(-120%) skewX(-20deg)' }, { transform: 'translateX(420%) skewX(-20deg)' }], { duration: 900, delay: 420 + i * 140, easing: 'cubic-bezier(.5,0,.3,1)' });
+  });
+  go(el('pg-end').querySelector('.pg-btns'), [{ opacity: 0, transform: 'translateX(12px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 260 });
   el('pg-save').style.display = EXPORT ? 'none' : '';   // 💾 v0.1.251 영상 저장 = 오른쪽 창 「기록」에서(진행 막대)
   el('pg-end').style.display = '';
   bgm.timers.push(setTimeout(() => bgmEnd(2500), 2500));   // 터진 뒤 조금 더 들려주고 서서히

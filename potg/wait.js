@@ -89,7 +89,7 @@
     const item = id => `<i class="me-it">${M.itemBase ? `<img src="${E(M.itemBase + id + '.png')}" alt="" data-err="rm">` : ''}</i>`;
     const lvl = (f && f.lvl) || p.lvl;
     return `<div class="me-card tm${p.tm === 200 ? 2 : 1} ${p.win ? 'win' : 'lose'}${M.splash ? ' has-sp' : ''}"${M.splash ? ` style="--sp:url('${E(M.splash)}')"` : ''}>
-      <div class="me-top"><span class="me-mode">${E(v.mode || '')}</span><b class="me-res">${p.win ? '승리' : '패배'}</b>${v.gameTime ? `<span class="num me-t">${mmss(v.gameTime)}</span>` : ''}${badges.slice(0, 3).map(b => `<em class="me-bd">${E(b)}</em>`).join('')}</div>
+      <i class="me-sheen"></i><div class="me-top"><span class="me-mode">${E(v.mode || '')}</span><b class="me-res">${p.win ? '승리' : '패배'}</b>${v.gameTime ? `<span class="num me-t">${mmss(v.gameTime)}</span>` : ''}${badges.slice(0, 3).map(b => `<em class="me-bd">${E(b)}</em>`).join('')}</div>
       <div class="me-who">${face(p.c, 'md', p.cn)}<div><b>${E(p.cn)}</b><small>${E(p.n)}${lvl ? ` · 레벨 ${E(lvl)}` : ''}</small></div></div>
       <div class="me-big"><b class="num">${num(p.dmg)}</b><span>챔피언에게 준 피해</span></div>
       <div class="me-stats">${cells.map(c => `<div><b class="num">${E(c.v)}</b><small>${E(c.l)}</small></div>`).join('')}</div>
@@ -176,10 +176,21 @@
     if (!force && sigs.body === sig) return;
     const changedTab = sigs.tab !== tab; sigs.body = sig; sigs.tab = tab;
     $('wr-body').innerHTML = html; $('wr-body').className = 'wr-body k-' + tab + (changedTab ? ' fresh' : '');
+    if (changedTab) enter($('wr-body'));
+  }
+  // ✨ v0.1.311 탭을 열 때 한 번 — 줄·카드가 차례로 올라옴(--i) · 막대가 자라남(CSS) · 「내 판」 큰 숫자가 0부터 올라감 · 카드 위 빛이 한 번 훑음
+  function enter(body) {
+    body.querySelectorAll('.wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me-stats > div, .me-gear, .me-who, .me-big').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
+    const big = body.querySelector('.me-big b');
+    if (big) {
+      const to = Number(String(big.textContent).replace(/[^0-9]/g, '')) || 0, t0 = performance.now(), D = 900;
+      if (to > 0) { const step = () => { const k = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - k, 3); big.textContent = num(to * e); if (k < 1 && big.isConnected) requestAnimationFrame(step); }; step(); }
+    }
   }
 
   function show(v) {
     const first = !V;
+    document.documentElement.classList.remove('cover', 'ended');   // v0.1.311 기다림 = 정산 화면 가운데 칸
     V = v; room.style.display = '';
     if (first) { autoAt = Date.now(); $('wr-steps').innerHTML = STEPS(v).map(s => `<span>${E(s)}</span>`).join(''); }
     $('wr-who').textContent = v.skipped ? '이 창은 닫을 때까지 계속 볼 수 있습니다'   // 🚫 v0.1.240 건너뛴 사람은 아래 알림 줄에
