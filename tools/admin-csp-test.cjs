@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(({ url }) => { pops.push(url); return { action: 'allow', overrideBrowserWindowOptions: { show: false } }; });
   await win.loadURL(URL0); await sleep(5000);
   const st = await win.webContents.executeJavaScript(`({ csp: !!document.querySelector('meta[http-equiv=Content-Security-Policy]'), login: (b => !!b && b.offsetParent !== null)(document.getElementById('login2')),   // Firebase가 로그인 상태를 알려 주면 gate를 다시 그림(login → login2) = 모듈이 실제로 돈 것
-    fonts: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).filter((v, i, a) => a.indexOf(v) === i), mod: !!document.querySelector('script[src="admin.js"]') })`);
+    fonts: [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).filter((v, i, a) => a.indexOf(v) === i), mod: !!document.querySelector('script[src^="admin.js"]') })`);
   T('페이지에 CSP 있음 · 보드 스크립트 = admin.js', st.csp && st.mod);
   T('Firebase를 불러와 로그인 상태를 받고 로그인 화면을 다시 그림', st.login, st);
   T('글꼴(Pretendard·Barlow) 받음', st.fonts.some(f => /Pretendard/.test(f)) && st.fonts.some(f => /Barlow/.test(f)), st.fonts);

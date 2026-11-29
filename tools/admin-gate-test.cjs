@@ -44,7 +44,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
         else if (m === 'DELETE') { set(p, null); }
         else if (m === 'POST') { const k = 'k' + Date.now() + Math.random().toString(36).slice(2, 6); set(p.concat(k), body); res = { name: k }; }
         return { ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(res === undefined ? null : res)) }; }; })();`;
-  html = html.replace('<script src="tourney.js"></script>', `<script>${boot}</script>\n<script src="tourney.js"></script>`);
+  html = html.replace(/<script src="tourney\.js[^"]*"><\/script>/, `<script>${boot}</script>\n<script src="tourney.js"></script>`);   // ?v= 버전이 붙어도
   fs.writeFileSync(path.join(dir, 'index.html'), html); fs.writeFileSync(path.join(dir, 'admin.js'), ajs); fs.copyFileSync(path.join(src, 'tourney.js'), path.join(dir, 'tourney.js'));
   const win = new BrowserWindow({ width: 1180, height: 1100, show: false, webPreferences: { offscreen: true } });
   const errs = []; win.webContents.on('console-message', (...a) => { const { lv, msg } = cmOf(...a); if (lv >= 3) errs.push(msg); });
