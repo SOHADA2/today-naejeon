@@ -1,8 +1,8 @@
-// ── 투데이 내전 · 오른쪽 창 — 홈(첫 화면) · 기록 · 프로필 · 증강(가이드·뽑아 보기) ───────────────
+// ── 투데이 내전 · 오른쪽 창 — 홈(첫 화면) · 기록 · 프로필 · 증강(가이드) ───────────────
 //   v0.1.197 다시 설계(사장님: 왼쪽 창의 새 레이아웃·디자인을 오른쪽에도 · 시인성 · 처음 켰을 때 보여 줄 화면 · 글 줄이기)
 //   · 왼쪽 레일(이모지 6칸) → 위쪽 글자 탭 4개 · 「진행」(방장 조작) 탭 → 홈의 「이번 판」 카드 · 「패치」「연구」 → 증강 탭 안 갈래
 //   · 롤 로그인 전에도 탭은 그대로(홈 = 시작 안내 · 증강·패치는 로그인 없이 봄)
-//   ⚠️ 이 창의 다른 스크립트(settings.js·augguide.js·auglab.js)와 최상위 이름이 겹치지 않게
+//   ⚠️ 이 창의 다른 스크립트(settings.js·augguide.js·tourney.js)와 최상위 이름이 겹치지 않게
 const $ = id => document.getElementById(id);
 const nn = s => String(s || '').trim().replace(/\s+/g, ' ');
 const escH = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -64,8 +64,8 @@ function applyHost(d) {
 window.api.onHost(applyHost);
 
 // ── 탭 ──────────────────────────────────────────────────────────────────
-//   탭 = home · today · profile · aug(묶음: aug 가이드 · lab 뽑아 보기 · ⚖️ v0.1.260 패치 노트 탭 없앰 = 홈 칸이 라이엇 공식 사이트로) — 다른 스크립트는 switchCat('aug') 등 예전 이름 그대로 부름
-const CAT_GROUP = { aug: 'aug', lab: 'aug' };
+//   탭 = home · today · profile · aug(가이드 · v0.1.315 뽑아 보기 뺌 · ⚖️ v0.1.260 패치 노트 탭 없앰 = 홈 칸이 라이엇 공식 사이트로) — 다른 스크립트는 switchCat('aug') 등 예전 이름 그대로 부름
+const CAT_GROUP = { aug: 'aug' };   // v0.1.315 「뽑아 보기」 뺌(사장님) — 증강 = 가이드만
 let _augSub = 'aug';   // 증강 탭에서 마지막으로 본 갈래
 function tabDot() {   // 방장이 이긴 팀을 골라야 하는데 홈이 아닌 탭을 보고 있으면 「홈」에 점
   const t = document.querySelector('.sp-tab[data-cat="home"]');
@@ -76,14 +76,11 @@ function switchCat(cat) {
   const grp = CAT_GROUP[cat] || cat;
   if (grp === 'aug') _augSub = cat;
   document.querySelectorAll('.sp-tab').forEach(b => b.classList.toggle('on', b.dataset.cat === grp));
-  $('sp-seg').style.display = grp === 'aug' ? '' : 'none';
-  document.querySelectorAll('#sp-seg button').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
   document.querySelectorAll('.cat-view').forEach(v => { v.style.display = (v.id === 'cat-' + cat) ? 'flex' : 'none'; });
   tabDot();
   if (cat === 'home') renderHome();
   else if (cat === 'profile') renderProfile();
   else if (cat === 'aug') renderAugEdit();
-  else if (cat === 'lab') renderAugLab();    // 🧪 증강 연구 (auglab.js)
   else if (cat === 'tour') { if (window.renderTourney) window.renderTourney(); }   // 🏆 v0.1.291 대회(tourney.js)
   else renderToday();
 }
@@ -92,7 +89,6 @@ document.querySelectorAll('.sp-tab').forEach(b => b.addEventListener('click', ()
   if (c === 'profile') _pfArg = { me: true };   // 탭을 누르면 늘 내 프로필(남의 프로필은 이름을 눌러서)
   switchCat(c === 'aug' ? _augSub : c);
 }));
-document.querySelectorAll('#sp-seg button').forEach(b => b.addEventListener('click', () => switchCat(b.dataset.cat)));
 
 // ── 공용 ────────────────────────────────────────────────────────────────
 // 🚫 v0.1.211 건너뛴 판 표시(사장님: 건너뛴 것도 알게 — 그때 뜨는 안내를 놓쳐도 기록에서 보이게)
@@ -209,7 +205,6 @@ function hmTiles() {
   const tiles = [
     ['aug', 'GUIDE', '증강 가이드', '챔피언별 추천'],
     ['patch', 'PATCH', '패치 노트', '롤 공식 사이트 ↗'],   // ⚖️ v0.1.260 라이엇 공식 패치 노트(브라우저)
-    ['draw', 'DRAW', '증강 뽑아 보기', '실제처럼 카드 3장'],
     ['help', 'HELP', '사용법', '처음이라면'],
   ];
   return `<div class="hm-grid">${tiles.map(([k, en, t, sub]) => `<button class="hm-tile" data-tile="${k}"><span class="sp-en">${en}</span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>`;
@@ -222,7 +217,7 @@ function drawHome() {
   body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go === 'profile') _pfArg = { me: true }; switchCat(b.dataset.go); });
   body.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => {
     const k = b.dataset.tile;
-    if (k === 'draw') window.api.auglabOpen(); else if (k === 'help') window.api.openTutorial(); else if (k === 'patch') window.api.openAugLink('https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/'); else switchCat(k);
+    if (k === 'help') window.api.openTutorial(); else if (k === 'patch') window.api.openAugLink('https://www.leagueoflegends.com/ko-kr/news/tags/patch-notes/'); else switchCat(k);
   });
   body.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const k = b.dataset.act, w = b.dataset.w;

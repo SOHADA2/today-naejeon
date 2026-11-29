@@ -10,7 +10,7 @@ app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   let bad = 0, n = 0;
   for (const f of files) for (const s of JSON.parse(fs.readFileSync(f, 'utf8'))) {
-    if (s.page !== 'overlay' && s.page !== 'sidepanel' && s.page !== 'auglab' && s.page !== 'home') continue;   // auglab = 증강 뽑아 보기 가운데 창(v0.1.209 · tools/ui-scenes-auglab.cjs) · home = 홈 화면(v0.1.227 · tools/ui-scenes-home.cjs)
+    if (s.page !== 'overlay' && s.page !== 'sidepanel' && s.page !== 'home') continue;   // home = 홈 화면(v0.1.227 · tools/ui-scenes-home.cjs)
     const side = s.page === 'sidepanel';
     n++;
     const win = new BrowserWindow({ width: s.w, height: s.h, show: false, frame: false, transparent: s.page === 'overlay',
@@ -23,8 +23,8 @@ app.whenReady().then(async () => {
     await new Promise(r => setTimeout(r, 700));
     try { await win.webContents.executeJavaScript(`(async () => { ${s.js || ''} })().then(() => 0)`); } catch (e) { errs.push('scene js: ' + e.message); }
     // 다시 그리기(같은 데이터) + 방장 여부 뒤집기 → 상태가 바뀔 때 터지는 오류
-    // 오른쪽 창 = 탭을 하나씩 다 열어 봄(홈 · 기록 · 프로필 · 증강 가이드 · 패치 노트 · 뽑아 보기) + 방장 여부 뒤집기
-    if (side) try { await win.webContents.executeJavaScript(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (const c of ['today', 'profile', 'aug', 'patch', 'lab', 'home']) { switchCat(c); await w(180); } _isHost = !_isHost; drawHome(); _isHost = !_isHost; drawHome(); })().then(() => 0)`); } catch (e) { errs.push('tabs: ' + e.message); }
+    // 오른쪽 창 = 탭을 하나씩 다 열어 봄(홈 · 기록 · 프로필 · 증강 가이드 · 패치 노트) + 방장 여부 뒤집기
+    if (side) try { await win.webContents.executeJavaScript(`(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (const c of ['today', 'profile', 'aug', 'patch', 'home']) { switchCat(c); await w(180); } _isHost = !_isHost; drawHome(); _isHost = !_isHost; drawHome(); })().then(() => 0)`); } catch (e) { errs.push('tabs: ' + e.message); }
     if (!side) try { await win.webContents.executeJavaScript(`(async () => { if (typeof render === 'function') { render(); render(); } if (typeof lobbyData !== 'undefined' && lobbyData) { myIsHost = !myIsHost; render(); myIsHost = !myIsHost; render(); } })().then(() => 0)`); } catch (e) { errs.push('rerender: ' + e.message); }
     await new Promise(r => setTimeout(r, 300));
     if (errs.length) { bad++; console.log('✗', s.name, '\n   ' + [...new Set(errs)].join('\n   ')); }

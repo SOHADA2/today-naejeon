@@ -38,11 +38,6 @@ body.merged #sbar .s-brand { display:none; }   /* 🚪 합친 창 = 제목은 �
 .sp-foot { flex:none; display:flex; align-items:center; justify-content:center; gap:8px; padding:5px 12px; font-size:10px; color:var(--mute); border-top:1px solid var(--hair); font-family:var(--f-num); letter-spacing:0.06em; }
 .sp-foot #s-ver:empty { display:none; }   /* 🖧 v0.1.302 버전 · 지금 서버(작게) */
 
-/* 증강 묶음 갈래(가이드 · 패치 노트 · 뽑아 보기) */
-.sp-seg { flex:none; display:flex; gap:6px; padding:10px 14px 0; }
-.sp-seg button { -webkit-app-region:no-drag; flex:1; min-width:0; padding:7px 2px; font-size:12.5px; font-weight:700; color:var(--dim); background:var(--bg-2); border:1px solid var(--hair); clip-path:var(--cut-sm); cursor:pointer; white-space:nowrap; }
-.sp-seg button:hover { color:var(--ink); }
-.sp-seg button.on { color:#1a1206; background:linear-gradient(180deg, var(--gold-hi), var(--gold)); border-color:var(--gold); }
 
 /* 탭 안 머리 줄(기록 날짜 · 프로필 제목) */
 .sp-bar { flex:none; display:flex; align-items:center; gap:8px; margin:12px 14px 0; padding:8px 10px 8px 12px; background:var(--bg-2); border:1px solid var(--line); clip-path:var(--cut); }
@@ -141,6 +136,7 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .hm-none { font-size:12.5px; color:var(--dim); }
 /* 바로 가기 */
 .hm-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+.hm-grid .hm-tile:last-child:nth-child(odd) { grid-column:1 / -1; }   /* v0.1.315 「증강 뽑아 보기」 칸을 빼서 3칸 = 마지막 칸 한 줄 가득 */
 .hm-tile { -webkit-app-region:no-drag; display:flex; flex-direction:column; gap:2px; padding:10px 12px 11px; min-width:0; text-align:left; color:var(--ink); background:var(--bg-2); border:1px solid var(--line); clip-path:var(--cut-sm); cursor:pointer; }
 .hm-tile:hover { border-color:var(--gold-line); background:var(--bg-3); }
 .hm-tile b { font-size:14px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -242,7 +238,7 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .pf-aug b { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; font-style:normal; color:var(--dim); }
 
 @media (max-width:340px) {   /* 좁은 폭(도킹 300px) */
-  .cat-scroll { padding:10px 10px 12px; } .sp-bar { margin:10px 10px 0; } .sp-seg { padding:10px 10px 0; }
+  .cat-scroll { padding:10px 10px 12px; } .sp-bar { margin:10px 10px 0; }
   .sp-tab { font-size:13px; }
   .hm-nm, .pf-nm { font-size:17px; }
   .hm-tier { min-width:66px; } .hm-tier > b { font-size:13px; }

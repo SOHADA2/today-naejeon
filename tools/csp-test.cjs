@@ -6,7 +6,7 @@ const { app, BrowserWindow } = require('electron');
 const cmOf = (e, lv, msg, line, src) => e && typeof e.message === 'string' ? { lv: ({ info: 1, warning: 2, error: 3 })[e.level] || 0, msg: e.message, line: e.lineNumber, src: e.sourceId } : { lv, msg, line, src };   // Electron 35+ = 이벤트 객체(47에서 옛 인자 없어짐)
 const fs = require('fs'), path = require('path');
 const repo = path.join(__dirname, '..');
-const PAGES = ['overlay/overlay.html', 'sidepanel/sidepanel.html', 'home/home.html', 'potg/potg.html', 'auglab/auglab.html', 'desktop/foldtab.html', 'desktop/quit-confirm.html', 'desktop/rec.html', 'potg/shrink.html', 'slot/slot.html', 'slot/cping.html'];
+const PAGES = ['overlay/overlay.html', 'sidepanel/sidepanel.html', 'home/home.html', 'potg/potg.html', 'desktop/foldtab.html', 'desktop/quit-confirm.html', 'desktop/rec.html', 'potg/shrink.html', 'slot/slot.html', 'slot/cping.html'];
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {

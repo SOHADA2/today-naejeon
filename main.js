@@ -1446,7 +1446,7 @@ async function pollGame() {
     // 게임 중(전체화면)만 위로, 로비/클라에선 같은 층위(클라 활성 시에만 evalRaise가 올림)
     try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setAlwaysOnTop(inGame, inGame ? 'screen-saver' : 'normal'); } catch (_) {}
     if (inGame && _exportWin && !_exportWin.isDestroyed()) { try { _exportWin.destroy(); } catch (_) {} console.log('[potg] 게임 시작 → 영상 만들기 그만'); }   // 💾 v0.1.251
-    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); closeAugLab(); if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
+    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
     else { setTimeout(tryInstallUpdate, 90000); hideOverlay(); userHid = false; latestPlayers = []; _lastRaise = null; evalRaise(); recGameEnded(); if (potg) potg.stopCollect(bridge.getGameId()).catch(() => {}); }   // 🎬 수집 올림   // 게임 종료 → 로비 층위 재적용 · 📼 「기록 저장 중」 시작
     broadcast('state', { inGame, label: inGame ? '게임 중' : '대기' });
     if (!inGame) { setTimeout(() => ratingUpdate(true), 90000);   // 🏅 판 끝 → 전적에 들어간 뒤 점수 다시
@@ -3738,15 +3738,6 @@ async function getGuide(force) {   // 2분 캐시(챔피언 선택 1~2분 동안
   return _guide;
 }
 // ⚖️ v0.1.260 aramgg 자료를 안 씀(라이엇 등록 전 정리 · 사장님: 해당 안내는 빼도 됨) — 패치 노트 탭·증강 설명 글·챔피언 꿀팁·매일 받기를 지움
-//   「뽑아 보기」 증강 목록 = 홈페이지 docs/data/augpool.json(이번 시즌 아수라장 증강 번호 · 손으로 고침) + 우리 기록에 나온 1000번 이상 증강
-const POOL_URL = 'https://sohada2.github.io/today-naejeon/data/augpool.json', POOL_TTL = 3 * 3600e3;
-const _pool = { j: null, at: 0 };
-async function augPool() {
-  if (_pool.j && Date.now() - _pool.at < POOL_TTL) return _pool.j;
-  const j = await getJson(POOL_URL).catch(() => null);
-  if (j && Array.isArray(j.ids)) { _pool.j = j; _pool.at = Date.now(); }
-  return _pool.j;
-}
 // 가이드 한 챔피언(v0.1.246) = 사람이 쓴 플랜 → 없으면 우리 기록 짝(이 챔피언으로 두 증강을 같이 고른 판 · 2판+ · 판 수만)
 //   예전 aramgg 상위 증강·조합 승률·피하기(T5)·arammayhem 초안은 뺌(라이엇 정책: 증강 승률 표시 금지 · 등급도 승률에서 나온 것)
 function guideFor(id, raw) {
@@ -3814,44 +3805,6 @@ async function augGuideView() {
 async function pushAugGuide() { const v = await augGuideView(); broadcast('augguide', v); }
 ipcMain.handle('augguide', () => augGuideView());
 ipcMain.handle('augguide-gg', async (_e, champId) => { const id = Number(champId) || 0; const [guide] = await Promise.all([getGuide(), augRecords().catch(() => null)]); return guideFor(id, guide[id]); });   // ✎ 편집 시작 = 보이는 것(우리 기록 짝)부터
-// 🧪 증강 연구(2026-11-11 · 사장님: 오른쪽 창에서 롤처럼 증강 3장 뽑아 보기) — 뽑을 증강 = 지금 시즌 아수라장 증강(aramgg 전체 등급에 있는 것 · 못 받으면 1000번대 전부) · 특성(헤드라이너) 뺌
-//   돌려주는 것 = [{id, name, icon, rarity, t(aramgg T1~T5), wr(승률), g·w(우리 기록)}] · 확률·뽑기는 화면(sidepanel/auglab.js)이 함
-ipcMain.handle('auglab-pool', async () => {   // v0.1.209: 실제 규칙대로 뽑기만(등급 T·승률·우리 기록 = 채점 자료는 안 보냄 · 사장님: 정답 맞히기가 아님)
-  const [augs, pool, rec] = await Promise.all([getAugments().catch(() => ({})), augPool().catch(() => null), augRecords().catch(() => ({}))]);
-  const g = pool ? Object.fromEntries(pool.ids.map(x => [x, 1])) : null, list = [];
-  if (g) for (const k of Object.keys(rec || {})) { const a = +k.split(':')[1]; if (a >= 1000) g[a] = 1; }   // 새 패치 증강 = 우리 기록에 나오면 들어감
-  for (const [id, a] of Object.entries(augs)) {
-    if (!(+id >= 1000) || a.trait || !/^(silver|gold|prismatic)$/.test(a.rarity)) continue;
-    if (g && !g[id]) continue;
-    list.push({ id: +id, name: a.name, icon: a.icon, rarity: a.rarity, desc: (a.tags || []).length ? '분류 · ' + a.tags.join(' · ') : '' });   // 설명 글 대신 라이엇 게임 자료의 분류
-  }
-  const penta = [[3170, '헤비', 'Q'], [3171, '파워', 'W'], [3172, '스래시', 'E'], [3173, '둠', 'R']].map(([id, name, key]) => ({ id, name, key, icon: (augs[id] && augs[id].icon) || '' }));   // 펜타킬 헤드라이너의 스킬 강화
-  return { patch: pool ? pool.p : '', list, penta };
-});
-// 🧪 v0.1.175(사장님: 오른쪽 창이 아니라 가운데에서 진짜 아수라장처럼 카드 3장) — 가운데 창 auglab/ · 롤 클라가 붙어 있으면 클라 자리 그대로(16:9), 없으면 화면 가운데 16:9
-//   카드 배치는 창 높이 기준(실제 증강 화면 실측 비율) · 게임이 시작되면 닫음 · 한 판 결과는 오른쪽 창 「연구」 탭에 남김(auglab-result)
-let auglabWin = null;
-function auglabBounds() {
-  if (_lastRect && !_floating) { const sf = screen.getPrimaryDisplay().scaleFactor || 1; return { x: Math.round(_lastRect[0] / sf), y: Math.round(_lastRect[1] / sf), width: Math.round((_lastRect[2] - _lastRect[0]) / sf), height: Math.round((_lastRect[3] - _lastRect[1]) / sf) }; }
-  const wa = screen.getPrimaryDisplay().workArea, W = Math.round(Math.min(1280, wa.width * 0.86, wa.height * 0.86 * 16 / 9)), H = Math.round(W * 9 / 16);
-  return { x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), width: W, height: H };
-}
-function openAugLab() {
-  if (inGame) return;
-  if (auglabWin && !auglabWin.isDestroyed()) { auglabWin.setBounds(auglabBounds()); auglabWin.show(); auglabWin.focus(); try { auglabWin.webContents.send('auglab-start'); } catch (_) {} return; }
-  auglabWin = new BrowserWindow(Object.assign(auglabBounds(), {
-    show: false, frame: false, resizable: false, skipTaskbar: true, alwaysOnTop: true, roundedCorners: false, backgroundColor: '#05090e',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
-  }));
-  try { auglabWin.setAlwaysOnTop(true, 'floating'); } catch (_) {}
-  auglabWin.once('ready-to-show', () => { if (auglabWin && !auglabWin.isDestroyed()) { auglabWin.show(); auglabWin.focus(); } });
-  auglabWin.loadFile('auglab/auglab.html');
-  auglabWin.on('closed', () => { auglabWin = null; });
-}
-function closeAugLab() { if (auglabWin && !auglabWin.isDestroyed()) { try { auglabWin.destroy(); } catch (_) {} } auglabWin = null; }
-ipcMain.on('auglab-open', () => openAugLab());
-ipcMain.on('auglab-close', () => closeAugLab());
-ipcMain.on('auglab-done', (_e, r) => { try { if (leftWin && !leftWin.isDestroyed()) leftWin.webContents.send('auglab-result', r); } catch (_) {} });
 ipcMain.on('augguide-link', (_e, url) => { if (guideLinkOk(url)) shell.openExternal(url); });   // 플랜 원문 보기(기본 브라우저)
 // 편집(오른쪽 창 「증강」 탭) — 누구나 채울 수 있음 · 저장 = 그 챔피언 칸 통째로 교체(마지막 저장이 이김)
 ipcMain.handle('augguide-all', async () => {

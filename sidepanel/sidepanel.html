@@ -11,7 +11,7 @@
 <body data-side="R">
   <!-- 오른쪽 창(v0.1.197 다시 설계 · 사장님: 왼쪽 창의 새 레이아웃·디자인을 오른쪽에도 · 시인성 · 처음 켰을 때 보여 줄 화면 · 글 줄이기)
        머리 → 탭 4개(홈 · 기록 · 프로필 · 증강) → 내용(스크롤은 여기만) → 꼬리(버전)
-       홈 = 첫 화면: 나(티어) · 이번 판(진행 중일 때 · 방장 조작) · 오늘 · 바로 가기 / 증강 = 가이드 · 패치 노트 · 뽑아 보기 -->
+       홈 = 첫 화면: 나(티어) · 이번 판(진행 중일 때 · 방장 조작) · 오늘 · 바로 가기 / 증강 = 가이드(v0.1.315 뽑아 보기 뺌 · 사장님) -->
   <div id="panel">
     <header id="sbar"><div class="hd-bg" aria-hidden="true"><span>TODAY IN-HOUSE</span></div>
       <span class="s-brand"><span class="s-brand-tx"><span class="s-brand-en">TODAY IN-HOUSE</span><span class="s-ttl">투데이 내전</span></span></span>
@@ -30,10 +30,6 @@
     </nav>
 
     <main class="sp-main">
-      <!-- 증강 묶음(가이드 · 뽑아 보기)일 때만 보이는 작은 갈래 줄 -->
-      <div class="sp-seg" id="sp-seg" style="display:none;">
-        <button data-cat="aug">가이드</button><button data-cat="lab">뽑아 보기</button>
-      </div>
 
       <!-- 홈(첫 화면) -->
       <section class="cat-view" id="cat-home" style="display:flex;">
@@ -60,10 +56,6 @@
       <section class="cat-view" id="cat-aug" style="display:none;">
         <div id="ag-ed" class="cat-scroll ui-scroll"></div>
       </section>
-      <!-- 증강: 뽑아 보기 -->
-      <section class="cat-view" id="cat-lab" style="display:none;">
-        <div id="al-body" class="cat-scroll ui-scroll"></div>
-      </section>
     </main>
     <footer class="sp-foot"><span id="s-ver"></span><span class="tn-srv-slot mini" id="s-srv" hidden></span></footer>   <!-- 🖧 v0.1.302 지금 서버 = 맨 아래 버전 옆에 작게(사장님: 머리 배경 글자를 가림) -->
   </div>
@@ -74,7 +66,6 @@
   <script src="../desktop/fold.js"></script>
   <script src="sidepanel.js"></script>
   <script src="augguide.js"></script>
-  <script src="auglab.js"></script>
   <script src="tourney.js"></script>
   <script src="../overlay/tierreveal.js"></script>
 </body>
