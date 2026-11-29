@@ -29,6 +29,14 @@
   --cut-sm:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
 }
 *{box-sizing:border-box}
+/* 🧭 2026-11-29 스크롤 막대 = 보드 톤(사장님: 기본 흰·회색 막대가 안 맞음) — 가늘고 어두운 막대 · 마우스를 올리면 금빛 · 바탕은 비움 */
+*{scrollbar-width:thin;scrollbar-color:#2c3843 transparent}
+*:hover{scrollbar-color:#3a4a58 transparent}
+::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2c3843;border:2px solid transparent;background-clip:padding-box;border-radius:0}
+::-webkit-scrollbar-thumb:hover{background:rgba(214,179,106,.55);background-clip:padding-box}
+::-webkit-scrollbar-corner{background:transparent}
+html{scrollbar-gutter:stable}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}   /* 한국어 = 낱말 중간에서 안 끊음 · 긴 주소만 아무 데서나 */
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--gold)}
@@ -449,8 +457,8 @@ textarea{width:100%;min-height:62px;resize:vertical}
 <div class="drawer" id="dr"><div class="bk" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="../servers.js?v=202611292304"></script>
-<script src="tourney.js?v=202611292304"></script>
-<script type="module" src="admin.js?v=202611292304"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="../servers.js?v=202611292317"></script>
+<script src="tourney.js?v=202611292317"></script>
+<script type="module" src="admin.js?v=202611292317"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
