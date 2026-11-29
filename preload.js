@@ -79,7 +79,8 @@ contextBridge.exposeInMainWorld('api', {
   openPrivacy: () => ipcRenderer.send('open-privacy'),
   openTerms: () => ipcRenderer.send('open-terms'),
   inquirySend: (o) => ipcRenderer.invoke('inquiry-send', o),   // 💬 v0.1.306 문의하기
-  inquiryList: () => ipcRenderer.invoke('inquiry-list'),   // 📜 v0.1.303 이용 약관(홈페이지)
+  inquiryList: () => ipcRenderer.invoke('inquiry-list'),
+  onJoinResult: (cb) => ipcRenderer.on('join-result', (_e, d) => cb(d)),   // 🎟️ v0.1.307 초대장 링크 결과   // 📜 v0.1.303 이용 약관(홈페이지)
   termsAnswer: (ok) => ipcRenderer.invoke('terms-answer', ok),   // 📜 v0.1.303 처음 켤 때 약관 창의 답
   quitConfirm: (yes, noAsk) => ipcRenderer.send('quit-confirm', yes, !!noAsk),
   // 👤 입장(라이엇 계정 자동)

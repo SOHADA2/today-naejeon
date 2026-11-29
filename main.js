@@ -3983,7 +3983,8 @@ async function passBind(a, c) {
   const ps = await getJson(`${FIREBASE_DB}/${CT}/passes/${c}.json`).catch(() => undefined);
   if (ps === undefined) return { ok: false, err: '서버에 연결하지 못했습니다' };
   if (!ps || typeof ps !== 'object' || typeof ps.d !== 'number') return { ok: false, err: '없어진 입장 코드입니다', drop: true };
-  if (ps.u) return { ok: false, err: ps.u === a.puuid ? '이미 이 계정에 쓴 코드입니다' : '이미 다른 계정에 묶인 코드입니다', drop: true };
+  if (ps.u === a.puuid) { passPendSet(null); _passErr = ''; return { ok: false, mine: true }; }   // 🩹 v0.1.307 이미 이 계정에 묶임(같은 코드가 두 번 들어옴) = 조용히 끝
+  if (ps.u) return { ok: false, err: '이미 다른 계정에 묶인 코드입니다', drop: true };
   const now = Date.now(), d = Math.max(0, Math.min(365, Math.floor(ps.d)));
   const rec = { st: 'ok', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: now, code: c };
   if (d) rec.exp = now + d * 86400000;
@@ -4000,7 +4001,7 @@ async function passPendFill() {   // 서버를 고를 때 넣은 코드(기간 �
   if (ps === undefined) return;
   if (!ps || typeof ps.d !== 'number') { passPendSet(null); _passErr = '없어진 입장 코드입니다'; }
   else if (ps.u && (!account || ps.u !== account.puuid)) { passPendSet(null); _passErr = '이미 다른 계정에 묶인 코드입니다'; }
-  else passPendSet({ c: p.c, d: Math.max(0, Math.min(365, Math.floor(ps.d))) });
+  else { const q = passPend(); if (q && q.c === p.c) passPendSet({ c: p.c, d: Math.max(0, Math.min(365, Math.floor(ps.d))) }); }   // 🩹 읽는 사이 이미 묶였으면(passPend 없어짐) 다시 만들지 않음
   broadcastRooms(); sendHome();
 }
 const memLive = m => !!(m && m.st === 'ok' && (!m.exp || m.exp > Date.now()));   // 코드를 썼고(또는 운영진이 줌) 기간 남음(exp 없음 = 기간 없음)
@@ -4664,10 +4665,10 @@ function serverList() {
 function communityView() { return { name: community ? community.name : null, id: community ? community.id : null, ask: !config.commAsked, base: BASE_SERVER, list: serverList() }; }
 async function communityJoin(code) {
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let next = null;
+  let next = null, pass = null;   // 🩹 v0.1.307 pass를 블록 밖에(v0.1.300~306 = 입장 코드로 들어갈 때 「pass is not defined」 오류)
   if (c) {
     if (c.length < 4 || c.length > 12) return { ok: false, err: '입장 코드를 확인해 주세요' };
-    let id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null), pass = null;
+    let id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null);
     if ((!id || typeof id !== 'string') && c.length === 8) {   // 🎟️ v0.1.300 입장 코드 하나로 그 서버를 찾음(초대 코드 없이)
       const pid = await getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => null);
       if (typeof pid === 'string' && /^[a-z0-9_-]{2,24}$/.test(pid)) { id = pid; pass = c; }
@@ -4680,7 +4681,7 @@ async function communityJoin(code) {
     if (pass) { config.passPend = config.passPend || {}; config.passPend[id] = { c: pass, d: null }; }   // 🎟️ 그 서버에서 롤 로그인하면 이 계정에 묶음
   }
   const r = communityApply(next);
-  if (pass && !r.restart && community && community.id === next.id) setTimeout(() => { memberCheck(true).catch(() => {}); broadcastRooms(); sendHome(); }, 0);   // 이미 그 서버 = 바로
+  if (pass && !r.restart && community && community.id === next.id) setTimeout(() => { passPendFill().then(() => memberCheck(true)).catch(() => {}).then(() => { broadcastRooms(); sendHome(); }); }, 0);   // 이미 그 서버 = 바로(기간 읽고 · 롤 로그인돼 있으면 묶음)
   return Object.assign({}, r, pass ? { pass: true } : {});
 }
 // 🖧 v0.1.297 목록에서 서버 바꾸기(코드 없이 · id 없음 = 투데이 내전 서버) — 바꾸기 전에 그 서버 이름·전용 서버를 다시 읽음(없어졌으면 목록에서 뺌)
@@ -4700,7 +4701,7 @@ function communityApply(next) {
   const same = (next ? next.id : null) === (community ? community.id : null) && JSON.stringify((next && next.db) || null) === JSON.stringify((community && community.db) || null);
   console.log(`[community] ${next ? next.name + '(' + next.id + ')' : '기본(투데이 내전 서버)'}${same ? ' · 그대로' : ' · 다시 켬'}`);
   if (same) { broadcastRooms(); sendHome(); try { broadcastSettings(); } catch (_) {} return { ok: true, community: next, restart: false }; }
-  setTimeout(() => { app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart') }); app._quitting = true; app.quit(); }, 1000);
+  setTimeout(() => { app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart' && !/^today-naejeon:/i.test(a)) }); app._quitting = true; app.quit(); }, 1000);
   return { ok: true, community: next, restart: true };
 }
 ipcMain.handle('community-join', (_e, code) => communityJoin(code));
@@ -4715,7 +4716,7 @@ async function communityRefresh() {
   if (JSON.stringify(db) === JSON.stringify(community.db || null)) return;
   config.community = Object.assign({ id: community.id, name: String(info.name).slice(0, 20) }, db ? { db } : {}); serverList(); config.servers[community.id] = Object.assign({}, config.community); saveConfig();   // 🖧 목록도 같이
   console.log('[community] 전용 서버', db ? db.proj : '없음', '→ 다시 켬');
-  app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart') }); app._quitting = true; app.quit();
+  app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart' && !/^today-naejeon:/i.test(a)) }); app._quitting = true; app.quit();
 }
 ipcMain.handle('pub-set', (_e, on) => pubSet(!!on));   // 🔒 v0.1.253 기록 공개 동의/철회
 ipcMain.handle('privacy-wipe', async () => {
@@ -5013,12 +5014,35 @@ ipcMain.on('open-profile', (_e, arg) => {   // 왼쪽 대기실에서 이름 누
   if (leftWin && !leftWin.isDestroyed()) leftWin.webContents.send('open-profile', arg);
 });
 
+// 🎟️ v0.1.307 초대장 링크(홈페이지 join.html?c=코드 → 「투데이 내전 열기」 = today-naejeon://join?c=코드)
+//   윈도우에 today-naejeon:// 주소를 이 앱으로 등록(설치 프로그램 package.json build.protocols + 켤 때 setAsDefaultProtocolClient = 예전 설치본도)
+//   처음 켤 때 인자 · 이미 켜져 있으면 second-instance 인자로 옴 → 창이 다 뜬 뒤(약관 동의 뒤) communityJoin(코드)
+//   = 다른 서버 코드면 그 서버로 다시 켬(코드는 기억 → 롤 로그인 때 묶음) · 지금 서버면 바로 기억/묶음 · 결과는 보이는 창(홈 또는 오른쪽 창)에 알림
+const JOIN_SCHEME = 'today-naejeon';
+let _bootReady = false, _joinQ = null;
+const joinCodeOf = argv => { for (const a of argv || []) { const m = String(a).match(/^today-naejeon:\/\/join\/?\?(?:.*&)?c=([A-Za-z0-9-]{4,16})/i); if (m) return m[1].toUpperCase().replace(/[^A-Z0-9]/g, ''); } return null; };
+function joinNotify(title, msg) {
+  const w = _homeOn && homeWin && !homeWin.isDestroyed() ? homeWin : leftWin && !leftWin.isDestroyed() ? leftWin : null;
+  if (w) try { w.webContents.send('join-result', { title, msg }); } catch (_) {}
+}
+async function joinFromLink(code) {
+  if (!code) return;
+  if (!_bootReady) { _joinQ = code; return; }
+  console.log('[join] 초대장 링크 ·', code.slice(0, 4) + '-…');
+  try { showMainPanel(); } catch (_) {}
+  const r = await communityJoin(code).catch(e => ({ ok: false, err: e && e.message || '잠깐 문제가 생겼습니다' }));
+  if (!r || !r.ok) { joinNotify('초대장', (r && r.err) || '초대장을 열지 못했습니다'); return; }
+  const nm = r.community ? r.community.name : BASE_SERVER;
+  if (r.restart) joinNotify('초대장', `${nm} 서버로 다시 켜는 중입니다\n\n롤에 로그인하면 입장 코드가 그 계정에 묶입니다.`);
+  else if (r.pass) joinNotify('초대장', account ? `${nm} 서버 입장 코드를 이 롤 계정에 묶는 중입니다.\n방 목록 위 칸에서 결과를 볼 수 있습니다.` : `${nm} 서버 입장 코드를 넣었습니다.\n\n롤에 로그인하면 그 계정에 묶입니다.`);
+  else joinNotify('초대장', `${nm} 서버에 들어왔습니다.`);
+}
 // ── 앱 시작 ──────────────────────────────────────────────────────────────
 if (!app.isPackaged && process.env.TN_USERDATA) app.setPath('userData', process.env.TN_USERDATA);   // 🧪 개발용: 한 PC에서 앱 두 개(방 시험) — 배포본에선 무시
 const _gotLock = app.requestSingleInstanceLock();
 if (!_gotLock) { app.quit(); }
 else {
-  app.on('second-instance', () => showMainPanel());
+  app.on('second-instance', (_e, argv) => { const c = joinCodeOf(argv); if (c) joinFromLink(c); else showMainPanel(); });   // 🎟️ v0.1.307 초대장 링크
   app.whenReady().then(async () => {
     try { imgcache.install(); } catch (e) { console.log('[img] 설치 실패', e && e.message); }   // 🖼️ 창보다 먼저
     try { require('electron').session.defaultSession.setDisplayMediaRequestHandler(exportMediaHandler); } catch (_) {}
@@ -5044,6 +5068,8 @@ else {
     config.myName = '';      // 👤 이름은 롤 로그인 계정에서만(옛 버전 저장값 무시)
     if (!config.deviceId) { config.deviceId = 'td_' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36); saveConfig(); }
     if (!(await termsGate())) { app._quitting = true; app.quit(); return; }   // 📜 v0.1.303 이용 약관에 동의해야 시작
+    if (app.isPackaged) try { app.setAsDefaultProtocolClient(JOIN_SCHEME); } catch (_) {}   // 🎟️ v0.1.307 초대장 링크를 이 앱으로
+    _joinQ = joinCodeOf(process.argv);
     createOverlay();
     createLeftPanel();
     createSlotWin();
@@ -5069,6 +5095,7 @@ else {
     if (!_quiet) seatGate();                             // 🚦 자리 있으면 실시간 연결(접속 표시·방 목록·방) · 꽉 찼으면 안내하고 30초마다 다시
     setInterval(liveTick, 3000);                         // 💤 v0.1.246 자동 실행(트레이에만)은 롤을 켜거나 창을 열 때 연결 · 필요 없는 상태 10분 = 연결 쉼
     setupAutoUpdate();
+    setTimeout(() => { _bootReady = true; if (_joinQ) { const c = _joinQ; _joinQ = null; joinFromLink(c); } }, 2500);   // 🎟️ 창이 다 뜬 뒤 초대장 링크
     replayRec = makeReplayRec(Object.assign(makeReplayRec.defaults(), {   // 🎬 방장 PC가 팟지 장면을 리플레이로 녹화
       lcuRaw: bridge.lcuRaw, lolDir: bridge.lolDir, outDir: path.join(app.getPath('userData'), 'replay-rec'),
       kill: (pid) => new Promise(r => require('child_process').execFile('taskkill', pid ? ['/PID', String(pid), '/F'] : ['/IM', 'League of Legends.exe', '/F'], () => r())),   // v0.1.80: 리플레이 프로세스 번호만(실제 게임까지 끄던 것)

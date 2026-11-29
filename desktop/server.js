@@ -120,5 +120,6 @@
     };
     go.onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
   };
+  if (api().onJoinResult) api().onJoinResult(d => { if (d && window.tnAlert) window.tnAlert(String(d.msg || ''), { title: d.title || '초대장' }); });   // 🎟️ v0.1.307 초대장 링크 결과(main이 보이는 창 하나에만 보냄)
   document.querySelectorAll('.tn-srv-slot').forEach(el => window.tnServerMount(el));   // 머리 칸(오른쪽 창 #s-srv · 홈 #h-srv)
 })();

@@ -48,6 +48,7 @@ function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.classNam
 //   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
 const PASS_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codeFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
+const inviteUrl = c => `https://sohada2.github.io/today-naejeon/join.html?c=${encodeURIComponent(c)}`;   // 🎟️ v0.1.307 초대장(홈페이지 join.html · 앱 바로 열기)
 const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
 const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
 let PS_NEW = [];
@@ -55,11 +56,11 @@ function renderPasses() {
   const P = Object.entries(S.passes || {}).filter(([k, p]) => p && /^[A-Z0-9]{8}$/.test(k));
   const unused = P.filter(([, p]) => !p.u), only = $('ps-unused').checked;
   $('ps-n2').textContent = `안 씀 ${unused.length}개 · 쓴 것 ${P.length - unused.length}개`;
-  $('ps-new').innerHTML = PS_NEW.length ? `<div class="ps-new"><b>방금 만든 코드 ${PS_NEW.length}개</b> <span class="mute">· 회원에게 하나씩 전달 · 앱 첫 화면 「코드」 칸(또는 맨 위 서버 표시 → 「＋ 코드로 서버 추가」)에 넣으면 이 서버로 들어오고, 롤 로그인하면 그 계정에 묶임</span><div class="codes">${PS_NEW.map(c => `<span class="code">${codeFmt(c)}</span>`).join('')}</div><button class="btn sm gold" id="ps-copy">모두 복사</button></div>` : '';
+  $('ps-new').innerHTML = PS_NEW.length ? `<div class="ps-new"><b>방금 만든 코드 ${PS_NEW.length}개</b> <span class="mute">· 회원에게 초대장 링크를 하나씩 전달 · 링크를 열고 「투데이 내전 열기」를 누르면 이 서버로 들어오고, 롤 로그인하면 그 계정에 묶임</span><div class="codes">${PS_NEW.map(c => `<span class="code">${codeFmt(c)}</span>`).join('')}</div><button class="btn sm gold" id="ps-inv">초대장 링크 모두 복사</button> <button class="btn sm" id="ps-copy">코드만 복사</button></div>` : '';
   const rows = (only ? unused : P).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   $('ps').innerHTML = rows.length ? rows.map(([k, p]) => `<tr><td><span class="code">${codeFmt(k)}</span></td><td>${dLabel(p.d)}</td><td class="mute">${fmt(p.at || 0)}${p.by ? ' · ' + esc(p.by) : ''}${p.memo ? '<br>' + esc(p.memo) : ''}</td>`
     + `<td>${p.u ? `<b>${esc(memName(p.u, (S.members || {})[p.u]))}</b> <span class="mute">${p.ua ? fmt(p.ua) : ''}</span>` : '<span class="tag gold">안 씀</span>'}</td>`
-    + `<td style="text-align:right;white-space:nowrap">${p.u ? '' : `<button class="btn sm" data-pscopy="${esc(k)}">복사</button> <button class="btn sm" data-psdel="${esc(k)}">지우기</button>`}</td></tr>`).join('')
+    + `<td style="text-align:right;white-space:nowrap">${p.u ? '' : `<button class="btn sm gold" data-psinv="${esc(k)}" title="이 코드의 초대장 링크 · 한 사람에게 하나씩">초대장</button> <button class="btn sm" data-pscopy="${esc(k)}">코드</button> <button class="btn sm" data-psdel="${esc(k)}">지우기</button>`}</td></tr>`).join('')
     : `<tr><td colspan="5" class="empty">${only && P.length ? '안 쓴 코드가 없습니다' : '아직 만든 코드가 없습니다'}</td></tr>`;
 }
 const copyText = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('복사 안 됨'))).then(() => toast('복사했습니다'), () => toast('복사하지 못했습니다 · 직접 골라 복사해 주세요', true));
@@ -129,6 +130,8 @@ $('sec-mem').onclick = async e => {
       await logIt({ act: 'passmake', target: COMM, name: `${n}개 · ${dLabel(d)}`, reason: memo || undefined });
       toast(`입장 코드 ${n}개를 만들었습니다`);
     } else if (b.id === 'ps-copy') { copyText(PS_NEW.map(codeFmt).join('\n')); return; }
+    else if (b.id === 'ps-inv') { copyText(PS_NEW.map(c => `${codeFmt(c)}  ${inviteUrl(c)}`).join('\n')); return; }   // 🎟️ 한 줄에 한 사람
+    else if (b.dataset.psinv) { copyText(inviteUrl(b.dataset.psinv)); return; }
     else if (b.dataset.pscopy) { copyText(codeFmt(b.dataset.pscopy)); return; }
     else if (b.dataset.psdel) {
       const k = b.dataset.psdel, p = (S.passes || {})[k]; if (!p || p.u || !/^[A-Z0-9]{8}$/.test(k)) return;
