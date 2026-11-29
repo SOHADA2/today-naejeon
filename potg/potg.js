@@ -104,7 +104,7 @@ function coverIn() {   // 덮는 순간 = 검은 막을 금빛 선이 왼쪽에�
   const n = el('pg-cvin'), sh = n.querySelector('.sh'), ln = n.querySelector('.ln');
   [sh, ln].forEach(x => x.getAnimations().forEach(a => a.cancel()));
   n.style.display = '';
-  const o = { duration: 640, delay: 80, easing: 'cubic-bezier(.75,0,.2,1)' };
+  const o = { duration: 640, delay: 80, easing: 'cubic-bezier(.75,0,.2,1)', fill: 'both' };   // both = 기다리는 0.08초 동안에도 검은 막(안 하면 내용이 한 번 비침)
   go(sh, [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], o);
   go(ln, [{ left: '0%', opacity: 1 }, { left: '100%', opacity: 1, offset: 0.92 }, { left: '100%', opacity: 0 }], o).onfinish = () => { n.style.display = 'none'; };
 }
