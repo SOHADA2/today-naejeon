@@ -255,3 +255,37 @@ body.can-fold #ov-min, body.can-fold #close, body.can-fold #s-min, body.can-fold
 @keyframes tnMbCard { from { opacity:0; transform:translateY(6px) scale(0.98); } to { opacity:1; transform:none; } }
 .tn-mb-in { -webkit-app-region:no-drag; display:block; width:100%; box-sizing:border-box; margin:-4px 0 14px; padding:8px 10px; font:500 13px var(--f-body, sans-serif); color:var(--ink); background:var(--bg-1, #0a1520); border:1px solid var(--line, rgba(200,170,110,0.25)); outline:none; -webkit-user-select:text; user-select:text; }
 .tn-mb-in:focus { border-color:var(--gold-line, rgba(200,170,110,0.5)); } .tn-mb-in::placeholder { color:var(--mute, #5b6670); }
+
+/* 🖧 v0.1.297 서버(desktop/server.js) — 머리 칩 「● 큐 서버 ▾」 · 바꾸기 작은 창 · 처음 고르기 카드 */
+.tn-srv-slot { display:flex; min-width:0; -webkit-app-region:no-drag; }
+.tn-srv-slot[hidden] { display:none; }
+.tn-srv { -webkit-app-region:no-drag; display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; height:26px; padding:0 9px 0 8px; cursor:pointer;
+  background:linear-gradient(180deg, rgba(62,199,167,0.10), rgba(62,199,167,0.03)); border:1px solid rgba(62,199,167,0.38); color:var(--ink); clip-path:var(--cut-sm); font:inherit; }
+.tn-srv:hover { border-color:rgba(62,199,167,0.75); background:linear-gradient(180deg, rgba(62,199,167,0.18), rgba(62,199,167,0.05)); }
+.tn-srv-dot { flex:none; width:6px; height:6px; border-radius:50%; background:#3ec7a7; box-shadow:0 0 6px rgba(62,199,167,0.8); }
+.tn-srv-n { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:800; }
+.tn-srv-s { flex:none; font-size:11px; color:var(--dim); font-weight:600; }
+.tn-srv-cr { flex:none; width:10px; height:10px; color:var(--dim); }
+@media (max-width:340px) { .tn-srv .tn-srv-s { display:none; } .tn-srv { padding:0 7px; gap:5px; } }   /* 300px 도킹 폭 = 「서버」 글자 빼고 이름에 자리 */
+.tn-srv-pop { position:fixed; z-index:9000; padding:12px; background:linear-gradient(160deg, #13202b, #0a1219); border:1px solid var(--line-2); clip-path:var(--cut); box-shadow:0 10px 30px rgba(0,0,0,0.55); color:var(--ink); }
+.tn-srv-hd { display:flex; align-items:baseline; gap:8px; margin-bottom:8px; } .tn-srv-hd b { font-size:14px; }
+.tn-srv-en { font-family:var(--f-num); font-weight:700; font-size:10.5px; letter-spacing:0.2em; color:#3ec7a7; }
+.tn-srv-list { display:flex; flex-direction:column; gap:5px; }
+.tn-srv-row { display:flex; align-items:center; gap:9px; width:100%; padding:8px 10px; text-align:left; cursor:pointer; font:inherit; color:var(--ink);
+  background:rgba(255,255,255,0.025); border:1px solid var(--hair); clip-path:var(--cut-sm); }
+.tn-srv-row:hover { border-color:var(--line-2); background:rgba(200,170,110,0.07); }
+.tn-srv-row .tn-srv-dot { background:var(--mute); box-shadow:none; }
+.tn-srv-row.on { border-color:rgba(62,199,167,0.6); background:rgba(62,199,167,0.08); cursor:default; }
+.tn-srv-row.on .tn-srv-dot { background:#3ec7a7; box-shadow:0 0 6px rgba(62,199,167,0.8); }
+.tn-srv-rt { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3; }
+.tn-srv-rt b { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .tn-srv-rt small { font-size:11px; color:var(--dim); }
+.tn-srv-row em { flex:none; font-style:normal; font-size:11.5px; font-weight:700; color:var(--gold); padding:2px 8px; border:1px solid var(--gold-line); clip-path:var(--cut-sm); }
+.tn-srv-row.on em { color:#3ec7a7; border-color:rgba(62,199,167,0.5); }
+.tn-srv-plus { margin-top:6px; width:100%; padding:7px; font:inherit; font-size:12.5px; color:var(--ink-soft); background:none; border:1px dashed var(--line-2); cursor:pointer; }
+.tn-srv-plus:hover { color:var(--gold-hi); border-color:var(--gold-line); }
+.tn-srv-add { margin-top:6px; display:flex; gap:6px; }
+.tn-srv-in { flex:1; min-width:0; padding:7px 9px; background:#081017; border:1px solid var(--line-2); color:var(--ink); font:inherit; font-size:13px; letter-spacing:0.08em; text-transform:uppercase; }
+.tn-srv-in:focus { outline:none; border-color:var(--gold-line); }
+.tn-srv-go { flex:none; padding:7px 12px; font-size:12.5px; }
+.tn-srv-ft, .tn-srv-msg { display:block; margin-top:8px; font-size:11px; color:var(--dim); } .tn-srv-msg { color:var(--gold-hi); }
+.tn-srv-q { display:block; margin-top:2px; font-size:16px; } .tn-srv-d { display:block; margin:3px 0 10px; font-size:12px; color:var(--ink-soft); line-height:1.45; }

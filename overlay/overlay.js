@@ -138,18 +138,12 @@ function renderFull() {   // 🚦 v0.1.96: 자리 꽉 참(무료 서버 동시 �
   el('rm-list').innerHTML = `<div class="rm-empty"><b class="rm-full-t">지금은 자리가 꽉 찼습니다</b><span>무료 서버라 한 번에 ${F.cap}명까지 쓸 수 있습니다<br>누가 나가면 자동으로 들어갑니다</span><span class="lb-wait">자리 확인 중</span></div>`;
 }
 // 🏘️ v0.1.258 커뮤니티 — 방 목록 머리 「ROOMS · 큐」 · 새로 설치한 사람은 맨 위에 한 번 고르기(초대 코드 / 기본으로 시작)
-function commHead(C) { const e = el('rm-comm'); if (e) { e.textContent = C && C.name ? ' · ' + C.name : ''; e.title = C && C.name ? `지금 커뮤니티 · ${C.name}(⚙ 설정에서 바꿈)` : ''; } }
-function commCard() {
+function commHead(C) { const e = el('rm-comm'); if (e) { const n = C ? (C.name || C.base || '투데이 내전') : ''; e.textContent = n ? ' · ' + n + ' 서버' : ''; e.title = n ? `지금 서버 · ${n}(오른쪽 창 맨 위에서 바꿈)` : ''; } }   // 🖧 v0.1.297
+let _commC = null;   // 🖧 v0.1.297 지금 서버 자료(rooms-data comm)
+function commCard() {   // 🖧 v0.1.297 처음 설치 = 서버 고르기(desktop/server.js tnServerPicker)
   const list = el('rm-list'); if (!list || list.querySelector('.rm-cm')) return;
-  list.insertAdjacentHTML('afterbegin', '<div class="rm-cm"><span class="rm-pub-en">COMMUNITY</span><b>어느 커뮤니티에서 내전하나요?</b>'
-    + '<span>운영진에게 받은 초대 코드를 넣으면 그 커뮤니티의 방·기록·순위만 보입니다</span>'
-    + '<div class="rm-cm-row"><input id="rm-cm-in" class="rm-in" maxlength="12" placeholder="초대 코드" autocomplete="off" spellcheck="false"><button class="ui-btn-gold" id="rm-cm-go">들어가기</button></div>'
-    + '<button class="rm-cm-skip" id="rm-cm-skip">초대 코드 없이 시작</button></div>');
-  const go = async code => { const b = el('rm-cm-go'); if (b) b.disabled = true; const r = await window.api.communityJoin(code).catch(() => null); if (b) b.disabled = false;
-    if (!r || !r.ok) { rmErr((r && r.err) || '잠깐 문제가 생겼습니다'); return; } rmErr(r.restart ? `${r.community ? r.community.name : '기본'} 커뮤니티로 다시 켜는 중입니다` : ''); };
-  el('rm-cm-go').onclick = () => go(el('rm-cm-in').value);
-  el('rm-cm-in').addEventListener('keydown', e => { if (e.key === 'Enter') go(el('rm-cm-in').value); });
-  el('rm-cm-skip').onclick = () => go('');
+  list.insertAdjacentHTML('afterbegin', '<div class="rm-cm" id="rm-cm"></div>');
+  if (window.tnServerPicker) window.tnServerPicker(el('rm-cm'), _commC, { first: true });
 }
 function pubCard() {   // 🔒 v0.1.253 내전 기록 공개 동의 안 함 = 보기만 · 방 목록 맨 위 카드
   const list = el('rm-list'); if (!list || list.querySelector('.rm-pub')) return;
@@ -161,7 +155,7 @@ function renderRooms() {
   const D = roomData || { rooms: [] }, R = D.rooms || [];
   el('rm-new').style.display = myName && R.length ? '' : 'none';
   const needPub = !!(myName && D.pub && D.pub.need), C = D.comm || null;
-  commHead(C);
+  _commC = C; commHead(C);
   const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C]);
   if (sig === _rmSig) return;   // 같은 내용이면 다시 안 그림(입력 중인 비밀번호가 지워지지 않게)
   _rmSig = sig;

@@ -72,7 +72,8 @@ contextBridge.exposeInMainWorld('api', {
   noticeDismiss: (id) => ipcRenderer.invoke('notice-dismiss', id),
   onNotice: (cb) => ipcRenderer.on('notice', (_e, d) => cb(d)),   // 💬 v0.1.236 이 사람 말 숨기기
   pubSet: (on) => ipcRenderer.invoke('pub-set', on),
-  communityJoin: (code) => ipcRenderer.invoke('community-join', code),   // 🏘️ v0.1.258 초대 코드로 커뮤니티 들어가기(빈 코드 = 기본)   // 🔒 v0.1.253 내전 기록 공개 동의/철회
+  communityJoin: (code) => ipcRenderer.invoke('community-join', code),
+  communitySwitch: (id) => ipcRenderer.invoke('community-switch', id),   // 🖧 v0.1.297 들어가 본 서버로 바꾸기(코드 없이 · null = 투데이 내전 서버)   // 🏘️ v0.1.258 초대 코드로 커뮤니티 들어가기(빈 코드 = 기본)   // 🔒 v0.1.253 내전 기록 공개 동의/철회
   privacyWipe: () => ipcRenderer.invoke('privacy-wipe'),   // 🔐 v0.1.236 내 정보 지우기
   openPrivacy: () => ipcRenderer.send('open-privacy'),
   quitConfirm: (yes, noAsk) => ipcRenderer.send('quit-confirm', yes, !!noAsk),

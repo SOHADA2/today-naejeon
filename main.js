@@ -4523,7 +4523,16 @@ ipcMain.handle('chat-mute', (_e, { key, on }) => {
 // 🔐 v0.1.236 「내 정보 지우기」 — 서버의 내 칸(디스코드 연결·계정·전적 점수·접속 표시·방 안 내 칸)을 지우고 앱을 끔
 //   경기 기록(같이 한 사람들의 기록)은 남음 = 개인정보 처리방침에 적은 대로 요청하면 이름을 지움 · 앱을 다시 켜고 롤에 로그인하면 계정·접속 칸은 다시 생김(안내 글에 적음)
 // 🏘️ v0.1.258 커뮤니티 들어가기(초대 코드) · 빈 코드 = 기본 커뮤니티 · 바뀌면 1초 뒤 앱을 다시 켬
-function communityView() { return { name: community ? community.name : null, id: community ? community.id : null, ask: !config.commAsked }; }
+// 🖧 v0.1.297 「커뮤니티」 → 화면 이름 「서버」(사장님: 게임 서버처럼 어느 서버로 들어갈지 · 처음 한 번 고르고 그다음은 마지막 서버로 · 홈·오른쪽 창 맨 위에 지금 서버)
+//   기본 커뮤니티 = 「투데이 내전」 서버 · 들어가 본 서버 목록 = config.servers {id: {id, name, db?}}(초대 코드로 한 번 들어가면 다음부터 코드 없이 목록에서 바꿈)
+//   내부 이름(community·CT·today/c/…·초대 코드)은 그대로
+const BASE_SERVER = '투데이 내전';
+function serverList() {
+  const S = config.servers = config.servers && typeof config.servers === 'object' ? config.servers : {};
+  if (community && community.id && !S[community.id]) { S[community.id] = Object.assign({}, community); saveConfig(); }   // 예전에 들어간 커뮤니티도 목록에
+  return Object.values(S).filter(s => s && s.id).map(s => ({ id: s.id, name: String(s.name || s.id).slice(0, 20) }));
+}
+function communityView() { return { name: community ? community.name : null, id: community ? community.id : null, ask: !config.commAsked, base: BASE_SERVER, list: serverList() }; }
 async function communityJoin(code) {
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   let next = null;
@@ -4532,17 +4541,34 @@ async function communityJoin(code) {
     const id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null);
     if (!id || typeof id !== 'string') return { ok: false, err: '없는 초대 코드입니다' };
     const info = await getJson(`${FIREBASE_DB}/${T}/communities/${id}.json`).catch(() => null);
-    if (!info || !info.name) return { ok: false, err: '없는 커뮤니티입니다' };
+    if (!info || !info.name) return { ok: false, err: '없는 서버입니다' };
     next = { id, name: String(info.name).slice(0, 20) }; const db = cdbOk(info.db); if (db) next.db = db;   // 🏘️ v0.1.259 전용 서버
+    serverList(); config.servers[id] = Object.assign({}, next);   // 🖧 v0.1.297 들어가 본 서버 목록에
   }
+  return communityApply(next);
+}
+// 🖧 v0.1.297 목록에서 서버 바꾸기(코드 없이 · id 없음 = 투데이 내전 서버) — 바꾸기 전에 그 서버 이름·전용 서버를 다시 읽음(없어졌으면 목록에서 뺌)
+async function communitySwitch(id) {
+  id = id ? String(id) : null; let next = null;
+  if (id) {
+    const S = config.servers || {}; if (!S[id]) return { ok: false, err: '목록에 없는 서버입니다 · 초대 코드로 들어가 주세요' };
+    next = Object.assign({}, S[id]);
+    const info = await getJson(`${FIREBASE_DB}/${T}/communities/${id}.json`).catch(() => undefined);
+    if (info === null) { delete S[id]; saveConfig(); return { ok: false, err: '없어진 서버입니다 · 목록에서 뺐습니다' }; }
+    if (info && info.name) { next = { id, name: String(info.name).slice(0, 20) }; const db = cdbOk(info.db); if (db) next.db = db; S[id] = Object.assign({}, next); }
+  }
+  return communityApply(next);
+}
+function communityApply(next) {
   config.community = next; config.commAsked = true; saveConfig();
   const same = (next ? next.id : null) === (community ? community.id : null) && JSON.stringify((next && next.db) || null) === JSON.stringify((community && community.db) || null);
-  console.log(`[community] ${next ? next.name + '(' + next.id + ')' : '기본 커뮤니티'}${same ? ' · 그대로' : ' · 다시 켬'}`);
+  console.log(`[community] ${next ? next.name + '(' + next.id + ')' : '기본(투데이 내전 서버)'}${same ? ' · 그대로' : ' · 다시 켬'}`);
   if (same) { broadcastRooms(); sendHome(); try { broadcastSettings(); } catch (_) {} return { ok: true, community: next, restart: false }; }
   setTimeout(() => { app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart') }); app._quitting = true; app.quit(); }, 1000);
   return { ok: true, community: next, restart: true };
 }
 ipcMain.handle('community-join', (_e, code) => communityJoin(code));
+ipcMain.handle('community-switch', (_e, id) => communitySwitch(id));   // 🖧 v0.1.297
 // 🏘️ v0.1.259 켤 때 내 커뮤니티의 전용 서버 정보가 바뀌었는지(운영자가 전용 서버를 붙이거나 뗌) → 바뀌었으면 저장하고 다시 켬(한 번)
 async function communityRefresh() {
   if (!community) return;
@@ -4551,7 +4577,7 @@ async function communityRefresh() {
   if (info === null) return;   // 커뮤니티가 없어짐 = 그대로(초대 코드로 다시 고르게 둠)
   const db = cdbOk(info.db);
   if (JSON.stringify(db) === JSON.stringify(community.db || null)) return;
-  config.community = Object.assign({ id: community.id, name: String(info.name).slice(0, 20) }, db ? { db } : {}); saveConfig();
+  config.community = Object.assign({ id: community.id, name: String(info.name).slice(0, 20) }, db ? { db } : {}); serverList(); config.servers[community.id] = Object.assign({}, config.community); saveConfig();   // 🖧 목록도 같이
   console.log('[community] 전용 서버', db ? db.proj : '없음', '→ 다시 켬');
   app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart') }); app._quitting = true; app.quit();
 }
