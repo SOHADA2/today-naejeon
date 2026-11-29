@@ -134,6 +134,13 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .code{font:700 14px/1 ui-monospace,Consolas,monospace;letter-spacing:.08em;padding:5px 8px;border:1px solid var(--rule-2);background:rgba(255,255,255,.03)}
 .ps-tools{display:flex;align-items:center;gap:10px;margin:4px 0 6px}
 .ps-t td{vertical-align:middle}
+.iq{border:1px solid var(--rule-2);padding:12px 14px;margin-bottom:10px;clip-path:var(--cut-sm)}
+.iq.open{border-color:rgba(214,179,106,.55)} .iq.done{opacity:.75}
+.iq .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)} .iq .top b{color:var(--ink);font-size:14px} .iq .top .sp{margin-left:auto}
+.iq .q{margin-top:8px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+.iq .a{margin-top:8px;padding:8px 10px;border-left:2px solid #3ec7a7;background:rgba(62,199,167,.06);white-space:pre-wrap;word-break:break-word}
+.iq textarea{width:100%;min-height:70px;margin-top:8px;padding:8px 10px;background:#081017;border:1px solid var(--rule-2);color:var(--ink);font:inherit;resize:vertical}
+.iq .acts{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
 .mute{color:var(--ink-3)}
 .search{display:flex;gap:8px;margin-top:18px}
 .search input{flex:1;min-width:0;background:var(--bg-2);border:1px solid var(--rule-2);padding:10px 12px;outline:none}
@@ -253,6 +260,7 @@ textarea{width:100%;min-height:62px;resize:vertical}
   <nav class="tabs hide" id="tabs">
     <button data-t="now" class="on">현황</button>
     <button data-t="reports">신고함<span class="nb" id="rep-n"></span></button>
+    <button data-t="inq" id="tab-inq" class="hide">문의<span class="nb" id="inq-n"></span></button>
     <button data-t="members" id="tab-mem" class="hide">회원<span class="nb" id="mem-n"></span></button>
     <button data-t="people">사람</button>
     <button data-t="bans">정지</button>
@@ -310,6 +318,12 @@ textarea{width:100%;min-height:62px;resize:vertical}
         <table><thead><tr><th>이름</th><th>사유</th><th>풀리는 때</th><th>운영자</th><th></th></tr></thead><tbody id="bans"></tbody></table></div>
       <div class="sec card tw"><div class="sec-h"><span class="en">EXPIRED</span><h2>기간이 끝난 정지</h2><span class="sp">서버가 이미 풀어 줌 · 기록만 남음</span></div>
         <table><tbody id="bans-old"></tbody></table></div>
+    </section>
+    <!-- 💬 v0.1.306 문의(앱 ⚙ → 계정 → 문의하기 · 전체 운영자만) -->
+    <section data-p="inq" class="hide" id="sec-inq">
+      <div class="sec card"><div class="sec-h"><span class="en">INQUIRY</span><h2>문의</h2><span class="sp" id="iq-sp"></span></div>
+        <div class="ps-tools"><label class="mute"><input type="checkbox" id="iq-all"> 처리 끝난 문의도 보기</label></div>
+        <div id="iqs"></div></div>
     </section>
     <!-- 신고함 -->
     <section data-p="reports" class="hide">

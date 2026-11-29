@@ -4593,7 +4593,7 @@ ipcMain.handle('discord-unlink', () => { config.discordGuild = null; saveConfig(
 const dcRoomView = () => { if (!room) return null; try { const i = dcRoomInfo(lobbyView().members); return i ? { gid: i.id, name: i.name, code: i.inv || null, ch: (_dcMember && _dcMember.g === i.id && _dcMember.lobby) || null } : null; } catch (_) { return null; } };   // ⚙ 「이 방 디스코드」(v0.1.157 · 칩을 ✕로 닫아도 여기서)
 const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, connecting: !!_dcConn });
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
-const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView() });
+const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew });
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }
 ipcMain.handle('settings-get', () => settingsView());
 // 🧭 v0.1.228 홈 화면(롤 없이 켬)에서도 사용법을 볼 수 있게 — 홈 「사용법 둘러보기」 = 숨겨 둔 왼쪽 창만 홈 가운데 위에 띄움(_tutHome) · 닫으면(tutorial-done · 창 ✕/–) 다시 숨기고 합친 자리로
@@ -4737,12 +4737,56 @@ ipcMain.handle('privacy-wipe', async () => {
   } catch (e) { return { ok: false, err: e && e.message || '지우지 못했습니다' }; }
 });
 ipcMain.on('open-privacy', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/privacy.html').catch(() => {}); });
+// 💬 v0.1.306 문의하기(사장님: 약관·처리방침의 문의처 = 앱 안 「문의하기」 · 개인 아이디·GitHub 이슈를 밖에 안 드러냄)
+//   보내기 = 기본 서버 today/inquiries/{내 로그인 번호}/{키} = {at, cat 문의|이의 제기|개인정보|기타, text ≤1000, st open, name(롤 이름#태그), app, c(서버)}
+//   읽기 = 본인·운영자 · 답변 = 운영 보드 「문의」 탭(reply·ra·rby·st done) · 앱은 켤 때 30초 뒤·30분마다 새 답변을 보고 ⚙ 계정 탭에 점(config.inqSeen = 마지막으로 본 답변 시각)
+//   로그인 번호 = 롤 로그인이면 롤 계정 · 아니면 이 PC 게스트(그래서 「이 PC·이 계정에서 보낸 문의」만 보임)
+const INQ_CATS = ['문의', '이의 제기', '개인정보', '기타'];
+let _inqSent = [], _inqNew = 0;
+async function inquirySend(o) {
+  const cat = INQ_CATS.includes(o && o.cat) ? o.cat : '문의';
+  const text = String((o && o.text) || '').replace(/\r/g, '').trim().slice(0, 1000);
+  if (text.length < 5) return { ok: false, err: '내용을 5자 이상 적어 주세요' };
+  _inqSent = _inqSent.filter(t => Date.now() - t < 3600e3);
+  if (_inqSent.length >= 5) return { ok: false, err: '문의는 1시간에 5번까지 보낼 수 있습니다' };
+  await fbToken(); const uid = fbUid();
+  if (!uid) return { ok: false, err: '서버에 연결하지 못했습니다 · 잠시 뒤 다시 해 주세요' };
+  const key = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const rec = { at: Date.now(), cat, text, st: 'open', app: app.getVersion() };
+  if (account) rec.name = `${account.gameName}#${account.tagLine || ''}`.slice(0, 60);
+  if (community) rec.c = community.id;
+  const w = await fbSet(`${T}/inquiries/${uid}/${key}`, rec).catch(() => null);
+  if (!w || !w.ok) return { ok: false, err: '보내지 못했습니다 · 잠시 뒤 다시 해 주세요' };
+  _inqSent.push(Date.now()); console.log('[inquiry] 보냄 ·', cat);
+  return { ok: true };
+}
+async function inquiryList() {
+  await fbToken(); const uid = fbUid();
+  if (!uid) return { ok: false, list: [] };
+  const v = await getJson(`${FIREBASE_DB}/${T}/inquiries/${uid}.json`).catch(() => null);
+  const list = Object.values(v && typeof v === 'object' ? v : {}).filter(x => x && x.at)
+    .map(x => ({ at: Number(x.at) || 0, cat: String(x.cat || ''), text: String(x.text || ''), st: x.st === 'done' ? 'done' : 'open', reply: x.reply ? String(x.reply) : '', ra: Number(x.ra) || 0 }))
+    .sort((a, b) => b.at - a.at).slice(0, 20);
+  return { ok: true, list };
+}
+async function inquiryCheck() {   // 새 답변 수(⚙ 점)
+  const r = await inquiryList().catch(() => null); if (!r || !r.ok) return;
+  const seen = Number(config.inqSeen) || 0, n = r.list.filter(x => x.reply && x.ra > seen).length;
+  if (n !== _inqNew) { _inqNew = n; try { broadcastSettings(); } catch (_) {} }
+}
+ipcMain.handle('inquiry-send', (_e, o) => inquirySend(o));
+ipcMain.handle('inquiry-list', async () => {
+  const r = await inquiryList();
+  if (r.ok) { const top = Math.max(0, ...r.list.map(x => x.ra || 0)); if (top > (Number(config.inqSeen) || 0)) { config.inqSeen = top; saveConfig(); } if (_inqNew) { _inqNew = 0; try { broadcastSettings(); } catch (_) {} } }   // 열어 봤으면 = 본 것
+  return r;
+});
+setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInterval(() => { if (_live) inquiryCheck().catch(() => {}); }, 30 * 60e3);
 ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303
 // 📜 v0.1.303 이용 약관(사장님: 처음 받을 때 약관에 동의하게 · 설치가 어려우면 처음 켰을 때) — 글 = desktop/terms-text.js(ver = TERMS_VER · tools/terms-build.cjs가 맞춤)
 //   v0.1.305 사장님: 설치할 때는 안 나와도 됨 · 실제로 쓸 때 뜨는 것만 → 설치 프로그램 약관 화면 뺌
 //   처음 켤 때(또는 약관 버전이 바뀌면) 창을 띄우기 전에 약관 창 → 동의해야 앱 시작 · 동의 안 함/닫기 = 앱 끔
 //   저장 = 이 PC 설정 config.terms = {v, at, via: app} · 개발 시험(TN_HIDDEN·TN_TERMS_SKIP)은 묻지 않음(저장도 안 함)
-const TERMS_VER = '2026-11-29.3';
+const TERMS_VER = '2026-11-29.4';
 let _termsWin = null;
 function termsGate() {
   if (config.terms && config.terms.v === TERMS_VER) return Promise.resolve(true);

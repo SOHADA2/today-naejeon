@@ -29,7 +29,8 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
     p4: { st: 'no', n: '라온#KR1', at: now - 45 * D, by: '사장님', ra: now - 40 * D },
     p5: { st: 'no', n: '마루#KR1', at: now - 3 * D, by: '사장님', ra: now - 2 * D },
   };
-  const seed = { today: { admins: { adm1: { name: '시험', owner: true } }, accounts: {}, communities: { queue: { name: '큐' } }, c: { queue: { members } } } };
+  const inquiries = { gu1: { k1: { at: now - 3000, cat: '문의', text: '입장 코드를 잃어버렸어요', st: 'open', name: '가람#KR1', app: '0.1.306', c: 'queue' } }, gu2: { k2: { at: now - 400 * D, cat: '기타', text: '옛 문의', st: 'done', ra: now - 399 * D } }, gu3: { k3: { at: now - 2000, cat: '개인정보', text: '기록 지워 주세요', st: 'open' } } };
+  const seed = { today: { admins: { adm1: { name: '시험', owner: true } }, accounts: {}, communities: { queue: { name: '큐' } }, inquiries, c: { queue: { members } } } };
   const boot = `window.__db = ${JSON.stringify(seed)}; window.__prompts = []; window.__toasts = [];
     window.confirm = () => true; window.prompt = () => window.__prompts.length ? window.__prompts.shift() : null;
     (function () { const seg = u => decodeURIComponent(new URL(u).pathname).replace(/\\.json$/, '').split('/').filter(Boolean);
@@ -116,6 +117,23 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('운영 기록(코드 만듦·지움·기간)', ['passmake', 'passdel', 'mexp'].every(a => L2.includes(a)), L2);
   await click('#gate-tg'); await sleep(400);
   check('끄기 = gate.on false', (await db('today/c/queue/gate/on')) === false);
+  // 💬 v0.1.306 문의
+  check('문의 탭 보임 · 답변 대기 2', !(await js(`return document.getElementById('tab-inq').classList.contains('hide')`)) && (await js(`return document.getElementById('inq-n').textContent`)) === '2');
+  check('처리 끝난 지 1년 지난 문의 지워짐', (await db('today/inquiries/gu2/k2')) === null && !!(await db('today/inquiries/gu1/k1')));
+  await click('nav.tabs button[data-t="inq"]'); await sleep(300);
+  check('문의 카드 2장(게스트 표시 포함)', (await js(`return document.querySelectorAll('#iqs .iq').length`)) === 2 && (await js(`return document.getElementById('iqs').textContent`)).includes('게스트'));
+  await js(`document.querySelector('[data-iqin="gu1/k1"]').value = '새 코드를 보내 드렸습니다'`); await click('[data-iqsend="gu1/k1"]'); await sleep(400);
+  let iq = await db('today/inquiries/gu1/k1');
+  check('답변 보내기 = reply·ra·rby·st done', iq.reply === '새 코드를 보내 드렸습니다' && iq.st === 'done' && iq.ra > 0 && iq.rby === '시험', iq);
+  await click('[data-iqdone="gu3/k3"]'); await sleep(400);
+  iq = await db('today/inquiries/gu3/k3');
+  check('답변 없이 처리 끝', iq.st === 'done' && !iq.reply, iq);
+  check('답변 대기 0 · 숫자 없음', (await js(`return document.getElementById('inq-n').textContent`)) === '' && (await js(`return document.querySelectorAll('#iqs .iq').length`)) === 0);
+  await js(`const c = document.getElementById('iq-all'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(200);
+  check('처리 끝난 것도 보기', (await js(`return document.querySelectorAll('#iqs .iq').length`)) === 2);
+  await shot('6-inquiry');
+  const L3 = Object.values((await db('today/c/queue/modlog')) || {}).concat(Object.values((await db('today/modlog')) || {})).map(x => x.act);
+  check('운영 기록(문의 답변·처리 끝)', L3.includes('inqreply') && L3.includes('inqdone'), L3);
   await js(`const s = document.getElementById('comm'); s.value = ''; s.dispatchEvent(new Event('change'))`); await sleep(900);
   check('기본 서버 = 회원 탭 숨김', await js(`return document.getElementById('tab-mem').classList.contains('hide')`));
   check('화면 오류 없음', errs.length === 0, errs);

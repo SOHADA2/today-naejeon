@@ -101,6 +101,13 @@ t.reports = { $k: { '.write': `(${RIOT} && !data.exists() && newData.child('by')
   lines: { $i: { '.validate': "newData.hasChildren(['text', 'at'])", text: STR(60), at: NUM, $other: { '.validate': false } } }, $other: { '.validate': false } } };
 // 📢 공지 = 운영자만 · 누구나 읽음(게스트 포함)
 t.notice = { '.read': AUTH, '.write': ADMIN, '.validate': "newData.hasChildren(['id', 'text', 'at', 'until'])", id: STR(40), text: STR(200), at: NUM, until: NUM, by: STR(40), lv: STR(10), $other: { '.validate': false } };
+// 💬 문의(v0.1.306 · 사장님: 약관·처리방침의 문의처 = 앱 안 「문의하기」) = today/inquiries/{보낸 사람 uid}/{키}
+//   로그인한 누구나(게스트 포함 · 정지된 사람도 이의 제기는 됨) 자기 칸에 새로 쓰기만(st open · 답변 칸 없이) · 읽기 = 본인·운영자 · 답변(reply·ra·rby)·상태(st) = 운영자
+t.inquiries = { '.read': ADMIN, $uid: { '.read': 'auth != null && auth.uid === $uid', $k: {
+  '.write': `(auth != null && auth.uid === $uid && !data.exists() && newData.child('st').val() === 'open' && !newData.child('reply').exists() && !newData.child('ra').exists() && !newData.child('rby').exists()) || ${ADMIN}`,
+  '.validate': "$k.length <= 40 && newData.hasChildren(['at', 'cat', 'text', 'st'])",
+  at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' }, cat: STR(10), text: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000' },
+  name: STR(60), app: STR(20), c: STR(30), st: STR(10), reply: STR(1000), ra: NUM, rby: STR(40), $other: { '.validate': false } } } };
 // 🏆 대회(v0.1.291) = 운영자가 만들고 고침(이름·팀·대진) · 누구나 읽음 · 결과 칸 res/{경기}/{게임} = 롤 로그인한 사람이 새로 쓰기만 —
 //   그 게임의 경기 기록(days/{day}/matches/{게임})이 실제로 있고 · 그 기록의 대회·경기 번호가 같고 · 이긴 팀이 같을 때만(= 없는 판·다른 승자는 못 씀)
 const GREC = "root.child('today/days/' + newData.child('day').val() + '/matches/' + $gid + '/series')";

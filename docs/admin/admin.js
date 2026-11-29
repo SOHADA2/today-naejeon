@@ -169,6 +169,46 @@ async function pruneMembers() {   // 개인정보 처리방침 · 보드를 열 
   if (old.length || used.length) renderMembers();
 }
 
+// 💬 v0.1.306 문의(앱 ⚙ → 계정 → 문의하기) — 기본 서버 today/inquiries/{보낸 사람 번호}/{키} = {at, cat, text, st open|done, name, app, c, reply, ra, rby}
+//   전체 운영자만(커뮤니티 운영자는 못 읽음) · 답변 = reply·ra·rby + st done(앱 「내 문의」에 보임 · ⚙ 점) · 처리 끝난 지 1년 지난 문의는 보드를 열 때 지움(개인정보 처리방침)
+function inqAll() { const out = []; for (const [u, m] of Object.entries(S.inq || {})) if (PKEY.test(u)) for (const [k, x] of Object.entries(m || {})) if (x && x.at && PKEY.test(k)) out.push(Object.assign({ u, k }, x)); return out; }
+function renderInq() {
+  const tab = $('tab-inq'); tab.classList.toggle('hide', !(ME && ME.global));
+  if (!(ME && ME.global)) return;
+  const L = inqAll(), open = L.filter(x => x.st !== 'done'), all = $('iq-all').checked;
+  $('inq-n').textContent = open.length || '';
+  $('iq-sp').textContent = `답변 대기 ${open.length}건 · 전체 ${L.length}건`;
+  const rows = (all ? L : open).sort((a, b) => (a.st === 'done') - (b.st === 'done') || b.at - a.at);
+  $('iqs').innerHTML = rows.length ? rows.map(x => `<div class="iq ${x.st === 'done' ? 'done' : 'open'}"><div class="top"><b>${esc(x.name || '게스트(롤 로그인 전)')}</b><span class="tag gold">${esc(x.cat)}</span>${x.c ? `<span class="tag">서버 ${esc((COMMS[x.c] || {}).name || x.c)}</span>` : ''}${x.app ? `<span class="mute">v${esc(x.app)}</span>` : ''}<span class="sp">${fmt(x.at)}</span></div>`
+    + `<div class="q">${esc(x.text)}</div>`
+    + (x.reply ? `<div class="a"><b>답변</b> <span class="mute">${fmt(x.ra || 0)}${x.rby ? ' · ' + esc(x.rby) : ''}</span>\n${esc(x.reply)}</div>` : '')
+    + (x.st === 'done' ? '' : `<textarea maxlength="1000" data-iqin="${esc(x.u)}/${esc(x.k)}" placeholder="답변(앱의 「내 문의」에 보입니다 · 1000자)"></textarea><div class="acts"><button class="btn sm" data-iqdone="${esc(x.u)}/${esc(x.k)}">답변 없이 처리 끝</button><button class="btn sm gold" data-iqsend="${esc(x.u)}/${esc(x.k)}">답변 보내기</button></div>`)
+    + '</div>').join('') : `<div class="empty">${all ? '문의가 없습니다' : '답변을 기다리는 문의가 없습니다'}</div>`;
+}
+$('iq-all').onchange = () => renderInq();
+$('sec-inq').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = b.dataset.iqsend || b.dataset.iqdone; if (!id) return;
+  const [u, k] = id.split('/'); if (!PKEY.test(u || '') || !PKEY.test(k || '')) return;
+  const x = ((S.inq || {})[u] || {})[k]; if (!x) return;
+  try {
+    let v;
+    if (b.dataset.iqsend) {
+      const ta = document.querySelector(`[data-iqin="${CSS.escape(id)}"]`), t = ta ? ta.value.trim().slice(0, 1000) : '';
+      if (!t) { toast('답변을 적어 주세요', true); return; }
+      v = { reply: t, ra: Date.now(), rby: ME.name.slice(0, 40), st: 'done' };
+    } else { if (!confirm('답변 없이 처리 끝으로 둘까요?')) return; v = { st: 'done', ra: Date.now(), rby: ME.name.slice(0, 40) }; }
+    await api('PATCH', `today/inquiries/${u}/${k}`, v); Object.assign(x, v);
+    await logIt({ act: b.dataset.iqsend ? 'inqreply' : 'inqdone', target: u, name: (x.name || '게스트').slice(0, 60), reason: String(x.cat || '') });
+    toast(b.dataset.iqsend ? '답변을 보냈습니다' : '처리 끝으로 바꿨습니다'); renderInq();
+  } catch (er) { toast('하지 못했습니다 · ' + er.message, true); }
+};
+async function pruneInq() {   // 처리 끝난 지 1년 지난 문의 지움
+  const Y = Date.now() - 365 * 86400e3; let n = 0;
+  for (const x of inqAll()) if (x.st === 'done' && (x.ra || x.at) < Y) { try { await api('DELETE', `today/inquiries/${x.u}/${x.k}`); delete S.inq[x.u][x.k]; n++; } catch (_) {} }
+  if (n) renderInq();
+}
+
 // ── 시간 글자 ──
 const pad = n => String(n).padStart(2, '0');
 const fmt = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -239,11 +279,12 @@ async function load() {
     S.allDays = null;   // 경기 기록은 다시 받음
     if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
     PS_NEW = [];
+    S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
     S.at = Date.now();
     renderAll();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
     const rb = document.createElement('button'); rb.className = 'btn sm'; rb.textContent = '새로고침'; rb.onclick = load; $('loaded').appendChild(rb);
-    loadDays().catch(() => {}); if (COMM) pruneMembers().catch(() => {});
+    loadDays().catch(() => {}); if (COMM) pruneMembers().catch(() => {}); if (ME && ME.global) pruneInq().catch(() => {});
   } catch (e) { $('loaded').textContent = '불러오지 못했습니다 · ' + e.message; }
 }
 $('reload2').onclick = load;
@@ -276,7 +317,7 @@ const banOn = b => b && b.until > Date.now();
 function roomOf(key) { for (const [id, r] of Object.entries(S.rooms)) if (r && r.uids && r.uids[key]) return id; return null; }
 const latest = () => { let v = '0.0.0'; for (const p of Object.values(S.presence)) if (p && p.app && vcmp(p.app, v) > 0) v = p.app; return v; };
 
-function renderAll() { loadTour().catch(() => {}); renderMembers(); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
+function renderAll() { loadTour().catch(() => {}); renderMembers(); renderInq(); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
 function renderKpis() {
   const P = people(), on = P.filter(x => x.on).length, guests = Object.entries(S.presence).filter(([k, p]) => k.startsWith('g_') && p && Date.now() - (p.at || 0) < ONLINE_MS).length;
   const open = Object.values(S.roomList).filter(r => r && r.name && Date.now() - Math.max(r.seen || 0, r.at || 0) < 90000).length;
@@ -329,7 +370,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}

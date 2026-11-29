@@ -77,7 +77,9 @@ contextBridge.exposeInMainWorld('api', {
   communitySwitch: (id) => ipcRenderer.invoke('community-switch', id),   // 🖧 v0.1.297 들어가 본 서버로 바꾸기(코드 없이 · null = 투데이 내전 서버)   // 🏘️ v0.1.258 초대 코드로 커뮤니티 들어가기(빈 코드 = 기본)   // 🔒 v0.1.253 내전 기록 공개 동의/철회
   privacyWipe: () => ipcRenderer.invoke('privacy-wipe'),   // 🔐 v0.1.236 내 정보 지우기
   openPrivacy: () => ipcRenderer.send('open-privacy'),
-  openTerms: () => ipcRenderer.send('open-terms'),   // 📜 v0.1.303 이용 약관(홈페이지)
+  openTerms: () => ipcRenderer.send('open-terms'),
+  inquirySend: (o) => ipcRenderer.invoke('inquiry-send', o),   // 💬 v0.1.306 문의하기
+  inquiryList: () => ipcRenderer.invoke('inquiry-list'),   // 📜 v0.1.303 이용 약관(홈페이지)
   termsAnswer: (ok) => ipcRenderer.invoke('terms-answer', ok),   // 📜 v0.1.303 처음 켤 때 약관 창의 답
   quitConfirm: (yes, noAsk) => ipcRenderer.send('quit-confirm', yes, !!noAsk),
   // 👤 입장(라이엇 계정 자동)

@@ -100,19 +100,56 @@
           '디스코드 프로필에 「투데이 내전 · 대기실 · 방 이름 · 6명 모임」처럼 지금 하고 있는 것을 보여 줍니다(디스코드 설정 「활동 상태」가 켜져 있어야 보입니다).'))
       + grp('방장일 때', host);
   }
+  // 💬 v0.1.306 문의하기 — 설정 창 위에 따로 뜨는 칸(설정이 다시 그려져도 쓰던 글이 안 지워지게) · 내 문의·답변 목록
+  const INQ_CATS = ['문의', '이의 제기', '개인정보', '기타'];
+  let inq = null;
+  const inqWhen = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  function inqClose() { if (inq) { inq.remove(); inq = null; } }
+  window.tnInquiryOpen = () => {
+    inqClose();
+    inq = $(`<div class="tn-inq"><div class="tn-inq-hd"><span class="tn-set-en">INQUIRY</span><b>문의하기</b><button class="tn-set-x" title="닫기">✕</button></div>
+      <div class="tn-inq-body ui-scroll">
+        <div class="tn-inq-cats">${INQ_CATS.map((c, i) => `<button class="tn-inq-cat${i ? '' : ' on'}" data-c="${c}">${c}</button>`).join('')}</div>
+        <textarea class="tn-inq-in" maxlength="1000" placeholder="운영자에게 보낼 내용을 적어 주세요 · 기록 삭제 요청은 「개인정보」를 고르고 롤 닉네임#태그를 함께 적어 주세요"></textarea>
+        <div class="tn-inq-row"><span class="tn-inq-n">0 / 1000</span><span class="tn-inq-msg"></span><button class="ui-btn-gold tn-inq-go">보내기</button></div>
+        <div class="tn-sec">내 문의</div><div class="tn-inq-list"><div class="tn-inq-empty">불러오는 중…</div></div>
+      </div></div>`);
+    document.body.appendChild(inq);
+    const ta = inq.querySelector('.tn-inq-in'), msg = inq.querySelector('.tn-inq-msg'), go = inq.querySelector('.tn-inq-go');
+    let cat = INQ_CATS[0];
+    inq.querySelector('.tn-set-x').onclick = inqClose;
+    inq.querySelectorAll('.tn-inq-cat').forEach(b => b.onclick = () => { cat = b.dataset.c; inq.querySelectorAll('.tn-inq-cat').forEach(x => x.classList.toggle('on', x === b)); });
+    ta.oninput = () => { inq.querySelector('.tn-inq-n').textContent = `${ta.value.length} / 1000`; };
+    const load = () => (api.inquiryList ? api.inquiryList() : Promise.resolve(null)).then(r => {
+      if (!inq) return;
+      const L = (r && r.list) || [], box = inq.querySelector('.tn-inq-list');
+      box.innerHTML = L.length ? L.map(x => `<div class="tn-inq-it${x.st === 'done' ? ' done' : ''}"><div class="tn-inq-top"><span class="tn-inq-tag">${esc(x.cat)}</span><span>${inqWhen(x.at)}</span><em>${x.reply ? '답변 완료' : x.st === 'done' ? '처리 완료' : '답변 대기'}</em></div>`
+        + `<p class="tn-inq-q">${esc(x.text)}</p>` + (x.reply ? `<div class="tn-inq-a"><b>운영자 답변</b> <span>${inqWhen(x.ra)}</span><p>${esc(x.reply)}</p></div>` : '') + '</div>').join('')
+        : '<div class="tn-inq-empty">보낸 문의가 없습니다</div>';
+    }).catch(() => {});
+    go.onclick = async () => {
+      go.disabled = true; msg.className = 'tn-inq-msg'; msg.textContent = '보내는 중…';
+      const r = await (api.inquirySend ? api.inquirySend({ cat, text: ta.value }) : Promise.resolve(null)).catch(() => null);
+      go.disabled = false;
+      if (!r || !r.ok) { msg.className = 'tn-inq-msg bad'; msg.textContent = (r && r.err) || '보내지 못했습니다'; return; }
+      ta.value = ''; ta.oninput(); msg.textContent = '보냈습니다 · 답변은 여기 「내 문의」에 표시됩니다'; load();
+    };
+    load(); setTimeout(() => ta.focus(), 0);
+  };
   function tabAcct() {
     const P = S.pub, C = S.comm;
     return grp('서버 · 기록', (C ? row(`서버 · ${esc(C.name || C.base || '투데이 내전')}`, '바꾸면 앱이 다시 켜집니다', '<button class="tn-btn" data-act="comm">바꾸기</button>', '', '방·기록·순위가 이 서버 것만 보입니다') : '')
         + (P ? row(`기록 공개 · ${P.need ? '동의 안 함' : '동의함'}`, P.need ? '동의해야 내전에 참가할 수 있습니다' : `${pubDay(P.at)} 동의`, P.need ? '<button class="ui-btn-gold tn-ver-go" data-act="pubon">동의하기</button>' : '<button class="tn-btn" data-act="puboff">철회</button>', P.need ? 'tn-need' : '', P.need ? '지금은 보기만 할 수 있습니다' : '내 전적이 앱을 쓰는 다른 사람에게 보입니다') : ''))
       + grp('개인정보', row('이용 약관', '앱을 쓰는 조건 · 처음 켤 때 동의함', '<button class="tn-btn" data-act="terms">보기</button>') + row('개인정보 처리방침', '저장하는 것·보관 기간·지우는 방법', '<button class="tn-btn" data-act="privacy">보기</button>')
         + row('내 정보 지우기', '서버의 내 계정·디스코드·전적 점수', '<button class="tn-btn tn-danger" data-act="wipe">지우기</button>'))
+      + grp('문의', row(S.inqNew ? `문의하기 · 새 답변 ${S.inqNew}개` : '문의하기', '운영자에게 문의 · 이의 제기 · 개인정보 요청', '<button class="tn-btn" data-act="inq">문의하기</button>', S.inqNew ? 'tn-need' : ''))   // 💬 v0.1.306
       + `<p class="tn-legal">Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>`;
   }
   function renderPanel() {
     if (!ui || panel.style.display === 'none') return;
     const keep = panel.querySelector('.tn-set-body'), top = keep && keep.dataset.tab === tab ? keep.scrollTop : 0;
     const body = { gen: tabGen, game: tabGame, dc: tabDc, acct: tabAcct }[tab] || tabGen;
-    const dot = { gen: U.state === 'ready', acct: !!(S.pub && S.pub.need) };
+    const dot = { gen: U.state === 'ready', acct: !!(S.pub && S.pub.need) || !!S.inqNew };
     panel.innerHTML = `<div class="tn-set-hd"><span class="tn-set-en">SETTINGS</span><b>설정</b><button class="tn-set-x" title="닫기">✕</button></div>
       <div class="tn-tabs">${TABS.map(([k, n]) => `<button class="tn-tab${k === tab ? ' on' : ''}" data-tab="${k}">${n}${dot[k] ? '<i class="tn-tab-dot"></i>' : ''}</button>`).join('')}</div>
       <div class="tn-set-body ui-scroll" data-tab="${tab}">${body()}</div>`;
@@ -137,13 +174,14 @@
       else if (b.dataset.act === 'puboff' && api.pubSet) tnConfirm('내전 기록 공개 동의를 철회할까요?\n\n철회하면 내 프로필·순위가 다른 사람에게 안 보이고, 내전에는 참가할 수 없습니다(보기만).\n지금 방에 있으면 방에서 나갑니다. 언제든 다시 동의할 수 있습니다.', { ok: '철회', danger: true }).then(y => { if (y) api.pubSet(false).catch(() => {}); });
       else if (b.dataset.act === 'privacy' && api.openPrivacy) api.openPrivacy();
       else if (b.dataset.act === 'terms' && api.openTerms) api.openTerms();   // 📜 v0.1.303
+      else if (b.dataset.act === 'inq') window.tnInquiryOpen();   // 💬 v0.1.306
       else if (b.dataset.act === 'wipe' && api.privacyWipe) tnConfirm('서버에 있는 내 정보를 지우고 앱을 끕니다.\n\n지우는 것: 디스코드 연결 · 계정(이름#태그·아이콘) · 전적 점수 · 접속 표시 · 지금 방의 내 칸\n남는 것: 같이 한 경기 기록(다른 사람 기록이기도 해서 · 이름 지우기는 처리방침의 방법으로 요청)\n\n앱을 다시 켜고 롤에 로그인하면 계정·접속 표시는 다시 생깁니다. 완전히 그만두려면 지운 뒤 앱을 삭제해 주세요.', { title: '내 정보 지우기', ok: '지우고 끄기', danger: true }).then(y => { if (!y) return; api.privacyWipe().then(r => { if (r && r.ok) tnAlert('지웠습니다. 잠시 뒤 앱이 꺼집니다.'); else tnAlert((r && r.err) || '지우지 못했습니다'); }); });
       else if (b.dataset.act === 'quit') tnConfirm('투데이 내전을 완전히 종료할까요?', { ok: '종료', danger: true }).then(y => { if (y) api.quitApp(); });
     });
   }
   window.tnSettingsOpen = (t) => { if (!ui) return; if (t) { tab = t; invEdit = false; } if (panel.style.display === 'none') openPanel(); else renderPanel(); };   // v0.1.269 바깥(대기실 「초대 링크」·사용법)에서 그 탭으로 열기
   function openPanel() { const r = (strip.style.display === 'none' ? header : strip).getBoundingClientRect(); panel.style.top = Math.round(r.bottom) + 'px'; panel.style.display = ''; gear.classList.add('on'); renderPanel(); api.getSettings().then(v => { if (v) { S = v; renderPanel(); } }).catch(() => {}); if (U.state === 'idle' || U.state === 'error') api.checkUpdate(); }
-  function closePanel() { if (!ui) return; panel.style.display = 'none'; gear.classList.remove('on'); }
+  function closePanel() { if (!ui) return; panel.style.display = 'none'; gear.classList.remove('on'); inqClose(); }
   api.getSettings().then(v => { if (v) { S = v; applyVol(); renderPanel(); } }).catch(() => {});
   api.onSettings(v => { S = v; applyVol(); renderPanel(); });
   if (api.getUpdate) api.getUpdate().then(u => { if (u) { U = u; renderStrip(); renderPanel(); } }).catch(() => {});
