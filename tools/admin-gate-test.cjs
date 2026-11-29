@@ -134,7 +134,13 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await shot('6-inquiry');
   const L3 = Object.values((await db('today/c/queue/modlog')) || {}).concat(Object.values((await db('today/modlog')) || {})).map(x => x.act);
   check('운영 기록(문의 답변·처리 끝)', L3.includes('inqreply') && L3.includes('inqdone'), L3);
-  await js(`const s = document.getElementById('comm'); s.value = ''; s.dispatchEvent(new Event('change'))`); await sleep(900);
+  // 🧭 사이드바 서버 카드 = 지금 서버 이름 · 누르면 목록 · 고르면 바뀜
+  check('서버 카드 = 큐', (await js(`return document.getElementById('srv-nm').textContent`)) === '큐');
+  await click('#srv-btn'); await sleep(200);
+  check('서버 카드 목록 2개(기본 · 큐)', (await js(`return document.querySelectorAll('#srv-menu button').length`)) === 2 && !(await js(`return document.getElementById('srv-menu').classList.contains('hide')`)));
+  await shot('7-server-menu');
+  await click('#srv-menu button[data-v=""]'); await sleep(900);
+  check('서버 카드로 기본 서버 고름', (await js(`return document.getElementById('srv-nm').textContent`)) === '투데이 내전(기본)');
   check('기본 서버 = 회원 탭 숨김', await js(`return document.getElementById('tab-mem').classList.contains('hide')`));
   check('화면 오류 없음', errs.length === 0, errs);
   console.log(`운영 보드 가입 승인 시험 · 통과 ${ok} · 실패 ${bad}`);

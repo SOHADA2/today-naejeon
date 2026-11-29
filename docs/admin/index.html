@@ -19,6 +19,7 @@
 -->
 <style>
 :root{
+  --sac:214,179,106;   /* 🧭 지금 보는 서버 강조색(서버 카드) — servers.js 색이 있으면 그 색 */
   --bg:#0a0e12; --bg-2:#10161c; --bg-3:#151d25; --rule:#1f2830; --rule-2:#2c3843;
   --ink:#ece6da; --ink-2:#a9a396; --ink-3:#6c6a63;
   --gold:#d6b36a; --t1:#4aa8ff; --t2:#ff5a6e; --ok:#3ec7a7;
@@ -28,27 +29,80 @@
   --cut-sm:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}   /* 한국어 = 낱말 중간에서 안 끊음 · 긴 주소만 아무 데서나 */
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--gold)}
 .wrap{max-width:1180px;margin:0 auto;padding:0 16px 60px}
-header{position:sticky;top:0;z-index:5;background:rgba(10,14,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
-.hd{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+/* 🧭 2026-11-29 사이드바 — 데스크톱 = 왼쪽 고정(232px) · 좁은 화면(900px 아래) = 위 막대 + 탭 옆으로 밀기 */
+header.side{position:sticky;top:0;z-index:5;background:rgba(10,14,18,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);padding:10px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+header.side .brand{order:0}
+.srv{position:relative;order:1}
+.srv-btn{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px 7px 8px;background:linear-gradient(180deg,rgba(var(--sac),.12),rgba(var(--sac),.03));border:1px solid rgba(var(--sac),.45);clip-path:var(--cut-sm);cursor:pointer;text-align:left}
+.srv-btn:hover{border-color:rgba(var(--sac),.8)} .srv-btn.solo{cursor:default}
+.srv-mk{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#0c1218;border:1px solid rgba(var(--sac),.6);font:italic 700 16px/1 var(--en);color:rgb(var(--sac));overflow:hidden}
+.srv-mk img{width:100%;height:100%;display:block}
+.srv-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25} .srv-tx small{font-size:10.5px;color:var(--ink-3)} .srv-tx b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srv-cr{flex:none;color:var(--ink-3);font-size:11px}
+.srv-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;min-width:220px;padding:6px;background:var(--bg-2);border:1px solid var(--rule-2);clip-path:var(--cut-sm);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.srv-menu button{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;background:none;border:0;cursor:pointer;text-align:left;font-weight:700}
+.srv-menu button:hover{background:var(--bg-3)} .srv-menu button.on{color:var(--gold)} .srv-menu .srv-mk{width:24px;height:24px;font-size:13px}
+.srv-menu small{margin-left:auto;font-size:11px;color:var(--ink-3);font-weight:500}
+.comm-sel{display:none!important}
+nav.tabs{order:3;flex-basis:100%;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs .grp{display:flex;gap:2px;flex:none} nav.tabs .grp+.grp{margin-left:8px;padding-left:8px;border-left:1px solid var(--rule)}
+nav.tabs .gh{display:none}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 10px;color:var(--ink-2);cursor:pointer;font-weight:700;white-space:nowrap}
+nav.tabs button:hover{color:var(--ink)} nav.tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
+.who{order:2;margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ink-2);font-size:12.5px;min-width:0}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+/* 📱 좁은 화면(900px 아래) — 1줄 = 이름 + 로그아웃 · 2줄 = 서버 카드(가로 꽉) · 3줄 = 탭(옆으로 밀기 · 오른쪽 끝이 흐려져 더 있다는 표시) */
+@media (max-width:899px){
+  header.side{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 10px;padding:10px 14px 0}
+  header.side .brand{grid-column:1;grid-row:1} .brand-en{font-size:17px} .brand b{font-size:13px}
+  .who{grid-column:2;grid-row:1;margin:0;gap:6px} .who span{display:none} .who .btn{padding:4px 10px;font-size:12px}
+  .srv{grid-column:1/-1;grid-row:2}
+  nav.tabs{grid-column:1/-1;grid-row:3;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}
+  nav.tabs button{padding:10px 10px 9px}
+}
+@media (max-width:700px){
+  .wrap{padding:0 12px 48px}
+  .card{padding:14px 14px 15px}
+  .sec{margin-top:16px}
+  .row{flex-wrap:wrap;gap:8px}
+  input.in,select,textarea,.search input{font-size:16px}   /* 아이폰 = 16px 아래면 누를 때 화면이 확대됨 */
+  .card{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch} .card::-webkit-scrollbar{display:none}
+  .card table{width:100%;white-space:nowrap}   /* 표 = 카드 폭 꽉 · 줄 안 꺾고 넘치면 카드 안에서 옆으로 밀기(막대 안 보임) */
+  .row input.in{flex:1 1 140px;min-width:0}
+  section[data-p="admin"] .row > input.in{flex:1 1 100%!important;width:auto!important}   /* 설정 = 입력 칸 한 줄씩(번호·이름이 잘리지 않게) */
+  .card table td,.card table th{padding-right:14px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .gt{gap:10px} .gt p{min-width:0;flex-basis:100%;order:3}
+  .mw .m{flex-wrap:wrap}
+}
+@media (min-width:900px){
+  header.side{position:fixed;left:0;top:0;bottom:0;width:232px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:16px;padding:20px 14px 16px;border-bottom:0;border-right:1px solid var(--rule);overflow-y:auto}
+  header.side .brand{flex-direction:column;gap:2px;padding:0 4px}
+  .srv-menu{right:0}
+  nav.tabs{flex-direction:column;gap:14px;overflow:visible;flex-basis:auto}
+  nav.tabs .grp{flex-direction:column;gap:1px} nav.tabs .grp+.grp{margin-left:0;padding-left:0;border-left:0}
+  nav.tabs .gh{display:block;padding:0 10px 4px;font:700 11px/1 var(--sans);letter-spacing:.12em;color:var(--ink-3)}
+  nav.tabs button{display:flex;align-items:center;justify-content:space-between;border-bottom:0;border-left:2px solid transparent;padding:8px 10px;text-align:left;clip-path:none}
+  nav.tabs button.on{border-left-color:var(--gold);background:linear-gradient(90deg,rgba(214,179,106,.1),transparent)}
+  .srv{order:1} nav.tabs{order:2}
+  .who{order:3;margin-top:auto;margin-left:0;flex-direction:column;align-items:stretch;gap:6px;padding:10px 4px 0;border-top:1px solid var(--rule)}
+  .who span{max-width:none}
+  .wrap{max-width:none;margin:0 0 0 232px;padding:8px 28px 60px}
+  .wrap main{max-width:1120px}
+}
 .brand{display:flex;align-items:baseline;gap:10px;min-width:0}
 .brand-en{font:italic 700 20px var(--en);letter-spacing:.04em;color:var(--gold)}
 .brand b{font-size:15px;font-weight:800}
-.who{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--ink-2);font-size:13px;min-width:0}
-.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 .btn{border:1px solid var(--rule-2);background:var(--bg-3);padding:7px 14px;cursor:pointer;clip-path:var(--cut-sm);white-space:nowrap}
 .btn:hover{border-color:var(--gold)}
 .btn.gold{background:var(--gold);color:#1a1408;border-color:var(--gold);font-weight:800}
 .btn.red{background:rgba(255,90,110,.14);border-color:rgba(255,90,110,.6);color:#ffb3bd;font-weight:700}
 .btn.sm{padding:4px 10px;font-size:12.5px}
 .btn:disabled{opacity:.45;cursor:default}
-nav.tabs{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
-nav.tabs{scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none}   /* 좁은 화면 = 옆으로 밀어 넘김 · 흰 기본 스크롤바 숨김 */
-nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px;color:var(--ink-2);cursor:pointer;font-weight:700;white-space:nowrap}
-nav.tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
 nav.tabs .nb{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;background:var(--t2);color:#fff;font:700 11px/18px var(--sans);text-align:center}
 nav.tabs .nb:empty{display:none}
 .rep{padding:14px 0;border-bottom:1px solid var(--rule)} .rep:last-child{border-bottom:0}
@@ -80,10 +134,11 @@ nav.tabs .nb:empty{display:none}
 .en{font:700 12px var(--en);letter-spacing:.22em;color:var(--gold)}
 .uid{font:600 13px ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--rule-2);padding:8px 10px;word-break:break-all;margin:10px 0}
 .sec{margin-top:22px}
-.sec-h{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}
-.sec-h h2{font-size:16px;margin:0}
+.sec-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 10px}
+.sec-h h2{font-size:16px;margin:0;white-space:nowrap}
 .sec-h .en{font-size:11px}
-.sec-h .sp{margin-left:auto;color:var(--ink-3);font-size:12px}
+.sec-h .sp{margin-left:auto;color:var(--ink-3);font-size:12px;min-width:0}
+@media (max-width:700px){ .sec-h .sp{margin-left:0;flex-basis:100%} .ps-t th:nth-child(3),.ps-t td:nth-child(3){display:none} .ps-t td{white-space:nowrap} .ps-t .code{font-size:12px;padding:4px 6px} }   /* 🧭 좁은 화면 = 설명은 제목 아래 줄 · 코드 표 「만든 때」 숨김 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
 .kpi{background:var(--bg-2);border:1px solid var(--rule);clip-path:var(--cut-sm);padding:12px 14px}
 .kpi .l{color:var(--ink-2);font-size:12.5px}
@@ -251,29 +306,35 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tn-foot{display:flex;align-items:center;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--ink-3)}
 @media (max-width:860px){.tn-view,.tn-two{grid-template-columns:1fr} .tn-det{position:static} .tn-hd{grid-template-columns:1fr} .tn-hd .acts{justify-content:flex-start} .tn-step small{display:none}}
 .hide{display:none!important}
-  .comm { margin-left:auto; margin-right:10px; padding:5px 8px; background:#0f1824; color:inherit; border:1px solid #2a3a4d; font:inherit; }
-  .comm.hide { display:none; }
 </style>
 </head>
 <body>
-<header>
-  <div class="hd">
-    <div class="brand"><span class="brand-en">TODAY IN-HOUSE</span><b>운영 보드</b></div>
-    <select id="comm" class="comm hide" title="커뮤니티"></select><div class="who" id="who"></div>
+<header class="side" id="side">   <!-- 🧭 2026-11-29 보드 다시 정리(사장님: 더 깔끔하게 · 서버 선택이 이상한 위치) = 왼쪽 사이드바 · 서버 카드 · 탭 묶음 -->
+  <div class="brand"><span class="brand-en">TODAY IN-HOUSE</span><b>운영 보드</b></div>
+  <div class="srv hide" id="srv-box">
+    <button class="srv-btn" id="srv-btn" type="button" title="보고 있는 서버 · 눌러서 바꾸기"><span class="srv-mk" id="srv-mk"></span><span class="srv-tx"><small>지금 보는 서버</small><b id="srv-nm"></b></span><span class="srv-cr" id="srv-cr">▾</span></button>
+    <div class="srv-menu hide" id="srv-menu"></div>
+    <select id="comm" class="comm-sel" title="커뮤니티" aria-hidden="true" tabindex="-1"></select>
   </div>
   <nav class="tabs hide" id="tabs">
-    <button data-t="now" class="on">현황</button>
-    <button data-t="reports">신고함<span class="nb" id="rep-n"></span></button>
-    <button data-t="inq" id="tab-inq" class="hide">문의<span class="nb" id="inq-n"></span></button>
-    <button data-t="members" id="tab-mem" class="hide">회원<span class="nb" id="mem-n"></span></button>
-    <button data-t="people">사람</button>
-    <button data-t="bans">정지</button>
-    <button data-t="games">경기 기록</button>
-    <button data-t="tour">대회</button>
-    <button data-t="notice">공지</button>
-    <button data-t="log">운영 기록</button>
-    <button data-t="admin">설정</button>
+    <div class="grp"><span class="gh">운영</span>
+      <button data-t="now" class="on">현황</button>
+      <button data-t="reports">신고함<span class="nb" id="rep-n"></span></button>
+      <button data-t="inq" id="tab-inq" class="hide">문의<span class="nb" id="inq-n"></span></button></div>
+    <div class="grp"><span class="gh">서버</span>
+      <button data-t="members" id="tab-mem" class="hide">입장 코드<span class="nb" id="mem-n"></span></button>
+      <button data-t="page" id="tab-page" class="hide">서버 페이지</button>
+      <button data-t="people">사람</button>
+      <button data-t="bans">정지</button></div>
+    <div class="grp"><span class="gh">내전</span>
+      <button data-t="games">경기 기록</button>
+      <button data-t="tour">대회</button>
+      <button data-t="notice">공지</button></div>
+    <div class="grp"><span class="gh">관리</span>
+      <button data-t="log">운영 기록</button>
+      <button data-t="admin">설정</button></div>
   </nav>
+  <div class="who" id="who"></div>
 </header>
 
 <div class="wrap">
@@ -299,14 +360,6 @@ textarea{width:100%;min-height:62px;resize:vertical}
     <!-- 🛂 v0.1.298 가입 승인(커뮤니티 서버만) -->
     <section data-p="members" class="hide" id="sec-mem">
       <div class="sec card"><div class="sec-h"><span class="en">MEMBERSHIP</span><h2>입장 코드로만 참가</h2><span class="sp" id="gate-sp"></span></div><div id="gate-box"></div></div>
-      <div class="sec card"><div class="sec-h"><span class="en">PAGE</span><h2>서버 페이지</h2><span class="sp" id="pg-url"></span></div>
-        <div class="pg-f"><label>한 줄 소개<input class="in" id="pg-tag" maxlength="60" placeholder="예: 매주 금요일 밤 내전 · 누구나 환영"></label>
-          <label>소개 글<textarea class="in" id="pg-intro" maxlength="600" placeholder="서버 소개 · 내전 시간 · 규칙 같은 것(600자)"></textarea></label>
-          <div class="pg-l"><span class="mute">링크(디스코드·카톡 오픈채팅 등 · 3개까지 · https 주소)</span>
-            <div class="row"><input class="in" id="pg-t0" maxlength="16" placeholder="이름(예: 디스코드)"><input class="in" id="pg-u0" maxlength="300" placeholder="https://…"></div>
-            <div class="row"><input class="in" id="pg-t1" maxlength="16" placeholder="이름"><input class="in" id="pg-u1" maxlength="300" placeholder="https://…"></div>
-            <div class="row"><input class="in" id="pg-t2" maxlength="16" placeholder="이름"><input class="in" id="pg-u2" maxlength="300" placeholder="https://…"></div></div>
-          <div class="row pg-b"><button class="btn gold" id="pg-save">저장</button><button class="btn" id="pg-copy">페이지 주소 복사</button><a class="btn" id="pg-open" target="_blank" rel="noopener">페이지 열기</a></div></div></div>
       <div class="sec card"><div class="sec-h"><span class="en">PASSES</span><h2>입장 코드</h2><span class="sp" id="ps-sp">코드 하나 = 한 계정 · 이 코드 하나로 서버에 들어옴(초대 코드 따로 없이) · 롤 로그인 때 그 계정에 묶이고 그때부터 기간이 흐름 · 끝나면 저절로 보기만</span></div>
         <div class="row ps-form"><select id="ps-d"><option value="3">3일</option><option value="7" selected>1주일(7일)</option><option value="14">2주일(14일)</option><option value="30">30일</option><option value="0">기간 없음</option></select>
           <input class="in" id="ps-n" type="number" min="1" max="50" value="5" style="width:80px" title="몇 개"><span class="mute">개</span>
@@ -318,6 +371,17 @@ textarea{width:100%;min-height:62px;resize:vertical}
       <div class="sec card tw"><div class="sec-h"><span class="en">MEMBERS</span><h2>회원</h2><span class="sp" id="mo-n"></span></div>
         <div class="search" style="margin:0 0 8px"><input id="mq" placeholder="이름 또는 이름#태그로 찾기" autocomplete="off"></div>
         <table><thead><tr><th>이름</th><th>상태</th><th>이용 기간</th><th>승인·코드</th><th>메모</th><th></th></tr></thead><tbody id="mo"></tbody></table></div>
+    </section>
+    <!-- 🖧 서버 페이지(/s/서버 글) -->
+    <section data-p="page" class="hide" id="sec-page">
+      <div class="sec card" style="margin-top:0"><div class="sec-h"><span class="en">PAGE</span><h2>서버 페이지</h2><span class="sp" id="pg-url"></span></div>
+        <div class="pg-f"><label>한 줄 소개<input class="in" id="pg-tag" maxlength="60" placeholder="예: 매주 금요일 밤 내전 · 누구나 환영"></label>
+          <label>소개 글<textarea class="in" id="pg-intro" maxlength="600" placeholder="서버 소개 · 내전 시간 · 규칙 같은 것(600자)"></textarea></label>
+          <div class="pg-l"><span class="mute">링크(디스코드·카톡 오픈채팅 등 · 3개까지 · https 주소)</span>
+            <div class="row"><input class="in" id="pg-t0" maxlength="16" placeholder="이름(예: 디스코드)"><input class="in" id="pg-u0" maxlength="300" placeholder="https://…"></div>
+            <div class="row"><input class="in" id="pg-t1" maxlength="16" placeholder="이름"><input class="in" id="pg-u1" maxlength="300" placeholder="https://…"></div>
+            <div class="row"><input class="in" id="pg-t2" maxlength="16" placeholder="이름"><input class="in" id="pg-u2" maxlength="300" placeholder="https://…"></div></div>
+          <div class="row pg-b"><button class="btn gold" id="pg-save">저장</button><button class="btn" id="pg-copy">페이지 주소 복사</button><a class="btn" id="pg-open" target="_blank" rel="noopener">페이지 열기</a></div></div></div>
     </section>
     <!-- 사람 -->
     <section data-p="people" class="hide">
@@ -385,6 +449,7 @@ textarea{width:100%;min-height:62px;resize:vertical}
 <div class="drawer" id="dr"><div class="bk" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="../servers.js"></script>
 <script src="tourney.js"></script>
 <script type="module" src="admin.js"></script>
 </body>

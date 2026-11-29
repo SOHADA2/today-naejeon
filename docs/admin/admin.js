@@ -26,7 +26,29 @@ function useCdb(d) {
   if (!CAPPS[CDB.proj]) CAPPS[CDB.proj] = initializeApp({ apiKey: CDB.key, authDomain: CDB.proj + '.firebaseapp.com', projectId: CDB.proj }, 'c_' + CDB.proj);
   CAUTH = getAuth(CAPPS[CDB.proj]);
 }
-function setComm(id) { COMM = id || null; CT = COMM ? `today/c/${COMM}` : 'today'; useCdb(cdbOf(COMM)); const sel = $('comm'); if (sel) sel.value = COMM || ''; document.title = `운영 보드${COMM ? ' · ' + ((COMMS[COMM] || {}).name || COMM) : ''}`; }
+// 🧭 2026-11-29 서버 카드(사이드바) — 보이지 않는 <select id=comm>의 목록·값을 그대로 보여 주고 고르면 그 select에 change(예전 코드 그대로)
+function srvMark(id, name) {
+  const st = (window.TN_SERVERS || {})[id || ''] || {};
+  return st.logo ? `<img src="../${esc(st.logo)}" alt="">` : esc((String(name || (id ? id : '투')).trim()[0] || '?').toUpperCase());
+}
+function renderSrv() {
+  const sel = $('comm'), box = $('srv-box'); if (!sel || !box) return;
+  const opts = [...sel.options].map(o => ({ v: o.value, t: o.textContent }));
+  box.classList.toggle('hide', !opts.length);
+  const cur = opts.find(o => o.v === (COMM || '')) || opts[0] || { v: '', t: '' };
+  const name = cur.v ? cur.t : '투데이 내전(기본)';
+  const st = (window.TN_SERVERS || {})[cur.v] || {};
+  document.documentElement.style.setProperty('--sac', st.ac || '214,179,106');
+  $('srv-mk').innerHTML = srvMark(cur.v, cur.v ? cur.t : '투');
+  $('srv-nm').textContent = name + (cur.v && cdbOf(cur.v) ? '' : '');
+  const solo = opts.length < 2; $('srv-btn').classList.toggle('solo', solo); $('srv-cr').hidden = solo;
+  $('srv-menu').innerHTML = opts.map(o => `<button type="button" data-v="${esc(o.v)}" class="${o.v === (COMM || '') ? 'on' : ''}"><span class="srv-mk">${srvMark(o.v, o.v ? o.t : '투')}</span>${esc(o.v ? o.t : '투데이 내전(기본)')}<small>${o.v ? (cdbOf(o.v) ? '전용 서버' : '커뮤니티') : '기본'}</small></button>`).join('');
+}
+$('srv-btn').onclick = e => { e.stopPropagation(); if ($('srv-btn').classList.contains('solo')) return; $('srv-menu').classList.toggle('hide'); };
+$('srv-menu').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; $('srv-menu').classList.add('hide'); const sel = $('comm'); if (sel.value === b.dataset.v) return; sel.value = b.dataset.v; sel.dispatchEvent(new Event('change')); };
+document.addEventListener('click', e => { if (!e.target.closest('#srv-box')) $('srv-menu').classList.add('hide'); });
+new MutationObserver(() => renderSrv()).observe($('comm'), { childList: true });
+function setComm(id) { COMM = id || null; CT = COMM ? `today/c/${COMM}` : 'today'; useCdb(cdbOf(COMM)); const sel = $('comm'); if (sel) sel.value = COMM || ''; document.title = `운영 보드${COMM ? ' · ' + ((COMMS[COMM] || {}).name || COMM) : ''}`; try { renderSrv(); } catch (_) {} }
 
 // ── 서버 읽기·쓰기(운영자 표식) ──
 async function api(method, path, body, q) {
@@ -71,7 +93,7 @@ $('ps-unused').onchange = () => renderPasses();
 const MST = { wait: '기다림', ok: '승인', no: '거절' };
 const memName = (k, m) => (m && m.n) || ((S.accounts && S.accounts[k] && S.accounts[k].name) ? `${S.accounts[k].name}#${S.accounts[k].tag || ''}` : k.slice(0, 8));
 function renderMembers() {
-  const tab = $('tab-mem'); tab.classList.toggle('hide', !COMM);
+  const tab = $('tab-mem'); tab.classList.toggle('hide', !COMM); $('tab-page').classList.toggle('hide', !COMM);   // 🖧 서버 페이지 = 따로 탭
   if (!COMM) return;
   const G = S.gate || {}, on = G.on === true, M = S.members || {};
   const all = Object.entries(M).filter(([k, m]) => m && PKEY.test(k));
@@ -288,7 +310,7 @@ function gate(msg, showBtn) {
 
 $('comm').onchange = () => { setComm($('comm').value || null); S = {}; load(); };   // 🏘️ 커뮤니티 바꾸면 다시 받음
 // ── 탭 ──
-$('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; for (const x of $('tabs').children) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
+$('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; if (window.innerWidth < 900) try { b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}   /* 📱 고른 탭을 가운데로 */ for (const x of $('tabs').querySelectorAll('button[data-t]')) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
 
 // ── 자료 받기 ──
 async function load() {
