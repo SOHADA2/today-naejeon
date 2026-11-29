@@ -19,7 +19,7 @@ app.whenReady().then(async () => {
     const errs = [];
     win.webContents.on('console-message', (...a) => { const { lv: level, msg, line, src } = cmOf(...a); if (level >= 3 && !/Failed to load resource|net::ERR/.test(msg)) errs.push(`${msg} (${path.basename(String(src))}:${line})`); });
     win.webContents.on('dom-ready', () => win.webContents.executeJavaScript(`window.addEventListener('error', e => console.error('UNCAUGHT ' + e.message)); window.addEventListener('unhandledrejection', e => console.error('REJECT ' + (e.reason && e.reason.message || e.reason))); Object.assign(window.__stub, ${JSON.stringify(s.stub || {})}); 0`).catch(() => {}));
-    for (let k = 0; k < 3; k++) { try { await win.loadFile(path.join(repo, s.page, s.page + '.html')); break; } catch (e) { await new Promise(r => setTimeout(r, 400)); } }
+    for (let k = 0; k < 3; k++) { try { await win.loadFile(s.file ? path.join(repo, s.file) : path.join(repo, s.page, s.page + '.html')); break; } catch (e) { await new Promise(r => setTimeout(r, 400)); } }
     await new Promise(r => setTimeout(r, 700));
     try { await win.webContents.executeJavaScript(`(async () => { ${s.js || ''} })().then(() => 0)`); } catch (e) { errs.push('scene js: ' + e.message); }
     // 다시 그리기(같은 데이터) + 방장 여부 뒤집기 → 상태가 바뀔 때 터지는 오류

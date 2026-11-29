@@ -1,6 +1,6 @@
 // 🖼️ 화면 캡처(서버·롤 연결 없이) — 왼쪽/오른쪽 창을 화면 밖(offscreen)에 띄우고 가짜 api로 상황을 넣어 PNG로
 // 사용(리포 루트, ELECTRON_RUN_AS_NODE 끄고): electron tools/ui-shot.cjs <장면.json> <출력폴더>   (장면에 audit:1이면 글자 겹침·잘림 검사 결과도 출력)
-//   장면.json = [{ name, page: 'overlay'|'sidepanel', w, h, stub: {getSettings: {...}, ...}, js: "__emit('lobby', {...})" }, ...]
+//   장면.json = [{ name, page: 'overlay'|'sidepanel', file?(리포 기준 파일 · 예: desktop/terms.html), w, h, stub: {getSettings: {...}, ...}, js: "__emit('lobby', {...})" }, ...]
 //   js는 페이지가 뜬 뒤 실행(문자열) · 끝에 0.6초 기다렸다 캡처
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), path = require('path');
@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
       webPreferences: { offscreen: true, contextIsolation: false, nodeIntegration: false, preload: path.join(__dirname, 'ui-stub-preload.js') } });
     win.webContents.setAudioMuted(true);
     win.webContents.on('dom-ready', () => win.webContents.executeJavaScript(`Object.assign(window.__stub, ${JSON.stringify(s.stub || {})}); 0`).catch(() => {}));
-    for (let k = 0; k < 3; k++) { try { await win.loadFile(path.join(repo, s.page, s.page + '.html')); break; } catch (e) { await new Promise(r => setTimeout(r, 500)); } }   // 가끔 첫 로드가 ERR_FAILED → 다시
+    for (let k = 0; k < 3; k++) { try { await win.loadFile(s.file ? path.join(repo, s.file) : path.join(repo, s.page, s.page + '.html')); break; } catch (e) { await new Promise(r => setTimeout(r, 500)); } }   // 가끔 첫 로드가 ERR_FAILED → 다시
     await new Promise(r => setTimeout(r, 900));
     try { await win.webContents.executeJavaScript(`(async () => { ${s.js || ''} })().then(() => 0)`); } catch (e) { console.log('js 오류', s.name, e.message); }
     await new Promise(r => setTimeout(r, s.wait || 700));

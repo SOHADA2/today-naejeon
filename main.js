@@ -4737,6 +4737,44 @@ ipcMain.handle('privacy-wipe', async () => {
   } catch (e) { return { ok: false, err: e && e.message || '지우지 못했습니다' }; }
 });
 ipcMain.on('open-privacy', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/privacy.html').catch(() => {}); });
+ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303
+// 📜 v0.1.303 이용 약관(사장님: 처음 받을 때 약관에 동의하게 · 설치가 어려우면 처음 켰을 때) — 글 = desktop/terms-text.js(ver = TERMS_VER · tools/terms-build.cjs가 맞춤)
+//   ① 설치 프로그램 첫 화면 = 약관(동의해야 설치) → 직접 설치면 설정 폴더에 terms-installer.txt(버전)를 남김 → 앱이 그걸 보고 「설치할 때 동의함」으로 저장(다시 안 물음)
+//   ② 그 밖(자동 업데이트로 온 사람 · 약관 버전이 바뀜 · 표시 파일 없음) = 창을 띄우기 전에 약관 창 → 동의해야 앱 시작 · 동의 안 함/닫기 = 앱 끔
+//   저장 = 이 PC 설정 config.terms = {v, at, via: installer|app} · 개발 시험(TN_HIDDEN·TN_TERMS_SKIP)은 묻지 않음(저장도 안 함)
+const TERMS_VER = '2026-11-29';
+let _termsWin = null;
+function termsGate() {
+  if (config.terms && config.terms.v === TERMS_VER) return Promise.resolve(true);
+  if (!app.isPackaged && (process.env.TN_TERMS_SKIP || (process.env.TN_HIDDEN && !process.env.TN_TERMS_TEST))) return Promise.resolve(true);   // TN_TERMS_TEST = 숨긴 앱에서도 약관 창 시험
+  try {
+    const f = path.join(app.getPath('userData'), 'terms-installer.txt'), v = fs.readFileSync(f, 'utf8').trim();
+    try { fs.unlinkSync(f); } catch (_) {}
+    if (v === TERMS_VER) { config.terms = { v: TERMS_VER, at: Date.now(), via: 'installer' }; saveConfig(); console.log('[terms] 설치할 때 동의함'); return Promise.resolve(true); }
+  } catch (_) {}
+  return new Promise(resolve => {
+    let done = false;
+    const end = ok => {
+      if (done) return; done = true;
+      try { ipcMain.removeHandler('terms-answer'); } catch (_) {}
+      if (ok) { config.terms = { v: TERMS_VER, at: Date.now(), via: 'app' }; saveConfig(); }
+      console.log('[terms] 이용 약관', ok ? '동의' : '동의 안 함 → 끔');
+      const w = _termsWin; _termsWin = null; if (w && !w.isDestroyed()) w.destroy();
+      resolve(ok);
+    };
+    ipcMain.handle('terms-answer', (_e, ok) => { setTimeout(() => end(!!ok), 0); return { ok: true }; });
+    const wa = screen.getPrimaryDisplay().workArea, W = Math.min(560, wa.width - 40), H = Math.min(700, wa.height - 40);
+    _termsWin = new BrowserWindow({
+      width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), minWidth: 420, minHeight: 460,
+      frame: false, resizable: true, show: false, backgroundColor: '#060b10', title: '투데이 내전 · 이용 약관', roundedCorners: false,
+      icon: path.join(__dirname, 'assets', 'icon.ico'),
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    });
+    _termsWin.loadFile('desktop/terms.html');
+    _termsWin.once('ready-to-show', () => { if (_termsWin && !_termsWin.isDestroyed()) { _termsWin.show(); _termsWin.focus(); } });
+    _termsWin.on('closed', () => end(false));
+  });
+}
 ipcMain.on('open-web', () => shell.openExternal(WEB_URL));
 ipcMain.handle('set-host', (_e, v) => v ? claimHost() : releaseHost());   // 👑 방장 하기/그만하기(한 명만)
 ipcMain.handle('hand-host', (_e, { puuid }) => handHost(puuid));            // 👑 방장 넘겨주기
@@ -4966,6 +5004,7 @@ else {
     applyAutoLaunch();
     config.myName = '';      // 👤 이름은 롤 로그인 계정에서만(옛 버전 저장값 무시)
     if (!config.deviceId) { config.deviceId = 'td_' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36); saveConfig(); }
+    if (!(await termsGate())) { app._quitting = true; app.quit(); return; }   // 📜 v0.1.303 이용 약관에 동의해야 시작
     createOverlay();
     createLeftPanel();
     createSlotWin();
