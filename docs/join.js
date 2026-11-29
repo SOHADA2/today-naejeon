@@ -9,6 +9,7 @@
   const pm = location.pathname.match(/\/j\/([A-Za-z0-9-]{4,16})\/?$/);   // 🎟️ 짧은 주소 …/j/Q7KM-3XPA(초대장 전용 주소) 또는 …/join.html?c=코드(홈페이지)
   const code = ((pm && pm[1]) || new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const fmt = c => c.slice(0, 4) + '-' + c.slice(4);
+  const UA = navigator.userAgent || '', MOBILE = /Android|iPhone|iPad|iPod|Mobile|KAKAOTALK.*(Android|iPhone)/i.test(UA) || (navigator.userAgentData && navigator.userAgentData.mobile) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), WIN = /Windows/i.test(UA);   // 📱 아이패드는 맥처럼 보임
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
   async function anon(key) {   // 익명 로그인 표식(이 브라우저에 갱신 증표 · 실패하면 새로)
     const rk = 'tn_anon_' + key.slice(-8), rt = ls.get(rk);
@@ -50,10 +51,16 @@
       $('period').innerHTML = `${dLabel(pass.d)}${pass.d ? '<small>롤에 로그인해 코드가 계정에 묶인 때부터</small>' : ''}`;
       $('code').textContent = fmt(code);
       $('ok').hidden = false;
+      if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
+        $('btns').hidden = true; $('pc-only').hidden = false;
+        $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 내전 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
+        if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '투데이 내전은 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
+      }
     } catch (e) { $('title').textContent = '초대장을 불러오지 못했습니다'; state('잠시 뒤 다시 열어 주세요', '인터넷 연결을 확인해 주세요. (' + (e && e.message || '오류') + ')', true); }
   }
   // 복사 · 앱 열기(설치 안 됐으면 페이지가 그대로 = 안내)
   const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(fmt(code)) : Promise.reject()).then(() => true, () => false);
+  $('link').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(location.href); ok = true; } catch (_) {} $('link').textContent = ok ? '복사했습니다 · PC로 보내 주세요' : '주소창의 링크를 길게 눌러 복사해 주세요'; setTimeout(() => { $('link').textContent = '초대장 링크 복사'; }, 2500); };
   $('copy').onclick = async () => { const ok = await copy(); $('copy').textContent = ok ? '복사됨' : '복사 안 됨'; setTimeout(() => { $('copy').textContent = '복사'; }, 1600); };
   $('open').onclick = e => {
     e.preventDefault(); copy();

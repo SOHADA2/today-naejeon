@@ -62,6 +62,10 @@ h1 b { color:var(--ac); }
 .steps { margin-top:20px; padding-top:16px; border-top:1px solid var(--rule); display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-align:left; }
 .steps div { font-size:12px; color:var(--ink-2); line-height:1.45; word-break:keep-all; }
 .steps b { display:block; font:italic 700 15px/1 'Barlow Condensed', var(--sans); color:var(--ac); letter-spacing:0.06em; margin-bottom:4px; }
+.pc-only { margin-top:22px; padding:16px 14px; display:flex; flex-direction:column; gap:8px; text-align:center; border:1px solid rgba(var(--ac-rgb),0.45); background:rgba(var(--ac-rgb),0.06); clip-path:var(--cut-sm); }
+.pc-only b { font-size:17px; }
+.pc-only span { font-size:13px; color:var(--ink-2); line-height:1.55; word-break:keep-all; }
+.pc-only .btn { margin-top:4px; }
 .state { margin-top:22px; padding:14px; border:1px solid var(--rule-2); background:rgba(255,255,255,0.02); clip-path:var(--cut-sm); font-size:14px; color:var(--ink-2); word-break:keep-all; }
 .state b { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
 .state.bad { border-color:rgba(232,84,84,0.45); }
@@ -84,7 +88,8 @@ h1 b { color:var(--ac); }
         <div class="row"><span class="k">이용 기간</span><span class="v" id="period"></span></div>
         <div class="row"><span class="k">입장 코드</span><span class="v code" id="code"></span><button class="copy" id="copy" type="button">복사</button></div>
       </div>
-      <div class="btns">
+      <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 내전은 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
+      <div class="btns" id="btns">
         <a class="btn btn-go" id="open" href="#">투데이 내전 열기</a>
         <a class="btn btn-dl js-dl" id="dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">설치하기 · Windows</a>
       </div>
