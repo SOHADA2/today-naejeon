@@ -2669,6 +2669,10 @@ function potgSet(mode) {   // 'wait' · 'play' · 'end'
   const p = potgPlace(mode); _potgZoom = p.z;
   try { potgWin.setBounds(p.b); potgWin.webContents.setZoomFactor(p.z); } catch (_) {}
 }
+if (!app.isPackaged) Object.assign(global.__tnDev = global.__tnDev || {}, {   // 🧪 개발용(배포본엔 없음) — 실제 화면 시연: 기다림 화면·진행 막대·팟지 카드
+  potgWait: W => { _waitSeen = Date.now() + 180000; return openPotgWait(W); },
+  potgProg: p => { try { potgWin.webContents.send('potg-wait-prog', p); } catch (_) {} },
+  potgOpen: c => openPotg(c, false), potgClose: () => closePotg(), rect: () => _lastRect && { r: _lastRect, floating: _floating } });
 ipcMain.on('potg-mode', (e, m) => { if (potgWin && !potgWin.isDestroyed() && e.sender === potgWin.webContents) potgSet(m === 'play' ? 'play' : 'end'); });
 function openPotg(card, manual) {
   if (inGame || !card || card.none) return;
