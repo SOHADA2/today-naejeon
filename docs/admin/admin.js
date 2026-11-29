@@ -44,6 +44,81 @@ async function api(method, path, body, q) {
 const get = p => api('GET', p);
 function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast', 3200); }
 
+// 🛂 v0.1.298 가입 승인(커뮤니티 서버만 · 기본 서버엔 없음) — `${CT}/gate` = {on, at, by} · `${CT}/members/{계정 번호}` = {st wait|ok|no, n 「이름#태그」, at 신청, by 승인한 운영자, ra, memo ≤60}
+//   켜면 앱이 승인된 사람만 방에 들여보냄(서버 규칙도 같이) · 신청은 앱이 롤 로그인 때 저절로 씀 · 거절 기록은 30일 뒤 보드를 열 때 지움
+const MST = { wait: '기다림', ok: '승인', no: '거절' };
+const memName = (k, m) => (m && m.n) || ((S.accounts && S.accounts[k] && S.accounts[k].name) ? `${S.accounts[k].name}#${S.accounts[k].tag || ''}` : k.slice(0, 8));
+function renderMembers() {
+  const tab = $('tab-mem'); tab.classList.toggle('hide', !COMM);
+  if (!COMM) return;
+  const G = S.gate || {}, on = G.on === true, M = S.members || {};
+  const all = Object.entries(M).filter(([k, m]) => m && PKEY.test(k));
+  const wait = all.filter(([, m]) => m.st === 'wait').sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  const rest = all.filter(([, m]) => m.st !== 'wait');
+  $('mem-n').textContent = on && wait.length ? wait.length : '';
+  $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
+  $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '승인 받기 켜짐' : '승인 받기 꺼짐'}</span>`
+    + `<p>${on ? '승인한 사람만 방에 들어갑니다 · 롤 로그인하면 신청이 저절로 들어옵니다' : '켜면 초대 코드를 넣은 사람도 운영진이 승인해야 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
+    + `<button class="btn${on ? '' : ' gold'}" id="gate-tg">${on ? '끄기' : '켜기'}</button></div>`;
+  $('mw-n').textContent = wait.length ? `${wait.length}명 · 먼저 신청한 순` : '';
+  $('mw').innerHTML = wait.length ? `<div class="mw">${wait.map(([k, m]) => `<div class="m"><span class="t"><b title="${esc(memName(k, m))}">${esc(memName(k, m))}</b><small>${fmt(m.at || 0)} 신청</small></span><button class="btn sm gold" data-mok="${esc(k)}">승인</button><button class="btn sm" data-mno="${esc(k)}">거절</button></div>`).join('')}</div>`
+    + (wait.length > 1 ? `<button class="btn sm mw-all" id="mw-all">기다리는 ${wait.length}명 모두 승인</button>` : '')
+    : `<div class="empty">${on ? '기다리는 사람이 없습니다' : '승인 받기를 켜면 신청이 여기 모입니다'}</div>`;
+  const q = ($('mq').value || '').trim().toLowerCase();
+  const rows = rest.filter(([k, m]) => !q || memName(k, m).toLowerCase().includes(q)).sort((a, b) => (a[1].st === 'no') - (b[1].st === 'no') || (b[1].ra || 0) - (a[1].ra || 0));
+  $('mo-n').textContent = `승인 ${rest.filter(([, m]) => m.st === 'ok').length}명 · 거절 ${rest.filter(([, m]) => m.st === 'no').length}명`;
+  $('mo').innerHTML = rows.length ? rows.map(([k, m]) => `<tr><td><b>${esc(memName(k, m))}</b></td><td><span class="tag ${m.st === 'ok' ? 'teal' : 'ban'}">${MST[m.st] || esc(m.st)}</span></td>`
+    + `<td class="mute">${m.ra ? fmt(m.ra) : '—'}${m.by ? ' · ' + esc(m.by) : ''}</td><td class="mute">${esc(m.memo || '')}</td>`
+    + `<td style="text-align:right;white-space:nowrap"><button class="btn sm" data-mmemo="${esc(k)}">메모</button> ${m.st === 'ok' ? `<button class="btn sm" data-mno="${esc(k)}">승인 취소</button>` : `<button class="btn sm gold" data-mok="${esc(k)}">승인</button>`} <button class="btn sm" data-mdel="${esc(k)}" title="기록을 지움 · 다시 롤 로그인하면 새로 신청됩니다">지우기</button></td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${q ? '찾는 사람이 없습니다' : '아직 승인하거나 거절한 사람이 없습니다'}</td></tr>`;
+}
+async function memSet(k, st, quiet) {
+  const m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
+  const nm = memName(k, m);
+  if (st === 'no' && !quiet && !confirm(`${nm}님을 ${m.st === 'ok' ? '승인 취소' : '거절'}할까요?\n방에 들어가지 못하고 보기만 할 수 있습니다${m.st === 'ok' ? ' · 방에 있으면 곧 나가집니다' : ''}`)) return false;
+  const v = { st, by: ME.name.slice(0, 40), ra: Date.now() };
+  await api('PATCH', `${CT}/members/${k}`, v); Object.assign(m, v);
+  await logIt({ act: st === 'ok' ? 'mapprove' : 'mreject', target: k, name: nm.slice(0, 60) });
+  return true;
+}
+$('mq').oninput = () => renderMembers();
+$('sec-mem').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.id === 'gate-tg') {
+      const on = !(S.gate && S.gate.on === true), name = (COMMS[COMM] || {}).name || COMM;
+      if (!confirm(on ? `「${name}」 서버에 가입 승인을 켤까요?\n\n이미 이 서버를 쓰던 사람도 승인 전엔 보기만 합니다 · 켜고 나서 롤에 로그인한 사람의 신청이 「승인 기다림」에 모이니 한 번에 승인해 주세요` : `「${name}」 서버의 가입 승인을 끌까요?\n초대 코드만 있으면 누구나 방에 들어갑니다 · 회원 기록은 그대로 남습니다`)) return;
+      const g = { on, at: Date.now(), by: ME.name.slice(0, 40) };
+      await api('PUT', `${CT}/gate`, g); S.gate = g; await logIt({ act: on ? 'gateon' : 'gateoff', target: COMM });
+      toast(on ? '가입 승인을 켰습니다' : '가입 승인을 껐습니다');
+    } else if (b.id === 'mw-all') {
+      const W = Object.entries(S.members || {}).filter(([k, m]) => m && m.st === 'wait' && PKEY.test(k));
+      if (!confirm(`기다리는 ${W.length}명을 모두 승인할까요?`)) return;
+      for (const [k] of W) await memSet(k, 'ok');
+      toast(`${W.length}명 승인했습니다`);
+    } else if (b.dataset.mok) { await memSet(b.dataset.mok, 'ok'); toast('승인했습니다'); }
+    else if (b.dataset.mno) { if (await memSet(b.dataset.mno, 'no')) toast('바꿨습니다'); }
+    else if (b.dataset.mmemo) {
+      const k = b.dataset.mmemo, m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
+      const t = prompt(`${memName(k, m)} 메모(60자 · 운영진만 봄 · 개인 신상·욕설은 적지 마세요)`, m.memo || ''); if (t === null) return;
+      const memo = t.trim().slice(0, 60);
+      await api(memo ? 'PUT' : 'DELETE', `${CT}/members/${k}/memo`, memo ? memo : undefined); if (memo) m.memo = memo; else delete m.memo;
+      await logIt({ act: 'mmemo', target: k, name: memName(k, m).slice(0, 60) });
+    } else if (b.dataset.mdel) {
+      const k = b.dataset.mdel, m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
+      if (!confirm(`${memName(k, m)}님의 가입 기록을 지울까요?\n승인 받기가 켜져 있으면 다음에 롤 로그인할 때 새로 신청됩니다`)) return;
+      await api('DELETE', `${CT}/members/${k}`); delete S.members[k];
+      await logIt({ act: 'mdel', target: k, name: memName(k, m).slice(0, 60) });
+    } else return;
+    renderMembers();
+  } catch (er) { toast('하지 못했습니다 · ' + er.message, true); }
+};
+async function pruneMembers() {   // 거절한 지 30일 지난 기록은 지움(개인정보 처리방침 · 보드를 열 때)
+  const old = Object.entries(S.members || {}).filter(([k, m]) => m && m.st === 'no' && m.ra && Date.now() - m.ra > 30 * 86400e3 && PKEY.test(k));
+  for (const [k] of old) { try { await api('DELETE', `${CT}/members/${k}`); delete S.members[k]; } catch (_) {} }
+  if (old.length) renderMembers();
+}
+
 // ── 시간 글자 ──
 const pad = n => String(n).padStart(2, '0');
 const fmt = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -112,11 +187,12 @@ async function load() {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
     Object.assign(S, { presence: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
+    if (COMM) { const [gt, mb] = await Promise.all([`${CT}/gate`, `${CT}/members`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; } else { S.gate = null; S.members = {}; }   // 🛂 v0.1.298
     S.at = Date.now();
     renderAll();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
     const rb = document.createElement('button'); rb.className = 'btn sm'; rb.textContent = '새로고침'; rb.onclick = load; $('loaded').appendChild(rb);
-    loadDays().catch(() => {});
+    loadDays().catch(() => {}); if (COMM) pruneMembers().catch(() => {});
   } catch (e) { $('loaded').textContent = '불러오지 못했습니다 · ' + e.message; }
 }
 $('reload2').onclick = load;
@@ -149,7 +225,7 @@ const banOn = b => b && b.until > Date.now();
 function roomOf(key) { for (const [id, r] of Object.entries(S.rooms)) if (r && r.uids && r.uids[key]) return id; return null; }
 const latest = () => { let v = '0.0.0'; for (const p of Object.values(S.presence)) if (p && p.app && vcmp(p.app, v) > 0) v = p.app; return v; };
 
-function renderAll() { loadTour().catch(() => {}); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
+function renderAll() { loadTour().catch(() => {}); renderMembers(); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
 function renderKpis() {
   const P = people(), on = P.filter(x => x.on).length, guests = Object.entries(S.presence).filter(([k, p]) => k.startsWith('g_') && p && Date.now() - (p.at || 0) < ONLINE_MS).length;
   const open = Object.values(S.roomList).filter(r => r && r.name && Date.now() - Math.max(r.seen || 0, r.at || 0) < 90000).length;
@@ -202,7 +278,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { gateon: '가입 승인 켬', gateoff: '가입 승인 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -526,6 +602,7 @@ async function wipe(key, name) {
       await api('PUT', `${CT}/days/${day}/${kind}/${gid}`, tr(g)); n++;
     }
     for (const p of [`today/accounts/${key}`, `today/ratings/${key}`, `today/discord/${key}`, `${CT}/presence/${key}`, `today/owners/${key}`]) await api('DELETE', p);
+    if (COMM) await api('DELETE', `${CT}/members/${key}`).catch(() => {});   // 🛂 v0.1.298 가입 기록
     await logIt({ act: 'wipe', target: key, name: label, reason: `경기 기록 ${n}판 이름 바꿈` });
     toast(`지웠습니다 · 경기 기록 ${n}판`); $('dr').classList.remove('on'); await load();
   } catch (e) { toast('지우다 멈췄습니다 · ' + e.message + ' · 다시 누르면 이어서 합니다', true); }

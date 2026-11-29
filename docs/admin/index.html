@@ -118,6 +118,16 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .tag.ban{border-color:rgba(255,90,110,.6);color:#ffb3bd}
 .tag.old{border-color:rgba(255,90,110,.4);color:#ff9ca8}
 .tag.gold{border-color:rgba(214,179,106,.6);color:var(--gold)}
+.tag.teal{border-color:rgba(62,199,167,.6);color:#3ec7a7}
+/* 🛂 v0.1.298 가입 승인 */
+.gt{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.gt .st{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.gt .st i{width:9px;height:9px;border-radius:50%;background:var(--ink-3)} .gt.on .st i{background:#3ec7a7;box-shadow:0 0 8px rgba(62,199,167,.8)}
+.gt p{flex:1;min-width:220px;margin:0;color:var(--ink-2);font-size:13px}
+.mw{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.mw .m{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid rgba(62,199,167,.35);background:rgba(62,199,167,.05);clip-path:var(--cut-sm)}
+.mw .m .t{flex:1;min-width:0;display:flex;flex-direction:column} .mw .m b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mw .m small{color:var(--ink-3);font-size:11.5px}
+.mw-all{margin-top:10px}
 .mute{color:var(--ink-3)}
 .search{display:flex;gap:8px;margin-top:18px}
 .search input{flex:1;min-width:0;background:var(--bg-2);border:1px solid var(--rule-2);padding:10px 12px;outline:none}
@@ -237,6 +247,7 @@ textarea{width:100%;min-height:62px;resize:vertical}
   <nav class="tabs hide" id="tabs">
     <button data-t="now" class="on">현황</button>
     <button data-t="reports">신고함<span class="nb" id="rep-n"></span></button>
+    <button data-t="members" id="tab-mem" class="hide">회원<span class="nb" id="mem-n"></span></button>
     <button data-t="people">사람</button>
     <button data-t="bans">정지</button>
     <button data-t="games">경기 기록</button>
@@ -266,6 +277,14 @@ textarea{width:100%;min-height:62px;resize:vertical}
       <div class="sec card"><div class="sec-h"><span class="en">GAMES</span><h2>날짜별 판 수</h2><span class="sp">최근 14일 · 새벽 6시 기준</span></div><div class="days" id="days"></div>
         <div class="legend"><span><i style="background:var(--gold)"></i>내전</span><span><i style="background:var(--t1)"></i>같이 한 일반 판</span></div></div>
       <div class="sec mute" id="loaded"></div>
+    </section>
+    <!-- 🛂 v0.1.298 가입 승인(커뮤니티 서버만) -->
+    <section data-p="members" class="hide" id="sec-mem">
+      <div class="sec card"><div class="sec-h"><span class="en">MEMBERSHIP</span><h2>가입 승인</h2><span class="sp" id="gate-sp"></span></div><div id="gate-box"></div></div>
+      <div class="sec card"><div class="sec-h"><span class="en">WAITING</span><h2>승인 기다림</h2><span class="sp" id="mw-n"></span></div><div id="mw"></div></div>
+      <div class="sec card tw"><div class="sec-h"><span class="en">MEMBERS</span><h2>회원</h2><span class="sp" id="mo-n"></span></div>
+        <div class="search" style="margin:0 0 8px"><input id="mq" placeholder="이름 또는 이름#태그로 찾기" autocomplete="off"></div>
+        <table><thead><tr><th>이름</th><th>상태</th><th>승인·거절</th><th>메모</th><th></th></tr></thead><tbody id="mo"></tbody></table></div>
     </section>
     <!-- 사람 -->
     <section data-p="people" class="hide">

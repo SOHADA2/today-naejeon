@@ -33,6 +33,24 @@ const C = { '.read': CADMIN, '.validate': `$cid.matches(${ID_RE})` };
 for (const k of SCOPED) if (t[k]) C[k] = copy(t[k]);
 // 🛡️ v0.1.293 아는 칸만(name·at·owner) — 예전 = name만 있으면 아무 모양이나 통과(운영 보드가 조작된 경로로 정지 칸 모양을 여기에 쓰게 만들 수 있었음)
 C.admins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': OWNER, '.validate': "newData.hasChildren(['name'])", name: { '.validate': 'newData.isString() && newData.val().length <= 40' }, at: { '.validate': 'newData.isNumber()' }, owner: { '.validate': 'newData.isBoolean()' }, $other: { '.validate': false } } };
+// 🛂 v0.1.298 가입 승인(커뮤니티 운영진이 켬) — gate = {on, at, by} · members/{롤 계정 번호} = {st wait|ok|no, n 「이름#태그」, at 신청, by 승인한 운영자, ra 승인·거절 시각, memo}
+//   켜져 있으면(gate/on = true) 승인(st ok)된 사람만 방을 새로 만들고(roomList 새 칸) 방에 들어옴(rooms/$rid/uids 내 칸) · 나가기(지우기)는 늘 됨 · 운영자는 예외
+//   본인 = 롤 계정 로그인으로 「대기(wait)」 신청만 새로 씀 · 거절(no)이 아니면 자기 칸 지우기(신청 취소·내 정보 지우기) · 읽기 = 본인·운영자 · 승인·거절·메모 = 운영자
+const MOK = `(root.child('today/c/' + $cid + '/gate/on').val() !== true || root.child('today/c/' + $cid + '/members/' + auth.uid + '/st').val() === 'ok')`;
+C.roomList.$rid['.write'] = `(${C.roomList.$rid['.write']}) && (${CADMIN} || !newData.exists() || data.exists() || ${MOK})`;
+C.rooms.$rid.uids.$uid['.write'] = `(${C.rooms.$rid.uids.$uid['.write']}) && (!newData.exists() || ${MOK})`;
+C.gate = { '.read': AUTH, '.write': CADMIN, '.validate': "newData.hasChildren(['on'])", on: { '.validate': 'newData.isBoolean()' }, at: { '.validate': 'newData.isNumber()' }, by: { '.validate': 'newData.isString() && newData.val().length <= 40' }, $other: { '.validate': false } };
+C.members = { $uid: {
+  '.read': 'auth != null && auth.uid === $uid',
+  '.write': `${CADMIN} || (auth != null && auth.token.riot === true && auth.uid === $uid && ((!data.exists() && newData.child('st').val() === 'wait' && !newData.child('by').exists() && !newData.child('ra').exists() && !newData.child('memo').exists()) || (!newData.exists() && data.child('st').val() !== 'no')))`,
+  '.validate': "newData.hasChildren(['st', 'at'])",
+  st: { '.validate': "newData.val() === 'wait' || newData.val() === 'ok' || newData.val() === 'no'" },
+  n: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+  at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
+  by: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+  ra: { '.validate': 'newData.isNumber()' },
+  memo: { '.validate': 'newData.isString() && newData.val().length <= 60' },
+  $other: { '.validate': false } } };
 t.c = { $cid: C };
 t.communities = { $cid: { '.read': AUTH, '.write': OWNER, '.validate': `$cid.matches(${ID_RE}) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20` } };
 t.communityCodes = { $code: { '.read': AUTH, '.write': OWNER, '.validate': `$code.matches(${CODE_RE}) && newData.isString() && newData.val().matches(${ID_RE})` } };

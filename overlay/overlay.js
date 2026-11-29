@@ -145,6 +145,17 @@ function commCard() {   // 🖧 v0.1.297 처음 설치 = 서버 고르기(deskto
   list.insertAdjacentHTML('afterbegin', '<div class="rm-cm" id="rm-cm"></div>');
   if (window.tnServerPicker) window.tnServerPicker(el('rm-cm'), _commC, { first: true });
 }
+// 🛂 v0.1.298 가입 승인 글(서버 운영진이 켰을 때만 · 승인되면 안 보임)
+const gateTx = G => G.st === 'wait' ? ['가입 승인을 기다리는 중입니다', `${G.name} 서버 운영진이 승인하면 바로 방에 들어갈 수 있습니다 · 지금은 보기만`]
+  : G.st === 'no' ? ['가입이 승인되지 않았습니다', `${G.name} 서버 운영진에게 문의해 주세요 · 지금은 보기만`]
+  : G.st === 'guest' ? ['롤에 로그인하면 가입 신청이 됩니다', `${G.name} 서버는 운영진이 승인한 사람만 내전에 참가합니다`]
+  : ['가입 정보를 확인하는 중입니다', '롤 계정 확인이 끝나면 가입 신청이 저절로 됩니다'];
+function gateCard(G) {
+  const list = el('rm-list'); if (!list) return;
+  const old = list.querySelector('.rm-gate'); if (old) old.remove();
+  const [t, d] = gateTx(G);
+  list.insertAdjacentHTML('afterbegin', `<div class="rm-pub rm-gate ${esc(G.st)}"><span class="rm-pub-en">MEMBERSHIP</span><b>${esc(t)}</b><span>${esc(d)}</span></div>`);
+}
 function pubCard() {   // 🔒 v0.1.253 내전 기록 공개 동의 안 함 = 보기만 · 방 목록 맨 위 카드
   const list = el('rm-list'); if (!list || list.querySelector('.rm-pub')) return;
   list.insertAdjacentHTML('afterbegin', '<div class="rm-pub"><span class="rm-pub-en">RECORD SHARING</span><b>내전 기록 공개 동의가 필요합니다</b>'
@@ -154,13 +165,14 @@ function pubCard() {   // 🔒 v0.1.253 내전 기록 공개 동의 안 함 = �
 function renderRooms() {
   const D = roomData || { rooms: [] }, R = D.rooms || [];
   el('rm-new').style.display = myName && R.length ? '' : 'none';
-  const needPub = !!(myName && D.pub && D.pub.need), C = D.comm || null;
+  const needPub = !!(myName && D.pub && D.pub.need), C = D.comm || null, G = D.gate && D.gate.st !== 'ok' ? D.gate : null;
   _commC = C; commHead(C);
-  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C]);
+  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C, G]);
   if (sig === _rmSig) return;   // 같은 내용이면 다시 안 그림(입력 중인 비밀번호가 지워지지 않게)
   _rmSig = sig;
   const list = el('rm-list');
   if (needPub) setTimeout(pubCard, 0);   // 🔒 v0.1.253 목록 맨 위 동의 카드(아래 그리기가 끝난 뒤)
+  if (G) setTimeout(() => gateCard(G), 0);   // 🛂 v0.1.298 가입 승인 기다림(동의 카드보다 위)
   if (C && C.ask) setTimeout(commCard, 0);   // 🏘️ v0.1.258 새로 설치 = 커뮤니티 고르기(동의 카드보다 위)
   if (!myName) { list.innerHTML = '<div class="rm-empty"><span class="lb-wait">롤 클라이언트에 로그인하면 방에 들어갈 수 있습니다</span></div>'; return; }
   if (!R.length) {

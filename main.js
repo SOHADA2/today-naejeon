@@ -1286,7 +1286,7 @@ function homeView() {
   // 🎬 v0.1.177 게임 시작 화면에 이번 판 두 팀(내전 · 팀이 짜인 판만) + 오늘 몇 번째 판인지
   const sd = sessionData, match = _homeMode === 'logo' && sd && sd.phase === 'teams' && sd.mode !== 'normal' && Array.isArray(sd.teamA) && Array.isArray(sd.teamB) && sd.teamA.length && sd.teamB.length
     ? { n: _todayGames != null ? _todayGames + 1 : 0 } : null;
-  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, online: onlineList(), full: rv.full, ban: rv.ban, pub: rv.pub, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
+  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, online: onlineList(), full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
 async function homeRefresh() {   // 홈이 떠 있을 때만 10초마다(접속 표시는 실시간으로 안 받아서 직접 읽음)
@@ -1536,6 +1536,7 @@ function startLive() {   // v0.1.110: 실시간 연결 1개 = 방 밖이면 방 
   connBeat(); _connIv = setInterval(connBeat, CONN_MS);
   guestBeat(); _guestIv = setInterval(guestBeat, PRESENCE_MS);   // 👤 v0.1.127 롤 로그인 전 = 게스트 접속 표시
   noticeCheck().catch(() => {});
+  if (gateWant()) gateRead(true).then(() => memberCheck(true)).then(() => { broadcastRooms(); sendHome(); }).catch(() => {});   // 🛂 v0.1.298
   console.log('[live] 서버 연결 시작');
 }
 async function stopLive() {
@@ -1577,7 +1578,7 @@ function roomsView() {
     rooms.push({ id, name: r.name, priv: !!r.priv, host: r.host || null, n: mine ? mem.length : (Number(r.n) || mem.length), members: mem.slice(0, 10), at: r.at || 0, mine });
   }
   rooms.sort((a, b) => b.mine - a.mine || b.n - a.n || b.at - a.at);
-  return { rooms, room: room ? { id: room.id, name: room.name, priv: room.priv } : null, me: config.myName || '', ready: !!(MIR.roomList && MIR.roomList.ready), slow: !room && _live && !(MIR.roomList && MIR.roomList.ready) && now - _liveAt > SLOW_MS, ban: banOn() ? { until: _ban.until, reason: _ban.reason, perm: _ban.until > 9e14 } : null, full: seatFull, pub: pubView(), comm: communityView() };
+  return { rooms, room: room ? { id: room.id, name: room.name, priv: room.priv } : null, me: config.myName || '', ready: !!(MIR.roomList && MIR.roomList.ready), slow: !room && _live && !(MIR.roomList && MIR.roomList.ready) && now - _liveAt > SLOW_MS, ban: banOn() ? { until: _ban.until, reason: _ban.reason, perm: _ban.until > 9e14 } : null, full: seatFull, pub: pubView(), gate: gateView(), comm: communityView() };
 }
 const broadcastRooms = () => broadcast('rooms', roomsView());
 // ⚡ v0.1.95: 방 노드 스트림 7개(session·lobby·host·normalLive·potgWait·potgRec·eogStats) → **방 하나에 스트림 1개**(rooms/{방})
@@ -1622,6 +1623,7 @@ async function roomJoin(id, pw, hash, rejoin) {   // rejoin = 앱을 다시 켜�
   if (banOn()) return { ok: false, err: '이용이 정지된 계정입니다' };   // 🚫 v0.1.244
   if (!pubOk()) return { ok: false, err: PUB_ERR, needPub: true };   // 🔒 v0.1.253
   if (!_live) return { ok: false, err: notLiveErr() };
+  { const g = await gateNeed(); if (g) return { ok: false, err: g, needGate: true }; }   // 🛂 v0.1.298 가입 승인
   const r = (roomListRaw || {})[id] || await getJson(`${FIREBASE_DB}/${CT}/roomList/${id}.json`);
   if (!r || !r.name) return { ok: false, err: '없어진 방입니다' };
   let h = null;
@@ -1679,6 +1681,7 @@ async function roomCreate(name, priv, pw, ser) {   // 🏆 ser = 시리즈 {bo 3
   if (banOn()) return { ok: false, err: '이용이 정지된 계정입니다' };   // 🚫 v0.1.244
   if (!pubOk()) return { ok: false, err: PUB_ERR, needPub: true };   // 🔒 v0.1.253
   if (!_live) return { ok: false, err: notLiveErr() };
+  { const g = await gateNeed(); if (g) return { ok: false, err: g, needGate: true }; }   // 🛂 v0.1.298 가입 승인
   const nm = normName(String(name || '')).slice(0, 20) || `${account.gameName}의 방`, p = String(pw || '').trim();
   if (priv && !p) return { ok: false, err: '비밀번호를 정해주세요' };
   const id = 'r' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6), now = Date.now();
@@ -1763,7 +1766,7 @@ function roomRejoin() {   // 앱을 다시 켜면(업데이트 등) 있던 방�
   if (room || !account || banOn() || !L || !L.id || !(MIR.roomList && MIR.roomList.ready)) return;
   const r = (roomListRaw || {})[L.id];
   if (!r || !r.name) { config.lastRoom = null; saveConfig(); return; }
-  roomJoin(L.id, null, L.h, true).then(x => { if (!x.ok && !x.needPub) { config.lastRoom = null; saveConfig(); } }).catch(() => {});   // 🔒 v0.1.263 동의 전이라 막힌 건 기억해 둠 → 동의하면 그 방으로(pubSet)
+  roomJoin(L.id, null, L.h, true).then(x => { if (!x.ok && !x.needPub && !x.needGate) { config.lastRoom = null; saveConfig(); } }).catch(() => {});   // 🔒 v0.1.263 동의 전이라 막힌 건 기억해 둠 → 동의하면 그 방으로(pubSet)
 }
 const fetchSession   = () => roomGet('session');
 const fetchLobby     = () => roomGet('lobby');
@@ -1899,7 +1902,7 @@ function setAccount(acc) {
     _away = null;
   }
   account = acc;
-  if (!acc || (prev && prev.puuid !== acc.puuid)) { _ban = null; _banKey = ''; _mute = null; }   // 🚫 계정이 바뀌면 다시 확인
+  if (!acc || (prev && prev.puuid !== acc.puuid)) { _ban = null; _banKey = ''; _mute = null; _mem = null; }   // 🚫 계정이 바뀌면 다시 확인
   config.myName = acc ? acc.gameName : '';
   try { guestBeat(); sendHome(); pushStart(); } catch (_) {}   // 👤 로그인하면 게스트 표시 지움 · 홈의 「나」 갱신 · 시작 상태(v0.1.227)
   if (acc) {
@@ -1909,6 +1912,7 @@ function setAccount(acc) {
     setTimeout(() => ratingUpdate(true), 20000);   // 🏅 롤 로그인 → 전적 점수
     banCheck().catch(() => {}); setTimeout(() => banCheck().catch(() => {}), 8000);   // 🚫 v0.1.244
     if (!prev || prev.puuid !== acc.puuid) { _myPub = null; pubCheck().catch(() => {}); }   // 🔒 v0.1.253 기록 공개 동의
+    if (!prev || prev.puuid !== acc.puuid) { _mem = null; setTimeout(() => memberCheck(true).catch(() => {}), 1500); }   // 🛂 v0.1.298 가입 승인(그 계정으로 · 서버 로그인이 롤 계정으로 바뀔 틈)
   }
   broadcast('account', { account, isHost: !!config.isHost, switched: !!(prev && acc && prev.puuid !== acc.puuid) });
   broadcast('myname', config.myName);
@@ -3927,6 +3931,66 @@ async function pubSet(on) {
   return { ok: true, saved: !!(w && w.ok), at };
 }
 const PUB_ERR = '내전에 참가하려면 기록 공개에 동의해야 합니다';
+// 🛂 v0.1.298 가입 승인(사장님: 큐 같은 서버는 회원 승인을 거치게) — 그 서버 운영진이 운영 보드에서 켬(`${CT}/gate` = {on, at, by})
+//   켜져 있으면 승인된 사람만 방 만들기·들어가기(서버 규칙도 같이 막음 = tools/rules-community.cjs) · 승인 전 = 보기만 · 기본 서버(투데이 내전)는 없음
+//   내 신청 = `${CT}/members/{puuid}` = {st 'wait'|'ok'|'no', n 「이름#태그」, at, by(승인한 운영자), ra, memo} · 저장하는 것 = 롤 이름#태그·계정 번호·시각뿐
+//   순서: 앱만 켬(게스트) = 누군지 몰라 신청 안 함 → 롤 로그인 = 그 서버 로그인도 롤 계정으로 바뀐 뒤(uid = puuid 확인) 신청이 저절로 써짐
+//         → 대기 중엔 30초마다 확인(승인되면 바로 참가) · 승인 뒤엔 5분마다(취소되면 방에서 나감) · 계정이 바뀌면 그 계정으로 다시
+let _gate = null, _gateAt = 0, _mem = null, _memAt = 0, _memBusy = false;   // _gate: null = 아직 모름 · _mem: null = 모름 · false = 신청 없음 · {st…}
+const gateWant = () => !!(community && community.id);
+async function gateRead(force) {
+  if (!gateWant()) { _gate = false; return false; }
+  if (!force && _gate !== null && Date.now() - _gateAt < 5 * 60 * 1000) return _gate;
+  const v = await getJson(`${FIREBASE_DB}/${CT}/gate/on.json`).catch(() => undefined);
+  if (v === true || v === false || v === null) { _gate = v === true; _gateAt = Date.now(); }   // 못 읽었으면(네트워크) 예전 값 그대로
+  return _gate;
+}
+async function memberCheck(force) {
+  if (!gateWant() || !account || _memBusy) return;
+  if (!force && _mem && Date.now() - _memAt < (_mem.st === 'wait' ? 25000 : 5 * 60 * 1000)) return;
+  _memBusy = true;
+  const a = account, before = JSON.stringify(_mem);
+  try {
+    const on = await gateRead(force);
+    if (!on || a !== account) return;
+    const path = `${CT}/members/${a.puuid}`;
+    await tokFor(path);
+    if (uidFor(path) !== a.puuid) return;   // 그 서버 로그인이 아직 롤 계정이 아님(롤 로그인 확인 중) → 다음에 다시
+    let m = await getJson(`${FIREBASE_DB}/${path}.json`).catch(() => undefined);
+    if (a !== account) return;
+    if (m === null) {   // 신청 없음 → 저절로 신청(이미 있으면 서버 규칙이 덮어쓰기를 막음)
+      const rec = { st: 'wait', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: Date.now() };
+      const w = await fbSet(path, rec).catch(() => null);
+      if (w && w.ok) { m = rec; console.log('[gate] 가입 신청함'); }
+      else m = undefined;
+    }
+    if (m && typeof m === 'object' && ['wait', 'ok', 'no'].includes(m.st)) { _mem = { st: m.st, at: Number(m.at) || 0 }; _memAt = Date.now(); }
+  } finally { _memBusy = false; }
+  if (JSON.stringify(_mem) !== before) {
+    const was = before && JSON.parse(before);
+    console.log('[gate] 가입', _mem ? _mem.st : '모름');
+    if (was && was.st === 'ok' && !gateOk() && room) await roomLeave(false).catch(() => {});   // 승인이 취소됨 = 보기만
+    if (gateOk() && _mem && _mem.st === 'ok' && !room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);   // 업데이트·재시작 뒤 승인 전이라 못 들어간 방 → 승인되면 그 방으로
+    broadcastRooms(); sendHome();
+  }
+}
+function gateOk() { return !gateWant() || _gate === false || !!(_mem && _mem.st === 'ok'); }
+function gateView() {
+  if (!gateWant() || !_gate) return null;
+  return { st: !account ? 'guest' : _mem ? _mem.st : 'load', name: community.name };
+}
+async function gateNeed() {   // 방 만들기·들어가기 전 — null = 통과 · 아니면 막는 글
+  if (!gateWant()) return null;
+  if (_gate === null) await gateRead(true);
+  if (!_gate) return null;
+  if (!_mem || _mem.st === 'wait') await memberCheck(true);
+  if (gateOk()) return null;
+  const st = _mem ? _mem.st : 'load';
+  return st === 'wait' ? `${community.name} 서버 가입 승인을 기다리는 중입니다 · 운영진이 승인하면 바로 참가할 수 있습니다`
+    : st === 'no' ? `${community.name} 서버 가입이 승인되지 않았습니다 · 운영진에게 문의해 주세요`
+    : '가입 정보를 확인하는 중입니다 · 잠시 뒤 다시 해 주세요';
+}
+setInterval(() => { if (_live && gateWant()) { gateRead().then(() => memberCheck()).catch(() => {}); } }, 30000);
 let _profIdx = null, _profAt = 0;
 async function profileIndex() {
   if (_profIdx && Date.now() - _profAt < 30000) return _profIdx;   // 30초 캐시(탭 오갈 때마다 전체를 다시 받지 않게)
@@ -4593,6 +4657,7 @@ ipcMain.handle('privacy-wipe', async () => {
     const res = await Promise.all(jobs), bad = res.filter(r => !r.ok).map(r => r.x.split('/')[1]);
     console.log('[privacy] 내 정보 지우기', bad.length ? '일부 실패 ' + bad.join(',') : '완료');
     if (bad.length) return { ok: false, err: '일부를 지우지 못했습니다(' + bad.join(', ') + ') · 잠시 뒤 다시 해 주세요' };
+    if (gateWant() && _mem && _mem.st !== 'no') await fbSet(`${CT}/members/${p}`, null).catch(() => {});   // 🛂 v0.1.298 가입 신청도(거절 기록은 운영진이 30일 뒤 지움)
     _dcLinked = null; _dcMine = null; _ownKey = null;
     if (config.pubAt && config.pubAt[p]) { delete config.pubAt[p]; saveConfig(); }   // 🔒 v0.1.253 기록 공개 동의도 지움(다시 켜면 다시 물음)
     setTimeout(() => { app._quitting = true; app.quit(); }, 1500);
