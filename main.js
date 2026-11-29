@@ -3936,6 +3936,8 @@ const PUB_ERR = '내전에 참가하려면 기록 공개에 동의해야 합니�
 //   내 신청 = `${CT}/members/{puuid}` = {st 'wait'|'ok'|'no', n 「이름#태그」, at, by(승인한 운영자), ra, memo} · 저장하는 것 = 롤 이름#태그·계정 번호·시각뿐
 //   순서: 앱만 켬(게스트) = 누군지 몰라 신청 안 함 → 롤 로그인 = 그 서버 로그인도 롤 계정으로 바뀐 뒤(uid = puuid 확인) 신청이 저절로 써짐
 //         → 대기 중엔 30초마다 확인(승인되면 바로 참가) · 승인 뒤엔 5분마다(취소되면 방에서 나감) · 계정이 바뀌면 그 계정으로 다시
+// 🎟️ v0.1.299 입장 코드(사장님: 매번 실시간 승인은 불편) — 운영진이 미리 만든 코드(`${CT}/passes/{코드}` = {d 기간 일수 · 0 = 무제한})를 넣으면
+//   그 롤 계정에 묶여 바로 승인(members.code·exp = 지금 + d일) · 한 번 쓴 코드는 다시 못 씀(서버 규칙) · 기간이 끝나면 저절로 보기만(게임 중이면 끝난 뒤 방에서 나감)
 let _gate = null, _gateAt = 0, _mem = null, _memAt = 0, _memBusy = false;   // _gate: null = 아직 모름 · _mem: null = 모름 · false = 신청 없음 · {st…}
 const gateWant = () => !!(community && community.id);
 async function gateRead(force) {
@@ -3964,7 +3966,7 @@ async function memberCheck(force) {
       if (w && w.ok) { m = rec; console.log('[gate] 가입 신청함'); }
       else m = undefined;
     }
-    if (m && typeof m === 'object' && ['wait', 'ok', 'no'].includes(m.st)) { _mem = { st: m.st, at: Number(m.at) || 0 }; _memAt = Date.now(); }
+    if (m && typeof m === 'object' && ['wait', 'ok', 'no'].includes(m.st)) { _mem = { st: m.st, at: Number(m.at) || 0, exp: Number(m.exp) || 0 }; _memAt = Date.now(); }
   } finally { _memBusy = false; }
   if (JSON.stringify(_mem) !== before) {
     const was = before && JSON.parse(before);
@@ -3974,23 +3976,60 @@ async function memberCheck(force) {
     broadcastRooms(); sendHome();
   }
 }
-function gateOk() { return !gateWant() || _gate === false || !!(_mem && _mem.st === 'ok'); }
+const memLive = m => !!(m && m.st === 'ok' && (!m.exp || m.exp > Date.now()));   // 🎟️ 승인 + 기간 남음(exp 없음 = 무제한)
+function gateOk() { return !gateWant() || _gate === false || memLive(_mem); }
 function gateView() {
   if (!gateWant() || !_gate) return null;
-  return { st: !account ? 'guest' : _mem ? _mem.st : 'load', name: community.name };
+  const st = !account ? 'guest' : !_mem ? 'load' : _mem.st === 'ok' && !memLive(_mem) ? 'exp' : _mem.st;
+  return { st, name: community.name, exp: _mem && _mem.st === 'ok' ? _mem.exp || 0 : 0 };
 }
 async function gateNeed() {   // 방 만들기·들어가기 전 — null = 통과 · 아니면 막는 글
   if (!gateWant()) return null;
   if (_gate === null) await gateRead(true);
   if (!_gate) return null;
-  if (!_mem || _mem.st === 'wait') await memberCheck(true);
+  if (!_mem || _mem.st === 'wait' || !memLive(_mem)) await memberCheck(true);
   if (gateOk()) return null;
-  const st = _mem ? _mem.st : 'load';
-  return st === 'wait' ? `${community.name} 서버 가입 승인을 기다리는 중입니다 · 운영진이 승인하면 바로 참가할 수 있습니다`
+  const st = _mem ? (_mem.st === 'ok' ? 'exp' : _mem.st) : 'load';
+  return st === 'wait' ? `${community.name} 서버 입장 코드를 넣거나 운영진 승인을 기다려 주세요`
+    : st === 'exp' ? `${community.name} 서버 이용 기간이 끝났습니다 · 새 입장 코드를 넣어 주세요`
     : st === 'no' ? `${community.name} 서버 가입이 승인되지 않았습니다 · 운영진에게 문의해 주세요`
     : '가입 정보를 확인하는 중입니다 · 잠시 뒤 다시 해 주세요';
 }
-setInterval(() => { if (_live && gateWant()) { gateRead().then(() => memberCheck()).catch(() => {}); } }, 30000);
+let _expSeen = 0;
+setInterval(() => {
+  if (!_live || !gateWant()) return;
+  gateRead().then(() => memberCheck()).catch(() => {});
+  if (_gate && _mem && _mem.st === 'ok' && _mem.exp && _mem.exp <= Date.now()) {   // 🎟️ 기간 끝 = 보기만 · 게임 중이면 끝난 뒤 방에서 나감
+    if (_expSeen !== _mem.exp) { _expSeen = _mem.exp; console.log('[gate] 이용 기간 끝'); broadcastRooms(); sendHome(); }
+    if (room && !inGame) roomLeave(false).catch(() => {});
+  }
+}, 30000);
+// 🎟️ v0.1.299 입장 코드 넣기 — 코드 한 칸을 읽어 기간을 보고 → 내 가입 칸 + 코드의 「쓴 계정」을 한 번에 씀(서버 규칙이 한 번만 · 기간 확인)
+async function gateRedeem(code) {
+  if (!gateWant()) return { ok: false, err: '입장 코드는 커뮤니티 서버에서만 씁니다' };
+  if (!account) return { ok: false, err: '롤에 로그인한 뒤에 넣을 수 있습니다(어느 계정인지 알아야 해서)' };
+  const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.length !== 8) return { ok: false, err: '입장 코드 8자리를 확인해 주세요' };
+  if (_mem && _mem.st === 'no') return { ok: false, err: '가입이 승인되지 않은 계정입니다 · 운영진에게 문의해 주세요' };
+  const a = account, base = CT, path = `${base}/members/${a.puuid}`;
+  await tokFor(path);
+  if (uidFor(path) !== a.puuid) return { ok: false, err: '롤 계정 확인 중입니다 · 잠시 뒤 다시 넣어 주세요' };
+  const ps = await getJson(`${FIREBASE_DB}/${base}/passes/${c}.json`).catch(() => undefined);
+  if (ps === undefined) return { ok: false, err: '서버에 연결하지 못했습니다 · 잠시 뒤 다시 해 주세요' };
+  if (!ps || typeof ps !== 'object' || typeof ps.d !== 'number') return { ok: false, err: '없는 입장 코드입니다' };
+  if (ps.u) return { ok: false, err: ps.u === a.puuid ? '이미 이 계정에 쓴 코드입니다' : '이미 다른 계정이 쓴 코드입니다' };
+  const now = Date.now(), d = Math.max(0, Math.min(365, Math.floor(ps.d)));
+  const rec = { st: 'ok', n: `${a.gameName}#${a.tagLine || ''}`.slice(0, 40), at: now, code: c };
+  if (d) rec.exp = now + d * 86400000;
+  const w = await fbUpdate(base, { [`members/${a.puuid}`]: rec, [`passes/${c}/u`]: a.puuid, [`passes/${c}/ua`]: now }).catch(() => null);
+  if (!w || !w.ok) return { ok: false, err: '코드를 쓰지 못했습니다 · 방금 다른 계정이 썼거나 연결이 끊겼습니다' };
+  _mem = { st: 'ok', at: now, exp: rec.exp || 0 }; _memAt = Date.now(); _gate = true;
+  console.log('[gate] 입장 코드', d ? `${d}일` : '무제한');
+  broadcastRooms(); sendHome(); broadcastSettings();
+  if (!room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);
+  return { ok: true, d, exp: rec.exp || 0 };
+}
+ipcMain.handle('gate-redeem', (_e, code) => gateRedeem(code));
 let _profIdx = null, _profAt = 0;
 async function profileIndex() {
   if (_profIdx && Date.now() - _profAt < 30000) return _profIdx;   // 30초 캐시(탭 오갈 때마다 전체를 다시 받지 않게)
@@ -4528,7 +4567,7 @@ ipcMain.handle('discord-unlink', () => { config.discordGuild = null; saveConfig(
 const dcRoomView = () => { if (!room) return null; try { const i = dcRoomInfo(lobbyView().members); return i ? { gid: i.id, name: i.name, code: i.inv || null, ch: (_dcMember && _dcMember.g === i.id && _dcMember.lobby) || null } : null; } catch (_) { return null; } };   // ⚙ 「이 방 디스코드」(v0.1.157 · 칩을 ✕로 닫아도 여기서)
 const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, connecting: !!_dcConn });
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
-const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), comm: communityView() });
+const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView() });
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }
 ipcMain.handle('settings-get', () => settingsView());
 // 🧭 v0.1.228 홈 화면(롤 없이 켬)에서도 사용법을 볼 수 있게 — 홈 「사용법 둘러보기」 = 숨겨 둔 왼쪽 창만 홈 가운데 위에 띄움(_tutHome) · 닫으면(tutorial-done · 창 ✕/–) 다시 숨기고 합친 자리로

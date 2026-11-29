@@ -85,5 +85,38 @@
     if (a.getSettings) a.getSettings().then(v => { if (v && v.comm) el.__set(v.comm); }).catch(() => {});
     if (a.onSettings) a.onSettings(v => { if (v && v.comm) el.__set(v.comm); });
   };
+  // 🛂🎟️ v0.1.298·299 가입 승인 · 입장 코드 카드(왼쪽 창 방 목록 위 #rm-gate · 홈 방 목록 위 #h-gate) — G = main gateView() = {st guest|load|wait|exp|no|ok, name, exp}
+  //   방 목록이 다시 그려져도 이 칸은 G가 바뀔 때만 다시 그림(넣던 코드가 안 지워지게) · 승인돼 있으면 숨김(기간이 3일 안 남았으면 한 줄로 알림)
+  const two = n => String(n).padStart(2, '0');
+  const when = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+  window.tnGateMount = (el, G) => {
+    if (!el) return;
+    const soon = G && G.st === 'ok' && G.exp && G.exp - Date.now() < 3 * 86400e3;
+    const show = !!G && (G.st !== 'ok' || soon);
+    const sig = JSON.stringify(show ? [G.st, G.name, soon ? Math.ceil((G.exp - Date.now()) / 3600e3) : 0] : null);
+    if (sig === el.__sig) return; el.__sig = sig;
+    el.hidden = !show; if (!show) { el.innerHTML = ''; return; }
+    const nm = esc(G.name || ''), code = ['wait', 'exp'].includes(G.st);
+    if (soon) { el.innerHTML = `<div class="tn-gate slim"><span class="tn-gate-en">MEMBERSHIP</span><span>${nm} 서버 이용 · <b>${when(G.exp)}까지</b> · 끝나면 새 입장 코드가 필요합니다</span></div>`; return; }
+    const [t, d] = G.st === 'wait' ? ['입장 코드를 넣어 주세요', `${nm} 서버 운영진에게 받은 코드 · 코드가 없으면 운영진 승인을 기다립니다 · 지금은 보기만`]
+      : G.st === 'exp' ? ['이용 기간이 끝났습니다', `${nm} 서버 운영진에게 새 입장 코드를 받아 넣어 주세요 · 지금은 보기만`]
+      : G.st === 'no' ? ['가입이 승인되지 않았습니다', `${nm} 서버 운영진에게 문의해 주세요 · 지금은 보기만`]
+      : G.st === 'guest' ? ['롤에 로그인하면 입장 코드를 넣을 수 있습니다', `${nm} 서버는 운영진이 준 입장 코드나 승인이 있어야 내전에 참가합니다`]
+      : ['가입 정보를 확인하는 중입니다', '롤 계정 확인이 끝나면 바로 이어집니다'];
+    el.innerHTML = `<div class="tn-gate ${esc(G.st)}"><span class="tn-gate-en">MEMBERSHIP</span><b>${t}</b><span class="tn-gate-d">${d}</span>`
+      + (code ? `<div class="tn-gate-add"><input class="tn-gate-in" maxlength="12" placeholder="입장 코드 8자리" autocomplete="off" spellcheck="false"><button class="ui-btn-gold tn-gate-go" type="button">넣기</button></div><span class="tn-gate-msg" hidden></span>` : '') + '</div>';
+    if (!code) return;
+    const inp = el.querySelector('.tn-gate-in'), go = el.querySelector('.tn-gate-go'), msg = el.querySelector('.tn-gate-msg');
+    const say = (m, bad) => { msg.hidden = !m; msg.textContent = m || ''; msg.classList.toggle('bad', !!bad); };
+    const send = async () => {
+      const v = inp.value.trim(); if (!v) { say('입장 코드를 넣어 주세요', true); inp.focus(); return; }
+      go.disabled = true; say('확인하는 중…');
+      const r = await (api().gateRedeem ? api().gateRedeem(v) : Promise.resolve(null)).catch(() => null);
+      go.disabled = false;
+      if (!r || !r.ok) { say((r && r.err) || '잠깐 문제가 생겼습니다', true); return; }
+      say(r.exp ? `입장 코드를 썼습니다 · ${when(r.exp)}까지 이용` : '입장 코드를 썼습니다 · 기간 제한 없음');
+    };
+    go.onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
+  };
   document.querySelectorAll('.tn-srv-slot').forEach(el => window.tnServerMount(el));   // 머리 칸(오른쪽 창 #s-srv · 홈 #h-srv)
 })();

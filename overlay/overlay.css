@@ -607,11 +607,7 @@ body.tg-on .ui-scroll { overflow:hidden !important; }   /* 예시 화면은 스�
 .rm-pub b { font-size:14px; color:var(--ink); }
 .rm-pub span:not(.rm-pub-en) { font-size:12px; color:var(--dim); line-height:1.45; word-break:keep-all; }
 .rm-pub .ui-btn-gold { align-self:flex-start; margin-top:3px; }
-/* 🛂 v0.1.298 가입 승인 기다림 */
-.rm-gate { border-color:rgba(62,199,167,0.45); background:linear-gradient(180deg, rgba(62,199,167,0.09), transparent); }
-.rm-gate .rm-pub-en { color:#3ec7a7; }
-.rm-gate.no { border-color:rgba(232,84,84,0.5); background:linear-gradient(180deg, rgba(232,84,84,0.08), transparent); }
-.rm-gate.no .rm-pub-en { color:#e85454; }
+
 .lb-leave { flex:none; margin-left:0; color:var(--dim); background:transparent; border-color:var(--hair); }
 .lb-head .lb-title { min-width:0; }
 .lb-rname { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

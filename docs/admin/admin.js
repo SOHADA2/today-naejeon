@@ -44,6 +44,26 @@ async function api(method, path, body, q) {
 const get = p => api('GET', p);
 function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast', 3200); }
 
+// 🎟️ v0.1.299 입장 코드(사장님: 매번 실시간 승인은 불편) — `${CT}/passes/{코드 8자}` = {d 기간 일수(0 = 없음), at, by, memo, u 쓴 계정, ua 쓴 때}
+//   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
+const PASS_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const codeFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
+const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
+const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
+let PS_NEW = [];
+function renderPasses() {
+  const P = Object.entries(S.passes || {}).filter(([k, p]) => p && /^[A-Z0-9]{8}$/.test(k));
+  const unused = P.filter(([, p]) => !p.u), only = $('ps-unused').checked;
+  $('ps-n2').textContent = `안 씀 ${unused.length}개 · 쓴 것 ${P.length - unused.length}개`;
+  $('ps-new').innerHTML = PS_NEW.length ? `<div class="ps-new"><b>방금 만든 코드 ${PS_NEW.length}개</b> <span class="mute">· 회원에게 하나씩 전달 · 앱 방 목록 위 「입장 코드」 칸에 넣으면 끝</span><div class="codes">${PS_NEW.map(c => `<span class="code">${codeFmt(c)}</span>`).join('')}</div><button class="btn sm gold" id="ps-copy">모두 복사</button></div>` : '';
+  const rows = (only ? unused : P).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  $('ps').innerHTML = rows.length ? rows.map(([k, p]) => `<tr><td><span class="code">${codeFmt(k)}</span></td><td>${dLabel(p.d)}</td><td class="mute">${fmt(p.at || 0)}${p.by ? ' · ' + esc(p.by) : ''}${p.memo ? '<br>' + esc(p.memo) : ''}</td>`
+    + `<td>${p.u ? `<b>${esc(memName(p.u, (S.members || {})[p.u]))}</b> <span class="mute">${p.ua ? fmt(p.ua) : ''}</span>` : '<span class="tag gold">안 씀</span>'}</td>`
+    + `<td style="text-align:right;white-space:nowrap">${p.u ? '' : `<button class="btn sm" data-pscopy="${esc(k)}">복사</button> <button class="btn sm" data-psdel="${esc(k)}">지우기</button>`}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${only && P.length ? '안 쓴 코드가 없습니다' : '아직 만든 코드가 없습니다'}</td></tr>`;
+}
+const copyText = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('복사 안 됨'))).then(() => toast('복사했습니다'), () => toast('복사하지 못했습니다 · 직접 골라 복사해 주세요', true));
+$('ps-unused').onchange = () => renderPasses();
 // 🛂 v0.1.298 가입 승인(커뮤니티 서버만 · 기본 서버엔 없음) — `${CT}/gate` = {on, at, by} · `${CT}/members/{계정 번호}` = {st wait|ok|no, n 「이름#태그」, at 신청, by 승인한 운영자, ra, memo ≤60}
 //   켜면 앱이 승인된 사람만 방에 들여보냄(서버 규칙도 같이) · 신청은 앱이 롤 로그인 때 저절로 씀 · 거절 기록은 30일 뒤 보드를 열 때 지움
 const MST = { wait: '기다림', ok: '승인', no: '거절' };
@@ -58,7 +78,7 @@ function renderMembers() {
   $('mem-n').textContent = on && wait.length ? wait.length : '';
   $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
   $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '승인 받기 켜짐' : '승인 받기 꺼짐'}</span>`
-    + `<p>${on ? '승인한 사람만 방에 들어갑니다 · 롤 로그인하면 신청이 저절로 들어옵니다' : '켜면 초대 코드를 넣은 사람도 운영진이 승인해야 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
+    + `<p>${on ? '입장 코드를 넣었거나 운영진이 승인한 사람만 방에 들어갑니다 · 기간이 끝나면 저절로 보기만' : '켜면 초대 코드로 들어온 사람도 입장 코드(또는 운영진 승인)가 있어야 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
     + `<button class="btn${on ? '' : ' gold'}" id="gate-tg">${on ? '끄기' : '켜기'}</button></div>`;
   $('mw-n').textContent = wait.length ? `${wait.length}명 · 먼저 신청한 순` : '';
   $('mw').innerHTML = wait.length ? `<div class="mw">${wait.map(([k, m]) => `<div class="m"><span class="t"><b title="${esc(memName(k, m))}">${esc(memName(k, m))}</b><small>${fmt(m.at || 0)} 신청</small></span><button class="btn sm gold" data-mok="${esc(k)}">승인</button><button class="btn sm" data-mno="${esc(k)}">거절</button></div>`).join('')}</div>`
@@ -67,17 +87,19 @@ function renderMembers() {
   const q = ($('mq').value || '').trim().toLowerCase();
   const rows = rest.filter(([k, m]) => !q || memName(k, m).toLowerCase().includes(q)).sort((a, b) => (a[1].st === 'no') - (b[1].st === 'no') || (b[1].ra || 0) - (a[1].ra || 0));
   $('mo-n').textContent = `승인 ${rest.filter(([, m]) => m.st === 'ok').length}명 · 거절 ${rest.filter(([, m]) => m.st === 'no').length}명`;
-  $('mo').innerHTML = rows.length ? rows.map(([k, m]) => `<tr><td><b>${esc(memName(k, m))}</b></td><td><span class="tag ${m.st === 'ok' ? 'teal' : 'ban'}">${MST[m.st] || esc(m.st)}</span></td>`
-    + `<td class="mute">${m.ra ? fmt(m.ra) : '—'}${m.by ? ' · ' + esc(m.by) : ''}</td><td class="mute">${esc(m.memo || '')}</td>`
-    + `<td style="text-align:right;white-space:nowrap"><button class="btn sm" data-mmemo="${esc(k)}">메모</button> ${m.st === 'ok' ? `<button class="btn sm" data-mno="${esc(k)}">승인 취소</button>` : `<button class="btn sm gold" data-mok="${esc(k)}">승인</button>`} <button class="btn sm" data-mdel="${esc(k)}" title="기록을 지움 · 다시 롤 로그인하면 새로 신청됩니다">지우기</button></td></tr>`).join('')
-    : `<tr><td colspan="5" class="empty">${q ? '찾는 사람이 없습니다' : '아직 승인하거나 거절한 사람이 없습니다'}</td></tr>`;
+  $('mo').innerHTML = rows.length ? rows.map(([k, m]) => `<tr><td><b>${esc(memName(k, m))}</b></td><td><span class="tag ${m.st === 'ok' ? (m.exp && m.exp <= Date.now() ? 'gold' : 'teal') : 'ban'}">${m.st === 'ok' && m.exp && m.exp <= Date.now() ? '기간 끝' : MST[m.st] || esc(m.st)}</span></td>`
+    + `<td class="mute">${expLabel(m)}</td><td class="mute">${m.code ? `코드 ${codeFmt(esc(m.code))} · ${fmt(m.at || 0)}` : `${m.ra ? fmt(m.ra) : '—'}${m.by ? ' · ' + esc(m.by) : ''}`}</td><td class="mute">${esc(m.memo || '')}</td>`
+    + `<td style="text-align:right;white-space:nowrap"><button class="btn sm" data-mmemo="${esc(k)}">메모</button> ${m.st === 'ok' ? `<button class="btn sm" data-mexp="${esc(k)}" title="지금부터 며칠 더 쓸 수 있게 · 0 = 기간 없음">기간</button> ` : ''}${m.st === 'ok' ? `<button class="btn sm" data-mno="${esc(k)}">승인 취소</button>` : `<button class="btn sm gold" data-mok="${esc(k)}">승인</button>`} <button class="btn sm" data-mdel="${esc(k)}" title="기록을 지움 · 다시 롤 로그인하면 새로 신청됩니다">지우기</button></td></tr>`).join('')
+    : `<tr><td colspan="6" class="empty">${q ? '찾는 사람이 없습니다' : '아직 승인하거나 거절한 사람이 없습니다'}</td></tr>`;
+  renderPasses();
 }
 async function memSet(k, st, quiet) {
   const m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
   const nm = memName(k, m);
   if (st === 'no' && !quiet && !confirm(`${nm}님을 ${m.st === 'ok' ? '승인 취소' : '거절'}할까요?\n방에 들어가지 못하고 보기만 할 수 있습니다${m.st === 'ok' ? ' · 방에 있으면 곧 나가집니다' : ''}`)) return false;
   const v = { st, by: ME.name.slice(0, 40), ra: Date.now() };
-  await api('PATCH', `${CT}/members/${k}`, v); Object.assign(m, v);
+  if (st === 'ok' && m.exp && m.exp <= Date.now()) v.exp = null;   // 끝난 기간을 운영진이 다시 승인 = 기간 없음(기간은 「기간」 버튼)
+  await api('PATCH', `${CT}/members/${k}`, v); Object.assign(m, v); if (v.exp === null) delete m.exp;
   await logIt({ act: st === 'ok' ? 'mapprove' : 'mreject', target: k, name: nm.slice(0, 60) });
   return true;
 }
@@ -96,6 +118,29 @@ $('sec-mem').onclick = async e => {
       if (!confirm(`기다리는 ${W.length}명을 모두 승인할까요?`)) return;
       for (const [k] of W) await memSet(k, 'ok');
       toast(`${W.length}명 승인했습니다`);
+    } else if (b.id === 'ps-go') {
+      const d = Number($('ps-d').value) || 0, n = Math.max(1, Math.min(50, Math.floor(Number($('ps-n').value) || 1))), memo = $('ps-memo').value.trim().slice(0, 40);
+      if (!confirm(`입장 코드 ${n}개를 만들까요?\n기간 ${dLabel(d)} · 코드 하나 = 한 계정`)) return;
+      const body = {}, have = S.passes || {}, now = Date.now();
+      while (Object.keys(body).length < n) { const r = crypto.getRandomValues(new Uint8Array(8)); let c = ''; for (const v of r) c += PASS_AB[v % PASS_AB.length]; if (!have[c] && !body[c]) body[c] = Object.assign({ d, at: now, by: ME.name.slice(0, 40) }, memo ? { memo } : {}); }
+      await api('PATCH', `${CT}/passes`, body); S.passes = Object.assign({}, have, body); PS_NEW = Object.keys(body);
+      await logIt({ act: 'passmake', target: COMM, name: `${n}개 · ${dLabel(d)}`, reason: memo || undefined });
+      toast(`입장 코드 ${n}개를 만들었습니다`);
+    } else if (b.id === 'ps-copy') { copyText(PS_NEW.map(codeFmt).join('\n')); return; }
+    else if (b.dataset.pscopy) { copyText(codeFmt(b.dataset.pscopy)); return; }
+    else if (b.dataset.psdel) {
+      const k = b.dataset.psdel, p = (S.passes || {})[k]; if (!p || p.u || !/^[A-Z0-9]{8}$/.test(k)) return;
+      if (!confirm(`입장 코드 ${codeFmt(k)}를 지울까요?\n아직 안 쓴 코드라 지우면 아무도 못 씁니다`)) return;
+      await api('DELETE', `${CT}/passes/${k}`); delete S.passes[k]; PS_NEW = PS_NEW.filter(x => x !== k);
+      await logIt({ act: 'passdel', target: COMM, name: codeFmt(k) });
+    } else if (b.dataset.mexp) {
+      const k = b.dataset.mexp, m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
+      const t = prompt(`${memName(k, m)} · 지금부터 며칠 쓸 수 있게 할까요? (0 = 기간 없음)`, '7'); if (t === null) return;
+      const d = Math.floor(Number(t)); if (!(d >= 0 && d <= 365)) { toast('0~365 사이 숫자로 넣어 주세요', true); return; }
+      const v = { st: 'ok', exp: d ? Date.now() + d * 86400e3 : null, by: ME.name.slice(0, 40), ra: Date.now() };
+      await api('PATCH', `${CT}/members/${k}`, v); Object.assign(m, v); if (!d) delete m.exp;
+      await logIt({ act: 'mexp', target: k, name: memName(k, m).slice(0, 60), reason: d ? `${d}일` : '기간 없음' });
+      toast(d ? `${fmt(m.exp)}까지로 바꿨습니다` : '기간 없이 바꿨습니다');
     } else if (b.dataset.mok) { await memSet(b.dataset.mok, 'ok'); toast('승인했습니다'); }
     else if (b.dataset.mno) { if (await memSet(b.dataset.mno, 'no')) toast('바꿨습니다'); }
     else if (b.dataset.mmemo) {
@@ -113,10 +158,13 @@ $('sec-mem').onclick = async e => {
     renderMembers();
   } catch (er) { toast('하지 못했습니다 · ' + er.message, true); }
 };
-async function pruneMembers() {   // 거절한 지 30일 지난 기록은 지움(개인정보 처리방침 · 보드를 열 때)
-  const old = Object.entries(S.members || {}).filter(([k, m]) => m && m.st === 'no' && m.ra && Date.now() - m.ra > 30 * 86400e3 && PKEY.test(k));
+async function pruneMembers() {   // 개인정보 처리방침 · 보드를 열 때 = 거절한 지 30일 · 이용 기간이 끝난 지 30일 지난 가입 기록 + 그 계정이 더는 안 쓰는 지 30일 지난 「쓴 코드」를 지움
+  const M30 = Date.now() - 30 * 86400e3;
+  const old = Object.entries(S.members || {}).filter(([k, m]) => m && PKEY.test(k) && ((m.st === 'no' && m.ra && m.ra < M30) || (m.st === 'ok' && m.exp && m.exp < M30)));
   for (const [k] of old) { try { await api('DELETE', `${CT}/members/${k}`); delete S.members[k]; } catch (_) {} }
-  if (old.length) renderMembers();
+  const used = Object.entries(S.passes || {}).filter(([c, p]) => p && p.u && /^[A-Z0-9]{8}$/.test(c) && (p.ua || 0) < M30 && !((S.members || {})[p.u] && S.members[p.u].code === c));
+  for (const [c] of used) { try { await api('DELETE', `${CT}/passes/${c}`); delete S.passes[c]; } catch (_) {} }
+  if (old.length || used.length) renderMembers();
 }
 
 // ── 시간 글자 ──
@@ -187,7 +235,8 @@ async function load() {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
     Object.assign(S, { presence: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
-    if (COMM) { const [gt, mb] = await Promise.all([`${CT}/gate`, `${CT}/members`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; } else { S.gate = null; S.members = {}; }   // 🛂 v0.1.298
+    if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
+    PS_NEW = [];
     S.at = Date.now();
     renderAll();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
@@ -278,7 +327,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { gateon: '가입 승인 켬', gateoff: '가입 승인 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '가입 승인 켬', gateoff: '가입 승인 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}

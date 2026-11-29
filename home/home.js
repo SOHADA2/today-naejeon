@@ -52,13 +52,7 @@ function render(d) {
       </div>`).join('')
     : `<div class="empty">아직 만들어진 방이 없습니다${canJoin ? '<button class="ui-btn-gold" id="rm-make">방 만들기</button>' : ''}</div>`;
   if (d.pub && d.pub.need && d.me && !d.ban) $('rooms').insertAdjacentHTML('afterbegin', '<div class="empty pub">내전 기록 공개 동의가 필요합니다<small>방에 들어가면 동의 창이 뜹니다 · 동의하지 않으면 보기만 할 수 있습니다</small></div>');   // 🔒 v0.1.253
-  if (d.gate && d.gate.st !== 'ok' && !d.ban) {   // 🛂 v0.1.298 가입 승인 기다림(동의 줄보다 위)
-    const G = d.gate, [t, s] = G.st === 'wait' ? ['가입 승인을 기다리는 중입니다', `${G.name} 서버 운영진이 승인하면 바로 방에 들어갈 수 있습니다 · 지금은 보기만`]
-      : G.st === 'no' ? ['가입이 승인되지 않았습니다', `${G.name} 서버 운영진에게 문의해 주세요 · 지금은 보기만`]
-      : G.st === 'guest' ? ['롤에 로그인하면 가입 신청이 됩니다', `${G.name} 서버는 운영진이 승인한 사람만 내전에 참가합니다`]
-      : ['가입 정보를 확인하는 중입니다', '롤 계정 확인이 끝나면 가입 신청이 저절로 됩니다'];
-    $('rooms').insertAdjacentHTML('afterbegin', `<div class="empty pub gate ${esc(G.st)}">${esc(t)}<small>${esc(s)}</small></div>`);
-  }
+  if (window.tnGateMount) window.tnGateMount($('h-gate'), d.ban ? null : d.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸
   $('rooms').querySelectorAll('.rm.go').forEach(el => el.onclick = () => window.api.homeJoin(el.dataset.rid));
   const mk = $('rm-make'); if (mk) mk.onclick = () => window.api.homeJoin('+new');
   // 접속 중(앱 켠 사람 전체)

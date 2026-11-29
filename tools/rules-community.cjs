@@ -33,16 +33,24 @@ const C = { '.read': CADMIN, '.validate': `$cid.matches(${ID_RE})` };
 for (const k of SCOPED) if (t[k]) C[k] = copy(t[k]);
 // 🛡️ v0.1.293 아는 칸만(name·at·owner) — 예전 = name만 있으면 아무 모양이나 통과(운영 보드가 조작된 경로로 정지 칸 모양을 여기에 쓰게 만들 수 있었음)
 C.admins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': OWNER, '.validate': "newData.hasChildren(['name'])", name: { '.validate': 'newData.isString() && newData.val().length <= 40' }, at: { '.validate': 'newData.isNumber()' }, owner: { '.validate': 'newData.isBoolean()' }, $other: { '.validate': false } } };
-// 🛂 v0.1.298 가입 승인(커뮤니티 운영진이 켬) — gate = {on, at, by} · members/{롤 계정 번호} = {st wait|ok|no, n 「이름#태그」, at 신청, by 승인한 운영자, ra 승인·거절 시각, memo}
-//   켜져 있으면(gate/on = true) 승인(st ok)된 사람만 방을 새로 만들고(roomList 새 칸) 방에 들어옴(rooms/$rid/uids 내 칸) · 나가기(지우기)는 늘 됨 · 운영자는 예외
+// 🛂 v0.1.298 가입 승인(커뮤니티 운영진이 켬) — gate = {on, at, by} · members/{롤 계정 번호} = {st wait|ok|no, n 「이름#태그」, at, by 승인한 운영자, ra, memo, code 쓴 입장 코드, exp 이용 끝 시각}
+//   켜져 있으면(gate/on = true) 「승인(st ok)이고 기간이 남은(exp 없음 = 무제한)」 사람만 방을 새로 만들고(roomList 새 칸) 방에 들어옴(rooms/$rid/uids 내 칸) · 나가기(지우기)는 늘 됨 · 운영자는 예외
+//   🎟️ 입장 코드(v0.1.299 · 사장님: 매번 실시간 승인은 불편 → 미리 발급한 코드 · 코드를 쓰면 그 계정에 묶임 · 3일·1주일 같은 기간이 끝나면 저절로 끊김)
+//     passes/{코드 8자} = {d 기간(일 · 0 = 무제한), at, by, memo, u 쓴 계정, ua 쓴 시각} · 만들기·지우기 = 운영자 · 한 칸 읽기 = 로그인한 누구나(목록은 운영자만)
+//     쓰기 = 한 번에(PATCH today/c/{서버}) members/{나} = {st ok, n, at, code, exp} + passes/{코드}/u = 나 + ua · 이미 쓴 코드(u 있음)는 못 씀 · exp ≤ 지금 + d일(+2분)
 //   본인 = 롤 계정 로그인으로 「대기(wait)」 신청만 새로 씀 · 거절(no)이 아니면 자기 칸 지우기(신청 취소·내 정보 지우기) · 읽기 = 본인·운영자 · 승인·거절·메모 = 운영자
-const MOK = `(root.child('today/c/' + $cid + '/gate/on').val() !== true || root.child('today/c/' + $cid + '/members/' + auth.uid + '/st').val() === 'ok')`;
+const MOK = `(root.child('today/c/' + $cid + '/gate/on').val() !== true || (root.child('today/c/' + $cid + '/members/' + auth.uid + '/st').val() === 'ok' && (!root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').exists() || root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').val() > now)))`;
 C.roomList.$rid['.write'] = `(${C.roomList.$rid['.write']}) && (${CADMIN} || !newData.exists() || data.exists() || ${MOK})`;
 C.rooms.$rid.uids.$uid['.write'] = `(${C.rooms.$rid.uids.$uid['.write']}) && (!newData.exists() || ${MOK})`;
 C.gate = { '.read': AUTH, '.write': CADMIN, '.validate': "newData.hasChildren(['on'])", on: { '.validate': 'newData.isBoolean()' }, at: { '.validate': 'newData.isNumber()' }, by: { '.validate': 'newData.isString() && newData.val().length <= 40' }, $other: { '.validate': false } };
+const RIOT_ME = 'auth != null && auth.token.riot === true && auth.uid === $uid';
+const PASS = `root.child('today/c/' + $cid + '/passes/' + newData.child('code').val())`;
+const SELF_WAIT = `(!data.exists() && newData.child('st').val() === 'wait' && !newData.child('by').exists() && !newData.child('ra').exists() && !newData.child('memo').exists() && !newData.child('code').exists() && !newData.child('exp').exists())`;
+const SELF_DEL = `(!newData.exists() && data.child('st').val() !== 'no')`;
+const SELF_CODE = `(data.child('st').val() !== 'no' && newData.child('st').val() === 'ok' && newData.child('code').isString() && ${PASS}.child('d').exists() && !${PASS}.child('u').exists() && newData.parent().parent().child('passes/' + newData.child('code').val() + '/u').val() === auth.uid && !newData.child('by').exists() && !newData.child('ra').exists() && !newData.child('memo').exists() && (${PASS}.child('d').val() === 0 ? !newData.child('exp').exists() : (newData.child('exp').isNumber() && newData.child('exp').val() <= now + ${PASS}.child('d').val() * 86400000 + 120000)))`;
 C.members = { $uid: {
   '.read': 'auth != null && auth.uid === $uid',
-  '.write': `${CADMIN} || (auth != null && auth.token.riot === true && auth.uid === $uid && ((!data.exists() && newData.child('st').val() === 'wait' && !newData.child('by').exists() && !newData.child('ra').exists() && !newData.child('memo').exists()) || (!newData.exists() && data.child('st').val() !== 'no')))`,
+  '.write': `${CADMIN} || (${RIOT_ME} && (${SELF_WAIT} || ${SELF_DEL} || ${SELF_CODE}))`,
   '.validate': "newData.hasChildren(['st', 'at'])",
   st: { '.validate': "newData.val() === 'wait' || newData.val() === 'ok' || newData.val() === 'no'" },
   n: { '.validate': 'newData.isString() && newData.val().length <= 40' },
@@ -50,6 +58,19 @@ C.members = { $uid: {
   by: { '.validate': 'newData.isString() && newData.val().length <= 40' },
   ra: { '.validate': 'newData.isNumber()' },
   memo: { '.validate': 'newData.isString() && newData.val().length <= 60' },
+  code: { '.validate': 'newData.isString() && newData.val().length <= 12' },
+  exp: { '.validate': 'newData.isNumber()' },
+  $other: { '.validate': false } } };
+const USE = "auth != null && auth.token.riot === true && !data.exists() && root.child('today/c/' + $cid + '/passes/' + $code + '/d').exists() && !root.child('today/c/' + $cid + '/passes/' + $code + '/u').exists()";
+C.passes = { $code: {
+  '.read': AUTH, '.write': CADMIN,
+  '.validate': "$code.matches(/^[A-Z0-9]{8}$/) && newData.hasChildren(['d', 'at'])",
+  d: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 365' },
+  at: { '.validate': 'newData.isNumber()' },
+  by: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+  memo: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+  u: { '.write': `${USE} && newData.val() === auth.uid && newData.parent().parent().parent().child('members/' + auth.uid + '/code').val() === $code`, '.validate': 'newData.isString() && newData.val().length <= 100' },
+  ua: { '.write': `${USE} && newData.parent().child('u').val() === auth.uid`, '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
   $other: { '.validate': false } } };
 t.c = { $cid: C };
 t.communities = { $cid: { '.read': AUTH, '.write': OWNER, '.validate': `$cid.matches(${ID_RE}) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20` } };

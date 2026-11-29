@@ -256,6 +256,22 @@ body.can-fold #ov-min, body.can-fold #close, body.can-fold #s-min, body.can-fold
 .tn-mb-in { -webkit-app-region:no-drag; display:block; width:100%; box-sizing:border-box; margin:-4px 0 14px; padding:8px 10px; font:500 13px var(--f-body, sans-serif); color:var(--ink); background:var(--bg-1, #0a1520); border:1px solid var(--line, rgba(200,170,110,0.25)); outline:none; -webkit-user-select:text; user-select:text; }
 .tn-mb-in:focus { border-color:var(--gold-line, rgba(200,170,110,0.5)); } .tn-mb-in::placeholder { color:var(--mute, #5b6670); }
 
+/* 🛂🎟️ v0.1.298·299 가입 승인 · 입장 코드 카드(desktop/server.js tnGateMount) */
+.tn-gate-slot[hidden] { display:none; }
+.tn-gate { display:flex; flex-direction:column; gap:6px; padding:12px 12px 13px; margin-bottom:10px; border:1px solid rgba(62,199,167,0.45); background:linear-gradient(180deg, rgba(62,199,167,0.09), transparent); clip-path:var(--cut-sm); color:var(--ink); }
+.tn-gate-en { font-family:var(--f-num); font-weight:700; font-size:11px; letter-spacing:0.22em; color:#3ec7a7; }
+.tn-gate b { font-size:14px; }
+.tn-gate-d { font-size:12px; color:var(--dim); line-height:1.45; word-break:keep-all; }
+.tn-gate.no { border-color:rgba(232,84,84,0.5); background:linear-gradient(180deg, rgba(232,84,84,0.08), transparent); } .tn-gate.no .tn-gate-en { color:#e85454; }
+.tn-gate.exp { border-color:var(--gold-line); background:linear-gradient(180deg, var(--gold-soft), transparent); } .tn-gate.exp .tn-gate-en { color:var(--gold); }
+.tn-gate.slim { flex-direction:row; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:8px 11px; font-size:12px; color:var(--ink-soft); }
+.tn-gate.slim b { font-size:12px; }
+.tn-gate-add { display:flex; gap:6px; margin-top:3px; }
+.tn-gate-in { flex:1; min-width:0; padding:7px 9px; background:#081017; border:1px solid var(--line-2); color:var(--ink); font:inherit; font-size:13px; letter-spacing:0.12em; text-transform:uppercase; }
+.tn-gate-in:focus { outline:none; border-color:var(--gold-line); }
+.tn-gate-go { flex:none; padding:7px 14px; font-size:12.5px; }
+.tn-gate-msg { font-size:11.5px; color:#3ec7a7; } .tn-gate-msg.bad { color:#ff9ca8; }
+
 /* 🖧 v0.1.297 서버(desktop/server.js) — 머리 칩 「● 큐 서버 ▾」 · 바꾸기 작은 창 · 처음 고르기 카드 */
 .tn-srv-slot { display:flex; min-width:0; -webkit-app-region:no-drag; }
 .tn-srv-slot[hidden] { display:none; }

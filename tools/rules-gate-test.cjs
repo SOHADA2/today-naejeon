@@ -1,4 +1,4 @@
-// 🛂 가입 승인 규칙 시험(v0.1.298 · tools/rules-community.cjs의 today/c/{서버}/gate · members + 방 만들기·들어가기 조건)
+// 🛂 가입 승인 규칙 시험(v0.1.298 · 🎟️ 입장 코드 v0.1.299 · tools/rules-community.cjs의 today/c/{서버}/gate · members · passes + 방 만들기·들어가기 조건)
 //   사용(리포 루트): node tools/rules-gate-test.cjs   · 롤 클라이언트가 켜져 있어야 롤 계정 시험(R)까지 · 없으면 익명(N)만
 //   준비·정리 = 관리자(gapi) · 시험 서버 칸 = today/c/rt_g(기본 서버) · 끝나면 다 지움 · ⚠️ 규칙을 서버에 적용한 뒤에 돌릴 것
 const fs = require('fs'), https = require('https'), path = require('path'), { execFileSync } = require('child_process');
@@ -68,12 +68,36 @@ async function riot() {   // 롤 계정 로그인 표식(롤이 켜져 있을 �
     await t('R', '남의 방 들어가기', 'ok', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
     await t('R', '남의 방 나가기', 'ok', 'DELETE', `${C}/rooms/rt_x/uids/${A}`);
     await t('R', '승인된 뒤 스스로 기록 지우기(내 정보 지우기)', 'ok', 'DELETE', `${C}/members/${A}`);
+    console.log('— 입장 코드');
+    admin('PATCH', `${C}/passes`, { RTPASS01: { d: 7, at: now, by: '시험' }, RTPASS02: { d: 0, at: now, by: '시험' }, RTPASS03: { d: 3, at: now, by: '시험' } });
+    const use = (code, m, extra) => Object.assign({ [`members/${A}`]: m, [`passes/${code}/u`]: A, [`passes/${code}/ua`]: now }, extra || {});
+    const okRec = (code, exp) => Object.assign({ st: 'ok', n: 'x#KR1', at: now, code }, exp ? { exp } : {});
+    await t('N', '코드 한 칸 읽기', 'ok', 'GET', `${C}/passes/RTPASS01`);
+    await t('N', '코드 목록 읽기 못 함', 'deny', 'GET', `${C}/passes`);
+    await t('N', '익명으로 코드 쓰기 못 함', 'deny', 'PATCH', C, { [`members/${NU}`]: { st: 'ok', at: now, code: 'RTPASS01', exp: now }, [`passes/RTPASS01/u`]: NU });
+    await t('R', '코드 만들기 못 함', 'deny', 'PUT', `${C}/passes/RTHACK01`, { d: 365, at: now });
+    await t('R', '기간을 늘려서 못 씀(7일 코드에 30일)', 'deny', 'PATCH', C, use('RTPASS01', okRec('RTPASS01', now + 30 * 86400000)));
+    await t('R', '코드에 「쓴 사람」 안 적고 승인만 못 함', 'deny', 'PUT', `${C}/members/${A}`, okRec('RTPASS01', now + 7 * 86400000));
+    await t('R', '「쓴 사람」만 적기 못 함', 'deny', 'PUT', `${C}/passes/RTPASS01/u`, A);
+    await t('R', '없는 코드 못 씀', 'deny', 'PATCH', C, use('RTNONE01', okRec('RTNONE01', now + 86400000)));
+    await t('R', '7일 코드 쓰기', 'ok', 'PATCH', C, use('RTPASS01', okRec('RTPASS01', now + 7 * 86400000)));
+    await t('R', '코드로 승인 뒤 방 들어가기', 'ok', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
+    await t('R', '나가기', 'ok', 'DELETE', `${C}/rooms/rt_x/uids/${A}`);
+    await t('R', '쓴 코드 다시 못 씀', 'deny', 'PATCH', C, use('RTPASS01', okRec('RTPASS01', now + 7 * 86400000)));
+    if (R) admin('PATCH', `${C}/members/${A}`, { exp: now - 1000 });
+    await t('R', '기간 끝나면 방 들어가기 못 함', 'deny', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
+    await t('R', '기간 끝나면 방 만들기 못 함', 'deny', 'PUT', `${C}/roomList/rt_r3`, room('내방3'));
+    await t('R', '3일 코드를 기간 없이 못 씀', 'deny', 'PATCH', C, use('RTPASS03', okRec('RTPASS03')));
+    await t('R', '기간 없는 코드로 다시(끝난 뒤 새 코드)', 'ok', 'PATCH', C, use('RTPASS02', okRec('RTPASS02')));
+    await t('R', '기간 없는 코드 뒤 방 들어가기', 'ok', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
+    await t('R', '나가기', 'ok', 'DELETE', `${C}/rooms/rt_x/uids/${A}`);
     if (R) admin('PUT', `${C}/members/${A}`, { st: 'no', n: 'x#KR1', at: now, by: '시험', ra: now });
     console.log('— 롤 계정 · 거절');
     await t('R', '거절 뒤 남의 방 들어가기 못 함', 'deny', 'PUT', `${C}/rooms/rt_x/uids/${A}`, A);
     await t('R', '거절 뒤 방 만들기 못 함', 'deny', 'PUT', `${C}/roomList/rt_r2`, room('내방2'));
     await t('R', '거절 기록 스스로 지우기 못 함', 'deny', 'DELETE', `${C}/members/${A}`);
     await t('R', '거절을 다시 신청으로 못 바꿈', 'deny', 'PUT', `${C}/members/${A}`, { st: 'wait', at: now });
+    await t('R', '거절되면 남은 코드도 못 씀', 'deny', 'PATCH', C, { [`members/${A}`]: { st: 'ok', n: 'x#KR1', at: now, code: 'RTPASS03', exp: now + 3 * 86400000 }, [`passes/RTPASS03/u`]: A, [`passes/RTPASS03/ua`]: now });
     await t('R', '나가기(지우기)는 늘 됨', 'ok', 'DELETE', `${C}/rooms/rt_x/uids/${A}`);
     admin('PUT', `${C}/gate`, { on: false, at: now, by: '시험' });
     console.log('— 승인 꺼짐');

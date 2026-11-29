@@ -1,4 +1,4 @@
-// 🛂 운영 보드 「회원」(가입 승인) 탭 시험(v0.1.298) — 서버·구글 로그인 없이 · 실제 docs/admin/index.html을 화면 밖 창에 띄워 버튼을 눌러 봄
+// 🛂 운영 보드 「회원」(가입 승인) 탭 시험(v0.1.298 · 🎟️ 입장 코드 v0.1.299) — 서버·구글 로그인 없이 · 실제 docs/admin/index.html을 화면 밖 창에 띄워 버튼을 눌러 봄
 //   사용(리포 루트 · ELECTRON_RUN_AS_NODE 끄고): ./node_modules/electron/dist/electron.exe tools/admin-gate-test.cjs [캡처 폴더]
 //   방법 = admin-tourney-test.cjs와 같음(Firebase 가져오기 → 가짜 로그인 · fetch → 메모리 DB) · 커뮤니티 「큐」(?c=queue) 칸에서
 //   켜기 → 승인 · 거절 → 30일 지난 거절 지워짐 → 메모 → 승인 취소 → 지우기 → 모두 승인 → 끄기 → 기본 서버에선 탭 숨김
@@ -84,6 +84,33 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await shot('3-members');
   const L = Object.values((await db('today/c/queue/modlog')) || {}).map(x => x.act);
   check('운영 기록(켬·승인·거절·메모·지움)', ['gateon', 'mapprove', 'mreject', 'mmemo', 'mdel'].every(a => L.includes(a)), L);
+  // 🎟️ v0.1.299 입장 코드
+  await js(`document.getElementById('ps-d').value = '7'; document.getElementById('ps-n').value = '3'; document.getElementById('ps-memo').value = '12월 신규'`);
+  await click('#ps-go'); await sleep(500);
+  let P = (await db('today/c/queue/passes')) || {}, PK = Object.keys(P);
+  check('코드 3개 · 8자 · 7일 · 메모', PK.length === 3 && PK.every(k => /^[A-Z0-9]{8}$/.test(k) && P[k].d === 7 && P[k].memo === '12월 신규' && P[k].by === '시험'), P);
+  check('방금 만든 코드 상자', (await js(`return document.querySelectorAll('#ps-new .code').length`)) === 3);
+  check('코드 표 3줄(안 씀)', (await js(`return document.querySelectorAll('#ps tr').length`)) === 3);
+  await shot('4-passes');
+  await click(`[data-psdel="${PK[2]}"]`); await sleep(300);
+  check('안 쓴 코드 지우기', (await db('today/c/queue/passes/' + PK[2])) === null);
+  // 앱이 코드를 쓴 모양을 넣고(앱 쪽은 rules-gate-test·실제 앱으로 확인) 새로고침 → 표에 쓴 사람·회원 표에 기간
+  await js(`const q = window.__db.today.c.queue; q.passes[${JSON.stringify(PK[0])}].u = 'p9'; q.passes[${JSON.stringify(PK[0])}].ua = Date.now(); q.members.p9 = { st: 'ok', n: '아라#KR1', at: Date.now(), code: ${JSON.stringify(PK[0])}, exp: Date.now() + 7 * 86400e3 };`);
+  await click('#reload2'); await sleep(900); await click('nav.tabs button[data-t="members"]'); await sleep(300);
+  check('쓴 코드는 「안 쓴 코드만」에서 빠짐', (await js(`return document.querySelectorAll('#ps tr').length`)) === 1);
+  await js(`const c = document.getElementById('ps-unused'); c.checked = false; c.dispatchEvent(new Event('change'))`); await sleep(200);
+  check('쓴 사람 이름이 코드 표에', (await js(`return document.getElementById('ps').textContent`)).includes('아라#KR1'));
+  check('회원 표에 기간(7일 남음)', (await js(`return document.getElementById('mo').textContent`)).includes('7일 남음'));
+  await js(`window.__prompts.push('3')`); await click('[data-mexp="p9"]'); await sleep(300);
+  let e9 = await db(M + '/p9/exp');
+  check('기간 바꾸기 = 지금부터 3일', e9 > Date.now() + 2.9 * 86400e3 && e9 < Date.now() + 3.1 * 86400e3, e9);
+  await js(`window.__prompts.push('0')`); await click('[data-mexp="p9"]'); await sleep(300);
+  check('기간 없음 = exp 지움', (await db(M + '/p9/exp')) === null && (await db(M + '/p9/st')) === 'ok');
+  await js(`window.__db.today.c.queue.members.p9.exp = Date.now() - 1000;`); await click('#reload2'); await sleep(900); await click('nav.tabs button[data-t="members"]'); await sleep(300);
+  check('기간 끝 표시', (await js(`return document.getElementById('mo').textContent`)).includes('기간 끝'));
+  await shot('5-members-exp');
+  const L2 = Object.values((await db('today/c/queue/modlog')) || {}).map(x => x.act);
+  check('운영 기록(코드 만듦·지움·기간)', ['passmake', 'passdel', 'mexp'].every(a => L2.includes(a)), L2);
   await click('#gate-tg'); await sleep(400);
   check('끄기 = gate.on false', (await db('today/c/queue/gate/on')) === false);
   await js(`const s = document.getElementById('comm'); s.value = ''; s.dispatchEvent(new Event('change'))`); await sleep(900);
