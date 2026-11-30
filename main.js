@@ -1437,12 +1437,16 @@ const SR_OBJ = /^(DragonKill|HeraldKill|HordeKill|BaronKill|AtakhanKill)$/, SR_T
 let _srLive = null;
 const srName = s => String(s || '').split('#')[0].replace(/\s+/g, '').toLowerCase();
 function srLiveStart(gameId) {
-  srLiveStop(); const S = _srLive = { gameId: gameId ? String(gameId) : null, snap: {}, ev: [], n: 0, busy: false };
+  srLiveStop(); const S = _srLive = { gameId: gameId ? String(gameId) : null, snap: {}, ev: [], n: 0, busy: false, pos: null };
   const live = path => getJson({ host: '127.0.0.1', port: 2999, path, rejectUnauthorized: false, timeout: 2000 });
   S.t = setInterval(async () => {
     if (S.busy || _srLive !== S) return; S.busy = true;
     try {
       const gs = await live('/liveclientdata/gamestats'), gt = gs && Number(gs.gameTime);
+      if (!S.pos && Array.isArray(_rawPlayers) && _rawPlayers.length) {   // 🗺️ v0.1.326 게임 중 롤이 주는 포지션(봇 시험 2026-12-01: 방에서 고른 자리와 10명 모두 같음 · 롤 전적 「라인」 칸은 나중에 추정한 값이라 틀림)
+        const o = {}; for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId), v = String(p.position || '').toUpperCase(); if (n && /^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$/.test(v)) o[n] = v; }
+        if (Object.keys(o).length) S.pos = o;
+      }
       if (Number.isFinite(gt)) for (const mark of [600, 900]) if (gt >= mark && !S.snap[mark] && Array.isArray(_rawPlayers) && _rawPlayers.length) {
         const o = {}; for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId); if (n) o[n] = [Number((p.scores || {}).creepScore) || 0, Number(p.level) || 0]; }
         S.snap[mark] = o;
@@ -1457,6 +1461,7 @@ function srLiveExtra(gameId) {   // → { 이름: { l10:[cs, 레벨], l15:[cs, �
   const S = _srLive; if (!S || (gameId && S.gameId && String(gameId) !== S.gameId)) return null;
   const out = {}, row = n => (out[n] = out[n] || {});
   for (const [mark, key] of [[600, 'l10'], [900, 'l15']]) for (const [n, v] of Object.entries(S.snap[mark] || {})) row(n)[key] = v;
+  for (const [n, v] of Object.entries(S.pos || {})) row(n).posL = v;   // 🗺️ v0.1.326
   const hit = (n, k) => { const x = row(srName(n)); x[k] = (x[k] || 0) + 1; };
   for (const e of S.ev) { const k = SR_OBJ.test(e.EventName) ? 'obj' : 'tw'; const who = new Set([e.KillerName, ...(e.Assisters || [])].map(srName).filter(Boolean)); for (const n of who) hit(n, k); }
   if (Object.keys(S.snap).length || S.ev.length) for (const n of Object.keys(out)) { if (out[n].obj == null) out[n].obj = 0; if (out[n].tw == null) out[n].tw = 0; }

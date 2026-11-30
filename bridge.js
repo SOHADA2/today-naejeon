@@ -290,7 +290,8 @@ function emitEog(stage, gameId, extra) { try { _onEog(Object.assign({ stage, gam
 async function saveEog(payload, src) {
   try {   // 🗺️ v0.1.318 게임 중 모은 라인전·오브젝트 값(이 PC가 그 판을 봤을 때만 · 없으면 그대로)
     const ex = _liveExtra(payload && payload.gameId), nm = s => String(s || '').split('#')[0].replace(/\s+/g, '').toLowerCase();
-    if (ex && payload && Array.isArray(payload.players)) for (const p of payload.players) { const e = ex[nm(p.summonerName)]; if (e) Object.assign(p, e); }
+    if (ex && payload && Array.isArray(payload.players)) for (const p of payload.players) { const e = ex[nm(p.summonerName)]; if (e) Object.assign(p, e);
+      if (p.posL) { p.pos0 = Object.assign({}, p.pos0 || {}, { L: p.posL }); p.pos = p.posL; } delete p.posL; }   // 🗺️ v0.1.326 포지션 = 게임 중 롤이 준 값 우선(정산 detectedTeamPosition·전적 추정은 pos0에 남김)
   } catch (_) {}
   if (payload && payload.gameMode == null && activeQueue && activeQueue.mode) payload.gameMode = activeQueue.mode;   // 🗺️ v0.1.233 협곡(CLASSIC)이면 팟지 안 함
   let etag = null;
