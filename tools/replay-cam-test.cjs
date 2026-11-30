@@ -56,7 +56,7 @@ const rr = makeReplayRec(Object.assign(makeReplayRec.defaults(), {
     }
     if (v.startsWith("direct:")) {   // 🎥 연출 카메라(replayrec direct) · direct:<잡힌 상대 게임 이름>@<킬 시각>[@영문 챔피언 이름]|… · 소개 2.4초를 위해 시작을 2초 앞당김
       const victims = v.slice(7).split('|').map(x => { const [name, t, alias] = x.split('@'); return { name, t: +t, alias }; }).filter(x => x.name && Number.isFinite(x.t));   // direct: 만 쓰면 상대 없음(숨은 영웅)
-      return { fov: 60, from: +from - 2, direct: { victims } };
+      return { fov: 60, from: +from - 2, direct: { victims, sr: !!process.env.SR } };   // SR=1 = 협곡(v0.1.324)
     }
     if (v === 'rampnear' || v === 'ramplow') {   // mixnear/mixlow와 같은 움직임을 매 프레임 이어서(camRamp) — 계단식 버벅임 없앰
       if (!kills.length) throw new Error(v + '는 킬 시각이 필요해요');

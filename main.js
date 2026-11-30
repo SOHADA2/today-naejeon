@@ -1484,7 +1484,7 @@ async function pollGame() {
     // 게임 중(전체화면)만 위로, 로비/클라에선 같은 층위(클라 활성 시에만 evalRaise가 올림)
     try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setAlwaysOnTop(inGame, inGame ? 'screen-saver' : 'normal'); } catch (_) {}
     if (inGame && _exportWin && !_exportWin.isDestroyed()) { try { _exportWin.destroy(); } catch (_) {} console.log('[potg] 게임 시작 → 영상 만들기 그만'); }   // 💾 v0.1.251
-    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); try { const q = bridge.getQueue && bridge.getQueue(); if (q && String(q.mode || '').toUpperCase() === 'CLASSIC') srLiveStart(bridge.getGameId()); else { srLiveStop(); _srLive = null; } } catch (_) {} if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
+    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); try { const q = bridge.getQueue && bridge.getQueue(); if (q && String(q.mode || '').toUpperCase() === 'CLASSIC') srLiveStart(bridge.getGameId()); else { srLiveStop(); _srLive = null; } } catch (_) {} if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id) || srInhouse(q)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
     else { srLiveStop(); setTimeout(tryInstallUpdate, 90000); hideOverlay(); userHid = false; latestPlayers = []; _lastRaise = null; evalRaise(); recGameEnded(); if (potg) potg.stopCollect(bridge.getGameId()).catch(() => {}); }   // 🎬 수집 올림   // 게임 종료 → 로비 층위 재적용 · 📼 「기록 저장 중」 시작
     broadcast('state', { inGame, label: inGame ? '게임 중' : '대기' });
     if (!inGame) { setTimeout(() => ratingUpdate(true), 90000);   // 🏅 판 끝 → 전적에 들어간 뒤 점수 다시
@@ -2750,7 +2750,8 @@ function potgSet(mode) {   // 'wait' · 'play' · 'end'
 if (!app.isPackaged) Object.assign(global.__tnDev = global.__tnDev || {}, {   // 🧪 개발용(배포본엔 없음) — 실제 화면 시연: 기다림 화면·진행 막대·팟지 카드
   potgWait: W => { _waitSeen = Date.now() + 180000; return openPotgWait(W); },
   potgProg: p => { try { potgWin.webContents.send('potg-wait-prog', p); } catch (_) {} },
-  potgOpen: c => openPotg(c, false), potgClose: () => closePotg(), rect: () => _lastRect && { r: _lastRect, floating: _floating } });
+  potgOpen: c => openPotg(c, false), potgClose: () => closePotg(), rect: () => _lastRect && { r: _lastRect, floating: _floating },
+  potgExport: async (c, file) => { const r = await makeFinal(c); if (r && r.ok && r.buf) fs.writeFileSync(file, r.buf); return r ? { ok: !!r.ok, ext: r.ext, w: r.w, size: r.buf ? r.buf.length : 0, busy: r.busy } : null; } });   // 🎞️ v0.1.324 「효과 넣어 저장」과 같은 최종 영상(시연·검토용)
 ipcMain.on('potg-mode', (e, m) => { if (potgWin && !potgWin.isDestroyed() && e.sender === potgWin.webContents) potgSet(m === 'play' ? 'play' : 'end'); });
 function openPotg(card, manual) {
   if (inGame || !card || card.none) return;
@@ -2919,6 +2920,8 @@ function potgMapOk(gameMode, queueId) {
   if (queueId != null) return [450, 2400, 3270, 3200, 3210, 3220, 3230, 100].includes(Number(queueId));
   return true;
 }
+// 🗺️ v0.1.324 협곡 내전 = 방 안 + (대기실에서 협곡으로 정함 또는 롤 사용자 설정 협곡 큐 3100~3130) — 게임 중 팟지 수집을 켬
+function srInhouse(q) { return !!(room && ((sessionData && sessionData.lolGame === 'sr') || (q && [3100, 3110, 3120, 3130].includes(Number(q.id))))); }
 async function potgOffSr(path, gid) {   // 팟지 안 하는 판 = 「팟지 없음」으로만 남김(카드·녹화·기다림 화면 없음)
   console.log('[potg] 칼바람 맵이 아님(협곡 등) → 팟지 안 함', gid);
   await fbUpdate(path, { potg: { none: true, gameId: String(gid), off: 'map' } }).catch(() => {});
@@ -2927,14 +2930,13 @@ async function hostPotg(s) {
   if (!potg || _potgBusy || _potgFor === String(s.game.id) || String(s.game.id).startsWith('m')) return;   // 수동 기록 판은 게임 번호가 없어 수집과 못 이음
   _potgBusy = true;
   try {
-    if (s.lolGame === 'sr') { _potgFor = String(s.game.id); await potgOffSr(`${CT}/days/${s.game.day}/matches/${s.game.id}`, s.game.id); await fbUpdate(`${RP()}/session`, { potg: { none: true, gameId: String(s.game.id), off: 'map' } }); return; }   // 🗺️ v0.1.233 협곡 내전
+    // 🗺️ v0.1.324 협곡 내전도 팟지(사장님: 그웬 판으로 검토 → 「팟지까지 실제로」 · v0.1.233에서 끈 것) · 협곡 일반 판은 그대로 없음(recordNormal potgMapOk)
     const raws = await potg.readRaws(s.game.id);
     const n = raws ? Object.keys(raws).length : 0, age = Date.now() - (s.game.at || 0);
     const expect = (s.teamA || []).length + (s.teamB || []).length;
     if ((n === 0 && age < 60000) || (n > 0 && n < expect && age < 25000)) return;   // 다른 PC 수집 기다림
     _potgFor = String(s.game.id);
     const rec = await getJson(`${FIREBASE_DB}/${CT}/days/${s.game.day}/matches/${s.game.id}.json`);
-    if (rec && rec.game === 'sr') { await potgOffSr(`${CT}/days/${s.game.day}/matches/${s.game.id}`, s.game.id); await fbUpdate(`${RP()}/session`, { potg: { none: true, gameId: String(s.game.id), off: 'map' } }); return; }   // 🗺️ 롤에서 직접 만든 협곡 방 등
     const card = n ? potg.pickPotg(raws, s, rec && rec.stats) : null;
     if (!card) { await fbUpdate(`${RP()}/session`, { potg: { none: true, gameId: String(s.game.id) } }); return; }
     card.gameId = String(s.game.id);
@@ -3259,8 +3261,9 @@ async function recordPotgClip(card, g) {   // g = { id: 게임 번호, path: 녹
   const SRQ = [400, 420, 430, 440, 480, 490, 3100, 3110, 3120, 3130], nm = card.normal;
   const aramMap = nm ? !(nm.gameMode === 'CLASSIC' || SRQ.includes(Number(nm.queueId)) || /협곡|랭크|신속|빠른|교차/.test(nm.queue || '')) : !(sessionData && sessionData.lolGame === 'sr');
   if (!aramMap) console.log('[potg] 협곡 판 → 연출 카메라 없이 주인공 따라가기');
-  const parts = [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: await fov(card.championId), direct: aramMap ? { victims } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
-    .concat(H ? [{ from: H.clipFrom, to: H.clipTo, focus: H.name, champ: alias(H.championId), fov: await fov(H.championId), direct: aramMap ? { victims: [] } : null, speed: slowKeys(heroSlow(H.peak), [H.peak - 0.6, H.peak + 0.35]) }] : []);
+  const srIn = !aramMap && !nm;   // 🗺️ v0.1.324 협곡 내전 = 연출 카메라(소개만 기본 방향 · replayrec c.sr) · 그웬 판 실측: 따라붙기 카메라는 협곡 추격에서 주인공이 화면 끝·싸움이 가운데에 없음
+  const parts = [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: await fov(card.championId), direct: aramMap ? { victims } : srIn ? { victims, sr: true } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
+    .concat(H ? [{ from: H.clipFrom, to: H.clipTo, focus: H.name, champ: alias(H.championId), fov: await fov(H.championId), direct: aramMap ? { victims: [] } : srIn ? { victims: [], sr: true } : null, speed: slowKeys(heroSlow(H.peak), [H.peak - 0.6, H.peak + 0.35]) }] : []);
   recProgStart(parts);
   // 🚫 v0.1.206(사장님: 건너뛰기를 바로 눌렀는데 정상으로 돌아가며 녹화가 다시 시작됨) — 녹화 모듈은 record()를 부를 때 건너뛰기 표시(_cancel)를 지움
   //   → 위 준비(챔피언 정보·시야 계산 · 2~3초) 사이에 누른 건너뛰기가 사라져 리플레이를 열었음(11/14 00:38 판: 누름 00:38:17 → 녹화 시작 00:38:20)

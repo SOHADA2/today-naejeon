@@ -142,6 +142,11 @@ module.exports = function makePotg(d) {
       if (solo) { score += 30 * solo; if (n === 1) tags.push('솔로킬'); }
       if (ev.some(e => e.n === 'Ace' && norm(e.k) === norm(c.killer) && e.t >= t0 && e.t <= t1 + 3)) { score += 120; tags.push('에이스'); }
       if (fb && c.ks.some(k => Math.abs(k.t - fb.t) < 1.5)) { score += 40; tags.push('퍼스트 블러드'); }
+      {   // 🗺️ v0.1.324 협곡: 오브젝트 → 한타(사장님 그웬 판: 바론 26:39 → 27:23 4킬) = 같은 팀이 오브젝트를 잡기 30초 전~잡고 45초 안의 교전 +60
+        const tm = (players[norm(c.killer)] || {}).teamId;
+        const ob = tm && ev.find(e => /^(DragonKill|BaronKill|HeraldKill|AtakhanKill)$/.test(e.n) && e !== c.obj && (players[norm(e.k)] || {}).teamId === tm && t0 >= e.t - 30 && t0 <= e.t + 45);
+        if (ob && c.kind !== 'steal') { score += 60; tags.push(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', AtakhanKill: '아타칸' })[ob.n] + ' 한타'); }
+      }
       if (c.kind === 'steal') { const big = /Baron|Atakhan/.test(c.obj.n); score += big ? 350 : 250; tags.unshift(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', HordeKill: '공허 유충', AtakhanKill: '아타칸' })[c.obj.n] + ' 스틸'); }
       const hp = minHp(c.killer, t0 - 2, t1 + 0.5);
       if (hp != null && hp <= 40) { score += hp <= 10 ? 220 : hp <= 25 ? 120 : 40; tags.push(`체력 ${hp}%`); }

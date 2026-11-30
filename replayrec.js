@@ -304,7 +304,7 @@ function makeReplayRec(d) {
               return { pos: { x: h.x - Math.sin(a) * hz, y: h.y + 90 + D * Math.sin(IP), z: h.z - Math.cos(a) * hz }, tgt: { x: h.x, y: h.y + 90, z: h.z } };
             };
             const clear = cam => { for (let t = i0; t <= i1 + 1e-6; t += 0.2) { const c = cam(t), h = c.tgt; if (!laneIn(h.x, h.z, 200) || !laneIn(c.pos.x, c.pos.z, 150) || !laneIn((h.x + c.pos.x) / 2, (h.z + c.pos.z) / 2, 150) || nearTower(c.pos, h)) return false; } return true; };
-            const L1 = lowCam(1), L2 = lowCam(-1), introCam = intro <= 0 ? safeCam : clear(L1) ? L1 : clear(L2) ? L2 : safeCam;
+            const L1 = lowCam(1), L2 = lowCam(-1), introCam = intro <= 0 || c.sr ? safeCam : clear(L1) ? L1 : clear(L2) ? L2 : safeCam;   // 🗺️ v0.1.324 협곡(c.sr) = 다리 지도가 없음 → 기본 방향 가까이
             log(`연출 카메라: 소개 = ${introCam === L1 ? '낮게 돌기 +75°' : introCam === L2 ? '낮게 돌기 −75°' : '기본 방향 가까이(낮은 카메라는 다리 가장자리·포탑에 가릴 수 있음)'}`);
             const kp = [], kr = []; let yawPrev = null;
             ts.forEach((t, i) => {
