@@ -90,6 +90,6 @@
   window.renderTourney = () => { draw(); load(false); };
   window.tourneyReload = load;
   setTimeout(() => load(false), 4000);
-  setInterval(() => { if (document.hidden) return; if (_curCat === 'tour') load(false); }, 30000);
+  setInterval(() => { if (document.hidden) return; if (_curCat === 'tour') load(false); }, 60000);   // 📉 v0.1.322 30초 → 60초(진행 중 대회 결과는 앱이 2분마다 받음)
   setInterval(() => { if (!document.hidden && _curCat !== 'tour') load(false); }, 600000);
 })();

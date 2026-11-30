@@ -2508,12 +2508,44 @@ function newSeries(now) {
 //   앱: 오른쪽 창 「대회」 탭(대진표·순위·팀) · 방장이 방 안에서 「이 경기 시작」 → 대기실에 그 두 팀(등록 선수만)·이름·판수 = lobby/series {…tid, mid, ta, tb}
 //   → 판이 기록되면 recordGame이 `tourneys/{대회}/res/{경기}/{게임}` = {w: 이긴 팀, day, at, n}(규칙 = 그 경기 기록이 실제로 있고 승자가 같을 때만) → 대진표가 그걸로 계산(tourney.js resolve)
 const tourney = require('./tourney.js');
-const _tn = { at: 0, raw: null, busy: null };
+const _tn = { at: 0, raw: null, busy: null, c: {} };   // c[대회] = { t: 대회 자료, at: 통째로 받은 때, lt: 결과·대진만 받은 때 }
+// 📉 v0.1.322 대회 자료 = 바뀐 것만(사장님: 리그 날 전송량) — 예전 = 볼 때마다(대회 탭 30초·안 봐도 10분) 지난 대회까지 전부 통째(16팀 대회 하나 ~12KB)
+//   지금 = 대회 목록(shallow) + 대회마다 상태(st) 한 칸 → 처음 보는 대회·상태가 바뀐 대회만 통째 · 준비 중(draft)은 안 받음(앱에 안 보임)
+//   진행 중(live) = 결과(res)·대진(matches)만 2분마다 · 팀 명단까지 통째 = 10분마다 또는 force(방장 「이 방에서 시작」·경기 시작 확인) · 끝난 대회(done) = 한 번 받으면 그대로
+//   ⚠️ 끝난 대회를 관리자가 고치면 이 PC는 앱을 다시 켤 때까지 옛 값
+const TN_LIVE_MS = 120000, TN_FULL_MS = 600000;
+const tnBad = v => !!(v && typeof v === 'object' && v.error);
+async function tnLoad(force) {
+  const B = `${FIREBASE_DB}/${CT}/tourneys`;
+  const keys = await getJson(`${B}.json?shallow=true`);
+  if (keys == null) { _tn.c = {}; return null; }
+  if (typeof keys !== 'object' || keys.error) throw new Error('tn');
+  for (const tid of Object.keys(_tn.c)) if (!keys[tid]) delete _tn.c[tid];
+  const out = {}, now = Date.now();
+  await Promise.all(Object.keys(keys).map(async tid => {
+    const st = await getJson(`${B}/${tid}/st.json`);
+    if (tnBad(st)) throw new Error('st');
+    const c = _tn.c[tid];
+    if (st !== 'live' && st !== 'done') { _tn.c[tid] = { t: { st }, at: now, lt: now }; out[tid] = { st }; return; }   // 준비 중 = 상태만
+    if (!c || c.t.st !== st || (st === 'live' && (force || now - c.at >= TN_FULL_MS))) {
+      const t = await getJson(`${B}/${tid}.json`);
+      if (tnBad(t)) throw new Error('t');
+      if (t && typeof t === 'object') { _tn.c[tid] = { t, at: now, lt: now }; out[tid] = t; }
+      return;
+    }
+    if (st === 'live' && now - c.lt >= TN_LIVE_MS) {
+      const [res, matches] = await Promise.all([getJson(`${B}/${tid}/res.json`), getJson(`${B}/${tid}/matches.json`)]);
+      if (!tnBad(res) && !tnBad(matches)) { const t = Object.assign({}, c.t); if (res) t.res = res; else delete t.res; if (matches) t.matches = matches; else delete t.matches; c.t = t; c.lt = now; }
+    }
+    out[tid] = c.t;
+  }));
+  return out;
+}
 function tnFetch(force) {
   if (_tn.fixed) return Promise.resolve(_tn.raw = _tn.fixed);   // 🧪 개발용(배포본엔 없음 · global.__tnDev.fix) = 서버 대신 정해 둔 대회 자료
   if (!force && _tn.at && Date.now() - _tn.at < 20000) return Promise.resolve(_tn.raw);
   if (_tn.busy) return _tn.busy;
-  _tn.busy = (async () => { try { const r = await getJson(`${FIREBASE_DB}/${CT}/tourneys.json`); _tn.raw = r && typeof r === 'object' && !r.error ? r : null; _tn.at = Date.now(); } catch (_) {} finally { _tn.busy = null; } return _tn.raw; })();
+  _tn.busy = (async () => { try { _tn.raw = await tnLoad(force); _tn.at = Date.now(); } catch (_) {} finally { _tn.busy = null; } return _tn.raw; })();
   return _tn.busy;
 }
 if (!app.isPackaged) global.__tnDev = { fix: raw => { _tn.fixed = raw || null; _tn.at = 0; } };
