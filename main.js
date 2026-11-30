@@ -1038,6 +1038,10 @@ function reqJson(method, url, body) {
 let _fbTok = null, _fbTokAt = 0, _fbTokP = null, _fbWho = null, _riotFailAt = 0;
 const NOAUTH = 'noauth';
 const authQ = tok => tok === NOAUTH ? '' : `?auth=${tok}`;
+// 📉 v0.1.319 쓰기 응답 안 받기(사장님: 전송량) — 서버가 쓴 내용을 통째로 되돌려 보내는 것(내려받기로 셈)을 끔 · 성공 = 204(내용 없음) · 앱은 원래 상태 코드만 봄
+//   ⚠️ 조건부 쓰기(if-match: fbPutIfAbsent·fbCas)에는 붙이면 안 됨 — Firebase가 400 「Mixing … print」(2026-11-30 실측)
+const silentQ = tok => (tok === NOAUTH ? '?' : `?auth=${tok}&`) + 'print=silent';
+const wOk = st => st === 200 || st === 204;
 const RIOT_AUTH_URL = (!app.isPackaged && process.env.TN_CLIP_PROXY) || 'https://today-naejeon-clips.shm2644.workers.dev';   // 중계(worker/clips-proxy.js)
 const PUUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const jwtPay = t => { try { return JSON.parse(Buffer.from(String(t).split('.')[1], 'base64url').toString()); } catch (_) { return null; } };
@@ -1133,8 +1137,8 @@ async function fbSet(pathStr, value) {
   if (pathBad(pathStr)) return { ok: false, err: '잘못된 경로' };
   const tok = await tokFor(pathStr);
   if (!tok) return { ok: false, err: '인증 실패(네트워크 확인)' };
-  const r = await reqJson('PUT', `${baseFor(pathStr)}/${pathStr}.json${authQ(tok)}`, value);
-  if (r.status === 200) return { ok: true };
+  const r = await reqJson('PUT', `${baseFor(pathStr)}/${pathStr}.json${silentQ(tok)}`, value);
+  if (wOk(r.status)) return { ok: true };
   if (r.status === 401 || r.status === 403) { dropFor(pathStr); }   // 토큰 만료/거부 → 다음 시도에 재발급
   return { ok: false, err: `쓰기 실패(HTTP ${r.status})` };
 }
@@ -1142,17 +1146,17 @@ async function fbDelete(pathStr) {   // 특정 키 삭제 — 홈페이지 remov
   if (pathBad(pathStr)) return { ok: false, err: '잘못된 경로' };
   const tok = await tokFor(pathStr);
   if (!tok) return { ok: false };
-  const r = await reqJson('DELETE', `${baseFor(pathStr)}/${pathStr}.json${authQ(tok)}`);
+  const r = await reqJson('DELETE', `${baseFor(pathStr)}/${pathStr}.json${silentQ(tok)}`);
   if (r.status === 401 || r.status === 403) { dropFor(pathStr); }
-  return { ok: r.status === 200 };
+  return { ok: wOk(r.status) };
 }
 async function fbUpdate(pathStr, value) {   // 노드 일부 필드만 갱신(PATCH) — 홈페이지 update()와 동일. items_s2만 덮어씀(다른 필드 유실 방지).
   if (pathBad(pathStr)) return { ok: false, err: '잘못된 경로' };
   const tok = await tokFor(pathStr);
   if (!tok) return { ok: false, err: '인증 실패' };
-  const r = await reqJson('PATCH', `${baseFor(pathStr)}/${pathStr}.json${authQ(tok)}`, value);
+  const r = await reqJson('PATCH', `${baseFor(pathStr)}/${pathStr}.json${silentQ(tok)}`, value);
   if (r.status === 401 || r.status === 403) { dropFor(pathStr); }
-  return { ok: r.status === 200, err: r.status === 200 ? null : `쓰기 실패(HTTP ${r.status})` };
+  return { ok: wOk(r.status), err: wOk(r.status) ? null : `쓰기 실패(HTTP ${r.status})` };
 }
 
 // ── 창 생성 ──────────────────────────────────────────────────────────────
@@ -2599,7 +2603,7 @@ async function fbPutIfAbsent(pathStr, value) {
   if (pathBad(pathStr)) return { ok: false, err: '잘못된 경로' };
   const tok = await tokFor(pathStr);
   if (!tok) return { ok: false, err: '인증 실패(네트워크 확인)' };
-  const u = new URL(`${baseFor(pathStr)}/${pathStr}.json${authQ(tok)}`);
+  const u = new URL(`${baseFor(pathStr)}/${pathStr}.json${authQ(tok)}`);   // ⚠️ 조건부(if-match) + print=silent = Firebase 400(2026-11-30 실측) → 여기는 응답을 받음
   const data = JSON.stringify(value);
   const status = await new Promise(resolve => {
     const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'PUT',
@@ -2608,7 +2612,7 @@ async function fbPutIfAbsent(pathStr, value) {
     req.setTimeout(15000, () => { req.destroy(); resolve(0); });
     req.write(data); req.end();
   });
-  if (status === 200) return { ok: true };
+  if (wOk(status)) return { ok: true };
   if (status === 412) return { ok: false, conflict: true };
   if (status === 401 || status === 403) dropFor(pathStr);
   return { ok: false, err: `쓰기 실패(HTTP ${status})` };
@@ -3564,13 +3568,13 @@ async function fbCas(pathStr, mutate, tries = 5) {
     if (!m || m.err) return { ok: false, err: (m && m.err) || '변경 없음' };
     const body = JSON.stringify(m.value);
     const status = await new Promise(resolve => {
-      const req = https.request({ hostname: url.hostname, path: url.pathname + url.search, method: 'PUT',
+      const req = https.request({ hostname: url.hostname, path: url.pathname + url.search, method: 'PUT',   // ⚠️ 조건부(if-match) + print=silent = Firebase 400 → 응답을 받음
         headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'if-match': cur.etag } }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
       req.on('error', () => resolve(0));
       req.setTimeout(15000, () => { req.destroy(); resolve(0); });
       req.write(body); req.end();
     });
-    if (status === 200) return { ok: true, value: m.value, info: m.info };
+    if (wOk(status)) return { ok: true, value: m.value, info: m.info };
     if (status !== 412) { if (status === 401 || status === 403) dropFor(pathStr); return { ok: false, err: `쓰기 실패(HTTP ${status})` }; }
     // 412 = 그 사이 다른 기기가 바꿈 → 최신으로 다시 시도
   }
