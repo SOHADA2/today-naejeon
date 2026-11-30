@@ -125,7 +125,7 @@ module.exports = function makePotg(d) {
       for (const k of ks) { if (cur.length && k.t - cur[cur.length - 1].t > MULTI_GAP) flush(); cur.push(k); }
       flush();
     }
-    for (const e of ev) if (/^(DragonKill|BaronKill|HeraldKill|HordeKill|AtakhanKill)$/.test(e.n) && e.stolen && isPlayer(e.k)) cands.push({ kind: 'steal', killer: e.k, ks: [], obj: e });
+    // 🐉 v0.1.325 오브젝트 스틸은 팟지와 안 다툼(사장님: 숨은 영웅처럼 따로) → pickHero가 숨은 영웅 자리로
     const only = opt && opt.only ? new Set(opt.only.map(norm)) : null;
     if (only) for (let i = cands.length - 1; i >= 0; i--) if (!only.has(norm(cands[i].killer))) cands.splice(i, 1);
     if (!cands.length) return null;
@@ -235,6 +235,22 @@ module.exports = function makePotg(d) {
     const side = n => (players[n] || {}).teamId || 0;
     const hpOf = {}, msOf = {}; for (const r of list) { hpOf[norm(r.name)] = r.hp || []; msOf[norm(r.name)] = r.ms || []; }
     const ev = fixedEvents(src, fix);
+    { // 🐉 v0.1.325 오브젝트 스틸 = 숨은 영웅 자리(사장님: 팟지와 안 다투고 숨은 영웅처럼) · 롤이 Stolen으로 준 것만 · 바론·아타칸 > 드래곤·전령 > 공허 유충 · 같으면 뒤쪽
+      const OBJ = { BaronKill: ['바론', 'BARON STEAL', 3], AtakhanKill: ['아타칸', 'ATAKHAN STEAL', 3], DragonKill: ['드래곤', 'DRAGON STEAL', 2], HeraldKill: ['전령', 'HERALD STEAL', 2], HordeKill: ['공허 유충', 'GRUB STEAL', 1] };
+      const avoidS = opt && Array.isArray(opt.avoid) ? opt.avoid : null;
+      const stl = ev.filter(e => OBJ[e.n] && e.stolen && players[norm(e.k)] && (!only || only.has(norm(e.k))) && !(avoidS && e.t - 6 < avoidS[1] && e.t + 2.5 > avoidS[0])).sort((a, b) => OBJ[b.n][2] - OBJ[a.n][2] || b.t - a.t)[0];
+      if (stl) {
+        const n = norm(stl.k), p = players[n] || {}, [lab, en] = OBJ[stl.n];
+        const name = (s.teamA || []).concat(s.teamB || []).find(x => norm(x) === n) || String(p.name || stl.k).split('#')[0];
+        const team = (s.teamA || []).some(x => norm(x) === n) ? 'teamA' : (s.teamB || []).some(x => norm(x) === n) ? 'teamB' : null;
+        const clipFrom = Math.max(0, Math.floor(stl.t - 6)), clipTo = Math.ceil(stl.t + 2.5), h = hpOf[n] || [];
+        let hp = null; for (const [t, v] of h) { if (t > stl.t + 0.5) break; if (t >= stl.t - 3) hp = hp == null ? v : Math.min(hp, v); }
+        const mm = `${Math.floor(stl.t / 60)}:${String(Math.floor(stl.t % 60)).padStart(2, '0')}`;
+        return { kind: 'steal', name, champ: p.champ || '', championId: champIdOf(eog)(stl.k), team, skin: p.skin == null ? null : p.skin,
+          label: lab + ' 스틸', en, tags: [mm].concat(hp != null && hp <= 40 ? [`체력 ${hp}%`] : []), score: OBJ[stl.n][2] * 300,
+          t0: stl.t, t1: stl.t, peak: stl.t, clipFrom, clipTo, stats: [], hp: h.filter(([t]) => t >= clipFrom - 3 && t <= clipTo + 1), taken: 0, minHp: hp, hits: null, ally: null, assists: null, obj: { n: stl.n, t: stl.t } };
+      }
+    }
     const kills = ev.filter(e => e.n === 'ChampionKill' && players[norm(e.k)] && players[norm(e.v)]);
     if (!kills.length) return null;
     const st = heroStats(eog);

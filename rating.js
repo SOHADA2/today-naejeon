@@ -125,6 +125,7 @@ function srPositions(team) {   // team = 한 팀 선수 줄 → Map(줄 → 포�
   const rest = () => team.filter(p => !out.has(p));
   if (!used.has('JUNGLE')) { const j = rest().filter(p => (p.sp || []).includes(SMITE)); if (j.length === 1) { out.set(j[0], 'JUNGLE'); used.add('JUNGLE'); } }
   if (!used.has('UTILITY')) { const u = rest().filter(p => (p.items || []).some(i => SUPPORT_ITEMS.has(Number(i)))); if (u.length === 1) { out.set(u[0], 'UTILITY'); used.add('UTILITY'); } }
+  { const left = SR_POS.filter(x => !used.has(x)), r = rest(); if (left.length === 1 && r.length === 1) { out.set(r[0], left[0]); used.add(left[0]); } }   // 🗺️ v0.1.325 남은 포지션 하나 + 모르는 사람 하나 = 그 사람(사장님 그웬 판: 롤 전적이 그웬을 정글로 = 정글 둘 → 그웬 탑)
   return out;
 }
 const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
