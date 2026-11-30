@@ -94,8 +94,8 @@
       <div class="trv-emb rk">${window.tnEmblem(d.tier, 104, 116)}<span class="trv-shine"><i></i></span></div>
       <b class="trv-name">${name}</b>
       <span class="trv-sub">${sub}</span>
-      <span class="trv-stat num">${d.s}점 · ${d.n}판 ${d.w}승 · 승률 ${Math.round((d.wr || 0) * 100)}%</span>
-      <div class="trv-why" hidden>${sr ? `투데이 내전으로 기록된 소환사의 협곡 <b>내전 ${d.n}판</b>(기록 전부)` : custom ? `투데이 내전으로 기록된 아수라장 <b>내전 ${d.n}판</b>(아수라장 ${d.season || '시즌 3 · 26.21~'} · 기록 전부)` : `아수라장 <b>일반 판 ${d.n}판</b>(${d.season || '시즌 3 · 26.21~'} · 롤 전적 + 투데이 내전으로 같이 한 판 · 내전 제외)`} 기준으로 매겼습니다<br>${sr ? '점수 = 승률 60% + 경기력 40%(같은 포지션 상대와 비교) · 최근 판일수록 크게' : '점수 = 승률 + 경기력(팀 안 딜 순위·킬 관여·KDA) · 최근 판일수록 크게'}<br>8점마다 한 등급 · <b>우리끼리 점수</b>(공식 랭크 아님) · 판을 할수록 다시 매겨집니다</div>
+      <span class="trv-stat num">${d.ds != null ? d.ds : d.s}점 · ${d.n}판 ${d.w}승 · 승률 ${Math.round((d.wr || 0) * 100)}%</span>
+      <div class="trv-why" hidden>${sr ? `투데이 내전으로 기록된 소환사의 협곡 <b>내전 ${d.n}판</b>(기록 전부)` : custom ? `투데이 내전으로 기록된 아수라장 <b>내전 ${d.n}판</b>(아수라장 ${d.season || '시즌 3 · 26.21~'} · 기록 전부)` : `아수라장 <b>일반 판 ${d.n}판</b>(${d.season || '시즌 3 · 26.21~'} · 롤 전적 + 투데이 내전으로 같이 한 판 · 내전 제외)`} 기준으로 매겼습니다<br>${sr ? '판마다 이기면 오르고 지면 내려감(약한 팀으로 이기면 더 크게) · 그 판 경기력(같은 포지션 상대와 비교)으로 크기 조절 · 주 포지션 등급' : '점수 = 승률 + 경기력(팀 안 딜 순위·킬 관여·KDA) · 최근 판일수록 크게'}<br>8점마다 한 등급 · <b>우리끼리 점수</b>(공식 랭크 아님) · 판을 할수록 다시 매겨집니다</div>
       <div class="trv-btns"><button class="trv-ok ui-btn-gold">확인</button></div>
     </div>`;
     box.style.display = '';

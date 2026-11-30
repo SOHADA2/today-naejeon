@@ -88,27 +88,34 @@ function statGame(r) {   // 서버 기록 한 판(10명 stats · 투데이 내�
     dr: team.length > 1 ? r3(1 - (above + tie / 2) / (team.length - 1)) : 0.5, kp: teamKills ? r3(Math.min(1, ((me.kills || 0) + (me.assists || 0)) / teamKills)) : 0 };
 }
 function inhouseScore(records, game) {
-  if (game === 'sr') return srScore(records);   // 🗺️ v0.1.317 협곡 내전 = 다른 공식(아래)
+  if (game === 'sr') return null;   // 🗺️ 협곡 내전 = srLadder(모든 사람 판을 시간순으로 같이 계산 · main srLadderOf)
   const games = (records || []).map(statGame).filter(Boolean);
   return scoreQueue(games.sort((x, y) => y.t - x.t));
 }
 
-// ── 🗺️ v0.1.317 협곡 내전 등급(사장님: 대회는 협곡·아수라장 둘 다 열림 → 내전 등급도 둘 · 공식도 다르게 · 포지션까지 모아서) ─────────────
-//   세는 판 = 투데이 내전으로 기록된 협곡 내전(경기 기록 game 'sr') 전부(아수라장 시즌과 무관)
-//   점수 0~100 = 100 × (0.6 × 승률 + 0.4 × 경기력) · 승률은 아수라장처럼 50% 쪽으로 당김 · 최근 판일수록 크게(판마다 0.97배) · 5판부터 등급
-//   경기력 = **맞라인 비교**: 같은 판 상대 팀 같은 포지션과 지표마다 「내 몫」= 나 ÷ (나 + 상대)(둘 다 0이면 0.5) + 킬 관여·KDA
-//     포지션별 무게(SR_W) — 탑 = 딜·받아낸 피해·CS / 정글 = 킬 관여·골드 / 미드·원딜 = 딜·CS / 서포터 = 시야·아군 힐보호막+CC·킬 관여
-//     맞라이너를 못 찾으면(포지션 없음·겹침) = 역할 무관 공식(팀 안에서 딜·받아낸 피해·아군 지원 중 가장 잘한 쪽 순위 + 킬 관여 + KDA)
-//   포지션 = 정산·전적이 준 값(pos) → 없거나 팀 안에서 겹치면 강타(11) = 정글 · 서포터 퀘스트 아이템 = 서포터로 채움
-//   ⚠️ 공식 랭크 티어는 등급에 안 섞음(라이엇 「공식 랭크 대체 금지」) — 팀 밸런스(main srRankScore)에서만
+// ── 🗺️ 협곡 내전 등급(v0.1.317 → v0.1.318 「승리 기여 중심」 · 사장님: 팀 게임이라 결국 승률 · 지표는 승패의 크기만 조절 · 주/부 포지션 2개) ─────────────
+//   세는 판 = 투데이 내전으로 기록된 협곡 내전(경기 기록 game 'sr') 전부(아수라장 시즌과 무관) · 5분 미만 판(리메이크·튕김)은 안 셈
+//   판을 시간순으로 돌며 모든 사람 점수를 함께 움직임(시작 50점):
+//     ① 기대 승률 E = 1 / (1 + 10^((상대 팀 평균 − 우리 팀 평균) / 40))  · 팀 평균 = 그 판 직전 각자 전체 점수(기록 없는 사람 50)
+//        → 10점 차이 ≈ 64% · 공식 랭크는 안 씀(라이엇 「공식 랭크 대체·MMR 계산기 금지」 · 화면에 Elo·MMR이라고 안 부름)
+//     ② 변화량 = K × (결과 − E) × 경기력 배수 · K = 4(처음 10판 = 8) → 반반 판에서 이기면 +2 · 지면 −2(처음 10판 ±4)
+//        K는 가짜 10명 × 60판 × 20번 시뮬레이션으로 고름: K 3~8 모두 실력 맞히기 상관 0.92~0.93으로 같고 20~60판 사이 등급 바뀐 횟수 K 8 = 5.1번 · K 4 = 2.4번
+//        경기력 배수 = 이기면 1 + a · 지면 1 − a · a = (경기력 − 0.5) × 1.25를 ±0.25로 자름 → 0.75~1.25배 · **이기면 늘 오르고 지면 늘 내려감**
+//     ③ 경기력(0~1) = 같은 판 상대 팀 같은 포지션(맞라이너)과 지표마다 「내 몫」 나 ÷ (나 + 상대)(둘 다 없으면 0.5) · 포지션별 무게 SR_W
+//        라인전 = 10·15분 CS·15분 레벨 몫(게임 중 수집 l10·l15) · 오브젝트 = 드래곤·전령·유충·바론·아타칸 관여 + 포탑·억제기 관여(obj·tw)
+//        생존 = KDA 몫 반 + 죽어 있던 시간이 상대보다 짧은 몫 반(dead 없으면 KDA만) · 맞라이너를 못 찾으면 역할 무관(팀 안 딜·받아낸 피해·지원 중 가장 잘한 순위)
+//   포지션 점수 = 그 포지션으로 한 판만 따로 같은 방식 · 그 포지션 첫 판 직전 전체 점수에서 출발(배치 2배 없음) · 점수는 0~100 안 · 주 = 가장 많이 한 포지션 · 부 = 두 번째(각 3판 이상)
+//   화면 등급 = 주 포지션 점수(없으면 전체) · 등급 경계 여유 1점(오를 땐 경계 +1, 내릴 땐 경계 −1을 넘어야 바뀜) · 5판부터
+//   전체 점수(s) = 팀 밸런스·기대 승률용(화면엔 등급만)
 const SR_POS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-const SR_W = {
-  TOP:     { dmg: 0.2, tank: 0.2, cs: 0.15, gold: 0.1, kda: 0.15, kp: 0.2 },
-  JUNGLE:  { kp: 0.3, kda: 0.2, dmg: 0.15, gold: 0.15, vision: 0.1, tank: 0.1 },
-  MIDDLE:  { dmg: 0.25, cs: 0.15, gold: 0.15, kda: 0.2, kp: 0.25 },
-  BOTTOM:  { dmg: 0.3, cs: 0.15, gold: 0.15, kda: 0.2, kp: 0.2 },
-  UTILITY: { vision: 0.3, sup: 0.2, kp: 0.25, kda: 0.25 },
+const SR_W = {   // 각 포지션 합 = 1 · CS가 라이너 중심 · 골드는 CS·라인전에 들어 있어 따로 안 셈
+  TOP:     { cs: 0.2, lane: 0.15, dmg: 0.15, tank: 0.15, obj: 0.1, kp: 0.1, kda: 0.15 },
+  JUNGLE:  { cs: 0.1, lane: 0.1, dmg: 0.1, tank: 0.05, obj: 0.25, vision: 0.1, kp: 0.2, kda: 0.1 },
+  MIDDLE:  { cs: 0.2, lane: 0.15, dmg: 0.2, obj: 0.05, vision: 0.05, kp: 0.15, kda: 0.2 },
+  BOTTOM:  { cs: 0.25, lane: 0.15, dmg: 0.2, obj: 0.05, kp: 0.15, kda: 0.2 },
+  UTILITY: { lane: 0.1, obj: 0.1, vision: 0.3, sup: 0.2, kp: 0.15, kda: 0.15 },
 };
+const SR_K = 4, SR_D = 40, SR_PLACE = 10, SR_POS_PLACE = 5, SR_MIN_SEC = 300, SR_HYST = 1, SR_POS_MIN = 3;
 const SUPPORT_ITEMS = new Set([3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877]);   // 세계 지도집 계열(서포터 퀘스트 아이템)
 const SMITE = 11;
 function srPositions(team) {   // team = 한 팀 선수 줄 → Map(줄 → 포지션)
@@ -120,44 +127,79 @@ function srPositions(team) {   // team = 한 팀 선수 줄 → Map(줄 → 포�
   if (!used.has('UTILITY')) { const u = rest().filter(p => (p.items || []).some(i => SUPPORT_ITEMS.has(Number(i)))); if (u.length === 1) { out.set(u[0], 'UTILITY'); used.add('UTILITY'); } }
   return out;
 }
-const share = (a, b) => (a || 0) + (b || 0) > 0 ? (a || 0) / ((a || 0) + (b || 0)) : 0.5;
+const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+const share = (a, b) => { a = num(a); b = num(b); if (a == null || b == null) return 0.5; return a + b > 0 ? a / (a + b) : 0.5; };
+const avg = l => { const v = l.filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0.5; };
 const kdaN = p => { const k = ((p.kills || 0) + (p.assists || 0)) / Math.max(1, p.deaths || 0); return k / (k + 3); };
 const tankOf = p => (p.taken || 0) + (p.mitig || 0), supOf = p => (p.healMates || 0) + (p.shieldMates || 0);
-function srGame(r) {   // 서버 기록 한 판 → { t, win, perf, pos, lane(맞라이너 비교였나) } · 협곡 판이 아니면 null
-  const all = Array.isArray(r.stats) ? r.stats : [], me = r.me;
-  if (!me || all.length < 2) return null;
+const at = (p, k, i) => (Array.isArray(p[k]) ? num(p[k][i]) : null);
+// 한 판 한 사람 경기력 → { perf(0~1), pos, lane(맞라인 비교였나), v(지표별 몫 · 근거 표시용) }
+function srPerf(all, me) {
   const team = all.filter(p => p.teamId === me.teamId), foe = all.filter(p => p.teamId !== me.teamId);
   const teamKills = team.reduce((x, p) => x + (p.kills || 0), 0);
   const kp = teamKills ? Math.min(1, ((me.kills || 0) + (me.assists || 0)) / teamKills) : 0;
   const myPos = srPositions(team).get(me) || '', fp = srPositions(foe);
   const opp = myPos ? foe.find(p => fp.get(p) === myPos) : null;
-  let perf;
-  if (opp) {
-    const W = SR_W[myPos], v = {
-      dmg: share(me.damage, opp.damage), tank: share(tankOf(me), tankOf(opp)), cs: share(me.cs, opp.cs), gold: share(me.gold, opp.gold),
-      vision: share(me.vision, opp.vision), sup: (share(supOf(me), supOf(opp)) + share(me.cc, opp.cc)) / 2, kp, kda: kdaN(me),
-    };
-    perf = Object.entries(W).reduce((x, [k, w]) => x + w * v[k], 0);
-  } else {   // 역할 무관(포지션을 모를 때)
+  if (!opp) {   // 역할 무관(포지션을 모를 때)
     const rank = f => { const above = team.filter(p => f(p) > f(me)).length, tie = team.filter(p => p !== me && f(p) === f(me)).length; return team.length > 1 ? 1 - (above + tie / 2) / (team.length - 1) : 0.5; };
     const contrib = Math.max(rank(p => p.damage || 0), rank(tankOf), rank(p => supOf(p) + 100 * (p.cc || 0)));
-    perf = 0.35 * contrib + 0.3 * kp + 0.35 * kdaN(me);
+    return { perf: r3(0.35 * contrib + 0.3 * kp + 0.35 * kdaN(me)), pos: myPos, lane: false, v: { contrib: r3(contrib), kp: r3(kp), kda: r3(kdaN(me)) } };
   }
-  return { t: r.ts || 0, win: !!r.win, perf: r3(perf), pos: myPos, lane: !!opp, k: me.kills || 0, d: me.deaths || 0, a: me.assists || 0 };
+  const kdaShare = share(kdaN(me), kdaN(opp)), deadShare = me.dead != null && opp.dead != null ? share(opp.dead, me.dead) : null;
+  const v = {
+    cs: share(me.cs, opp.cs), dmg: share(me.damage, opp.damage), tank: share(tankOf(me), tankOf(opp)),
+    lane: avg([at(me, 'l10', 0) != null ? share(at(me, 'l10', 0), at(opp, 'l10', 0)) : null, at(me, 'l15', 0) != null ? share(at(me, 'l15', 0), at(opp, 'l15', 0)) : null, at(me, 'l15', 1) != null ? share(at(me, 'l15', 1), at(opp, 'l15', 1)) : null]),
+    obj: avg([me.obj != null || opp.obj != null ? share(me.obj || 0, opp.obj || 0) : null, me.tw != null || opp.tw != null ? share(me.tw || 0, opp.tw || 0) : null]),
+    vision: share(me.vision, opp.vision), sup: (share(supOf(me), supOf(opp)) + share(me.cc, opp.cc)) / 2,
+    kp, kda: deadShare == null ? kdaShare : (kdaShare + deadShare) / 2,
+  };
+  const W = SR_W[myPos];
+  return { perf: r3(Object.entries(W).reduce((x, [k, w]) => x + w * v[k], 0)), pos: myPos, lane: true, v: Object.fromEntries(Object.keys(W).map(k => [k, r3(v[k])])) };
 }
-function srScore(records) {
-  const games = (records || []).map(srGame).filter(Boolean).sort((x, y) => y.t - x.t), n = games.length;
-  if (!n) return null;
-  const wins = games.filter(g => g.win).length, posN = {};
-  for (const g of games) if (g.pos) posN[g.pos] = (posN[g.pos] || 0) + 1;
-  const main = Object.entries(posN).sort((a, b) => b[1] - a[1])[0];
-  if (n < MIN_GAMES) return { pl: n, n, w: wins, pos: main ? main[0] : null };
-  let sw = 0, sWin = 0, sPerf = 0, k = 0, d = 0, a = 0;
-  games.forEach((g, i) => { const w = Math.pow(0.97, i); sw += w; sWin += w * (g.win ? 1 : 0); sPerf += w * g.perf; k += g.k; d += g.d; a += g.a; });
-  const bayes = (sWin + 3 * 0.5) / (sw + 3), perf = sPerf / sw;
-  const s = Math.round(100 * (0.6 * bayes + 0.4 * perf));
-  return { s, gr: gradeOf(s), n, w: wins, wr: r3(wins / n), kda: Math.round((k + a) / Math.max(1, d) * 100) / 100,
-    pos: main ? main[0] : null, lane: games.filter(g => g.lane).length };
+const SR_TIERS = [[90, 'CHALLENGER'], [84, 'GRANDMASTER'], [78, 'MASTER'], [70, 'DIAMOND'], [62, 'EMERALD'], [54, 'PLATINUM'], [46, 'GOLD'], [38, 'SILVER'], [-1e9, 'BRONZE']];
+function hystTier(prev, s) {   // 등급 경계 여유(SR_HYST) — prev = 지금까지 등급
+  const idx = t => SR_TIERS.findIndex(x => x[1] === t), raw = SR_TIERS.find(([lo]) => s >= lo)[1];
+  if (!prev || raw === prev) return raw;
+  const ri = idx(raw), pi = idx(prev);
+  if (ri < pi) return s >= SR_TIERS[ri][0] + SR_HYST ? raw : prev;   // 오름(앞쪽 = 높은 등급)
+  return s < SR_TIERS[pi][0] - SR_HYST ? raw : prev;                 // 내림
+}
+// games = [{ ts, sec(게임 시간), winner 'teamA'|'teamB', teamA: [{ key, row }], teamB: [...] }] (row = 그 사람 선수 줄 · all = 판 전체 선수 줄)
+// → Map(key → { s(전체 · 밸런스용), n, w, wr, kda, pos(주), pos2(부), posS{포지션: {s, n, w, tier}}, tier(화면), ds(화면 점수), lane, last(마지막 판 근거) } | { pl, n, w })
+function srLadder(games) {
+  const P = new Map();
+  const get = k => { if (!P.has(k)) P.set(k, { s: 50, n: 0, w: 0, k: 0, d: 0, a: 0, lane: 0, pos: {}, tier: null, last: null }); return P.get(k); };
+  const list = (games || []).filter(g => g && (g.teamA || []).length && (g.teamB || []).length && !(g.sec && g.sec < SR_MIN_SEC)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  for (const g of list) {
+    const avgS = t => g[t].reduce((x, m) => x + get(m.key).s, 0) / g[t].length;
+    const aA = avgS('teamA'), aB = avgS('teamB'), eA = 1 / (1 + Math.pow(10, (aB - aA) / SR_D));
+    const moves = [];
+    for (const t of ['teamA', 'teamB']) for (const m of g[t]) {
+      const win = g.winner === t, E = t === 'teamA' ? eA : 1 - eA;
+      const pf = m.row && Array.isArray(g.all) ? srPerf(g.all, m.row) : { perf: 0.5, pos: '', lane: false, v: null };
+      const a = Math.max(-0.25, Math.min(0.25, (pf.perf - 0.5) * 1.25)), mult = win ? 1 + a : 1 - a;
+      moves.push({ m, win, E, pf, mult });
+    }
+    for (const x of moves) {   // 같은 판 안에서는 직전 점수로 다 같이 계산한 뒤 한꺼번에 움직임
+      const p = get(x.m.key), K = SR_K * (p.n < SR_PLACE ? 2 : 1), d = K * ((x.win ? 1 : 0) - x.E) * x.mult;
+      p.s = Math.max(0, Math.min(100, p.s + d)); p.n++; if (x.win) p.w++;   // 0~100 안으로(오래 지거나 이겨도 등급표 밖으로 안 나감)
+      const r = x.m.row || {}; p.k += r.kills || 0; p.d += r.deaths || 0; p.a += r.assists || 0; if (x.pf.lane) p.lane++;
+      if (x.pf.pos) { const q = p.pos[x.pf.pos] = p.pos[x.pf.pos] || { s: p.s - d, n: 0, w: 0, tier: null }; const Kp = SR_K; /* 포지션 점수 = 그 포지션을 처음 한 때의 전체 점수에서 출발(배치 2배 없음 · 판 수가 적어도 안 튐) */ q.s = Math.max(0, Math.min(100, q.s + Kp * ((x.win ? 1 : 0) - x.E) * x.mult)); q.n++; if (x.win) q.w++; if (q.n >= SR_PLACE / 2) q.tier = hystTier(q.tier, q.s); }
+      if (p.n >= MIN_GAMES) p.tier = hystTier(p.tier, p.s);
+      p.last = { ts: g.ts, win: x.win, E: r3(x.E), perf: x.pf.perf, mult: r3(x.mult), delta: Math.round(d * 10) / 10, pos: x.pf.pos || null, v: x.pf.v };
+    }
+  }
+  const out = new Map();
+  for (const [k, p] of P) {
+    const pos = Object.entries(p.pos).filter(([, q]) => q.n >= SR_POS_MIN).sort((a, b) => b[1].n - a[1].n || b[1].s - a[1].s);
+    const main = pos[0], sub = pos[1];
+    if (p.n < MIN_GAMES) { out.set(k, { pl: p.n, n: p.n, w: p.w, pos: main ? main[0] : null, last: p.last }); continue; }
+    const posS = Object.fromEntries(Object.entries(p.pos).map(([q, x]) => [q, { s: Math.round(x.s), n: x.n, w: x.w, tier: x.tier || null }]));
+    const dsrc = main && main[1].tier ? main[1] : p;
+    out.set(k, { s: Math.round(p.s * 10) / 10, n: p.n, w: p.w, wr: r3(p.w / p.n), kda: Math.round((p.k + p.a) / Math.max(1, p.d) * 100) / 100, lane: p.lane,
+      pos: main ? main[0] : null, pos2: sub ? sub[0] : null, posS, tier: dsrc.tier || p.tier, ds: Math.round(dsrc.s), last: p.last, gr: gradeOf(Math.round(p.s)) });
+  }
+  return out;
 }
 // 🎮 투데이 내전이 기록한 「같이 한 일반 판」(today/days/*/normals) 중 이 사람 아수라장 일반 판 → [{id, …요약}] (collect의 extra)
 function normalGames(normals, puuid) {
@@ -174,6 +216,8 @@ function normalGames(normals, puuid) {
 module.exports = makeRating;
 makeRating.tierOf = tierOf;
 makeRating.inhouseScore = inhouseScore;
+makeRating.srLadder = srLadder;
+makeRating.srTier = hystTier;
 makeRating.normalGames = normalGames;
 // v0.1.175: 서버 「같이 한 일반 판」만으로 매긴 아수라장 일반 점수(앱을 안 켠 친구용 · 한 판 기록에 10명이 다 있음)
 makeRating.serverMayhem = (normals, puuid) => scoreQueue(normalGames(normals, puuid).sort((x, y) => y.t - x.t));

@@ -24,6 +24,7 @@ let _getOpName  = () => null;   // 진행자 이름 = 오버레이 config.myName
 let _appVer     = '';           // 오버레이 앱 버전(정보용)
 let _onAccount  = () => {};     // 👤 롤에 로그인된 라이엇 계정 변경 알림({puuid,gameName,tagLine} | null)
 let _onEog      = () => {};     // 📼 게임 결과 수집 단계 알림 → 왼쪽 창 「기록 저장 중」 화면
+let _liveExtra  = () => null;   // 🗺️ v0.1.318 협곡 등급 재료(main srLiveExtra · 게임 중 모은 10·15분 CS·레벨, 오브젝트·포탑 관여) → 정산 선수 줄에 붙임
 let _onNormal   = () => {};     // 🎮 일반 게임(비커스텀) 결과 → main recordNormal(앱 켠 친구 2명+가 같은 팀이면 「같이 한 일반 판」)
 let _fakeLcu    = null;         // 🧪 개발용 "port:password"(TN_FAKE_LCU) — lockfile 대신 이 주소로 붙음
 let _onLobbySeat = () => {};
@@ -264,7 +265,9 @@ async function handleEndOfGame(abnormal = false) {
           ...roleStats(s, {   // 🛡️ 서포터·탱커 지표(v0.1.44 숨은 영웅) — 키 이름은 실기 확인 전이라 후보 여러 개
             taken: ['TOTAL_DAMAGE_TAKEN'], mitig: ['TOTAL_DAMAGE_SELF_MITIGATED'], heal: ['TOTAL_HEAL'],
             healMates: ['TOTAL_HEAL_ON_TEAMMATES', 'TOTAL_HEALS_ON_TEAMMATES'], shieldMates: ['TOTAL_DAMAGE_SHIELDED_ON_TEAMMATES'],
-            cc: ['TIME_CCING_OTHERS', 'TIME_CC_OTHERS'], ccTotal: ['TOTAL_TIME_CROWD_CONTROL_DEALT'] }),
+            cc: ['TIME_CCING_OTHERS', 'TIME_CC_OTHERS'], ccTotal: ['TOTAL_TIME_CROWD_CONTROL_DEALT'],
+            dead: ['TOTAL_TIME_SPENT_DEAD'], wards: ['WARD_PLACED'], wardsKilled: ['WARD_KILLED'], pinks: ['VISION_WARDS_BOUGHT_IN_GAME'],   // 🗺️ v0.1.318 협곡 등급(받아 쌓기 · 키 이름은 실기 확인 전)
+            enemyJg: ['NEUTRAL_MINIONS_KILLED_ENEMY_JUNGLE'], turrets: ['TURRETS_KILLED'] }),
         });
       }
     }
@@ -285,6 +288,10 @@ async function handleEndOfGame(abnormal = false) {
 // 내전 EOG 저장 — ETag 조건부 PUT(다른 PC의 브릿지가 먼저 썼으면 건너뜀)
 function emitEog(stage, gameId, extra) { try { _onEog(Object.assign({ stage, gameId: gameId || null, at: Date.now() }, extra || {})); } catch (_) {} }
 async function saveEog(payload, src) {
+  try {   // 🗺️ v0.1.318 게임 중 모은 라인전·오브젝트 값(이 PC가 그 판을 봤을 때만 · 없으면 그대로)
+    const ex = _liveExtra(payload && payload.gameId), nm = s => String(s || '').split('#')[0].replace(/\s+/g, '').toLowerCase();
+    if (ex && payload && Array.isArray(payload.players)) for (const p of payload.players) { const e = ex[nm(p.summonerName)]; if (e) Object.assign(p, e); }
+  } catch (_) {}
   if (payload && payload.gameMode == null && activeQueue && activeQueue.mode) payload.gameMode = activeQueue.mode;   // 🗺️ v0.1.233 협곡(CLASSIC)이면 팟지 안 함
   let etag = null;
   try {
@@ -502,7 +509,7 @@ function srExtra(pos, role, spells, vision, raw) {
 function roleStats(s, want) {
   const o = {};
   for (const [k, keys] of Object.entries(want)) { const key = keys.find(x => typeof s[x] === 'number'); if (key) o[k] = s[key]; }
-  const xs = {}; for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && v > 0 && /heal|shield|taken|mitigat|cc|crowd/i.test(k)) xs[k] = v;
+  const xs = {}; for (const [k, v] of Object.entries(s)) if (typeof v === 'number' && v > 0 && /heal|shield|taken|mitigat|cc|crowd|ward|vision|dead|turret|tower|barrack|inhib|jungle|objective|dragon|baron/i.test(k)) xs[k] = v;
   if (Object.keys(xs).length) o.xs = xs;
   return o;
 }
@@ -525,7 +532,9 @@ async function historyToEog(g) {
       ...srExtra((p.timeline || {}).lane, (p.timeline || {}).role, [p.spell1Id, p.spell2Id], s.visionScore, { l: (p.timeline || {}).lane, r: (p.timeline || {}).role }),   // 🗺️ v0.1.317 전적 = 롤이 판단한 라인
       ...roleStats(s, { taken: ['totalDamageTaken'], mitig: ['damageSelfMitigated'], heal: ['totalHeal'],
         healMates: ['totalHealsOnTeammates', 'totalHealOnTeammates'], shieldMates: ['totalDamageShieldedOnTeammates'],
-        cc: ['timeCCingOthers'], ccTotal: ['totalTimeCrowdControlDealt'] }),
+        cc: ['timeCCingOthers'], ccTotal: ['totalTimeCrowdControlDealt'],
+        dead: ['totalTimeSpentDead'], wards: ['wardsPlaced'], wardsKilled: ['wardsKilled'], pinks: ['visionWardsBoughtInGame'],
+        enemyJg: ['neutralMinionsKilledEnemyJungle'], turrets: ['turretKills'] }),
     };
   });
   const win = players.find(p => p.isWin) || (() => { const t = (g.teams || []).find(t => t.win === 'Win'); return t ? { teamId: t.teamId } : null; })();
@@ -734,6 +743,7 @@ async function start(opts) {
   _fakeLcu   = (opts && opts.fakeLcu)         || null;
   _onEog     = (opts && opts.onEog)           || (() => {});
   _onNormal  = (opts && opts.onNormal)        || (() => {});
+  _liveExtra = (opts && opts.liveExtra)       || (() => null);
   _isHost    = (opts && opts.isHost)          || (() => false);
   _onLobbySeat = (opts && opts.onLobbySeat)  || (() => {});
   _onChampSelect = (opts && opts.onChampSelect) || (() => {});

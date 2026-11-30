@@ -27,7 +27,9 @@ const today = {
   ],
 };
 const todayEmpty = { ok: true, day: DAY, today: DAY, roomName: '오늘 내전?', standings: [], matches: [], normals: [] };
-const srR = (s, n, pos) => s == null ? (n ? { pl: n, n, w: 1, pos } : null) : { s, n, w: Math.round(n * 0.6), wr: 0.6, kda: 3.4, pos, lane: n };   // 🗺️ v0.1.317 협곡 내전 등급
+const T8 = s => [[90, 'CHALLENGER'], [84, 'GRANDMASTER'], [78, 'MASTER'], [70, 'DIAMOND'], [62, 'EMERALD'], [54, 'PLATINUM'], [46, 'GOLD'], [38, 'SILVER'], [-1e9, 'BRONZE']].find(([lo]) => s >= lo)[1];
+const srR = (s, n, pos, pos2, s2, n2) => s == null ? (n ? { pl: n, n, w: 1, pos } : null) : { s, ds: s, tier: T8(s), n, w: Math.round(n * 0.6), wr: 0.6, kda: 3.4, pos, pos2: pos2 || null, lane: n,   // 🗺️ v0.1.318 협곡 = 주·부 포지션
+  posS: Object.assign({ [pos]: { s, n: Math.round(n * 0.7), tier: T8(s) } }, pos2 ? { [pos2]: { s: s2, n: n2, tier: n2 >= 5 ? T8(s2) : null } } : {}) };
 const rating = (cs, cn, ms, mn, sr, pref) => ({ season: '시즌 3 · 26.21~', at: TS, sr: sr || null, pref: pref || null, custom: cs == null ? (cn ? { pl: cn, n: cn, w: 1 } : null) : { s: cs, n: cn, w: Math.round(cn * 0.55), wr: 0.55, kda: 3.1 }, mayhem: ms == null ? (mn ? { pl: mn, n: mn, w: 1 } : null) : { s: ms, n: mn, w: Math.round(mn * 0.5), wr: 0.5, kda: 2.7 } });
 const profile = (i, me, R) => ({
   ok: true, key: 'p:p' + i, name: NM[i], tag: 'KR1', me, games: 20, wins: 11, losses: 9, mvp: 3, svp: 1, manner: 0, k: 152, d: 121, a: 301, statGames: 19, damage: 512000, gold: 251000, cs: 1040, time: 19 * 1260,
@@ -103,9 +105,9 @@ for (const w of [300, 400]) {
   S.push(sc('pf-me', w, { me: 0, cat: 'profile', stub: full }));
   S.push(sc('pf-other', w, { me: 0, cat: 'profile', stub: { getToday: today, getProfile: profile(5, false, rating(88, 31, 63, 12)) }, more: `openProfile({ name: ${J(NM[5])} });` + wait }));
   S.push(sc('pf-private', w, { me: 0, cat: 'profile', stub: { getToday: today, getProfile: { ok: true, private: true, key: 'p:p5', name: NM[5], tag: 'KR1', me: false } }, more: `openProfile({ name: ${J(NM[5])} });` + wait }));   // 🔒 v0.1.253 기록 비공개
-  S.push(sc('pf-both', w, { me: 0, cat: 'profile', stub: { getToday: today, getProfile: profile(0, true, rating(57, 20, 52, 19, srR(66, 12, 'JUNGLE'))) } }));   // 🗺️ 아수라장 + 협곡(주 포지션)
+  S.push(sc('pf-both', w, { me: 0, cat: 'profile', stub: { getToday: today, getProfile: profile(0, true, rating(57, 20, 52, 19, srR(66, 18, 'JUNGLE', 'UTILITY', 49, 6))) } }));   // 🗺️ 아수라장 + 협곡(주 포지션)
   S.push(sc('pf-sr-place', w, { me: 0, cat: 'profile', stub: { getToday: today, getProfile: profile(5, false, rating(88, 31, 63, 12, srR(null, 3, 'UTILITY'))) }, more: `openProfile({ name: ${J(NM[5])} });` + wait }));   // 협곡 배치 중 + 16자 이름
-  S.push(sc('hm-sr', w, { me: 0, stub: { getToday: today, getProfile: profile(0, true, rating(57, 20, 52, 19, srR(84, 15, 'UTILITY'), 'sr')) } }));   // 홈 = 협곡 대기실 → 협곡 등급
+  S.push(sc('hm-sr', w, { me: 0, stub: { getToday: today, getProfile: profile(0, true, rating(57, 20, 52, 19, srR(84, 15, 'UTILITY', 'MIDDLE', 60, 3), 'sr')) } }));   // 홈 = 협곡 대기실 → 협곡 등급
   S.push(sc('pf-new', w, { me: 0, cat: 'profile', stub: { getToday: todayEmpty, getProfile: profileNew(0, true) } }));
   // 증강(가이드 · 패치 · 뽑기)
   S.push(sc('ag-guide', w, { me: 0, cat: 'aug', stub: full }));

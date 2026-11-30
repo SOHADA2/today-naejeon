@@ -150,7 +150,7 @@ function hmTierPick(R) {   // 🔤 v0.1.255 내전 등급만(아수라장 일반
 function hmMe() {
   const P = _hm.P, a = _account;
   const name = (P && P.name) || a.gameName, tag = (P && P.tag) || a.tagLine || '';
-  const t = hmTierPick(P && P.rating), st = t && !t.pl ? scoreTier(t.x.s) : null;
+  const t = hmTierPick(P && P.rating), st = t && !t.pl ? (t.x.tier ? { tier: t.x.tier } : scoreTier(t.x.s)) : null;   // 🗺️ 협곡 = 주 포지션 등급(경계 여유)
   const sub = P ? (P.games ? `내전 ${P.games}판 <b>${P.wins}승</b> ${P.losses}패 · 승률 ${pct(P.wins, P.games)}%` : '아직 내전 기록이 없습니다') : (_hm.loaded ? '기록을 불러오지 못했습니다' : '불러오는 중');
   const tier = st ? `<span class="hm-tier">${spEmb(st.tier.toLowerCase())}<b>${tierLabel(st.tier)}</b><small>${t.label}</small></span>`
     : t ? `<span class="hm-tier none"><b>배치 <span class="num">${t.x.pl || t.x.n}/5</span></b><small>${t.label}</small></span>` : '';
@@ -342,24 +342,29 @@ function ratingRow(R, me, who) {
   _pfTiers = [];
   const season = (R && R.season) || '시즌 3 · 26.21~';   // 🗓️ 아수라장 큰 업데이트(시즌)부터 계속 누적 — 값은 main(rating.SEASON)
   const row = (x, en, label, src, from, none, kind, how) => {
-    const st = x && x.s != null && x.n >= 5 ? scoreTier(x.s) : null;
+    const st = x && x.s != null && x.n >= 5 ? (x.tier ? { tier: x.tier } : scoreTier(x.s)) : null, ds = x && x.ds != null ? x.ds : x && x.s;   // 🗺️ 협곡 = 주 포지션 등급·점수
     const why = x && x.n ? `${src} <b>${x.n}판</b>(${from}) 기준 · 점수 = ${how} · 최근 판일수록 크게 · 8점마다 한 등급 · <b>우리끼리 점수</b>(롤 공식 랭크와 관계없음)` : `${none} · 우리끼리 점수(롤 공식 랭크와 관계없음)`;
-    const tap = st ? _pfTiers.push({ kind, season: kind === 'sr' ? '' : season, pos: x.pos || null, tier: st.tier, div: st.div, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, dir: 'replay', who: me ? null : who }) - 1 : -1;
+    const tap = st ? _pfTiers.push({ kind, season: kind === 'sr' ? '' : season, pos: x.pos || null, tier: st.tier, div: st.div, s: ds, n: x.n, w: x.w, wr: x.wr, kda: x.kda, dir: 'replay', who: me ? null : who }) - 1 : -1;
     // 카드 한 장 = [문장] [영문 라벨 + 작은 한글 / 티어 이름 / 점수·판·승률] [?]
     const card = (cls, tier, main, sub) => `<div class="pf-mh ${cls}${tap >= 0 ? ' tap' : ''}"${tap >= 0 ? ` data-tap="${Number(tap) || 0}" title="눌러서 등급 공개 다시 보기"` : ''}>${spEmb(tier)}`
       + `<div class="pf-mh-tx"><span class="pf-mh-lb"><span class="sp-en">${en}</span><i>${label}</i></span><b>${main}</b><em>${sub}</em></div>`
       + `<button class="pf-mh-q" title="어떻게 매긴 등급인지" >?</button></div><div class="pf-mh-why" hidden>${why}</div>`;
     return !x ? card('none', '', '아직 없음', '5판부터 등급이 나옵니다')
-      : st ? card('t-' + st.tier.toLowerCase(), st.tier.toLowerCase(), tierLabel(st.tier), `<b>${x.s}점</b> · ${x.n}판 ${x.w}승 · 승률 ${Math.round(x.wr * 100)}%`)
+      : st ? card('t-' + st.tier.toLowerCase(), st.tier.toLowerCase(), tierLabel(st.tier), kind === 'sr' ? srSub(x, ds) : `<b>${x.s}점</b> · ${x.n}판 ${x.w}승 · 승률 ${Math.round(x.wr * 100)}%`)
       : card('none', '', `배치 ${x.pl || x.n}/5`, `${x.n}판 ${x.w}승 · 5판부터 등급`);
   };
   // 🔤 v0.1.255 내전 등급 한 줄만(아수라장 일반 = 롤 매칭 큐 전적으로 매긴 점수 → 화면에서 뺌 · 팀 밸런스 계산에만 · 라이엇 「공식 랭크 대체·MMR 계산기 금지」)
   // 🗺️ v0.1.317 아수라장 내전 · 협곡 내전 두 줄(공식이 다름 · 주 포지션은 협곡 줄 라벨에)
   const POS = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서포터' }, sr = R && R.sr;
+  // 🗺️ v0.1.318 협곡 카드 아래 줄 = 주 포지션 점수 · 부 포지션 등급(5판 전이면 배치) · 판·승
+  function srSub(x, ds) {
+    const q = x.pos2 && x.posS && x.posS[x.pos2], sub = q ? ` · 부 ${POS[x.pos2]} ${q.tier ? escH((window.tnGrade && window.tnGrade(q.tier)) || '') : `배치 ${q.n}/5`}` : '';
+    return `<b>${ds}점</b>${sub} · ${x.n}판 ${x.w}승`;
+  }
   return `<div class="pf-tiers">${row(R && R.custom, 'IN-HOUSE GRADE', '아수라장 내전', '투데이 내전으로 기록된 아수라장 내전', `아수라장 ${season} · 투데이 내전 기록 전부`, '투데이 내전으로 아수라장 내전을 5판 하면 등급이 나옵니다', 'custom',
       '승률 55% + 경기력 45%(팀 안 딜 순위·킬 관여·KDA)')}`
-    + `${row(sr, 'RIFT GRADE', `협곡 내전${sr && POS[sr.pos] ? ' · ' + POS[sr.pos] : ''}`, '투데이 내전으로 기록된 소환사의 협곡 내전', '투데이 내전 기록 전부', '투데이 내전으로 협곡 내전을 5판 하면 등급이 나옵니다', 'sr',
-      '승률 60% + 경기력 40%(같은 포지션 상대와 비교 · 포지션마다 딜·CS·골드·받아낸 피해·시야·아군 지원·킬 관여·KDA 비중이 다름)')}</div>`;
+    + `${row(sr, 'RIFT GRADE', `협곡 내전${sr && POS[sr.pos] ? ' · 주 ' + POS[sr.pos] : ''}`, '투데이 내전으로 기록된 소환사의 협곡 내전', '투데이 내전 기록 전부', '투데이 내전으로 협곡 내전을 5판 하면 등급이 나옵니다', 'sr',
+      '판마다 더하고 빼기 — 이기면 오르고 지면 내려감(약한 팀으로 이기면 더 크게) · 그 판 경기력(같은 포지션 상대와 비교 · CS·라인전·딜·오브젝트·시야 등)이 오르내리는 크기를 0.75~1.25배로 조절 · 등급 = 주 포지션 점수')}</div>`;
 }
 async function renderProfile() {
   const body = $('pf-body'), arg = _pfArg;

@@ -1425,6 +1425,40 @@ function borderlessOff() { try { if (replayRec) replayRec.borderlessOff(); } cat
 // 🎯 게임 중 증강 순위 배지(v0.1.78~245)는 v0.1.246에서 없앰 — 라이엇 정책: 증강 승률 표시 금지 · 플레이어 결정을 정해 주는 앱 금지
 function myRaw() { const me = norm((account && account.gameName) || config.myName); return (_rawPlayers || []).find(p => norm(p.riotIdGameName || p.summonerName || (typeof p.riotId === 'string' ? p.riotId.split('#')[0] : '')) === me) || null; }
 
+// ── 🗺️ v0.1.318 협곡 판 게임 중 수집(협곡 내전 등급 재료) ─────────────────────────
+//   팟지 수집은 칼바람 맵만 켜짐(v0.1.233) → 협곡은 따로 가볍게: 5초마다 게임 시간(gamestats) · 10분·15분이 지나면 그때 10명 CS·레벨(playerlist = pollGame이 받은 _rawPlayers)
+//   사건(eventdata · 15초마다) = 드래곤·전령·유충·바론·아타칸 처치/어시 → obj · 포탑·억제기 처치/어시 → tw
+//   판이 끝나면 브릿지가 정산을 저장할 때 선수 줄에 붙임(bridge liveExtra · 이름 = 게임 이름) · 서버에 따로 안 씀
+const SR_OBJ = /^(DragonKill|HeraldKill|HordeKill|BaronKill|AtakhanKill)$/, SR_TW = /^(TurretKilled|InhibKilled)$/;
+let _srLive = null;
+const srName = s => String(s || '').split('#')[0].replace(/\s+/g, '').toLowerCase();
+function srLiveStart(gameId) {
+  srLiveStop(); const S = _srLive = { gameId: gameId ? String(gameId) : null, snap: {}, ev: [], n: 0, busy: false };
+  const live = path => getJson({ host: '127.0.0.1', port: 2999, path, rejectUnauthorized: false, timeout: 2000 });
+  S.t = setInterval(async () => {
+    if (S.busy || _srLive !== S) return; S.busy = true;
+    try {
+      const gs = await live('/liveclientdata/gamestats'), gt = gs && Number(gs.gameTime);
+      if (Number.isFinite(gt)) for (const mark of [600, 900]) if (gt >= mark && !S.snap[mark] && Array.isArray(_rawPlayers) && _rawPlayers.length) {
+        const o = {}; for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId); if (n) o[n] = [Number((p.scores || {}).creepScore) || 0, Number(p.level) || 0]; }
+        S.snap[mark] = o;
+      }
+      if (S.n++ % 3 === 0) { const e = await live('/liveclientdata/eventdata'); if (e && Array.isArray(e.Events)) S.ev = e.Events.filter(x => SR_OBJ.test(x.EventName) || SR_TW.test(x.EventName)); }
+    } catch (_) {} finally { S.busy = false; }
+  }, 5000);
+  console.log('[sr] 협곡 판 수집 시작');
+}
+function srLiveStop() { if (_srLive && _srLive.t) { clearInterval(_srLive.t); _srLive.t = null; } }
+function srLiveExtra(gameId) {   // → { 이름: { l10:[cs, 레벨], l15:[cs, 레벨], obj, tw } } · 다른 판이면 null
+  const S = _srLive; if (!S || (gameId && S.gameId && String(gameId) !== S.gameId)) return null;
+  const out = {}, row = n => (out[n] = out[n] || {});
+  for (const [mark, key] of [[600, 'l10'], [900, 'l15']]) for (const [n, v] of Object.entries(S.snap[mark] || {})) row(n)[key] = v;
+  const hit = (n, k) => { const x = row(srName(n)); x[k] = (x[k] || 0) + 1; };
+  for (const e of S.ev) { const k = SR_OBJ.test(e.EventName) ? 'obj' : 'tw'; const who = new Set([e.KillerName, ...(e.Assisters || [])].map(srName).filter(Boolean)); for (const n of who) hit(n, k); }
+  if (Object.keys(S.snap).length || S.ev.length) for (const n of Object.keys(out)) { if (out[n].obj == null) out[n].obj = 0; if (out[n].tw == null) out[n].tw = 0; }
+  return Object.keys(out).length ? out : null;
+}
+
 // ── 폴링 루프 ──────────────────────────────────────────────────────────────
 async function pollGame() {
   if (replayBusy) return;   // 🎬 팟지 리플레이 녹화 중 = 리플레이 게임 창이라 실제 게임 아님(패널 숨김·「기록 저장 중」·수집이 잘못 켜지지 않게)
@@ -1446,8 +1480,8 @@ async function pollGame() {
     // 게임 중(전체화면)만 위로, 로비/클라에선 같은 층위(클라 활성 시에만 evalRaise가 올림)
     try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setAlwaysOnTop(inGame, inGame ? 'screen-saver' : 'normal'); } catch (_) {}
     if (inGame && _exportWin && !_exportWin.isDestroyed()) { try { _exportWin.destroy(); } catch (_) {} console.log('[potg] 게임 시작 → 영상 만들기 그만'); }   // 💾 v0.1.251
-    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
-    else { setTimeout(tryInstallUpdate, 90000); hideOverlay(); userHid = false; latestPlayers = []; _lastRaise = null; evalRaise(); recGameEnded(); if (potg) potg.stopCollect(bridge.getGameId()).catch(() => {}); }   // 🎬 수집 올림   // 게임 종료 → 로비 층위 재적용 · 📼 「기록 저장 중」 시작
+    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); try { const q = bridge.getQueue && bridge.getQueue(); if (q && String(q.mode || '').toUpperCase() === 'CLASSIC') srLiveStart(bridge.getGameId()); else { srLiveStop(); _srLive = null; } } catch (_) {} if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
+    else { srLiveStop(); setTimeout(tryInstallUpdate, 90000); hideOverlay(); userHid = false; latestPlayers = []; _lastRaise = null; evalRaise(); recGameEnded(); if (potg) potg.stopCollect(bridge.getGameId()).catch(() => {}); }   // 🎬 수집 올림   // 게임 종료 → 로비 층위 재적용 · 📼 「기록 저장 중」 시작
     broadcast('state', { inGame, label: inGame ? '게임 중' : '대기' });
     if (!inGame) { setTimeout(() => ratingUpdate(true), 90000);   // 🏅 판 끝 → 전적에 들어간 뒤 점수 다시
       _rawPlayers = []; setTimeout(() => { if (!inGame) borderlessOff(); }, 4000); }
@@ -4118,7 +4152,19 @@ function statOf(m, name, key) {
   return (key.startsWith('p:') && list.find(p => p.puuid === key.slice(2))) || list.find(p => norm(p.summonerName) === norm(name)) || null;
 }
 // 🏠 v0.1.115: 아수라장 내전 점수 = 서버 경기 기록 전부(이 앱으로 진행·기록한 판만 · 사장님) — 프로필과 같은 사람 찾기(matchKeyOf·statOf)로 그 사람 판을 모아 rating.inhouseScore
+// 🗺️ v0.1.318 협곡 = 모든 사람 판을 시간순으로 같이(rating.js srLadder · 기대 승률이 그때 팀 점수에 달려서) · 색인(idx)마다 한 번
+function srLadderOf(idx) {
+  if (idx._srL) return idx._srL;
+  const games = [];
+  for (const m of idx.matches) {
+    if (m.game !== 'sr' || !Array.isArray(m.stats) || !m.teamA || !m.teamB) continue;
+    const side = t => m[t].map(n => { const key = matchKeyOf(idx, m, n); return { key, row: statOf(m, n, key) }; });
+    games.push({ ts: m.ts, sec: m.gameTime || 0, winner: m.winner, teamA: side('teamA'), teamB: side('teamB'), all: m.stats });
+  }
+  return (idx._srL = makeRating.srLadder(games));
+}
 function inhouseOf(idx, key, game) {   // game = 'sr'이면 협곡 내전만 · 아니면 아수라장 내전만(v0.1.232 · 예전 기록 = 아수라장)
+  if (game === 'sr') return srLadderOf(idx).get(key) || null;
   const recs = [];
   for (const m of idx.matches) {
     if ((m.game === 'sr') !== (game === 'sr')) continue;
@@ -4154,12 +4200,12 @@ async function ratingUpdate(force) {
 function tierReveal(puuid, x, kind) {
   if (!x || x.s == null || !(x.n >= 5) || inGame || !overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return;
   const key = kind === 'custom' ? 'customTier' : kind === 'sr' ? 'srTier' : 'mayhemTier';
-  const t = makeRating.tierOf(x.s), seen = config[key] || {}, prev = seen[puuid] || null;
+  const t = x.tier ? Object.assign(makeRating.tierOf(x.ds != null ? x.ds : x.s), { tier: x.tier }) : makeRating.tierOf(x.s), seen = config[key] || {}, prev = seen[puuid] || null;   // 🗺️ 협곡 = 주 포지션 등급(경계 여유 적용)
   if (prev === t.tier) return;
   if (prev === 'IRON' && t.tier === 'BRONZE') { config[key] = Object.assign({}, seen, { [puuid]: t.tier }); saveConfig(); return; }   // v0.1.200 아이언 없앰 → 예전 아이언이 브론즈로 보이는 건 승급이 아님(공개 연출 없이 값만 바꿈)
   const order = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
   const dir = !prev ? 'first' : order.indexOf(t.tier) > order.indexOf(prev) ? 'up' : 'down';
-  try { overlayWin.webContents.send('tier-reveal', { kind: kind || 'mayhem', season: kind === 'sr' ? '' : `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~`, pos: x.pos || null, tier: t.tier, div: t.div, rank: t.rank, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, prev, dir }); } catch (_) { return; }
+  try { overlayWin.webContents.send('tier-reveal', { kind: kind || 'mayhem', season: kind === 'sr' ? '' : `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~`, pos: x.pos || null, ds: x.ds != null ? x.ds : null, tier: t.tier, div: t.div, rank: t.rank, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, prev, dir }); } catch (_) { return; }
   config[key] = Object.assign({}, seen, { [puuid]: t.tier }); saveConfig();
   console.log(`[rating] 🏅 ${kind === 'custom' ? '아수라장 내전' : kind === 'sr' ? '협곡 내전' : '아수라장'} 등급 공개 ${prev || '처음'} → ${t.tier} (${x.s}점 · ${x.n}판)`);
 }
@@ -5162,7 +5208,7 @@ else {
     setInterval(() => ratingUpdate(false), 30 * 60e3);
     potg = makePotg({ T, FIREBASE_DB, fbSet, fbDelete, getJson, getToken: fbToken, dayKey, normName, userData: app.getPath('userData'), getPlayers: () => latestPlayers, log: (m) => { try { console.log(m); } catch (_) {} } });
     setTimeout(() => { if (_live) potg.cleanup().catch(() => {}); }, 8000); setInterval(() => { if (_live) potg.cleanup().catch(() => {}); }, 30 * 60 * 1000);   // 🎬 3일 지난 영상·수집 지우기
-    bridge.start({ getToken: fbToken, route: p => onC(p) ? { base: CDB.url, tok: () => cAuth.token() } : null, getOperatorName: () => config.myName || null, isHost: () => !!config.isHost, appVer: app.getVersion(), onAccount: setAccount, onEog: onBridgeEog, onLobbySeat, onChampSelect, onNormal: (e) => recordNormal(e).catch(err => console.log('[normal] 오류', err && err.message)), fakeLcu: (!app.isPackaged && process.env.TN_FAKE_LCU) || null, log: (m) => { try { console.log(m); } catch (_) {} } });
+    bridge.start({ liveExtra: srLiveExtra, getToken: fbToken, route: p => onC(p) ? { base: CDB.url, tok: () => cAuth.token() } : null, getOperatorName: () => config.myName || null, isHost: () => !!config.isHost, appVer: app.getVersion(), onAccount: setAccount, onEog: onBridgeEog, onLobbySeat, onChampSelect, onNormal: (e) => recordNormal(e).catch(err => console.log('[normal] 오류', err && err.message)), fakeLcu: (!app.isPackaged && process.env.TN_FAKE_LCU) || null, log: (m) => { try { console.log(m); } catch (_) {} } });
     // 🧪 개발용: 롤 없이 테스트 — TN_FAKE_ACCOUNT="이름#태그" (배포본에선 안 씀) · TN_FAKE_DELAY=ms(기본 1500 · 50이면 창 로딩 도중 계정이 잡히는 경우 재현)
     if (!app.isPackaged && process.env.TN_FAKE_ACCOUNT) { const [g, t] = process.env.TN_FAKE_ACCOUNT.split('#'); setTimeout(() => setAccount({ puuid: 'fake-' + g, gameName: g, tagLine: t || 'KR1', iconId: 29 }), +(process.env.TN_FAKE_DELAY || 1500)); }
   });
