@@ -325,7 +325,7 @@ const fav = (id, cls, name) => `<span class="${cls}" data-n="${esc(String(name |
 const feedRow = (heroId, victimId, label, as, heroName, victimName) => `${label ? `<b class="lb">${esc(label)}</b>` : ''}${fav(heroId, 'pg-av me', heroName)}<i class="sw${as ? ' as' : ''}"></i>${fav(victimId, 'pg-av vic', victimName)}`;
 // 큰 영문 자막(v0.1.43) — e스포츠 하이라이트식 · 한글은 아래 팀 색 띠
 const EN = { 처치: 'KILL', 킬: 'KILL', 솔로킬: 'SOLO KILL', 더블킬: 'DOUBLE KILL', 트리플킬: 'TRIPLE KILL', 쿼드라킬: 'QUADRA KILL', 펜타킬: 'PENTA KILL',
-  '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL', '아타칸 스틸': 'ATAKHAN STEAL' };
+  '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL' };
 const enLabel = ko => EN[ko] || 'PLAY OF THE GAME';
 const rgbIn = from => [   // 들어올 때만 빨강·청록으로 한 번 갈라졌다 붙음
   { opacity: 0, transform: from, textShadow: '-7px 0 rgba(255,40,80,0.9), 7px 0 rgba(0,230,255,0.9)' },

@@ -13,7 +13,7 @@ const path = require('path');
 const CHUNK = 512 * 1024;        // 영상 조각 크기(base64 전) — Firebase 한 번 쓰기 부담 줄이기
 const KEEP_DAYS = 3;             // 영상·수집 보관 일수(오늘 포함 · 하루 = 새벽 6시 기준)
 const MULTI_GAP = 10;            // 이 초 안에 이어진 킬 = 한 장면(롤 멀티킬 기준과 같음)
-const KEEP_EVENTS = ['ChampionKill', 'Multikill', 'Ace', 'FirstBlood', 'DragonKill', 'BaronKill', 'HeraldKill', 'HordeKill', 'AtakhanKill', 'InhibKilled', 'TurretKilled', 'GameEnd'];
+const KEEP_EVENTS = ['ChampionKill', 'Multikill', 'Ace', 'FirstBlood', 'DragonKill', 'BaronKill', 'HeraldKill', 'HordeKill', 'InhibKilled', 'TurretKilled', 'GameEnd'];
 const MULTI_LABEL = ['', '킬', '더블킬', '트리플킬', '쿼드라킬', '펜타킬'];
 const MULTI_BONUS = [0, 0, 80, 200, 400, 700];
 
@@ -144,10 +144,10 @@ module.exports = function makePotg(d) {
       if (fb && c.ks.some(k => Math.abs(k.t - fb.t) < 1.5)) { score += 40; tags.push('퍼스트 블러드'); }
       {   // 🗺️ v0.1.324 협곡: 오브젝트 → 한타(사장님 그웬 판: 바론 26:39 → 27:23 4킬) = 같은 팀이 오브젝트를 잡기 30초 전~잡고 45초 안의 교전 +60
         const tm = (players[norm(c.killer)] || {}).teamId;
-        const ob = tm && ev.find(e => /^(DragonKill|BaronKill|HeraldKill|AtakhanKill)$/.test(e.n) && e !== c.obj && (players[norm(e.k)] || {}).teamId === tm && t0 >= e.t - 30 && t0 <= e.t + 45);
-        if (ob && c.kind !== 'steal') { score += 60; tags.push(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', AtakhanKill: '아타칸' })[ob.n] + ' 한타'); }
+        const ob = tm && ev.find(e => /^(DragonKill|BaronKill|HeraldKill)$/.test(e.n) && e !== c.obj && (players[norm(e.k)] || {}).teamId === tm && t0 >= e.t - 30 && t0 <= e.t + 45);
+        if (ob && c.kind !== 'steal') { score += 60; tags.push(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령' })[ob.n] + ' 한타'); }   // 🗺️ v0.1.327 아타칸은 2026 시즌 1(26.1)에 협곡에서 삭제됨(사장님 지적 · 라이엇 2026 시즌 1 게임플레이 미리보기) — 지금 오브젝트 = 공허 유충·전령·드래곤·바론
       }
-      if (c.kind === 'steal') { const big = /Baron|Atakhan/.test(c.obj.n); score += big ? 350 : 250; tags.unshift(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', HordeKill: '공허 유충', AtakhanKill: '아타칸' })[c.obj.n] + ' 스틸'); }
+      if (c.kind === 'steal') { const big = /Baron/.test(c.obj.n); score += big ? 350 : 250; tags.unshift(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', HordeKill: '공허 유충' })[c.obj.n] + ' 스틸'); }
       const hp = minHp(c.killer, t0 - 2, t1 + 0.5);
       if (hp != null && hp <= 40) { score += hp <= 10 ? 220 : hp <= 25 ? 120 : 40; tags.push(`체력 ${hp}%`); }
       const db = dmgBonus(c.killer); if (db) { score += db.score; if (db.tag) tags.push(db.tag); }
@@ -235,8 +235,8 @@ module.exports = function makePotg(d) {
     const side = n => (players[n] || {}).teamId || 0;
     const hpOf = {}, msOf = {}; for (const r of list) { hpOf[norm(r.name)] = r.hp || []; msOf[norm(r.name)] = r.ms || []; }
     const ev = fixedEvents(src, fix);
-    { // 🐉 v0.1.325 오브젝트 스틸 = 숨은 영웅 자리(사장님: 팟지와 안 다투고 숨은 영웅처럼) · 롤이 Stolen으로 준 것만 · 바론·아타칸 > 드래곤·전령 > 공허 유충 · 같으면 뒤쪽
-      const OBJ = { BaronKill: ['바론', 'BARON STEAL', 3], AtakhanKill: ['아타칸', 'ATAKHAN STEAL', 3], DragonKill: ['드래곤', 'DRAGON STEAL', 2], HeraldKill: ['전령', 'HERALD STEAL', 2], HordeKill: ['공허 유충', 'GRUB STEAL', 1] };
+    { // 🐉 v0.1.325 오브젝트 스틸 = 숨은 영웅 자리(사장님: 팟지와 안 다투고 숨은 영웅처럼) · 롤이 Stolen으로 준 것만 · 바론 > 드래곤·전령 > 공허 유충 · 같으면 뒤쪽
+      const OBJ = { BaronKill: ['바론', 'BARON STEAL', 3], DragonKill: ['드래곤', 'DRAGON STEAL', 2], HeraldKill: ['전령', 'HERALD STEAL', 2], HordeKill: ['공허 유충', 'GRUB STEAL', 1] };
       const avoidS = opt && Array.isArray(opt.avoid) ? opt.avoid : null;
       const stl = ev.filter(e => OBJ[e.n] && e.stolen && players[norm(e.k)] && (!only || only.has(norm(e.k))) && !(avoidS && e.t - 6 < avoidS[1] && e.t + 2.5 > avoidS[0])).sort((a, b) => OBJ[b.n][2] - OBJ[a.n][2] || b.t - a.t)[0];
       if (stl) {

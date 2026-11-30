@@ -1431,9 +1431,9 @@ function myRaw() { const me = norm((account && account.gameName) || config.myNam
 
 // ── 🗺️ v0.1.318 협곡 판 게임 중 수집(협곡 내전 등급 재료) ─────────────────────────
 //   팟지 수집은 칼바람 맵만 켜짐(v0.1.233) → 협곡은 따로 가볍게: 5초마다 게임 시간(gamestats) · 10분·15분이 지나면 그때 10명 CS·레벨(playerlist = pollGame이 받은 _rawPlayers)
-//   사건(eventdata · 15초마다) = 드래곤·전령·유충·바론·아타칸 처치/어시 → obj · 포탑·억제기 처치/어시 → tw
+//   사건(eventdata · 15초마다) = 드래곤·전령·유충·바론 처치/어시 → obj · 포탑·억제기 처치/어시 → tw
 //   판이 끝나면 브릿지가 정산을 저장할 때 선수 줄에 붙임(bridge liveExtra · 이름 = 게임 이름) · 서버에 따로 안 씀
-const SR_OBJ = /^(DragonKill|HeraldKill|HordeKill|BaronKill|AtakhanKill)$/, SR_TW = /^(TurretKilled|InhibKilled)$/;
+const SR_OBJ = /^(DragonKill|HeraldKill|HordeKill|BaronKill)$/, SR_TW = /^(TurretKilled|InhibKilled)$/;
 let _srLive = null;
 const srName = s => String(s || '').split('#')[0].replace(/\s+/g, '').toLowerCase();
 function srLiveStart(gameId) {
