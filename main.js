@@ -2863,6 +2863,7 @@ async function hostPotg(s) {
       const hero = heroAllowed((s.teamA || []).length + (s.teamB || []).length) ? potg.pickHero(raws, s, rec && rec.stats, card.name, { avoid: [card.clipFrom, card.clipTo] }) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 인원 적으면 없음
       if (hero) { try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} card.hero = hero; }
     } catch (e) { console.log('[potg] 숨은 영웅 고르기 오류', e && e.message); }
+    anonCard(card, (s.teamA || []).concat(s.teamB || [], s.spectators || []));   // 🙈 v0.1.316 이 판 앱 사용자 말고는 챔피언 이름
     const publish = async () => {   // 모두에게 보여주기(showAt = 다 같이 시작할 시각)
       if (card.skipped) {   // 🚫 녹화한 사람이 건너뜀 → 팟지 없음(카드도 안 띄움)
         const none = await skipPublish(card, `${CT}/days/${s.game.day}/matches/${s.game.id}`), cur = sessionData && sessionData.game;
@@ -2894,6 +2895,43 @@ async function hostPotg(s) {
     recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}` }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
   } finally { _potgBusy = false; }
 }
+// ── 🙈 v0.1.316 앱 사용자가 아닌 사람은 이름·계정 번호를 남기지 않음(개인정보 처리방침 · 사장님 B안) ─────────────
+//   기록(경기 기록 stats·팟지 카드)에 남기는 이름 = 앱 사용자(서버 계정 칸이 있는 사람 = 이용 약관에 동의하고 앱을 켠 사람) + 이번 판 방 사람만
+//   그 밖(일반 판 상대·앱 없는 사람) = 챔피언 이름 · 계정 번호 없음 · anon 1 → 화면엔 챔피언으로 보이고 프로필·점수에 안 묶임
+//   ⚠️ 저장할 때만 바꿈(팟지 고르기·리플레이 카메라는 원본 그대로 메모리에서) · 이미 쌓인 기록 = tools/anon-records.cjs
+let _accKeys = null, _accKeysAt = 0;
+async function knownPuuids(extra) {
+  if (!_accKeys || Date.now() - _accKeysAt > 10 * 60000) {
+    try { const a = await fetchAccounts(); if (a && typeof a === 'object') { _accKeys = new Set(Object.keys(a)); _accKeysAt = Date.now(); } } catch (_) {}
+  }
+  const k = new Set(_accKeys || []);
+  if (account && account.puuid) k.add(account.puuid);
+  if (room) for (const m of roomMembers(room.id)) if (m && m.key) k.add(m.key);
+  for (const p of extra || []) if (p) k.add(p);
+  return k;
+}
+function anonStats(list, known) {
+  if (!Array.isArray(list)) return list;
+  return list.map(p => !p || (p.puuid && known.has(p.puuid)) ? p : Object.assign({}, p, { summonerName: p.championName || '?', puuid: null, anon: 1 }));
+}
+// 팟지 카드 = 이 판 앱 사용자 이름(okNames)이 아니면 챔피언 이름으로(잡힌 상대·예측 후보·숨은 영웅의 맞은 적·위기의 아군·어시스트 · 태그 글자 안 이름도)
+function anonCard(card, okNames) {
+  if (!card || typeof card !== 'object') return card;
+  const ok = new Set((okNames || []).map(norm)), swap = [];
+  const fix = (o, key) => { if (!o || typeof o[key] !== 'string' || !o[key] || ok.has(norm(o[key]))) return; const to = o.champ || '?'; swap.push([o[key], to]); o[key] = to; };
+  const walk = c => {
+    if (!c) return;
+    for (const k of c.kills || []) fix(k, 'victim');
+    for (const a of c.alts || []) fix(a, 'name');
+    for (const h of c.hits || []) fix(h, 'name');
+    for (const a of c.assists || []) fix(a, 'name');
+    if (c.ally) fix(c.ally, 'name');
+  };
+  walk(card); walk(card.hero);
+  const sw = t => swap.reduce((x, [a, b]) => x.split(a).join(b), String(t));
+  if (swap.length) { if (Array.isArray(card.tags)) card.tags = card.tags.map(sw); if (card.hero && Array.isArray(card.hero.tags)) card.hero.tags = card.hero.tags.map(sw); }
+  return card;
+}
 // ── 🎮 같이 한 일반 판(v0.1.48) — 내전이 아닌 일반 게임(칼바람 등)에 앱 켠 친구가 2명+ 같은 팀이면 ──────────────
 //   기록 = today/days/{day}/normals/{gameId}(내전 순위와 따로 · 조건부 PUT으로 1번만) · 저장에 성공한 앱이 팟지·숨은 영웅을 맡음(우리 팀만 주인공 후보)
 //   보기 = today/normalLive(가장 최근 일반 판 팟지 카드) → 그 판에 있던 사람 앱만 가운데 창을 띄움 · 「오늘」 탭에서 다시 보기
@@ -2915,7 +2953,7 @@ async function recordNormal(e) {
   const gid = String(e.gameId), day = dayKey(), win = us[0].isWin != null ? !!us[0].isWin : (e.winSide === 'blue') === (Number(side) === 100);
   const ids = {}; for (const p of us) ids[fbKeyOf(p.summonerName)] = p.puuid;
   const rec = { gameId: gid, day, ts: Date.now(), source: e.source || 'eog', queueId: e.queueId == null ? null : e.queueId, gameMode: e.gameMode || null, queue: queueName(e.queueId, e.gameMode),
-    side: Number(side), win, us: us.map(p => p.summonerName), ids, gameTime: e.gameTime || 0, stats: e.players, by: config.myName || '', roomName: room.name, roomId: room.id };
+    side: Number(side), win, us: us.map(p => p.summonerName), ids, gameTime: e.gameTime || 0, stats: anonStats(e.players, await knownPuuids(Object.values(ids))), by: config.myName || '', roomName: room.name, roomId: room.id };   // 🙈 v0.1.316 앱 사용자 아닌 사람 = 챔피언 이름
   const w = await fbPutIfAbsent(`${CT}/days/${day}/normals/${gid}`, withSv(rec));
   if (w.ok) { console.log(`[normal] 같이 한 판 저장 ${rec.queue} ${win ? '승' : '패'} · ${rec.us.join(', ')}`); _profIdx = null; }
   else console.log('[normal] ' + (w.conflict ? '다른 친구 앱이 먼저 저장' : w.err));
@@ -2926,9 +2964,9 @@ async function recordNormal(e) {
   let use = rec;
   if (!w.ok) { const cur = await getJson(`${FIREBASE_DB}/${CT}/days/${day}/normals/${gid}.json`); if (!cur || !Array.isArray(cur.us)) return; if (cur.potg) return; use = cur; }   // 다른 앱이 저장한 기록으로(같은 판)
   console.log(`[normal] 팟지 담당 = 이 앱(${hostIn ? '방장' : '먼저 저장'})`);
-  normalPotg(use).catch(err => console.log('[normal] 팟지 오류', err && err.message));
+  normalPotg(use, use === rec ? e.players : null).catch(err => console.log('[normal] 팟지 오류', err && err.message));   // 팟지 고르기는 원본 이름으로(메모리) · 저장은 anonCard
 }
-async function normalPotg(rec) {
+async function normalPotg(rec, full) {
   if (!potg) return;
   const path = `${CT}/days/${rec.day}/normals/${rec.gameId}`, t0 = Date.now();
   if (!potgMapOk(rec.gameMode, rec.queueId)) return potgOffSr(path, rec.gameId);   // 🗺️ v0.1.233 협곡 일반 판 = 팟지 없음
@@ -2940,14 +2978,15 @@ async function normalPotg(rec) {
     await new Promise(r => setTimeout(r, 4000));
   }
   const s = { teamA: rec.us, teamB: [] }, opt = { only: rec.us };
-  const card = n ? potg.pickPotg(raws, s, rec.stats, opt) : null;
+  const st = full || rec.stats, card = n ? potg.pickPotg(raws, s, st, opt) : null;
   if (!card) { await fbUpdate(path, { potg: { none: true, gameId: rec.gameId } }); return; }
   card.gameId = rec.gameId; card.normal = { queue: rec.queue, win: rec.win, us: rec.us, day: rec.day, queueId: rec.queueId || null, gameMode: rec.gameMode || null };   // 🎥 v0.1.252 큐·모드도(연출 카메라 = 칼바람 맵만 · 예전엔 없어서 아수라장 일반 판도 협곡으로 봐 연출이 꺼졌음)
   try { card.splash = await potg.splashFor(card.championId, card.skin); } catch (_) {}
   try {
-    const hero = heroAllowed(rec.us.length * 2) ? potg.pickHero(raws, s, rec.stats, card.name, Object.assign({ avoid: [card.clipFrom, card.clipTo] }, opt)) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 일반 판은 우리 팀 앱 인원 ×2로 셈(3명+)
+    const hero = heroAllowed(rec.us.length * 2) ? potg.pickHero(raws, s, st, card.name, Object.assign({ avoid: [card.clipFrom, card.clipTo] }, opt)) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 일반 판은 우리 팀 앱 인원 ×2로 셈(3명+)
     if (hero) { hero.normal = card.normal; try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} card.hero = hero; }
   } catch (err) { console.log('[normal] 숨은 영웅 고르기 오류', err && err.message); }
+  anonCard(card, rec.us);   // 🙈 v0.1.316 우리 팀 앱 사용자 말고는 챔피언 이름
   const publish = async () => {
     if (card.skipped) { await skipPublish(card, path); return; }   // 🚫 녹화한 사람이 건너뜀 → 팟지 없음
     await potgWaitFinish(card, path).catch(() => {});   // 🔮 예측 결과
@@ -3365,7 +3404,7 @@ async function recordGame(winner, eog) {
     teamA: s.teamA, teamB: s.teamB, spectators: s.spectators || null, mode: s.mode || null,
     game: s.lolGame === 'sr' || (eog && eog.gameMode === 'CLASSIC') ? 'sr' : null, srPick: s.lolGame === 'sr' ? s.srPick || null : null,   // 🗺️ v0.1.232 협곡 내전(없으면 아수라장)
     winner, winSide: (eog && eog.winSide) || null, gameTime: (eog && eog.gameTime) || 0,
-    stats: (eog && eog.players) || null, teamsFormedAt: s.teamsFormedAt || null,
+    stats: eog && eog.players ? anonStats(eog.players, await knownPuuids(Object.values(s.ids || {}))) : null, teamsFormedAt: s.teamsFormedAt || null,   // 🙈 v0.1.316 앱 사용자 아닌 사람 = 챔피언 이름
     ids: s.ids || null,   // 👤 이름→puuid(프로필이 닉변해도 같은 사람으로 묶음)
     roomName: room ? room.name : null, roomId: room ? room.id : null,   // 🚪 「오늘」 순위 = 방 이름별
     uid: account ? account.puuid : null,   // 🛡️ v0.1.293 기록한 사람(방장) — 방에서 나간 뒤에도 이 사람은 팟지·투표 칸을 붙일 수 있게(규칙)
@@ -4776,7 +4815,7 @@ ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/t
 //   v0.1.305 사장님: 설치할 때는 안 나와도 됨 · 실제로 쓸 때 뜨는 것만 → 설치 프로그램 약관 화면 뺌
 //   처음 켤 때(또는 약관 버전이 바뀌면) 창을 띄우기 전에 약관 창 → 동의해야 앱 시작 · 동의 안 함/닫기 = 앱 끔
 //   저장 = 이 PC 설정 config.terms = {v, at, via: app} · 개발 시험(TN_HIDDEN·TN_TERMS_SKIP)은 묻지 않음(저장도 안 함)
-const TERMS_VER = '2026-11-29.4';
+const TERMS_VER = '2026-11-30';
 let _termsWin = null;
 function termsGate() {
   if (config.terms && config.terms.v === TERMS_VER) return Promise.resolve(true);
