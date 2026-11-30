@@ -87,9 +87,77 @@ function statGame(r) {   // 서버 기록 한 판(10명 stats · 투데이 내�
   return { t: r.ts || 0, win: !!r.win, k: me.kills || 0, d: me.deaths || 0, a: me.assists || 0,
     dr: team.length > 1 ? r3(1 - (above + tie / 2) / (team.length - 1)) : 0.5, kp: teamKills ? r3(Math.min(1, ((me.kills || 0) + (me.assists || 0)) / teamKills)) : 0 };
 }
-function inhouseScore(records) {
+function inhouseScore(records, game) {
+  if (game === 'sr') return srScore(records);   // 🗺️ v0.1.317 협곡 내전 = 다른 공식(아래)
   const games = (records || []).map(statGame).filter(Boolean);
   return scoreQueue(games.sort((x, y) => y.t - x.t));
+}
+
+// ── 🗺️ v0.1.317 협곡 내전 등급(사장님: 대회는 협곡·아수라장 둘 다 열림 → 내전 등급도 둘 · 공식도 다르게 · 포지션까지 모아서) ─────────────
+//   세는 판 = 투데이 내전으로 기록된 협곡 내전(경기 기록 game 'sr') 전부(아수라장 시즌과 무관)
+//   점수 0~100 = 100 × (0.6 × 승률 + 0.4 × 경기력) · 승률은 아수라장처럼 50% 쪽으로 당김 · 최근 판일수록 크게(판마다 0.97배) · 5판부터 등급
+//   경기력 = **맞라인 비교**: 같은 판 상대 팀 같은 포지션과 지표마다 「내 몫」= 나 ÷ (나 + 상대)(둘 다 0이면 0.5) + 킬 관여·KDA
+//     포지션별 무게(SR_W) — 탑 = 딜·받아낸 피해·CS / 정글 = 킬 관여·골드 / 미드·원딜 = 딜·CS / 서포터 = 시야·아군 힐보호막+CC·킬 관여
+//     맞라이너를 못 찾으면(포지션 없음·겹침) = 역할 무관 공식(팀 안에서 딜·받아낸 피해·아군 지원 중 가장 잘한 쪽 순위 + 킬 관여 + KDA)
+//   포지션 = 정산·전적이 준 값(pos) → 없거나 팀 안에서 겹치면 강타(11) = 정글 · 서포터 퀘스트 아이템 = 서포터로 채움
+//   ⚠️ 공식 랭크 티어는 등급에 안 섞음(라이엇 「공식 랭크 대체 금지」) — 팀 밸런스(main srRankScore)에서만
+const SR_POS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+const SR_W = {
+  TOP:     { dmg: 0.2, tank: 0.2, cs: 0.15, gold: 0.1, kda: 0.15, kp: 0.2 },
+  JUNGLE:  { kp: 0.3, kda: 0.2, dmg: 0.15, gold: 0.15, vision: 0.1, tank: 0.1 },
+  MIDDLE:  { dmg: 0.25, cs: 0.15, gold: 0.15, kda: 0.2, kp: 0.25 },
+  BOTTOM:  { dmg: 0.3, cs: 0.15, gold: 0.15, kda: 0.2, kp: 0.2 },
+  UTILITY: { vision: 0.3, sup: 0.2, kp: 0.25, kda: 0.25 },
+};
+const SUPPORT_ITEMS = new Set([3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877]);   // 세계 지도집 계열(서포터 퀘스트 아이템)
+const SMITE = 11;
+function srPositions(team) {   // team = 한 팀 선수 줄 → Map(줄 → 포지션)
+  const out = new Map(), used = new Set();
+  const cnt = {}; for (const p of team) if (SR_POS.includes(p.pos)) cnt[p.pos] = (cnt[p.pos] || 0) + 1;
+  for (const p of team) if (SR_POS.includes(p.pos) && cnt[p.pos] === 1) { out.set(p, p.pos); used.add(p.pos); }
+  const rest = () => team.filter(p => !out.has(p));
+  if (!used.has('JUNGLE')) { const j = rest().filter(p => (p.sp || []).includes(SMITE)); if (j.length === 1) { out.set(j[0], 'JUNGLE'); used.add('JUNGLE'); } }
+  if (!used.has('UTILITY')) { const u = rest().filter(p => (p.items || []).some(i => SUPPORT_ITEMS.has(Number(i)))); if (u.length === 1) { out.set(u[0], 'UTILITY'); used.add('UTILITY'); } }
+  return out;
+}
+const share = (a, b) => (a || 0) + (b || 0) > 0 ? (a || 0) / ((a || 0) + (b || 0)) : 0.5;
+const kdaN = p => { const k = ((p.kills || 0) + (p.assists || 0)) / Math.max(1, p.deaths || 0); return k / (k + 3); };
+const tankOf = p => (p.taken || 0) + (p.mitig || 0), supOf = p => (p.healMates || 0) + (p.shieldMates || 0);
+function srGame(r) {   // 서버 기록 한 판 → { t, win, perf, pos, lane(맞라이너 비교였나) } · 협곡 판이 아니면 null
+  const all = Array.isArray(r.stats) ? r.stats : [], me = r.me;
+  if (!me || all.length < 2) return null;
+  const team = all.filter(p => p.teamId === me.teamId), foe = all.filter(p => p.teamId !== me.teamId);
+  const teamKills = team.reduce((x, p) => x + (p.kills || 0), 0);
+  const kp = teamKills ? Math.min(1, ((me.kills || 0) + (me.assists || 0)) / teamKills) : 0;
+  const myPos = srPositions(team).get(me) || '', fp = srPositions(foe);
+  const opp = myPos ? foe.find(p => fp.get(p) === myPos) : null;
+  let perf;
+  if (opp) {
+    const W = SR_W[myPos], v = {
+      dmg: share(me.damage, opp.damage), tank: share(tankOf(me), tankOf(opp)), cs: share(me.cs, opp.cs), gold: share(me.gold, opp.gold),
+      vision: share(me.vision, opp.vision), sup: (share(supOf(me), supOf(opp)) + share(me.cc, opp.cc)) / 2, kp, kda: kdaN(me),
+    };
+    perf = Object.entries(W).reduce((x, [k, w]) => x + w * v[k], 0);
+  } else {   // 역할 무관(포지션을 모를 때)
+    const rank = f => { const above = team.filter(p => f(p) > f(me)).length, tie = team.filter(p => p !== me && f(p) === f(me)).length; return team.length > 1 ? 1 - (above + tie / 2) / (team.length - 1) : 0.5; };
+    const contrib = Math.max(rank(p => p.damage || 0), rank(tankOf), rank(p => supOf(p) + 100 * (p.cc || 0)));
+    perf = 0.35 * contrib + 0.3 * kp + 0.35 * kdaN(me);
+  }
+  return { t: r.ts || 0, win: !!r.win, perf: r3(perf), pos: myPos, lane: !!opp, k: me.kills || 0, d: me.deaths || 0, a: me.assists || 0 };
+}
+function srScore(records) {
+  const games = (records || []).map(srGame).filter(Boolean).sort((x, y) => y.t - x.t), n = games.length;
+  if (!n) return null;
+  const wins = games.filter(g => g.win).length, posN = {};
+  for (const g of games) if (g.pos) posN[g.pos] = (posN[g.pos] || 0) + 1;
+  const main = Object.entries(posN).sort((a, b) => b[1] - a[1])[0];
+  if (n < MIN_GAMES) return { pl: n, n, w: wins, pos: main ? main[0] : null };
+  let sw = 0, sWin = 0, sPerf = 0, k = 0, d = 0, a = 0;
+  games.forEach((g, i) => { const w = Math.pow(0.97, i); sw += w; sWin += w * (g.win ? 1 : 0); sPerf += w * g.perf; k += g.k; d += g.d; a += g.a; });
+  const bayes = (sWin + 3 * 0.5) / (sw + 3), perf = sPerf / sw;
+  const s = Math.round(100 * (0.6 * bayes + 0.4 * perf));
+  return { s, gr: gradeOf(s), n, w: wins, wr: r3(wins / n), kda: Math.round((k + a) / Math.max(1, d) * 100) / 100,
+    pos: main ? main[0] : null, lane: games.filter(g => g.lane).length };
 }
 // 🎮 투데이 내전이 기록한 「같이 한 일반 판」(today/days/*/normals) 중 이 사람 아수라장 일반 판 → [{id, …요약}] (collect의 extra)
 function normalGames(normals, puuid) {

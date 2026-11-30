@@ -260,6 +260,7 @@ async function handleEndOfGame(abnormal = false) {
           quadraKills: s.QUADRA_KILLS || 0, pentaKills: s.PENTA_KILLS || 0,
           firstBlood: (s.FIRST_BLOOD_KILL || 0) === 1,
           crit: s.LARGEST_CRITICAL_STRIKE || 0, lvl: s.LEVEL || 0, spree: s.LARGEST_KILLING_SPREE || 0,   // 📇 v0.1.238 「내 판」 카드
+          ...srExtra(p.detectedTeamPosition || p.selectedPosition || p.position, '', [p.spell1Id, p.spell2Id], s.VISION_SCORE, { d: p.detectedTeamPosition, s: p.selectedPosition }),   // 🗺️ v0.1.317 협곡 내전 등급(포지션·시야·소환사 주문)
           ...roleStats(s, {   // 🛡️ 서포터·탱커 지표(v0.1.44 숨은 영웅) — 키 이름은 실기 확인 전이라 후보 여러 개
             taken: ['TOTAL_DAMAGE_TAKEN'], mitig: ['TOTAL_DAMAGE_SELF_MITIGATED'], heal: ['TOTAL_HEAL'],
             healMates: ['TOTAL_HEAL_ON_TEAMMATES', 'TOTAL_HEALS_ON_TEAMMATES'], shieldMates: ['TOTAL_DAMAGE_SHIELDED_ON_TEAMMATES'],
@@ -479,6 +480,25 @@ function startReplayProbe(gameId) {
   setTimeout(tick, 5000);
 }
 // 🛡️ 정산 지표 고르기 — 후보 키 중 처음 있는 값 + 힐·보호막·피해·CC 관련 키 원본(xs, 실제 키 이름 확인용)
+// 🗺️ v0.1.317 협곡 내전 등급 재료 — pos = TOP·JUNGLE·MIDDLE·BOTTOM·UTILITY(모르면 없음) · sp = 소환사 주문 2개(강타 11 = 정글 추정) · vision = 시야 점수
+//   pos0 = 정산이 준 원래 값(실기에서 어느 칸이 채워지는지 확인용 · 사용자 설정 게임은 배정 포지션이 없어 detectedTeamPosition(롤이 판단한 라인)이 기대값)
+function normPos(v, role) {
+  const x = String(v || '').toUpperCase(), r = String(role || '').toUpperCase();
+  if (x === 'TOP') return 'TOP';
+  if (x === 'JUNGLE') return 'JUNGLE';
+  if (x === 'MIDDLE' || x === 'MID') return 'MIDDLE';
+  if (x === 'UTILITY' || x === 'SUPPORT') return 'UTILITY';
+  if (x === 'BOTTOM' || x === 'BOT' || x === 'ADC') return r === 'DUO_SUPPORT' || r === 'SUPPORT' ? 'UTILITY' : 'BOTTOM';
+  return '';
+}
+function srExtra(pos, role, spells, vision, raw) {
+  const o = {}, p = normPos(pos, role);
+  if (p) o.pos = p;
+  const sp = (spells || []).map(Number).filter(n => n > 0); if (sp.length) o.sp = sp;
+  if (typeof vision === 'number') o.vision = Math.round(vision);
+  if (raw && Object.values(raw).some(v => v)) o.pos0 = Object.fromEntries(Object.entries(raw).filter(([, v]) => v).map(([k, v]) => [k, String(v).slice(0, 16)]));
+  return o;
+}
 function roleStats(s, want) {
   const o = {};
   for (const [k, keys] of Object.entries(want)) { const key = keys.find(x => typeof s[x] === 'number'); if (key) o[k] = s[key]; }
@@ -502,6 +522,7 @@ async function historyToEog(g) {
       doubleKills: s.doubleKills || 0, tripleKills: s.tripleKills || 0, quadraKills: s.quadraKills || 0, pentaKills: s.pentaKills || 0,
       firstBlood: !!s.firstBloodKill,
       crit: s.largestCriticalStrike || 0, lvl: s.champLevel || 0, spree: s.largestKillingSpree || 0,   // 📇 v0.1.238
+      ...srExtra((p.timeline || {}).lane, (p.timeline || {}).role, [p.spell1Id, p.spell2Id], s.visionScore, { l: (p.timeline || {}).lane, r: (p.timeline || {}).role }),   // 🗺️ v0.1.317 전적 = 롤이 판단한 라인
       ...roleStats(s, { taken: ['totalDamageTaken'], mitig: ['damageSelfMitigated'], heal: ['totalHeal'],
         healMates: ['totalHealsOnTeammates', 'totalHealOnTeammates'], shieldMates: ['totalDamageShieldedOnTeammates'],
         cc: ['timeCCingOthers'], ccTotal: ['totalTimeCrowdControlDealt'] }),

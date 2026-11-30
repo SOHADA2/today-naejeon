@@ -4127,7 +4127,7 @@ function inhouseOf(idx, key, game) {   // game = 'sr'이면 협곡 내전만 · 
     const team = m.teamA.some(x => normName(x) === normName(me)) ? 'teamA' : 'teamB';
     recs.push({ ts: m.ts, stats: m.stats, me: st, win: m.winner === team });
   }
-  return makeRating.inhouseScore(recs);
+  return makeRating.inhouseScore(recs, game);   // 🗺️ v0.1.317 협곡 = 다른 공식(rating.js srScore)
 }
 // 🏅 전적 기반 점수(v0.1.111 · rating.js) — 내 롤 클라에서 읽어 today/ratings/{puuid}에 요약만 · 로그인 20초 뒤·판 끝 90초 뒤·30분마다(10분 안 다시 안 함) · 게임 중엔 안 함
 let rating = null, _ratingAt = 0, _ratingBusy = false;
@@ -4141,7 +4141,7 @@ async function ratingUpdate(force) {
     if (!account || account.puuid !== me) return;
     _ratingAt = Date.now();   // 아수라장 일반 판이 없어도 10분 안엔 다시 안 함
     // 🏠 v0.1.115: 아수라장 내전 = 서버 경기 기록(이 앱으로 진행한 판 전부 · 시즌 시작 뒤) → 공개만 여기서(올리지 않음 · 프로필도 기록에서 바로 계산)
-    if (idx) tierReveal(me, inhouseOf(idx, 'p:' + me), 'custom');
+    if (idx) { tierReveal(me, inhouseOf(idx, 'p:' + me), 'custom'); tierReveal(me, inhouseOf(idx, 'p:' + me, 'sr'), 'sr'); }   // 🗺️ v0.1.317 협곡 내전 등급도(둘 다 새로 정해지면 카드가 차례로)
     if (out.mayhem) {   // 아수라장 일반 = 롤 전적(매칭 큐 2400)
       const w = await fbSet(`${T}/ratings/${me}`, out); if (!w.ok) console.log('[rating] 올리기 실패 ' + w.err);
       _ratings[me] = { v: out, at: Date.now() };   // 🔤 v0.1.255 아수라장 일반 점수 = 팀 밸런스에만(공개 카드 안 띄움 · 화면에 안 보임)
@@ -4153,15 +4153,15 @@ async function ratingUpdate(force) {
 //   v0.1.114: kind = 'custom'(아수라장 내전) | 'mayhem'(아수라장 일반) — 둘 다 새로 정해지면 카드가 차례로(내전 먼저)
 function tierReveal(puuid, x, kind) {
   if (!x || x.s == null || !(x.n >= 5) || inGame || !overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return;
-  const key = kind === 'custom' ? 'customTier' : 'mayhemTier';
+  const key = kind === 'custom' ? 'customTier' : kind === 'sr' ? 'srTier' : 'mayhemTier';
   const t = makeRating.tierOf(x.s), seen = config[key] || {}, prev = seen[puuid] || null;
   if (prev === t.tier) return;
   if (prev === 'IRON' && t.tier === 'BRONZE') { config[key] = Object.assign({}, seen, { [puuid]: t.tier }); saveConfig(); return; }   // v0.1.200 아이언 없앰 → 예전 아이언이 브론즈로 보이는 건 승급이 아님(공개 연출 없이 값만 바꿈)
   const order = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
   const dir = !prev ? 'first' : order.indexOf(t.tier) > order.indexOf(prev) ? 'up' : 'down';
-  try { overlayWin.webContents.send('tier-reveal', { kind: kind || 'mayhem', season: `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~`, tier: t.tier, div: t.div, rank: t.rank, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, prev, dir }); } catch (_) { return; }
+  try { overlayWin.webContents.send('tier-reveal', { kind: kind || 'mayhem', season: kind === 'sr' ? '' : `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~`, pos: x.pos || null, tier: t.tier, div: t.div, rank: t.rank, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, prev, dir }); } catch (_) { return; }
   config[key] = Object.assign({}, seen, { [puuid]: t.tier }); saveConfig();
-  console.log(`[rating] 🏅 ${kind === 'custom' ? '아수라장 내전' : '아수라장'} 등급 공개 ${prev || '처음'} → ${t.tier} (${x.s}점 · ${x.n}판)`);
+  console.log(`[rating] 🏅 ${kind === 'custom' ? '아수라장 내전' : kind === 'sr' ? '협곡 내전' : '아수라장'} 등급 공개 ${prev || '처음'} → ${t.tier} (${x.s}점 · ${x.n}판)`);
 }
 // v0.1.175(사장님 「진행」 · 앱 안 켜는 친구도 같이 한 판은 다른 친구 기록에서 셈): 아수라장 일반 점수 = 그 사람 앱이 올린 요약(롤 전적)과
 //   서버 「같이 한 일반 판」으로 매긴 점수 중 **판 수가 많은 쪽** · 앱을 안 켠 친구는 올린 요약이 없으니 서버 쪽 · srv = 서버 기록으로 매김
@@ -4235,8 +4235,9 @@ async function getProfile(arg) {
   P.rivals = Object.values(rivals).filter(x => x.games >= MIN).sort((x, y) => rate(x) - rate(y) || y.games - x.games).slice(0, 3);
   for (const x of [...Object.values(mates), ...Object.values(rivals)]) { const pk = idx.nameToPuuid[x.name]; const a = pk && idx.accounts[pk]; if (a && a.name) x.name = normName(a.name); }   // 닉변한 사람은 지금 이름으로
   if (key.startsWith('p:')) {   // 🏅 아수라장 일반(서버 요약 = 그 사람 롤 전적) + 🏠 아수라장 내전(서버 경기 기록에서 바로 · v0.1.115 — 옛 v0.1.114 앱이 올린 custom은 무시)
-    const mh = await mayhemFor(idx, key.slice(2)), R = mh.R || mh.mayhem ? Object.assign({}, mh.R || {}, { mayhem: mh.mayhem, mhSrv: mh.srv }) : null, ih = inhouseOf(idx, key);
-    P.rating = R || ih ? Object.assign({}, R || {}, { custom: ih, season: `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~` }) : null;   // season = 「?」 근거에 「아수라장 시즌 3 · 26.21~」
+    const mh = await mayhemFor(idx, key.slice(2)), R = mh.R || mh.mayhem ? Object.assign({}, mh.R || {}, { mayhem: mh.mayhem, mhSrv: mh.srv }) : null, ih = inhouseOf(idx, key), ihSr = inhouseOf(idx, key, 'sr');
+    // 🗺️ v0.1.317 협곡 내전 등급(sr) · pref = 내 프로필이면 지금 대기실 게임(홈 「나」 카드가 그 등급을 보여 줌)
+    P.rating = R || ih || ihSr ? Object.assign({}, R || {}, { custom: ih, sr: ihSr, pref: account && key === 'p:' + account.puuid && room ? lobbyGame().game : null, season: `${makeRating.SEASON.name} · ${makeRating.SEASON.patch}~` }) : null;   // season = 「?」 근거에 「아수라장 시즌 3 · 26.21~」
   }
   return P;
 }

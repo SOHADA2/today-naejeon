@@ -139,9 +139,12 @@ async function renderHome() {
 }
 // 보여 줄 티어 하나: 내전(티어 있음) → 일반(티어 있음) → 배치 중(내전 → 일반)
 function hmTierPick(R) {   // 🔤 v0.1.255 내전 등급만(아수라장 일반 점수는 화면에 안 보임 · 팀 밸런스에만 · 라이엇 「공식 랭크 대체 금지」)
-  const c = R && R.custom, has = x => x && x.s != null && x.n >= 5;
-  if (has(c)) return { x: c, label: '내전 등급' };
-  if (c && c.n) return { x: c, label: '내전 등급', pl: true };
+  //   🗺️ v0.1.317 아수라장·협곡 두 등급 → 방 안이면 지금 대기실 게임(R.pref)의 등급 · 방 밖이면 등급이 있는 쪽(아수라장 먼저)
+  if (!R) return null;
+  const has = x => x && x.s != null && x.n >= 5, K = { custom: '아수라장 내전', sr: '협곡 내전' };
+  const order = R.pref === 'sr' ? ['sr'] : R.pref ? ['custom'] : ['custom', 'sr'];
+  for (const k of order) if (has(R[k])) return { x: R[k], label: K[k] };
+  for (const k of order) if (R[k] && R[k].n) return { x: R[k], label: K[k], pl: true };
   return null;
 }
 function hmMe() {
@@ -338,10 +341,10 @@ function ratingRow(R, me, who) {
   // 🏅 티어 칸(`.pf-mh` · v0.1.198 새 카드 모양) · 「?」 = 근거 펼치기(평소엔 접혀 있음 — 글 줄이기)
   _pfTiers = [];
   const season = (R && R.season) || '시즌 3 · 26.21~';   // 🗓️ 아수라장 큰 업데이트(시즌)부터 계속 누적 — 값은 main(rating.SEASON)
-  const row = (x, en, label, src, from, none, kind) => {
+  const row = (x, en, label, src, from, none, kind, how) => {
     const st = x && x.s != null && x.n >= 5 ? scoreTier(x.s) : null;
-    const why = x && x.n ? `${src} <b>${x.n}판</b>(${from}) 기준 · 점수 = 승률 + 경기력(팀 안 딜 순위·킬 관여·KDA) · 최근 판일수록 크게 · 8점마다 한 등급 · <b>우리끼리 점수</b>(롤 공식 랭크와 관계없음)` : `${none} · 우리끼리 점수(롤 공식 랭크와 관계없음)`;
-    const tap = st ? _pfTiers.push({ kind, season, tier: st.tier, div: st.div, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, dir: 'replay', who: me ? null : who }) - 1 : -1;
+    const why = x && x.n ? `${src} <b>${x.n}판</b>(${from}) 기준 · 점수 = ${how} · 최근 판일수록 크게 · 8점마다 한 등급 · <b>우리끼리 점수</b>(롤 공식 랭크와 관계없음)` : `${none} · 우리끼리 점수(롤 공식 랭크와 관계없음)`;
+    const tap = st ? _pfTiers.push({ kind, season: kind === 'sr' ? '' : season, pos: x.pos || null, tier: st.tier, div: st.div, s: x.s, n: x.n, w: x.w, wr: x.wr, kda: x.kda, dir: 'replay', who: me ? null : who }) - 1 : -1;
     // 카드 한 장 = [문장] [영문 라벨 + 작은 한글 / 티어 이름 / 점수·판·승률] [?]
     const card = (cls, tier, main, sub) => `<div class="pf-mh ${cls}${tap >= 0 ? ' tap' : ''}"${tap >= 0 ? ` data-tap="${Number(tap) || 0}" title="눌러서 등급 공개 다시 보기"` : ''}>${spEmb(tier)}`
       + `<div class="pf-mh-tx"><span class="pf-mh-lb"><span class="sp-en">${en}</span><i>${label}</i></span><b>${main}</b><em>${sub}</em></div>`
@@ -351,7 +354,12 @@ function ratingRow(R, me, who) {
       : card('none', '', `배치 ${x.pl || x.n}/5`, `${x.n}판 ${x.w}승 · 5판부터 등급`);
   };
   // 🔤 v0.1.255 내전 등급 한 줄만(아수라장 일반 = 롤 매칭 큐 전적으로 매긴 점수 → 화면에서 뺌 · 팀 밸런스 계산에만 · 라이엇 「공식 랭크 대체·MMR 계산기 금지」)
-  return `<div class="pf-tiers">${row(R && R.custom, 'IN-HOUSE GRADE', '아수라장 내전', '투데이 내전으로 기록된 아수라장 내전', `아수라장 ${season} · 투데이 내전 기록 전부`, '투데이 내전으로 아수라장 내전을 5판 하면 등급이 나옵니다', 'custom')}</div>`;
+  // 🗺️ v0.1.317 아수라장 내전 · 협곡 내전 두 줄(공식이 다름 · 주 포지션은 협곡 줄 라벨에)
+  const POS = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서포터' }, sr = R && R.sr;
+  return `<div class="pf-tiers">${row(R && R.custom, 'IN-HOUSE GRADE', '아수라장 내전', '투데이 내전으로 기록된 아수라장 내전', `아수라장 ${season} · 투데이 내전 기록 전부`, '투데이 내전으로 아수라장 내전을 5판 하면 등급이 나옵니다', 'custom',
+      '승률 55% + 경기력 45%(팀 안 딜 순위·킬 관여·KDA)')}`
+    + `${row(sr, 'RIFT GRADE', `협곡 내전${sr && POS[sr.pos] ? ' · ' + POS[sr.pos] : ''}`, '투데이 내전으로 기록된 소환사의 협곡 내전', '투데이 내전 기록 전부', '투데이 내전으로 협곡 내전을 5판 하면 등급이 나옵니다', 'sr',
+      '승률 60% + 경기력 40%(같은 포지션 상대와 비교 · 포지션마다 딜·CS·골드·받아낸 피해·시야·아군 지원·킬 관여·KDA 비중이 다름)')}</div>`;
 }
 async function renderProfile() {
   const body = $('pf-body'), arg = _pfArg;

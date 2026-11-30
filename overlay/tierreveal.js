@@ -82,7 +82,7 @@
     if (open) { if (d.dir !== 'replay') { queue.push(d); return; } open = false; }   // 다시 보기는 줄 안 서고 바로 바꿔 띄움
     if (!box) { box = document.createElement('div'); box.className = 'trv'; document.body.appendChild(box); }
     clearTimeout(timer); open = true;
-    const custom = d.kind === 'custom', what = custom ? '아수라장 내전' : '아수라장';
+    const custom = d.kind === 'custom', sr = d.kind === 'sr', what = sr ? '협곡 내전' : custom ? '아수라장 내전' : '아수라장';   // 🗺️ v0.1.317 협곡 내전 등급
     const G = t => window.tnGrade(t) || t, name = `${G(d.tier)} 등급`, head = d.dir === 'up' ? 'GRADE UP' : d.dir === 'down' ? 'GRADE UPDATE' : 'IN-HOUSE GRADE';
     // v0.1.116: 프로필 등급 칸을 누르면 다시 보기(dir 'replay' · who = 남의 프로필이면 그 사람 이름)
     const sub = d.dir === 'up' ? `${what} 등급 · ${G(d.prev)}에서 올랐습니다` : d.dir === 'down' ? `${what} 등급 · ${G(d.prev)}에서 내려왔습니다`
@@ -95,7 +95,7 @@
       <b class="trv-name">${name}</b>
       <span class="trv-sub">${sub}</span>
       <span class="trv-stat num">${d.s}점 · ${d.n}판 ${d.w}승 · 승률 ${Math.round((d.wr || 0) * 100)}%</span>
-      <div class="trv-why" hidden>${custom ? `투데이 내전으로 기록된 아수라장 <b>내전 ${d.n}판</b>(아수라장 ${d.season || '시즌 3 · 26.21~'} · 기록 전부)` : `아수라장 <b>일반 판 ${d.n}판</b>(${d.season || '시즌 3 · 26.21~'} · 롤 전적 + 투데이 내전으로 같이 한 판 · 내전 제외)`} 기준으로 매겼습니다<br>점수 = 승률 + 경기력(팀 안 딜 순위·킬 관여·KDA) · 최근 판일수록 크게<br>8점마다 한 등급 · <b>우리끼리 점수</b>(공식 랭크 아님) · 판을 할수록 다시 매겨져요</div>
+      <div class="trv-why" hidden>${sr ? `투데이 내전으로 기록된 소환사의 협곡 <b>내전 ${d.n}판</b>(기록 전부)` : custom ? `투데이 내전으로 기록된 아수라장 <b>내전 ${d.n}판</b>(아수라장 ${d.season || '시즌 3 · 26.21~'} · 기록 전부)` : `아수라장 <b>일반 판 ${d.n}판</b>(${d.season || '시즌 3 · 26.21~'} · 롤 전적 + 투데이 내전으로 같이 한 판 · 내전 제외)`} 기준으로 매겼습니다<br>${sr ? '점수 = 승률 60% + 경기력 40%(같은 포지션 상대와 비교) · 최근 판일수록 크게' : '점수 = 승률 + 경기력(팀 안 딜 순위·킬 관여·KDA) · 최근 판일수록 크게'}<br>8점마다 한 등급 · <b>우리끼리 점수</b>(공식 랭크 아님) · 판을 할수록 다시 매겨집니다</div>
       <div class="trv-btns"><button class="trv-ok ui-btn-gold">확인</button></div>
     </div>`;
     box.style.display = '';
