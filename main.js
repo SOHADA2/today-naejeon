@@ -1834,7 +1834,7 @@ function sameGroup(m) {   // 이 방 기록인가(방 밖이면 전부 · 방 �
 // 친구가 같은 PC에서 자기 계정으로 바꿔 로그인하면 브릿지가 감지 → 자동 전환(방장은 해제).
 let account = null;   // { puuid, gameName, tagLine }
 const PRESENCE_MS = 20000, ONLINE_MS = 60000;
-let _rlSent = { sig: '', at: 0 };   // 📉 v0.1.320 방 목록에 마지막으로 보낸 것(바뀔 때만 통째)
+let _rlSent = { sig: '', at: 0 }, _memSent = { room: null, sig: '', full: 0 };   // 📉 v0.1.321 방 안 내 칸에 마지막으로 통째로 쓴 것   // 📉 v0.1.320 방 목록에 마지막으로 보낸 것(바뀔 때만 통째)
 let _presenceTimer = null;
 // 🔐 v0.1.236 보안 1단계(사장님: 모르는 사람에게 베타로 보여 주려면 보안·개인정보부터) — 무료 요금제라 서버 코드가 없고 라이엇 로그인 인증도 없어서
 //   서버가 「이 사람이 정말 그 롤 계정 주인인지」 확인할 수 없음 → 기기(익명 로그인 uid)를 계정에 등록해 두고(2단계에서 등록된 기기만 자기 칸을 쓰게 잠금)
@@ -1908,7 +1908,12 @@ async function beatPresence() {
   const pres = { name: account.gameName, tag: account.tagLine || null, icon: account.iconId || null, at: Date.now(), host: !!config.isHost, app: app.getVersion(), room: room ? room.id : null };
   await fbSet(`${CT}/presence/${account.puuid}`, pres).catch(() => {});   // 전역(아무도 실시간으로 안 받음 · 옛 앱 호환·관리용)
   if (!room) { privacyTick(); return; }
-  fbSet(`${RP()}/members/${account.puuid}`, pres).catch(() => {});   // 📦 v0.1.110: 방 사람 = 방 스트림 안(그 방 사람만 받음)
+  {   // 📦 v0.1.110: 방 사람 = 방 스트림 안(그 방 사람만 받음) · 📉 v0.1.321 이름·아이콘·버전·방장이 그대로면 시각(at)만(방 사람 전원이 받음 · 2분마다·방이 바뀌면 통째)
+    const mp = `${RP()}/members/${account.puuid}`, ms = JSON.stringify([pres.name, pres.tag, pres.icon, pres.host, pres.app, pres.room]), nowM = Date.now();
+    const bad = r => { if (!r || !r.ok) _memSent.sig = ''; };
+    if (_memSent.room !== room || ms !== _memSent.sig || nowM - _memSent.full > 120000) { _memSent = { room, sig: ms, full: nowM }; fbSet(mp, pres).then(bad).catch(() => { _memSent.sig = ''; }); }
+    else fbUpdate(mp, { at: pres.at }).then(bad).catch(() => { _memSent.sig = ''; });
+  }
   privacyTick();   // 🔐 v0.1.236 기기 등록 · 방 기기 칸 · 디스코드 방 사본
   if (config.isHost || !hostRec || Date.now() - (hostRec.at || 0) > 40000) {   // 🚪 방 살아있음 + 인원·이름(방 목록에 보임) — 방장 한 명만(방장이 조용하면 남은 사람이)
     const mem = roomMembers(room.id).map(m => m.name); if (!mem.includes(normName(account.gameName))) mem.unshift(normName(account.gameName));
@@ -3783,9 +3788,48 @@ async function fetchAllDays() {
   const fresh = new Set([dayKey(), dayKey(Date.now() - 86400e3)]), out = {};
   await Promise.all(Object.keys(keys).map(async k => {
     if (!fresh.has(k) && _pastDays[k]) { out[k] = _pastDays[k]; return; }
+    if (fresh.has(k)) { const v = await fetchFreshDay(k).catch(() => undefined); if (v !== undefined) { if (v) out[k] = v; return; } }   // 📉 v0.1.321
     const v = await getJson(`${FIREBASE_DB}/${CT}/days/${k}.json`);
     if (v && typeof v === 'object' && !v.error) { out[k] = v; if (!fresh.has(k)) _pastDays[k] = v; }
   }));
+  return out;
+}
+// 📉 v0.1.321 오늘·어제 기록 = 한 번 받은 판은 다시 안 받음(사장님: 전송량 · 예전 = 판이 끝날 때·챔피언 선택 때마다 그날 통째 = 대회 날 1인당 판마다 수백 KB)
+//   판 목록(shallow) → 처음 보는 판만 통째 · 끝난 지 6.5시간 안 된 판 = 그 판 칸 이름만(shallow · ⚠️ 값은 안 옴 = 2026-11-30 실측) → 새로 생긴 mvp·svp·manner·winner 칸만 따로 작게 받음
+//   이 길(fetchAllDays = 프로필·우리 기록)은 stats·팀·ids(안 바뀜)와 그 글자 칸만 씀 · 투표·팟지 같은 객체 칸은 「오늘」 탭(getToday)이 따로 통째로 받음
+//   ⚠️ 이미 받은 칸의 값을 관리자가 고치면(이긴 팀 바꾸기·이름 지우기 등) 이 PC는 앱을 다시 켤 때까지 옛 값(예전 _pastDays와 같은 한계)
+const _gameRec = {}, GAME_FIX_MS = 6.5 * 3600e3;
+async function fetchFreshDay(day) {
+  const B = `${FIREBASE_DB}/${CT}/days/${day}`;
+  const kinds = await getJson(`${B}.json?shallow=true`);
+  if (kinds == null) return null;
+  if (typeof kinds !== 'object' || kinds.error) throw new Error('day');
+  const out = {};
+  for (const kind of Object.keys(kinds)) {
+    if (kind !== 'matches' && kind !== 'normals') { const v = await getJson(`${B}/${kind}.json`); if (v && !v.error) out[kind] = v; continue; }
+    const ids = await getJson(`${B}/${kind}.json?shallow=true`);
+    if (!ids || typeof ids !== 'object' || ids.error) { if (ids && ids.error) throw new Error('ids'); continue; }
+    const o = out[kind] = {};
+    await Promise.all(Object.keys(ids).map(async gid => {
+      const ck = `${CT}|${day}|${kind}|${gid}`, c = _gameRec[ck];
+      const born = c ? Number(c.rec.sv || c.rec.ts || 0) : 0;
+      if (c && born && Date.now() - born > GAME_FIX_MS) { o[gid] = c.rec; return; }
+      if (c) {
+        const sh = await getJson(`${B}/${kind}/${gid}.json?shallow=true`);
+        if (sh === null) { delete _gameRec[ck]; return; }   // 지워진 판
+        if (sh && typeof sh === 'object' && !sh.error) {
+          const r = Object.assign({}, c.rec);
+          for (const f of Object.keys(r)) if (!(f in sh)) delete r[f];
+          const need = ['winner', 'mvp', 'svp', 'manner'].filter(f => (f in sh) && !(f in c.rec));   // 투표가 끝나면 생기는 칸
+          const got = await Promise.all(need.map(f => getJson(`${B}/${kind}/${gid}/${f}.json`)));
+          if (!got.some(v => v && typeof v === 'object' && v.error)) { need.forEach((f, i) => { if (got[i] != null) r[f] = got[i]; }); c.rec = r; o[gid] = r; return; }
+        }
+      }
+      const v = await getJson(`${B}/${kind}/${gid}.json`);
+      if (v && typeof v === 'object' && !v.error) { _gameRec[ck] = { rec: v }; o[gid] = v; }
+      else if (c) o[gid] = c.rec;
+    }));
+  }
   return out;
 }
 // ── 🧭 증강 가이드(v0.1.72 · v0.1.74 플랜 방식) — 챔피언 선택 화면에서 「이 챔피언이면 이런 증강 노려보자」(게임 전 정해진 추천 = 라이엇 정책 허용 범위) ──
