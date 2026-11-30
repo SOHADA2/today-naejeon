@@ -1293,7 +1293,7 @@ function homeView() {
   return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, online: onlineList(), full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
-async function homeRefresh() {   // 홈이 떠 있을 때만 10초마다(접속 표시는 실시간으로 안 받아서 직접 읽음)
+async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다(접속 표시는 실시간으로 안 받아서 직접 읽음) · 📉 v0.1.320 10초 → 30초(사장님: 전송량 · 80명이면 한 번 ~16KB)
   if (!_homeOn || _homeMode !== 'home') return;
   if (_live) {
     try { _onlineRaw = (await getJson(`${FIREBASE_DB}/${CT}/presence.json`)) || {}; } catch (_) {}
@@ -1319,7 +1319,7 @@ function showHome(rect, mode, fadeMs, intro) {   // intro = 'plain'(v0.1.165 합
   if (!homeWin.isVisible()) { try { homeWin.setOpacity(fadeMs ? 0 : 1); } catch (_) {} homeWin.showInactive(); if (fadeMs) fadeWin(homeWin, 0, 1, fadeMs); }
   try { homeWin.moveTop(); } catch (_) {}   // v0.1.165(사장님: 합쳐질 때 왼쪽이 먼저·오른쪽이 나중에 사라짐) — 활성 창(대개 오른쪽 창) 아래에 깔리지 않게 맨 위로
   clearInterval(_homeTimer); _homeTimer = null;
-  if (mode === 'home') { homeRefresh(); _homeTimer = setInterval(homeRefresh, 10000); }
+  if (mode === 'home') { homeRefresh(); _homeTimer = setInterval(homeRefresh, 30000); }
 }
 function hideHome(fadeMs) {
   if (!_homeOn) return;
@@ -1834,6 +1834,7 @@ function sameGroup(m) {   // 이 방 기록인가(방 밖이면 전부 · 방 �
 // 친구가 같은 PC에서 자기 계정으로 바꿔 로그인하면 브릿지가 감지 → 자동 전환(방장은 해제).
 let account = null;   // { puuid, gameName, tagLine }
 const PRESENCE_MS = 20000, ONLINE_MS = 60000;
+let _rlSent = { sig: '', at: 0 };   // 📉 v0.1.320 방 목록에 마지막으로 보낸 것(바뀔 때만 통째)
 let _presenceTimer = null;
 // 🔐 v0.1.236 보안 1단계(사장님: 모르는 사람에게 베타로 보여 주려면 보안·개인정보부터) — 무료 요금제라 서버 코드가 없고 라이엇 로그인 인증도 없어서
 //   서버가 「이 사람이 정말 그 롤 계정 주인인지」 확인할 수 없음 → 기기(익명 로그인 uid)를 계정에 등록해 두고(2단계에서 등록된 기기만 자기 칸을 쓰게 잠금)
@@ -1911,7 +1912,11 @@ async function beatPresence() {
   privacyTick();   // 🔐 v0.1.236 기기 등록 · 방 기기 칸 · 디스코드 방 사본
   if (config.isHost || !hostRec || Date.now() - (hostRec.at || 0) > 40000) {   // 🚪 방 살아있음 + 인원·이름(방 목록에 보임) — 방장 한 명만(방장이 조용하면 남은 사람이)
     const mem = roomMembers(room.id).map(m => m.name); if (!mem.includes(normName(account.gameName))) mem.unshift(normName(account.gameName));
-    fbUpdate(`${CT}/roomList/${room.id}`, Object.assign({ name: room.name, priv: !!room.priv, pw: room.priv ? room.h : null, seen: Date.now(), n: mem.length, mem: mem.slice(0, 10).join('\n').slice(0, 400) }, config.isHost ? { host: account.gameName } : {})).catch(() => {});
+    const rl = Object.assign({ name: room.name, priv: !!room.priv, pw: room.priv ? room.h : null, n: mem.length, mem: mem.slice(0, 10).join('\n').slice(0, 400) }, config.isHost ? { host: account.gameName } : {});
+    // 📉 v0.1.320 방 목록은 방 밖 사람 전원이 실시간으로 받음 → 인원·이름이 바뀔 때만 통째 · 아니면 살아있음(seen)만 38초 지났을 때(20초 박자라 실제 ≤ 58초 · ROOM_GONE_MS 90초 · 옛 앱도 90초로 지움)
+    const sig = room.id + '|' + JSON.stringify(rl), now = Date.now();
+    if (sig !== _rlSent.sig) { _rlSent = { sig, at: now }; fbUpdate(`${CT}/roomList/${room.id}`, Object.assign(rl, { seen: now })).then(r => { if (!r || !r.ok) _rlSent.sig = ''; }).catch(() => { _rlSent.sig = ''; }); }   // 실패 = 다음 박자에 다시 통째
+    else if (now - _rlSent.at >= 38000) { _rlSent.at = now; fbUpdate(`${CT}/roomList/${room.id}`, { seen: now }).catch(() => {}); }
   }
   if (config.isHost) fbCas(`${RP()}/host`, cur => cur && cur.puuid === account.puuid ? { value: { puuid: cur.puuid, name: cur.name, at: Date.now() } } : { err: 'not mine' }).catch(() => {});   // 👑 방장 살아있음 표시
 }
@@ -3809,10 +3814,53 @@ async function getChamps() {   // 챔피언 번호 → {name, alias} (편집 화
   return _champs;
 }
 let _guide = null, _guideAt = 0;
-async function getGuide(force) {   // 2분 캐시(챔피언 선택 1~2분 동안 한 번만 받음)
+// 📉 v0.1.320 증강 가이드 = 설치 파일 기본본(assets/augguide-base.json) + PC 저장(userData/augguide-cache.json) + 바뀐 챔피언만(사장님: 전송량)
+//   예전 = 챔피언 선택·증강 탭마다 173명 통째(130KB) → 지금 = 「최근 고친 것」(augGuide/recent · 편집하면 앱이 늘 씀)에서 내가 본 키(rk)보다 새 키만 받고 그 챔피언 칸만
+//   rk '' = 아직 고친 것 없음 · 기준 키가 지워졌거나(오래됨) champ가 숫자가 아니면('*' = 관리자 통째 교체 표시) 또는 20명 넘게 바뀌면 = 통째로 한 번
+//   ⚠️ 관리자 도구로 champs를 통째로 바꿀 땐 recent에 {champ: '*', at, by, sum}를 같이(tools/augguide-snapshot.cjs 머리 주석)
+const GUIDE_FILE = () => path.join(app.getPath('userData'), 'augguide-cache.json');
+let _guideRk = null, _guideBusy = null;
+function guideLoadLocal() {
+  if (_guide) return;
+  for (const f of [GUIDE_FILE(), path.join(__dirname, 'assets', 'augguide-base.json')]) {
+    try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (j && j.g && typeof j.g === 'object' && typeof j.rk === 'string') { _guide = j.g; _guideRk = j.rk; return; } } catch (_) {}
+  }
+}
+const guideBad = v => !!(v && typeof v === 'object' && v.error);
+async function guideFull() {
+  const q = encodeURIComponent('"$key"');
+  const [g, last] = await Promise.all([getJson(`${FIREBASE_DB}/${T}/augGuide/champs.json`), getJson(`${FIREBASE_DB}/${T}/augGuide/recent.json?orderBy=${q}&limitToLast=1`)]);
+  if (!g || typeof g !== 'object' || guideBad(g) || guideBad(last)) throw new Error('guide');
+  _guide = g; _guideRk = last && typeof last === 'object' ? (Object.keys(last).sort().pop() || '') : '';
+  console.log('[guide] 통째로 받음 · 챔피언', Object.keys(g).length);
+}
+async function guideSync() {
+  guideLoadLocal();
+  if (!_guide || typeof _guideRk !== 'string') return guideFull();
+  const q = encodeURIComponent('"$key"'), rk = _guideRk;
+  const r = await getJson(rk ? `${FIREBASE_DB}/${T}/augGuide/recent.json?orderBy=${q}&startAt=${encodeURIComponent(JSON.stringify(rk))}`
+    : `${FIREBASE_DB}/${T}/augGuide/recent.json?orderBy=${q}&limitToLast=${RECENT_MAX}`);
+  if (guideBad(r) || (r != null && typeof r !== 'object')) throw new Error('recent');
+  const o = r || {};
+  if (rk && !o[rk]) return guideFull();   // 내가 본 키가 지워짐 = 그사이 많이 바뀜
+  const keys = Object.keys(o).filter(k => k > rk).sort();
+  if (!keys.length) return;
+  if (!rk && keys.length >= RECENT_MAX) return guideFull();
+  const ids = new Set(); let all = false;
+  for (const k of keys) { const c = Number(o[k] && o[k].champ); if (c > 0) ids.add(c); else all = true; }
+  if (all || ids.size > 20) return guideFull();
+  const got = await Promise.all([...ids].map(async id => [id, await getJson(`${FIREBASE_DB}/${T}/augGuide/champs/${id}.json`)]));
+  if (got.some(([, v]) => guideBad(v))) throw new Error('champ');
+  for (const [id, v] of got) { if (v && typeof v === 'object') _guide[id] = v; else delete _guide[id]; }
+  _guideRk = keys[keys.length - 1];
+  console.log('[guide] 바뀐 챔피언', [...ids].join(','));
+}
+async function getGuide(force) {   // 2분에 한 번만 확인(챔피언 선택 1~2분 동안) · force = 바로 확인(편집 화면 · 확인은 작음)
   if (!force && _guide && Date.now() - _guideAt < 120000) return _guide;
-  try { const g = await getJson(`${FIREBASE_DB}/${T}/augGuide/champs.json`); _guide = g || {}; _guideAt = Date.now(); } catch (_) { if (!_guide) _guide = {}; }
-  return _guide;
+  if (!_guideBusy) _guideBusy = guideSync().then(() => { _guideAt = Date.now(); try { fs.writeFileSync(GUIDE_FILE(), JSON.stringify({ g: _guide, rk: _guideRk, at: Date.now() })); } catch (_) {} })
+    .catch(() => { guideLoadLocal(); if (!_guide) _guide = {}; }).finally(() => { _guideBusy = null; });
+  await _guideBusy;
+  return _guide || {};
 }
 // ⚖️ v0.1.260 aramgg 자료를 안 씀(라이엇 등록 전 정리 · 사장님: 해당 안내는 빼도 됨) — 패치 노트 탭·증강 설명 글·챔피언 꿀팁·매일 받기를 지움
 // 가이드 한 챔피언(v0.1.246) = 사람이 쓴 플랜 → 없으면 우리 기록 짝(이 챔피언으로 두 증강을 같이 고른 판 · 2판+ · 판 수만)
