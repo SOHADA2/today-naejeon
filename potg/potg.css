@@ -718,3 +718,9 @@ html.ended .pg-fx, html.ended .pg-wait { visibility:hidden; }   /* 끝 화면엔
 .wr-body.anim { overflow:hidden; }
 html.wcover .wr-top { min-height:50px; align-items:center; }
 .wr-pc b, .me2-big > b, .me2-grid .c > b, .tp-v, .ps b, .ps-kda > b, .cu { font-variant-numeric:tabular-nums; }
+/* v0.1.323 「내 판」이 창 높이(720)를 넘던 것(사장님 캡처: 아래가 스크롤로 밀리고 화면이 움직임 · 아수라장 증강 6개 = 셋째 줄 + 왼쪽 이름 줄이 잘림 · 내용 557 > 칸 519)
+   오른쪽 칸을 창 높이 안에 묶음(수치 카드가 남는 높이로 줄어듦) · 증강 3열(6개 = 2줄) · 스크롤 막대 자리를 늘 비워 둠(생겼다 사라지며 폭이 바뀌던 것) */
+.me2 { grid-template-rows:minmax(0, 1fr); }
+.me2-main { min-height:0; }
+.me2-gear .augs { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+.wr-body { scrollbar-gutter:stable; }
