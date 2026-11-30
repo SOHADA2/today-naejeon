@@ -45,6 +45,8 @@ ol { margin-top:10px; padding-left:22px; }
 .box ul { margin-top:6px; }
 .hist { margin-top:36px; padding-top:12px; border-top:1px solid var(--rule); font-size:13.5px; color:var(--ink-2); }
 .hist summary { cursor:pointer; font-weight:700; color:var(--ink-2); }
+.pmail { font:inherit; font-size:13px; padding:2px 10px; color:var(--gold); background:transparent; border:1px solid var(--rule-2); cursor:pointer; }
+.pmail:hover { border-color:var(--gold); }
 footer { padding:28px 0 40px; border-top:1px solid var(--rule); font-size:12.5px; color:var(--ink-3); }
 td { word-break:keep-all; overflow-wrap:anywhere; }
 @media (max-width:560px) { td:first-child { white-space:normal; min-width:68px; } th, td { padding:9px 7px; } }
@@ -197,7 +199,7 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
     <h2>제12조 (개인정보 보호책임자)</h2>
     <p>① 운영자는 개인정보 처리에 관한 업무를 총괄하여 책임지고, 개인정보 처리와 관련한 회원의 불만 처리 및 피해 구제 등을 위하여 다음과 같이 개인정보 보호책임자를 지정하고 있습니다.</p>
     <div class="box">
-      <p style="margin-top:0">개인정보 보호책임자: 운영자<br>연락처: 프로그램 <b>설정 &gt; 계정 &gt; 문의하기</b>(「개인정보」 선택)<!--TN_CONTACT--></p>
+      <p style="margin-top:0">개인정보 보호책임자: 운영자<br>연락처: 프로그램 <b>설정 &gt; 계정 &gt; 문의하기</b>(「개인정보」 선택)<br>이메일: <button class="pmail" type="button" id="pmail">주소 보기</button><span id="pmail-v"></span><noscript>(주소를 보려면 브라우저에서 스크립트를 허용해 주십시오. 프로그램 문의하기도 이용할 수 있습니다)</noscript></p>
     </div>
     <p>② 회원은 서비스를 이용하면서 발생한 모든 개인정보 보호 관련 문의, 불만 처리, 피해 구제 등에 관한 사항을 개인정보 보호책임자에게 문의할 수 있으며, 운영자는 지체 없이 답변하고 처리합니다.</p>
 
@@ -239,5 +241,8 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
     <p>Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </div>
 </footer>
+<script>/* 개인정보 보호책임자 메일 — 수집 프로그램이 긁어 가지 않게 소스에 주소를 그대로 두지 않고 누를 때만 풀어 보여 줌 */
+(function(){var c=[49,52,57,78,51,55,60,49,60,26,84,107,104,111,49,51,41];var b=document.getElementById("pmail"),v=document.getElementById("pmail-v");if(!b||!v)return;b.addEventListener("click",function(){var m=c.slice().reverse().map(function(x,i){return String.fromCharCode(x^(90+i%7));}).join("");var a=document.createElement("a");a.href="mailto:"+m;a.textContent=m;v.appendChild(a);b.remove();});})();
+</script>
 </body>
 </html>
