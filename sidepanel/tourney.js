@@ -63,7 +63,7 @@
     const pick = d.list.length > 1 ? `<div class="tr-pick">${d.list.map(x => `<button class="${x.id === t.id ? 'on' : ''}" data-sel="${escH(x.id)}">${escH(x.name)}${x.st === 'done' ? '<small>끝</small>' : ''}</button>`).join('')}</div>` : '';
     const fmtTx = (t.fmt === 'rr' ? '풀리그' : '싱글 토너먼트') + ' · ' + BO(t.bo) + (t.fmt !== 'rr' && t.boF && t.boF !== t.bo ? ` · 결승 ${BO(t.boF)}` : '') + ` · ${t.teams.length}팀`;
     const my = t.teams.find(x => x.id === t.myTeam), fm = focusOf(t);
-    const head = `<div class="tr-head${t.champ ? ' done' : ''}"><div class="tr-hd"><span class="sp-en">TOURNAMENT</span><span class="tr-live ${t.st}">${t.st === 'done' ? '끝남' : '진행 중'}</span></div><b class="tr-nm">${escH(t.name)}</b>`
+    const head = `<div class="tr-head${t.champ ? ' done' : ''}"><div class="tr-hd"><span class="sp-en">TOURNAMENT</span><span class="tr-live ${t.st}">${t.st === 'done' ? '끝남' : '진행 중'}</span>${d.web && window.api.openTourneyPage ? `<button class="tr-web" data-web="${escH(t.id)}" title="대진표·경기 상세·팟지 영상을 브라우저에서 · 링크를 카톡·디스코드에 공유할 수 있습니다">대회 페이지 ↗</button>` : ''}</div><b class="tr-nm">${escH(t.name)}</b>`
       + `<span class="tr-sub">${fmtTx}${my ? ` · 내 팀 <b>${escH(my.name)}</b>` : ''}</span>`
       + (t.champ ? `<div class="tr-champ"><span class="sp-en">CHAMPION</span><b>🏆 ${escH(t.champ.name)}</b></div>` : '') + '</div>';
     const ROLE = { cap: '팀장', sub: '후보' }, ot = t.teams.find(x => x.id === T.team) || null;
@@ -74,6 +74,7 @@
       + teams + '<p class="tr-legal">커뮤니티가 여는 대회입니다 · 라이엇 게임즈·LoL e스포츠의 공식 대회가 아닙니다</p>';
     if (h === T.html) return; T.html = h; body.innerHTML = h;
     body.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { T.sel = b.dataset.sel; T.pick = null; T.team = null; T.err = ''; draw(); });
+    body.querySelectorAll('[data-web]').forEach(b => b.onclick = () => window.api.openTourneyPage(b.dataset.web));   // 🏆 v0.1.332 대회 페이지(웹)
     body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { T.pick = b.dataset.m; draw(); });
     body.querySelectorAll('[data-team]').forEach(b => b.onclick = () => { T.team = T.team === b.dataset.team ? null : b.dataset.team; draw(); });
     body.querySelectorAll('.pf-link').forEach(a => a.onclick = () => openProfile({ name: a.dataset.name }));

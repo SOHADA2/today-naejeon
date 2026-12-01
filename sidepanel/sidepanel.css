@@ -270,6 +270,9 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tr-sub { font-size:11.5px; line-height:1.45; color:var(--dim); word-break:keep-all; } .tr-sub b { color:var(--gold-hi); font-weight:700; }
 .tr-live { flex:none; padding:0 6px; font-size:10.5px; font-weight:800; color:var(--gold-hi); border:1px solid var(--gold-line); }
 .tr-live.done { color:var(--dim); border-color:var(--hair); }
+.tr-hd .tr-live { margin-left:auto; }   /* 🏆 v0.1.332 대회 페이지 버튼 = 상태 옆 */
+.tr-web { flex:none; margin-left:6px; padding:0 6px; font:inherit; font-size:10.5px; font-weight:800; line-height:inherit; color:var(--ink); background:none; border:1px solid var(--hair); cursor:pointer; }
+.tr-web:hover { color:var(--gold-hi); border-color:var(--gold-line); }
 .tr-champ { display:flex; align-items:baseline; gap:8px; margin-top:7px; padding:6px 10px; background:var(--gold-soft); border:1px solid var(--gold); clip-path:var(--cut-sm); }
 .tr-champ b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; font-weight:900; color:var(--gold-hi); }
 /* 경기 카드 — 지금 볼 한 경기(내 경기 먼저) */

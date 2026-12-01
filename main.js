@@ -2644,7 +2644,7 @@ async function tourneyView(force) {
       rounds: R.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length,
         mine: !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur.tid === id && cur.mid === m.id })) })) };
   });
-  return { ok: true, list, canStart: !!(config.isHost && room), inRoom: !!room, cur: cur.tid ? { tid: cur.tid, mid: cur.mid } : null };
+  return { ok: true, list, canStart: !!(config.isHost && room), inRoom: !!room, cur: cur.tid ? { tid: cur.tid, mid: cur.mid } : null, web: community ? community.id : null };   // 🏆 v0.1.332 web = 대회 페이지(todaynaejeon.pages.dev/t/{서버}) · 기본 서버는 없음
 }
 async function tourneyStart(tid, mid) {   // 👑 방장: 이 방에서 이 대회 경기를 함 = 대기실에 두 팀(등록 선수만 · 팀장 → 선수 → 후보 순으로 5명)·이름·판수
   if (!config.isHost || !room) return { ok: false, err: '방장이 방 안에서 시작할 수 있습니다 · 먼저 방을 만들어 주세요' };
@@ -5085,6 +5085,7 @@ ipcMain.handle('inquiry-list', async () => {
   return r;
 });
 setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInterval(() => { if (_live) inquiryCheck().catch(() => {}); }, 30 * 60e3);
+ipcMain.on('open-tourney-page', (_e, tid) => { if (!community) return; const t = String(tid || ''); shell.openExternal(`https://todaynaejeon.pages.dev/t/${community.id}${/^[\w-]{1,40}$/.test(t) ? '?t=' + encodeURIComponent(t) : ''}`).catch(() => {}); });   // 🏆 v0.1.332 대회 페이지(웹)
 ipcMain.on('open-server-page', (_e, id) => { const s = String(id || ''); if (/^[a-z0-9_-]{2,24}$/.test(s)) shell.openExternal(`https://todaynaejeon.pages.dev/s/${s}`).catch(() => {}); });   // 🖧 v0.1.308 서버 소개 페이지(커뮤니티 서버만)
 ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303
 // 📜 v0.1.303 이용 약관(사장님: 처음 받을 때 약관에 동의하게 · 설치가 어려우면 처음 켰을 때) — 글 = desktop/terms-text.js(ver = TERMS_VER · tools/terms-build.cjs가 맞춤)

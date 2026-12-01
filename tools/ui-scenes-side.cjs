@@ -85,7 +85,7 @@ for (const w of [300, 400]) {
     const rr = mk('rr', 4, '큐 리그 시즌 1', 'live', [['r1m0', 'a', 2], ['r1m1', 'b', 2], ['r2m0', 'a', 1]]);
     const done = mk('se', 4, '여름 멸망전', 'done', [['r1m0', 'a', 2], ['r1m1', 'b', 2], ['r2m0', 'b', 3]]);
     const go = " await window.tourneyReload(true); switchCat('tour');" + wait;
-    S.push(sc('tr-se', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, list: [view('a', se, 'p0')] } }), more: go }));
+    S.push(sc('tr-se', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, web: 'queue', list: [view('a', se, 'p0')] } }), more: go }));
     S.push(sc('tr-se-host', w, { me: 0, host: true, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: true, inRoom: true, list: [view('a', se, 'p0', 'r2m1')] } }), more: go }));
     S.push(sc('tr-rr', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, list: [view('b', rr, 'p0'), view('a', se, 'p0'), view('c', done, 'p0')] } }), more: go }));
     S.push(sc('tr-done', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, list: [view('c', done, 'none')] } }), more: go + "document.querySelector('[data-team]').click();" + wait }));
