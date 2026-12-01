@@ -18,6 +18,9 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      skip: ${{ steps.ver.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
       - name: 이미 배포된 버전인지 확인
@@ -91,6 +94,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 공개(초안 → 릴리스 · 자동 업데이트에 잡힘)
-        run: gh release edit "v${{ needs.build.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
+        run: test -n "${{ needs.build.outputs.version }}" && gh release edit "v${{ needs.build.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
