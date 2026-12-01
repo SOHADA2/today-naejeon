@@ -70,7 +70,18 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   const del = await js(`const b = [...document.querySelectorAll('#ers .er')].find(x => /앱 본체 오류/.test(x.innerText)); const k = b && b.querySelector('[data-erdel]'); if (k) k.click(); return !!k`); await sleep(400);
   check('본체 오류 지우기 = e4 지워짐', del && (await db('today/errors/' + day(0) + '/e4')) === null && !!(await db('today/errors/' + day(0) + '/e1')));
   check('콘솔 오류 없음', !errs.length, errs.slice(0, 3));
-  console.log(`운영 보드 오류 탭 시험 · 통과 ${ok} · 실패 ${bad}`);
+  // 🛑 v0.1.330 원격 끄기 스위치(설정 탭)
+  await click('nav.tabs button[data-t="admin"]'); await sleep(300);
+  check('원격 끄기 칸 보임', await js(`return !document.getElementById('fl-sec').classList.contains('hide') && document.querySelectorAll('[data-fl]').length === 6`));
+  await js(`document.querySelector('[data-fl="rec"]').checked = true; document.querySelector('[data-fl="lol"]').checked = true;`); await click('#fl-go'); await sleep(400);
+  const fl = await db('today/config/flags');
+  check('저장 = rec·lol만 true · at·by', fl && fl.rec === true && fl.lol === true && !fl.potg && fl.by === '시험' && fl.at > 0, fl);
+  check('꺼짐 표시 2개', (await js(`return document.querySelectorAll('#fl .tag.red').length`)) === 2);
+  await shot('2-flags');
+  await js(`document.querySelectorAll('[data-fl]').forEach(c => c.checked = false)`); await click('#fl-go'); await sleep(400);
+  const fl2 = await db('today/config/flags');
+  check('모두 켬 = true 칸 없음', fl2 && !Object.values(fl2).includes(true), fl2);
+  console.log(`운영 보드 오류 탭·원격 끄기 시험 · 통과 ${ok} · 실패 ${bad}`);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
   app.exit(bad ? 1 : 0);
 });

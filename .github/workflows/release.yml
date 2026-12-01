@@ -1,7 +1,7 @@
 # 배포 자동화 — 아래 셋 중 아무거나로 Windows 러너에서 빌드 → GitHub Releases 업로드(자동 업데이트 소스)
 #  ① main에 package.json version을 올려 푸시(기본·태그 푸시가 막힌 원격 세션도 이걸로 자동 배포)
 #  ② 태그(vX.Y.Z) 푸시  ③ 수동 실행(workflow_dispatch)
-# electron-builder가 v{version} 릴리스를 초안(EP_DRAFT)으로 만듦 → 설치·실행 시험 통과 → 공개(태그도 이때 생김) · 이미 태그가 있는 버전이면 건너뜀(중복 배포 방지)
+# electron-builder가 v{version} 릴리스를 초안(EP_DRAFT)으로 만듦 → 윈도우 두 종류(Server 2025 = 윈도우 11 계열 · Server 2022 = 윈도우 10 계열)에서 동시에 설치·실행 시험 → 둘 다 통과하면 공개(태그도 이때 생김) · 이미 태그가 있는 버전이면 건너뜀(중복 배포 방지)
 # ⚠️ 시험이 실패하면 초안으로 남음(사용자에게 안 감) → 고쳐서 버전을 올려 다시 · 그 초안은 GitHub에서 지워도 됨
 name: release
 on:
@@ -42,13 +42,33 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EP_DRAFT: 'true'
-      - name: 깨끗한 윈도우에서 설치·실행 시험(시험 모드 TN_SMOKE_OUT)
+      - name: 설치 파일을 시험 작업에 넘김
         if: steps.ver.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: dist/*setup*.exe
+          retention-days: 3
+  # 🧪 v0.1.330 = 윈도우 11 계열(windows-latest) + 윈도우 10 계열(windows-2022 · 커널 10.0.20348)에서 동시에 시험
+  smoke:
+    needs: build
+    if: needs.build.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: dist
+      - name: 깨끗한 윈도우에서 설치·실행 시험(시험 모드 TN_SMOKE_OUT)
         shell: pwsh
         run: |
           $setup = Get-ChildItem dist -Filter '*setup*.exe' | Select-Object -First 1
           if (-not $setup) { throw '설치 파일이 없음' }
-          Write-Host "설치: $($setup.Name) $([math]::Round($setup.Length/1MB,1))MB"
+          Write-Host "설치: $($setup.Name) $([math]::Round($setup.Length/1MB,1))MB · 윈도우 $([Environment]::OSVersion.Version)"
           $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(240000)) { throw '설치가 4분 안에 안 끝남' }
           Start-Sleep -Seconds 3
@@ -66,9 +86,11 @@ jobs:
           $r = Get-Content $out -Raw | ConvertFrom-Json
           if (-not $r.ok) { throw '설치·실행 시험 실패 — 위 결과의 errors·pages를 보세요(초안 그대로 · 공개 안 함)' }
           Write-Host "✅ 시험 통과 · 창 $($r.windows.Count)개 · 화면 $($r.pages.Count)개"
+  publish:
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    steps:
       - name: 공개(초안 → 릴리스 · 자동 업데이트에 잡힘)
-        if: steps.ver.outputs.skip != 'true'
-        shell: bash
-        run: gh release edit "v${{ steps.ver.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
+        run: gh release edit "v${{ needs.build.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

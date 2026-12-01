@@ -81,6 +81,8 @@ contextBridge.exposeInMainWorld('api', {
   openServerPage: (id) => ipcRenderer.send('open-server-page', id),   // 🖧 v0.1.308 서버 소개 페이지
   inquirySend: (o) => ipcRenderer.invoke('inquiry-send', o),   // 💬 v0.1.306 문의하기
   inquiryList: () => ipcRenderer.invoke('inquiry-list'),
+  openLogDir: () => ipcRenderer.send('open-log-dir'),   // 📝 v0.1.330 앱 기록 폴더
+  diagText: () => ipcRenderer.invoke('diag-text'),   // 💬 v0.1.330 문의 진단 정보 미리 보기
   onJoinResult: (cb) => ipcRenderer.on('join-result', (_e, d) => cb(d)),   // 🎟️ v0.1.307 초대장 링크 결과   // 📜 v0.1.303 이용 약관(홈페이지)
   termsAnswer: (ok) => ipcRenderer.invoke('terms-answer', ok),   // 📜 v0.1.303 처음 켤 때 약관 창의 답
   quitConfirm: (yes, noAsk) => ipcRenderer.send('quit-confirm', yes, !!noAsk),

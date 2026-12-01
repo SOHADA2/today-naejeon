@@ -331,6 +331,38 @@
         },
         "discordApp": {
           ".read": "auth != null"
+        },
+        "flags": {
+          ".read": "auth != null",
+          ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+          ".validate": "newData.hasChildren(['at'])",
+          "potg": {
+            ".validate": "newData.isBoolean()"
+          },
+          "rec": {
+            ".validate": "newData.isBoolean()"
+          },
+          "lol": {
+            ".validate": "newData.isBoolean()"
+          },
+          "dc": {
+            ".validate": "newData.isBoolean()"
+          },
+          "ping": {
+            ".validate": "newData.isBoolean()"
+          },
+          "err": {
+            ".validate": "newData.isBoolean()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
       "discord": {

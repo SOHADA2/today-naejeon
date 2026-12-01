@@ -87,6 +87,8 @@ t.config.connCap['.write'] = ADMIN; t.config.connCap['.validate'] = 'newData.isN
 t.admins = { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': "auth != null && root.child('today/admins/' + auth.uid + '/owner').val() === true && $uid !== auth.uid", owner: { '.validate': 'newData.isBoolean()' }, '.validate': "newData.hasChildren(['name'])", name: { '.validate': 'newData.isString() && newData.val().length <= 40' }, at: { '.validate': 'newData.isNumber()' }, $other: { '.validate': false } } };
 // 🚫 정지 = 운영자만 씀 · 본인은 읽음(앱 안내) · until = 풀리는 시각(ms · 영구 = 9e15)
 const STR = n => ({ '.validate': `newData.isString() && newData.val().length <= ${n}` }), NUM = { '.validate': 'newData.isNumber()' };
+// 🛑 v0.1.330 원격 끄기 스위치 = config/flags {potg, rec, lol, dc, ping, err: true = 끔, at, by} · 읽기 = 로그인 누구나(앱) · 쓰기 = 운영자(운영 보드 설정 탭)
+{ const B = { '.validate': 'newData.isBoolean()' }; t.config.flags = { '.read': AUTH, '.write': ADMIN, '.validate': "newData.hasChildren(['at'])", potg: B, rec: B, lol: B, dc: B, ping: B, err: B, at: NUM, by: STR(40), $other: { '.validate': false } }; }
 const KEY = n => ({ '.validate': `newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,${n}}$/)` });   // 🛡️ v0.1.293 번호·열쇠 모양만(경로에 쓰이는 값)
 t.bans = { $puuid: { '.read': 'auth != null && auth.uid === $puuid', '.write': ADMIN, '.validate': "$puuid.length <= 80 && newData.hasChildren(['until', 'at'])", until: NUM, at: NUM, reason: STR(200), by: STR(40), name: STR(60), $other: { '.validate': false } } };
 // 📜 운영 기록 = 운영자가 새로 쓰기만(고치기·지우기 X)

@@ -372,6 +372,7 @@ async function load() {
     PS_NEW = [];
     S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
     S.errs = ME && ME.global ? await loadErrs() : {};   // 🩺 v0.1.329
+    S.flags = ME && ME.global ? ((await get('today/config/flags').catch(() => null)) || {}) : {};   // 🛑 v0.1.330
     S.at = Date.now();
     renderAll();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
@@ -462,7 +463,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -793,7 +794,22 @@ async function wipe(key, name) {
 }
 // 🚦 자리 한도 · 👥 운영자
 const seatsNow = () => Object.values(S.conns || {}).filter(t => Date.now() - t < 60000).length;
+// 🛑 v0.1.330 원격 끄기 스위치 = today/config/flags(기본 서버 · 모든 서버 공통) {potg, rec, lol, dc, ping, err: true = 끔, at, by} · 앱이 5분마다 읽음 · 전체 운영자만
+const FLAG_L = [['potg', '팟지·숨은 영웅 전체', '게임 중 수집·장면 고르기·기다림 화면·녹화를 모두 끔'], ['rec', '팟지 리플레이 녹화', '녹화만 끔(장면 카드는 나옴)'], ['lol', '롤 클라이언트 조작', '롤 방 자동 만들기·초대·자리 이동·큐 시작 등 롤에 보내는 요청'], ['dc', '디스코드 음성 채널 옮기기', ''], ['ping', '게임 중 롤 화면 위 핑', '마우스 입력 감지를 끔'], ['err', '오류 자동 보고', '오류가 너무 많이 들어올 때']];
+function renderFlags() {
+  $('fl-sec').classList.toggle('hide', !ME.global); if (!ME.global) return;
+  const F = S.flags || {}, on = FLAG_L.filter(([k]) => F[k] === true);
+  $('fl').innerHTML = FLAG_L.map(([k, t, d]) => `<label class="row" style="gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-fl="${k}" ${F[k] === true ? 'checked' : ''}><b>${esc(t)}</b>${d ? `<span class="mute" style="font-size:12px">${esc(d)}</span>` : ''}${F[k] === true ? ' <span class="tag red">꺼짐</span>' : ''}</label>`).join('')
+    + `<div class="row" style="margin-top:10px"><button class="btn" id="fl-go">저장</button><span class="mute">${on.length ? '지금 꺼진 것: ' + on.map(x => esc(x[1])).join(' · ') : '지금 꺼진 기능 없음'}${F.at ? ' · 마지막 바꿈 ' + fmt(F.at) + (F.by ? ' ' + esc(F.by) : '') : ''}</span></div>`;
+  $('fl-go').onclick = async () => {
+    const v = { at: Date.now(), by: ME.name.slice(0, 40) }; document.querySelectorAll('[data-fl]').forEach(c => { if (c.checked) v[c.dataset.fl] = true; });
+    const offs = FLAG_L.filter(([k]) => v[k]).map(x => x[1]);
+    if (!confirm(offs.length ? `이 기능을 모든 서버에서 끌까요?\n\n${offs.join('\n')}\n\n앱이 5분 안에 받아 적용합니다` : '꺼 둔 기능을 모두 다시 켤까요?')) return;
+    try { await api('PUT', 'today/config/flags', v); await logIt({ act: 'flags', reason: offs.join(', ') || '모두 켬' }); S.flags = v; toast('저장했습니다 · 앱이 5분 안에 적용'); renderFlags(); } catch (e) { toast('저장하지 못했습니다 · ' + e.message, true); }
+  };
+}
 function renderAdmin() {
+  renderFlags();
   $('cap').closest('.sec').classList.toggle('hide', !ME.global);   // 자리 한도 = 서버 전체(전체 운영자만)
   $('adm-h').textContent = COMM ? `운영자 · ${(COMMS[COMM] || {}).name || COMM}` : '운영자(전체)';
   renderComms();

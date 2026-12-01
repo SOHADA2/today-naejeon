@@ -111,6 +111,7 @@
       <div class="tn-inq-body ui-scroll">
         <div class="tn-inq-cats">${INQ_CATS.map((c, i) => `<button class="tn-inq-cat${i ? '' : ' on'}" data-c="${c}">${c}</button>`).join('')}</div>
         <textarea class="tn-inq-in" maxlength="1000" placeholder="운영자에게 보낼 내용을 적어 주세요 · 기록 삭제 요청은 「개인정보」를 고르고 롤 닉네임#태그를 함께 적어 주세요"></textarea>
+        <label class="tn-inq-diag" title=""><input type="checkbox" class="tn-inq-dg" checked> 진단 정보 같이 보내기 <small>앱 버전·윈도우·화면 배율·롤 연결 상태 등(이름·계정 없음)</small></label>
         <div class="tn-inq-row"><span class="tn-inq-n">0 / 1000</span><span class="tn-inq-msg"></span><button class="ui-btn-gold tn-inq-go">보내기</button></div>
         <div class="tn-sec">내 문의</div><div class="tn-inq-list"><div class="tn-inq-empty">불러오는 중…</div></div>
       </div></div>`);
@@ -129,11 +130,12 @@
     }).catch(() => {});
     go.onclick = async () => {
       go.disabled = true; msg.className = 'tn-inq-msg'; msg.textContent = '보내는 중…';
-      const r = await (api.inquirySend ? api.inquirySend({ cat, text: ta.value }) : Promise.resolve(null)).catch(() => null);
+      const r = await (api.inquirySend ? api.inquirySend({ cat, text: ta.value, diag: !!(inq.querySelector('.tn-inq-dg') || {}).checked }) : Promise.resolve(null)).catch(() => null);
       go.disabled = false;
       if (!r || !r.ok) { msg.className = 'tn-inq-msg bad'; msg.textContent = (r && r.err) || '보내지 못했습니다'; return; }
       ta.value = ''; ta.oninput(); msg.textContent = '보냈습니다 · 답변은 여기 「내 문의」에 표시됩니다'; load();
     };
+    if (api.diagText) api.diagText().then(t => { const l = inq && inq.querySelector('.tn-inq-diag'); if (l && t) l.title = t; }).catch(() => {});   // 마우스를 올리면 보낼 내용
     load(); setTimeout(() => ta.focus(), 0);
   };
   function tabAcct() {
@@ -142,7 +144,7 @@
         + (P ? row(`기록 공개 · ${P.need ? '동의 안 함' : '동의함'}`, P.need ? '동의해야 내전에 참가할 수 있습니다' : `${pubDay(P.at)} 동의`, P.need ? '<button class="ui-btn-gold tn-ver-go" data-act="pubon">동의하기</button>' : '<button class="tn-btn" data-act="puboff">철회</button>', P.need ? 'tn-need' : '', P.need ? '지금은 보기만 할 수 있습니다' : '내 전적이 앱을 쓰는 다른 사람에게 보입니다') : ''))
       + grp('개인정보', row('이용 약관', '앱을 쓰는 조건 · 처음 켤 때 동의함', '<button class="tn-btn" data-act="terms">보기</button>') + row('개인정보 처리방침', '저장하는 것·보관 기간·지우는 방법', '<button class="tn-btn" data-act="privacy">보기</button>')
         + row('내 정보 지우기', '서버의 내 계정·디스코드·전적 점수', '<button class="tn-btn tn-danger" data-act="wipe">지우기</button>'))
-      + grp('문의', row(S.inqNew ? `문의하기 · 새 답변 ${S.inqNew}개` : '문의하기', '운영자에게 문의 · 이의 제기 · 개인정보 요청', '<button class="tn-btn" data-act="inq">문의하기</button>', S.inqNew ? 'tn-need' : ''))   // 💬 v0.1.306
+      + grp('문의', row(S.inqNew ? `문의하기 · 새 답변 ${S.inqNew}개` : '문의하기', '운영자에게 문의 · 이의 제기 · 개인정보 요청', '<button class="tn-btn" data-act="inq">문의하기</button>', S.inqNew ? 'tn-need' : '') + row('앱 기록', '문제가 생겼을 때 운영자가 요청하면 이 폴더의 파일을 보내 주세요(이 PC에만 저장)', '<button class="tn-btn" data-act="logs">폴더 열기</button>'))   // 💬 v0.1.306
       + `<p class="tn-legal">Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>`;
   }
   function renderPanel() {
@@ -176,6 +178,7 @@
       else if (b.dataset.act === 'privacy' && api.openPrivacy) api.openPrivacy();
       else if (b.dataset.act === 'terms' && api.openTerms) api.openTerms();   // 📜 v0.1.303
       else if (b.dataset.act === 'inq') window.tnInquiryOpen();   // 💬 v0.1.306
+      else if (b.dataset.act === 'logs') { if (api.openLogDir) api.openLogDir(); }   // 📝 v0.1.330
       else if (b.dataset.act === 'wipe' && api.privacyWipe) tnConfirm('서버에 있는 내 정보를 지우고 앱을 끕니다.\n\n지우는 것: 디스코드 연결 · 계정(이름#태그·아이콘) · 전적 점수 · 접속 표시 · 지금 방의 내 칸\n남는 것: 같이 한 경기 기록(다른 사람 기록이기도 해서 · 이름 지우기는 처리방침의 방법으로 요청)\n\n앱을 다시 켜고 롤에 로그인하면 계정·접속 표시는 다시 생깁니다. 완전히 그만두려면 지운 뒤 앱을 삭제해 주세요.', { title: '내 정보 지우기', ok: '지우고 끄기', danger: true }).then(y => { if (!y) return; api.privacyWipe().then(r => { if (r && r.ok) tnAlert('지웠습니다. 잠시 뒤 앱이 꺼집니다.'); else tnAlert((r && r.err) || '지우지 못했습니다'); }); });
       else if (b.dataset.act === 'quit') tnConfirm('투데이 내전을 완전히 종료할까요?', { ok: '종료', danger: true }).then(y => { if (y) api.quitApp(); });
     });

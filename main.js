@@ -32,7 +32,7 @@ const T = 'today';                  // ⚠️ 이 앱의 모든 쓰기 루트 �
 //   ② 시험 모드 = 환경 변수 TN_SMOKE_OUT(결과 파일) — 배포본에서도 동작(GitHub 윈도우 PC가 설치본을 켤 때)
 //     약관 창·서버 접속·익명 로그인·자동 업데이트·롤 연결을 건너뜀 → 창이 다 뜬 뒤 화면 11개를 하나씩 열어 오류를 모으고 결과 파일을 쓰고 꺼짐
 const SMOKE = !!process.env.TN_SMOKE_OUT;
-const ERR = { sent: new Set(), n: 0, smoke: [] };
+const ERR = { sent: new Set(), n: 0, smoke: [], recent: [] };
 const errScrub = s => String(s == null ? '' : s)
   .replace(/[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\r\n]+/gi, 'C:/Users/*')
   .replace(/file:\/\/\/[^\s)'"]*?(app\.asar|today-naejeon)[\\/]/gi, '')
@@ -49,13 +49,25 @@ const errPage = wc => { try { const u = new URL(wc.getURL()); return decodeURICo
 function reportErr(kind, msg, stack, where) {
   const m = errScrub(msg).slice(0, 300), st = errScrub(stack).slice(0, 1500), w = String(where || '').slice(0, 60);
   try { console.log('[err]', kind, w, m); } catch (_) {}
+  ERR.recent.push({ at: Date.now(), kind, m: m.slice(0, 80) }); if (ERR.recent.length > 5) ERR.recent.shift();   // 💬 v0.1.330 문의 진단 정보
   if (SMOKE) { ERR.smoke.push({ kind, where: w, msg: m, stack: st.slice(0, 600) }); return; }
-  if (!app.isPackaged) return;
+  if (!app.isPackaged || flagOff('err')) return;   // 🛑 원격 끄기 err
   const sig = `${kind}|${w}|${m.slice(0, 120)}`;
   if (ERR.sent.has(sig) || ERR.n >= 20) return; ERR.sent.add(sig); ERR.n++;
   const day = new Date().toISOString().slice(0, 10), k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   setTimeout(() => { try { fbSet(`${T}/errors/${day}/${k}`, Object.assign({ at: Date.now(), kind, where: w, msg: m || '(내용 없음)', stack: st, v: app.getVersion() }, errEnv())).catch(() => {}); } catch (_) {} }, 1500);   // 켜자마자 난 오류 = 로그인 준비 뒤
 }
+// 📝 v0.1.330 앱 기록 파일(userData/logs/today-naejeon.log · 2MB 넘으면 .1로 바꿔 하나만 남김) — 설치본은 콘솔을 못 보니 문의·점검 때 이 파일로 · 이 PC에만(서버로 안 보냄)
+const LOG = { buf: [], t: null, dir: null };
+function logDir() { if (!LOG.dir) { try { LOG.dir = path.join(app.getPath('userData'), 'logs'); fs.mkdirSync(LOG.dir, { recursive: true }); } catch (_) { LOG.dir = null; } } return LOG.dir; }
+function logFlush() {
+  LOG.t = null; const d = logDir(); if (!d || !LOG.buf.length) return; const lines = LOG.buf.splice(0).join('');
+  const f = path.join(d, 'today-naejeon.log');
+  try { if (fs.existsSync(f) && fs.statSync(f).size > 2 * 1024 * 1024) { try { fs.rmSync(f + '.1', { force: true }); } catch (_) {} fs.renameSync(f, f + '.1'); } } catch (_) {}
+  fs.appendFile(f, lines, () => {});
+}
+for (const lv of ['log', 'warn', 'error']) { const orig = console[lv].bind(console); console[lv] = (...a) => { orig(...a); try { const d = new Date(); LOG.buf.push(`${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)} ${lv === 'log' ? '' : lv.toUpperCase() + ' '}${a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch (_) { return String(x); } })()).join(' ').slice(0, 2000)}\n`); if (LOG.buf.length > 400) LOG.buf.splice(0, LOG.buf.length - 400); if (!LOG.t) LOG.t = setTimeout(logFlush, 2000); } catch (_) {} }; }
+app.on('will-quit', () => { try { const d = logDir(); if (d && LOG.buf.length) fs.appendFileSync(path.join(d, 'today-naejeon.log'), LOG.buf.splice(0).join('')); } catch (_) {} });
 process.on('uncaughtException', e => reportErr('main', e && e.message, e && e.stack, 'main'));
 process.on('unhandledRejection', r => reportErr('promise', r && r.message ? r.message : String(r), r && r.stack, 'main'));
 app.on('render-process-gone', (_e, wc, d) => reportErr('gone', `${d && d.reason} ${d && d.exitCode}`, '', errPage(wc)));
@@ -86,6 +98,19 @@ async function smokeRun() {   // 🧪 시험 모드: 창이 다 뜬 뒤 화면 1
   try { fs.writeFileSync(process.env.TN_SMOKE_OUT, JSON.stringify(out, null, 2)); } catch (_) {}
   app._quitting = true; app.exit(out.ok ? 0 : 1);
 }
+
+// ── 🛑 원격 끄기 스위치(v0.1.330 · 사장님: 문제 기능을 업데이트 없이 바로 막기) ─────────────────
+//   today/config/flags(기본 서버 · 모든 서버 공통) = { potg, rec, lol, dc, ping, err: true = 끔, at, by } · 운영 보드 「설정 → 원격 끄기」
+//   potg = 팟지·숨은 영웅 전체(수집·장면 고르기·기다림 화면) · rec = 리플레이 녹화만(카드는 나옴) · lol = 롤 클라이언트에 보내는 쓰기 요청(방 만들기·초대·자리 이동·큐 · 리플레이 녹화는 rec)
+//   dc = 디스코드 음성 채널 옮기기 · ping = 게임 중 롤 화면 위 핑(입력 감지) · err = 오류 자동 보고
+//   켤 때 3초 뒤 + 5분마다 읽음(약 100바이트) · 못 읽으면 전에 받은 값 그대로(처음엔 다 켜짐)
+let FLAGS = {};
+const flagOff = k => !!(FLAGS && FLAGS[k] === true);
+async function flagsLoad() {
+  if (SMOKE) return;
+  if (!app.isPackaged && process.env.TN_FLAGS) { try { FLAGS = JSON.parse(process.env.TN_FLAGS); console.log('[flags] 개발용 TN_FLAGS', process.env.TN_FLAGS); } catch (_) {} return; }   // 🧪 개발 실행만
+  try { const f = await getJson(`${FIREBASE_DB}/${T}/config/flags.json`); if (f && typeof f === 'object' && !f.error) { const was = JSON.stringify(FLAGS); FLAGS = f; if (JSON.stringify(f) !== was) console.log('[flags] 원격 끄기', JSON.stringify(Object.keys(f).filter(k => f[k] === true))); if (flagOff('ping')) try { cpingHookStop(); } catch (_) {} } else if (f === null) FLAGS = {}; } catch (_) {}
+}
 // 🏘️ v0.1.258 커뮤니티 공간(사장님: 한 프로그램 + 커뮤니티마다 따로 · A안 = 같은 서버 안에서 칸만 나눔)
 //   기본 커뮤니티 = 지금까지의 today/… 그대로(옮기지 않음 · 옛 앱도 여기) · 다른 커뮤니티 = today/c/{id}/… (CT)
 //   커뮤니티마다 따로(CT) = 방 목록·방·접속 중·경기 기록(기록·순위·프로필·내전 등급)·공지·신고·경고·채팅 금지·정지·운영 기록·운영자
@@ -114,7 +139,9 @@ const pathBad = p => typeof p !== 'string' || /[?#\\\u0000-\u001f]/.test(p) || p
 const urlPath = u => String(u).slice(FIREBASE_DB.length + 1).replace(/\.json([?].*)?$/, '');   // 기본 서버 주소(…/경로.json?…) → 경로
 const { buildTeams, normName } = require('./teams');   // ⚔️ 홈페이지 makeTeams 1:1 이식(랜덤 팀 짜기에 씀)
 const { balanceTeams, playerScore } = require('./balance');   // ⚖️ v0.1.174 티어 점수로 밸런스 팀 짜기
-const bridge = require('./bridge');                    // 🔌 내장 브릿지(LCU EOG 캡처 → today/bridge)
+const bridge = require('./bridge');
+{ const _lcu = bridge.lcuRaw;   // 🛑 v0.1.330 원격 끄기 lol = 롤 클라이언트에 보내는 쓰기 요청을 막음(읽기·리플레이 녹화는 그대로 · 녹화는 rec 스위치)
+  bridge.lcuRaw = (m, p, b) => (String(m || 'GET').toUpperCase() !== 'GET' && !/^\/lol-replays\//.test(String(p || '')) && flagOff('lol')) ? (console.log('[flags] 롤 쓰기 막음', m, String(p).slice(0, 60)), Promise.resolve({ status: 0, data: null, blocked: true })) : _lcu(m, p, b); }                    // 🔌 내장 브릿지(LCU EOG 캡처 → today/bridge)
 const makeReplayRec = require('./replayrec');           // 🎬 팟지 영상 = 방장 PC가 리플레이를 열어 그 장면만 녹화(v0.1.33)
 const makeRating = require('./rating');                // 🏅 전적 기반 점수(솔로 랭크·칼바람·아수라장)
 const makePotg = require('./potg');                    // 🎬 팟지(게임 중 킬·체력 수집 → 방장이 최고 장면 고름 → 가운데 창)
@@ -1540,7 +1567,7 @@ async function pollGame() {
     // 게임 중(전체화면)만 위로, 로비/클라에선 같은 층위(클라 활성 시에만 evalRaise가 올림)
     try { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setAlwaysOnTop(inGame, inGame ? 'screen-saver' : 'normal'); } catch (_) {}
     if (inGame && _exportWin && !_exportWin.isDestroyed()) { try { _exportWin.destroy(); } catch (_) {} console.log('[potg] 게임 시작 → 영상 만들기 그만'); }   // 💾 v0.1.251
-    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); try { const q = bridge.getQueue && bridge.getQueue(); if (q && String(q.mode || '').toUpperCase() === 'CLASSIC') srLiveStart(bridge.getGameId()); else { srLiveStop(); _srLive = null; } } catch (_) {} if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!q || potgMapOk(q.mode, q.id) || srInhouse(q)) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
+    if (inGame) { hideOverlay(); hideLeftPanel(); hideHome(200); _slotDoneFormed = lastFormed; hideSlotMarker(); closePotg(); try { const q = bridge.getQueue && bridge.getQueue(); if (q && String(q.mode || '').toUpperCase() === 'CLASSIC') srLiveStart(bridge.getGameId()); else { srLiveStop(); _srLive = null; } } catch (_) {} if (potg) { const q = bridge.getQueue && bridge.getQueue(); if (!flagOff('potg') && (!q || potgMapOk(q.mode, q.id) || srInhouse(q))) potg.startCollect(bridge.getGameId()); else console.log('[potg] 칼바람 맵이 아님 → 게임 중 수집 안 함', q.mode, q.id); } }   // 🎬 팟지 수집 시작   // 게임 시작 → 양쪽 패널 완전히 숨김(전투 중 정보 미노출, 새 폼 재설계 예정) · 좌측 내 정보 패널도 숨김(클라 창 사라지며 floatPanels가 잠깐 띄우는 레이스 차단) · applyRaise/floatPanels가 inGame return이라 재등장 없음
     else { srLiveStop(); setTimeout(tryInstallUpdate, 90000); hideOverlay(); userHid = false; latestPlayers = []; _lastRaise = null; evalRaise(); recGameEnded(); if (potg) potg.stopCollect(bridge.getGameId()).catch(() => {}); }   // 🎬 수집 올림   // 게임 종료 → 로비 층위 재적용 · 📼 「기록 저장 중」 시작
     broadcast('state', { inGame, label: inGame ? '게임 중' : '대기' });
     if (!inGame) { setTimeout(() => ratingUpdate(true), 90000);   // 🏅 판 끝 → 전적에 들어간 뒤 점수 다시
@@ -2296,7 +2323,7 @@ let _cpProc = null, cpingWin = null, _cpReady = false, _cpSig = '', _cpDrag = nu
 const PING_DIR8 = ['ready', 'go', 'good', 'lol', 'wait', 'sorry', 'ask', 'thanks'];
 function cpingWant() { return config.lolPing !== false && process.platform === 'win32' && !!room && !!account && !inGame && !!_lastRect; }
 function cpingHookStart() {
-  if (_cpProc) return;
+  if (_cpProc || flagOff('ping')) return;   // 🛑 원격 끄기 ping
   const p = _cpProc = spawn('powershell.exe', psArgs('cping', CPING_PS), { windowsHide: true });
   let buf = '';
   p.stdout.setEncoding('utf8');
@@ -2983,6 +3010,7 @@ async function potgOffSr(path, gid) {   // 팟지 안 하는 판 = 「팟지 없
   await fbUpdate(path, { potg: { none: true, gameId: String(gid), off: 'map' } }).catch(() => {});
 }
 async function hostPotg(s) {
+  if (flagOff('potg')) return;   // 🛑 원격 끄기
   if (!potg || _potgBusy || _potgFor === String(s.game.id) || String(s.game.id).startsWith('m')) return;   // 수동 기록 판은 게임 번호가 없어 수집과 못 이음
   _potgBusy = true;
   try {
@@ -3105,6 +3133,7 @@ async function recordNormal(e) {
   normalPotg(use, use === rec ? e.players : null).catch(err => console.log('[normal] 팟지 오류', err && err.message));   // 팟지 고르기는 원본 이름으로(메모리) · 저장은 anonCard
 }
 async function normalPotg(rec, full) {
+  if (flagOff('potg')) return;   // 🛑 원격 끄기
   if (!potg) return;
   const path = `${CT}/days/${rec.day}/normals/${rec.gameId}`, t0 = Date.now();
   if (!potgMapOk(rec.gameMode, rec.queueId)) return potgOffSr(path, rec.gameId);   // 🗺️ v0.1.233 협곡 일반 판 = 팟지 없음
@@ -3298,7 +3327,8 @@ async function skipPublish(card, path) {   // 건너뛴 판 = 팟지 없음으�
   await fbUpdate(path, { potg: none }).catch(() => {});
   return none;
 }
-async function recordPotgClip(card, g) {   // g = { id: 게임 번호, path: 녹화 기록 남길 경기 기록 경로 } → [팟지 영상 meta, 숨은 영웅 영상 meta] (실패한 쪽은 null)
+async function recordPotgClip(card, g) {
+  if (flagOff('rec')) { console.log('[flags] 리플레이 녹화 꺼짐 → 카드만'); return [null, null]; }   // 🛑 원격 끄기 rec   // g = { id: 게임 번호, path: 녹화 기록 남길 경기 기록 경로 } → [팟지 영상 meta, 숨은 영웅 영상 meta] (실패한 쪽은 null)
   replayBusy = true; _recLog = []; _potgSkip = false;
   const H = card.hero;   // v0.1.44: 숨은 영웅이 있으면 리플레이 한 번 열어 두 장면을 이어서 녹화
   _recParts = H ? 2 : 1; _recCur = 1; _recLocal = true;   // 🎬 방장(과 그 판 팀원)에게 녹화 중 안내
@@ -4778,7 +4808,7 @@ function dcGuildFor(ids) {   // 옮길 서버 = 내가 연결한 서버 → 팀�
   return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || null;
 }
 async function dcMove(moves, label, guild) {
-  if (!potg || !moves.length) return null;
+  if (!potg || !moves.length || flagOff('dc')) return null;   // 🛑 원격 끄기 dc
   // 🛡️ v0.1.293 중계가 「부른 사람 = 이 방 방장 · 옮길 사람 = 이 방에 디스코드를 올린 사람」을 확인하게 방 번호(+ 커뮤니티 · 전용 서버면 그 서버 표식)를 같이 보냄
   const extra = {}; if (community && community.db) { const ct = await tokFor(`${CT}/rooms`).catch(() => null); if (ct && ct !== NOAUTH) extra['x-tn-ctok'] = ct; }
   const { status, j } = await potg.pxJson('/discord/move', Object.assign({ moves }, guild ? { guild } : {}, room ? { room: room.id } : {}, community ? { c: community.id } : {}), 0, extra).catch(e => ({ status: 0, j: { err: String(e && e.message || e) } }));
@@ -5005,10 +5035,17 @@ ipcMain.on('open-privacy', () => { shell.openExternal('https://sohada2.github.io
 //   로그인 번호 = 롤 로그인이면 롤 계정 · 아니면 이 PC 게스트(그래서 「이 PC·이 계정에서 보낸 문의」만 보임)
 const INQ_CATS = ['문의', '이의 제기', '개인정보', '기타'];
 let _inqSent = [], _inqNew = 0;
+function diagText() {   // 💬 v0.1.330 문의 진단 정보 — 앱 버전·PC 환경·연결 상태·최근 오류(이 실행) · 이름·계정·경로 없음 · 300자 안
+  const e = errEnv(), on = v => v ? 'O' : 'X';
+  let lolUp = false; try { lolUp = !!(bridge.lcuUp && bridge.lcuUp()); } catch (_) {}
+  const errs = ERR.recent.slice(-3).map(x => `${x.kind}:${x.m.slice(0, 50)}`).join(' / ');
+  return `[진단] v${app.getVersion()} · Win ${e.os} · 배율 ${Math.round((e.sc || 1) * 100)}% · 모니터 ${e.mon || '?'} · ${e.res || '?'} · 메모리 ${e.mem}GB · 롤 위치 ${e.lol} · 롤 연결 ${on(lolUp)} · 롤 로그인 ${on(account)} · 서버 연결 ${on(_live)} · 클라 옆 ${on(!_floating)}${errs ? ' · 최근 오류 ' + errs : ''}`.slice(0, 300);
+}
 async function inquirySend(o) {
   const cat = INQ_CATS.includes(o && o.cat) ? o.cat : '문의';
-  const text = String((o && o.text) || '').replace(/\r/g, '').trim().slice(0, 1000);
+  let text = String((o && o.text) || '').replace(/\r/g, '').trim().slice(0, 1000);
   if (text.length < 5) return { ok: false, err: '내용을 5자 이상 적어 주세요' };
+  if (o && o.diag) { const dg = diagText(); text = text.slice(0, 1000 - dg.length - 2) + '\n\n' + dg; }   // 💬 v0.1.330 진단 정보(이름·계정 없음)
   _inqSent = _inqSent.filter(t => Date.now() - t < 3600e3);
   if (_inqSent.length >= 5) return { ok: false, err: '문의는 1시간에 5번까지 보낼 수 있습니다' };
   await fbToken(); const uid = fbUid();
@@ -5037,6 +5074,8 @@ async function inquiryCheck() {   // 새 답변 수(⚙ 점)
   if (n !== _inqNew) { _inqNew = n; try { broadcastSettings(); } catch (_) {} }
 }
 ipcMain.handle('inquiry-send', (_e, o) => inquirySend(o));
+ipcMain.on('open-log-dir', () => { const d = logDir(); if (d) { logFlush(); shell.openPath(d); } });   // 📝 v0.1.330 앱 기록 폴더 열기(설정 → 계정)
+ipcMain.handle('diag-text', () => diagText());
 ipcMain.handle('inquiry-list', async () => {
   const r = await inquiryList();
   if (r.ok) { const top = Math.max(0, ...r.list.map(x => x.ra || 0)); if (top > (Number(config.inqSeen) || 0)) { config.inqSeen = top; saveConfig(); } if (_inqNew) { _inqNew = 0; try { broadcastSettings(); } catch (_) {} } }   // 열어 봤으면 = 본 것
@@ -5315,7 +5354,7 @@ async function joinFromLink(code) {
   else joinNotify('초대장', `${nm} 서버에 들어왔습니다.`);
 }
 // ── 앱 시작 ──────────────────────────────────────────────────────────────
-if (!app.isPackaged && process.env.TN_USERDATA) app.setPath('userData', process.env.TN_USERDATA);   // 🧪 개발용: 한 PC에서 앱 두 개(방 시험) — 배포본에선 무시
+if ((!app.isPackaged || SMOKE) && process.env.TN_USERDATA) app.setPath('userData', process.env.TN_USERDATA);   // 🧪 개발용: 한 PC에서 앱 두 개(방 시험) — 배포본에선 무시 · v0.1.330 시험 모드(TN_SMOKE_OUT)는 배포본도 = 새 설정 폴더로 처음 켠 PC처럼 · 켜져 있는 앱과 안 부딪힘
 const _gotLock = app.requestSingleInstanceLock();
 if (!_gotLock) { app.quit(); }
 else {
@@ -5371,6 +5410,7 @@ else {
     setInterval(pushStart, 5000);                        // 🚀 v0.1.227 롤 켜짐/꺼짐 → 「롤 클라이언트 켜기」 버튼
     if (!_quiet && !SMOKE) seatGate();                             // 🚦 자리 있으면 실시간 연결(접속 표시·방 목록·방) · 꽉 찼으면 안내하고 30초마다 다시
     if (!SMOKE) setInterval(liveTick, 3000);                         // 💤 v0.1.246 자동 실행(트레이에만)은 롤을 켜거나 창을 열 때 연결 · 필요 없는 상태 10분 = 연결 쉼
+    if (!SMOKE) { setTimeout(flagsLoad, 3000); setInterval(flagsLoad, 5 * 60e3); }   // 🛑 v0.1.330 원격 끄기
     if (!SMOKE) setupAutoUpdate(); else smokeRun();   // 🧪 시험 모드 = 업데이트 안 함 · 화면 시험 뒤 꺼짐
     setTimeout(() => { _bootReady = true; if (_joinQ) { const c = _joinQ; _joinQ = null; joinFromLink(c); } }, 2500);   // 🎟️ 창이 다 뜬 뒤 초대장 링크
     replayRec = makeReplayRec(Object.assign(makeReplayRec.defaults(), {   // 🎬 방장 PC가 팟지 장면을 리플레이로 녹화
