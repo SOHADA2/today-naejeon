@@ -1210,7 +1210,7 @@ function standaloneBounds(which) {
 //   로고·타이틀 + 방 목록(방마다 들어온 사람) + 앱 켠 사람 전체(롤 로그인 전엔 「게스트」 · 게스트는 보기만)
 //   게임 시작 = 닫힌 문 위에 로고(mode 'logo') · 도킹 켬일 때만(도킹 끔이면 예전처럼 두 창)
 //   홈이 떠 있는 동안 좌우 창은 합친 자리(가운데)에 숨겨 둠 → 클라가 켜지면 그 자리에서 좌우로 갈라짐
-let homeWin = null, _homeOn = false, _homeMode = 'home', _homeTimer = null, _onlineRaw = null, _homeLoaded = false, _homePanels = false;
+let homeWin = null, _homeOn = false, _homeMode = 'home', _homeTimer = null, _homeLoaded = false, _homePanels = false;
 const useHome = () => config.dock !== false && !_homePanels;
 function homeRect() { const a = standaloneBounds('left'), b = standaloneBounds('right'); return { x: a.x, y: a.y, width: b.x + b.width - a.x, height: a.height }; }
 function createHomeWin() {
@@ -1224,18 +1224,6 @@ function createHomeWin() {
   homeWin.on('closed', () => { homeWin = null; _homeLoaded = false; _homeOn = false; });
   homeWin.on('restore', () => { try { homeWin.setSkipTaskbar(true); } catch (_) {} });
   forceSquareCorners(homeWin);
-}
-function onlineList() {   // 앱 켠 사람 전체(사장님 선택) = 전역 접속 표시 · 1분 안 신호만 · 나 → 로그인한 사람 → 게스트
-  const now = Date.now(), names = {}, out = [];
-  for (const [id, r] of Object.entries(roomListRaw || {})) if (r && r.name) names[id] = r.name;
-  const myKey = account ? account.puuid : `g_${config.deviceId}`;
-  for (const [k, p] of Object.entries(_onlineRaw || {})) {
-    if (!p || !(now - (p.at || 0) < ONLINE_MS)) continue;
-    out.push({ name: p.name || '게스트', tag: p.tag || '', guest: k.startsWith('g_'), me: k === myKey, room: p.room ? (names[p.room] || '방') : null });
-  }
-  if (!out.some(x => x.me)) out.push({ name: account ? account.gameName : '게스트', tag: account ? (account.tagLine || '') : '', guest: !account, me: true, room: room ? room.name : null });
-  out.sort((a, b) => b.me - a.me || a.guest - b.guest || String(a.name).localeCompare(String(b.name), 'ko'));
-  return out.slice(0, 80);
 }
 // 🚀 v0.1.227 처음 켠 사람(사장님: 처음 들어와도 바로 쓸 수 있게) — 롤 로그인 전 화면에 「롤 클라이언트 켜기」 버튼 + 지금 상태
 //   lol: 'ok'(로그인됨) · 'login'(롤 클라는 켜짐 · 계정 확인 중) · 'off'(롤 클라 없음) · launch = 버튼을 보일지(라이엇 클라이언트를 찾았고 롤이 꺼져 있을 때만) · launching = 방금 눌러서 켜는 중
@@ -1290,13 +1278,12 @@ function homeView() {
   // 🎬 v0.1.177 게임 시작 화면에 이번 판 두 팀(내전 · 팀이 짜인 판만) + 오늘 몇 번째 판인지
   const sd = sessionData, match = _homeMode === 'logo' && sd && sd.phase === 'teams' && sd.mode !== 'normal' && Array.isArray(sd.teamA) && Array.isArray(sd.teamB) && sd.teamA.length && sd.teamB.length
     ? { n: _todayGames != null ? _todayGames + 1 : 0 } : null;
-  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, online: onlineList(), full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
+  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
-async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다(접속 표시는 실시간으로 안 받아서 직접 읽음) · 📉 v0.1.320 10초 → 30초(사장님: 전송량 · 80명이면 한 번 ~16KB)
+async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다 · 📉 v0.1.328 「접속 중」 칸을 빼서 접속 표시 전체(presence) 읽기 없앰(사장님: 홈을 띄운 사람마다 서버 전체 명단 · 95명이면 시간당 ~1.4MB · 운영진은 운영 보드 현황) — 방 안일 때 방 목록만
   if (!_homeOn || _homeMode !== 'home') return;
   if (_live) {
-    try { _onlineRaw = (await getJson(`${FIREBASE_DB}/${CT}/presence.json`)) || {}; } catch (_) {}
     if (room) try { roomListRaw = (await getJson(`${FIREBASE_DB}/${CT}/roomList.json`)) || {}; } catch (_) {}   // 방 안이면 방 목록 스트림이 없음
   }
   sendHome();

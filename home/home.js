@@ -40,32 +40,30 @@ function render(d) {
   $('rooms-n').textContent = rooms.length ? rooms.length : '';
   { const cm = $('rooms-comm'); if (cm) cm.textContent = d.comm ? ' · ' + (d.comm.name || d.comm.base || '투데이 내전') + ' 서버' : ''; }   // 🏘️ v0.1.258
   commBox(d);
+  // 🃏 v0.1.328 방 카드 격자(「접속 중」 칸을 빼고 넓어진 자리) — 이름·태그 / 방장 / 인원 10칸 막대 + 들어가기 / 사람 이름
+  const seats = n => { const k = Math.max(0, Math.min(10, Number(n) || 0)); let s = ''; for (let i = 0; i < 10; i++) s += `<i${i < k ? ' class="on"' : ''}></i>`; return s; };
   if (d.ban) {   // 🚫 v0.1.244 운영 정지
     const B = d.ban, dt = new Date(B.until), when = B.perm ? '기간 없이 정지되었습니다' : `${dt.getMonth() + 1}월 ${dt.getDate()}일 ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}에 풀립니다`;
     $('rooms-n').textContent = '';
     $('rooms').innerHTML = `<div class="empty ban">이용이 정지되었습니다<small>${B.reason ? '사유 · ' + esc(B.reason) + ' · ' : ''}${when}</small></div>`;
   } else
   $('rooms').innerHTML = !d.ready ? `<div class="empty">${d.slow ? '서버에 연결하지 못했습니다<small>인터넷 연결을 확인해 주세요 · 연결되면 자동으로 이어집니다</small>' : '방 목록을 불러오는 중입니다'}</div>`
-    : rooms.length ? rooms.map(r => `<div class="rm${r.mine ? ' mine' : ''}${canJoin ? ' go' : ''}"${canJoin ? ` data-rid="${esc(r.id)}"` : ''}>
-        <div class="rm-top"><span class="rm-nm">${esc(r.name)}</span>${r.mine ? '<span class="rm-tag me">내 방</span>' : ''}${r.priv ? '<span class="rm-tag">비공개</span>' : ''}<span class="rm-n"><b>${r.n}</b>/10</span>${canJoin ? '<button class="rm-join">들어가기</button>' : ''}</div>
+    : rooms.length ? `<div class="rm-grid">${rooms.map(r => `<div class="rm${r.mine ? ' mine' : ''}${canJoin ? ' go' : ''}"${canJoin ? ` data-rid="${esc(r.id)}"` : ''}>
+        <div class="rm-top"><span class="rm-nm">${esc(r.name)}</span>${r.mine ? '<span class="rm-tag me">내 방</span>' : ''}${r.priv ? '<span class="rm-tag">비공개</span>' : ''}</div>
+        <div class="rm-host">${r.host ? `방장 <b>${esc(r.host)}</b>` : '방장 없음'}</div>
+        <div class="rm-mid"><span class="rm-seats" aria-hidden="true">${seats(r.n)}</span><span class="rm-n"><b>${Number(r.n) || 0}</b>/10</span>${canJoin ? '<button class="rm-join">들어가기</button>' : ''}</div>
         <div class="rm-mem">${(r.members || []).length ? (r.members || []).map(m => `<span>${esc(m)}</span>`).join(' · ') : '아직 아무도 없습니다'}</div>
-      </div>`).join('')
-    : `<div class="empty">아직 만들어진 방이 없습니다${canJoin ? '<button class="ui-btn-gold" id="rm-make">방 만들기</button>' : ''}</div>`;
+      </div>`).join('')}</div>`
+    : `<div class="empty big"><b>아직 만들어진 방이 없습니다</b><small>${canJoin ? '방을 만들면 같은 서버 사람들이 이 목록에서 보고 들어옵니다' : d.me ? '' : '롤 클라이언트에 로그인하면 방을 만들 수 있습니다'}</small>${canJoin ? '<button class="ui-btn-gold" id="rm-make">방 만들기</button>' : ''}</div>`;
+  { const nb = $('rm-new'); if (nb) nb.hidden = !(canJoin && d.ready && rooms.length && !d.ban); }   // 방이 있을 때도 홈에서 만들기(예전 = 빈 목록일 때만)
   if (d.pub && d.pub.need && d.me && !d.ban) $('rooms').insertAdjacentHTML('afterbegin', '<div class="empty pub">내전 기록 공개 동의가 필요합니다<small>방에 들어가면 동의 창이 뜹니다 · 동의하지 않으면 보기만 할 수 있습니다</small></div>');   // 🔒 v0.1.253
   if (window.tnGateMount) window.tnGateMount($('h-gate'), d.ban ? null : d.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸
   $('rooms').querySelectorAll('.rm.go').forEach(el => el.onclick = () => window.api.homeJoin(el.dataset.rid));
   const mk = $('rm-make'); if (mk) mk.onclick = () => window.api.homeJoin('+new');
-  // 접속 중(앱 켠 사람 전체)
-  const on = d.online || [];
-  $('online-n').textContent = on.length;
-  $('online').innerHTML = on.map(p => `<div class="on${p.guest ? ' guest' : ''}"><i class="dot"></i>
-      <span class="nm">${esc(p.name)}${p.tag ? `<small>#${esc(p.tag)}</small>` : ''}</span>
-      ${p.me ? '<span class="me-tag">나</span>' : `<span class="where">${p.room ? esc(p.room) : (p.guest ? '' : '방 밖')}</span>`}
-    </div>`).join('');
   // 아래 줄
   $('foot').innerHTML = d.me
     ? `<span>롤 클라이언트를 켜면 창이 좌우로 붙습니다.</span><button class="ui-btn-ghost" id="f-panels">대기실 창 열기</button>`
-    : `<span>지금은 게스트입니다. 방 목록과 접속 중인 사람만 보입니다.</span><button class="ui-btn-ghost" id="f-tut">사용법 둘러보기</button>`;   // 🧭 v0.1.228 롤을 켜기 전에도 예시 화면으로 따라 해 봄(왼쪽 창이 이 창 위에 뜸)
+    : `<span>지금은 게스트입니다. 방 목록만 볼 수 있습니다.</span><button class="ui-btn-ghost" id="f-tut">사용법 둘러보기</button>`;   // 🧭 v0.1.228 롤을 켜기 전에도 예시 화면으로 따라 해 봄(왼쪽 창이 이 창 위에 뜸)
   const ft = $('f-tut'); if (ft) ft.onclick = () => window.api.openTutorial();
   const fp = $('f-panels'); if (fp) fp.onclick = () => window.api.homePanels();
 }
@@ -108,9 +106,11 @@ function intro(mode) {
     return;
   }
   $('hero').querySelector('.mk').animate([{ opacity: 0, transform: 'rotate(-30deg) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: E, fill: 'both' });
-  pop(document.querySelector('.tt'), 80, 10); pop($('me'), 200, 10); pop($('c-rooms'), 280, 14); pop($('c-online'), 360, 14); pop($('foot'), 440, 6);
+  pop(document.querySelector('.tt'), 80, 10); pop($('me'), 200, 10); pop($('c-rooms'), 280, 14); pop($('foot'), 400, 6);
+  document.querySelectorAll('#rooms .rm').forEach((el, k) => pop(el, 340 + Math.min(k, 5) * 50, 10));   // 방 카드 차례로(한 번만)
 }
 
+$('rm-new').onclick = () => window.api.homeJoin('+new');
 $('h-min').onclick = () => window.api.homeMin();
 $('h-close').onclick = () => window.api.homeClose();
 window.api.onHome(render);
