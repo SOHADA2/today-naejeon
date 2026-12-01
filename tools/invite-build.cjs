@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..'), D = path.join(R, '.invite-dist'), SITE = 'https://sohada2.github.io/today-naejeon/';
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(path.join(D, 'img', 'server'), { recursive: true });
-for (const page of ['join', 'server']) {   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308)
+for (const page of ['join', 'server', 'tourney']) {   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308) · 🏆 대회 /t/서버(2026-12-01 시안)
   let h = fs.readFileSync(path.join(R, 'docs', page + '.html'), 'utf8');
   h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">')
     .replace('<a href="./">투데이 내전 홈페이지</a>', `<a href="${SITE}">투데이 내전 홈페이지</a>`)
@@ -15,8 +15,9 @@ for (const page of ['join', 'server']) {   // 🎟️ 초대장 /j/코드 · �
   fs.copyFileSync(path.join(R, 'docs', page + '.js'), path.join(D, page + '.js'));
 }
 fs.copyFileSync(path.join(R, 'docs', 'servers.js'), path.join(D, 'servers.js'));
+fs.mkdirSync(path.join(D, 'admin'), { recursive: true }); fs.copyFileSync(path.join(R, 'docs', 'admin', 'tourney.js'), path.join(D, 'admin', 'tourney.js'));   // 대진 계산(tourney.html이 읽음)
 fs.copyFileSync(path.join(R, 'docs', 'img', 'icon.png'), path.join(D, 'img', 'icon.png'));
 for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'server'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'server', f), path.join(D, 'img', 'server', f));
-fs.writeFileSync(path.join(D, '_redirects'), `/j/*  /join  200\n/s/*  /server  200\n/  ${SITE}  302\n`);
+fs.writeFileSync(path.join(D, '_redirects'), `/j/*  /join  200\n/s/*  /server  200\n/t/*  /tourney  200\n/  ${SITE}  302\n`);
 fs.writeFileSync(path.join(D, '_headers'), `/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n`);
 console.log('만듦', fs.readdirSync(D).join(' '));
