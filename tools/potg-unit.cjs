@@ -23,9 +23,12 @@ check('팀·챔피언', r && r.team === 'teamA' && r.championId === 100 && r.kil
 r = P.pickPotg({ a: { name: '테스터A', players: pl, hp: [], events: [K(100, '테스터A', '테스터C'), K(115, '테스터A', '테스터D')] } }, s, eog);
 check('간격 분리', r && r.kills.length === 1, r);
 
-// 3) 바론 스틸 > 솔로킬
-r = P.pickPotg({ a: { name: '테스터A', players: pl, hp: [], events: [K(300, '테스터C', '테스터A'), { n: 'BaronKill', t: 1500, k: '테스터D', stolen: 1 }] } }, s, eog);
-check('바론 스틸', r && r.name === '테스터D' && r.label === '바론 스틸' && r.kills.length === 0, r);
+// 3) v0.1.325 오브젝트 스틸 = 숨은 영웅 자리(팟지는 킬만 · 스틸이 팟지와 안 다툼)
+{ const raws = { a: { name: '테스터A', players: pl, hp: [], events: [K(300, '테스터C', '테스터A'), { n: 'BaronKill', t: 1500, k: '테스터D', stolen: 1 }] } };
+  r = P.pickPotg(raws, s, eog);
+  check('스틸은 팟지 후보 아님', r && r.name === '테스터C' && r.label === '솔로킬', r);
+  const h = r && P.pickHero(raws, s, eog, r.name, { avoid: [r.clipFrom, r.clipTo] });
+  check('바론 스틸 = 숨은 영웅', h && h.kind === 'steal' && h.name === '테스터D' && h.label === '바론 스틸', h); }
 
 // 4) 미니언·포탑 킬, 이름#태그
 r = P.pickPotg({ a: { name: '테스터A', players: pl, hp: [], events: [K(50, 'Turret_T1_L_03_A', '테스터A'), K(60, '테스터B#KR1', '테스터C#KR1')] } }, s, eog);
