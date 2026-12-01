@@ -25,8 +25,8 @@
       if (L.length) { $('links').hidden = false; $('links').innerHTML = L.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${esc(String(l.t).slice(0, 16))}<small>${esc(host(l.u))}</small></a>`).join(''); $('s1').textContent = '위 링크(커뮤니티)에서 운영진에게 입장 코드(초대장 링크)를 받습니다'; }
       if (window.TN_DEV.mobile || !window.TN_DEV.win) { $('dl').hidden = true; $('note').textContent = window.TN_DEV.mobile ? '투데이 내전은 Windows PC용 앱입니다 · 롤을 하는 PC에서 이 페이지를 열어 설치해 주세요' : '투데이 내전은 Windows용 앱입니다 · 롤을 하는 Windows PC에서 설치해 주세요'; }
       else window.tnDlLinks([$('dl')]);
-      // 🏆 2026-12-02 진행 중·끝난 대회가 있으면 대회 페이지(/t/{서버}) 버튼 · 공개 = 처리방침 2026-12-09 시행부터
-      if (Date.now() >= Date.parse('2026-12-09T00:00:00+09:00')) try {
+      // 🏆 2026-12-02 진행 중·끝난 대회가 있으면 대회 페이지(/t/{서버}) 버튼
+      try {
         const base = `today/c/${id}/tourneys`, r = await fetch(`${db ? db.url : B.db}/${base}.json?shallow=true&auth=${tok}`), ks = r.ok ? await r.json() : null;
         const sts = await Promise.all(Object.keys(ks || {}).slice(0, 20).map(async k => [k, await window.tnGet(db ? db.url : B.db, tok, `${base}/${k}/st`).catch(() => null)]));
         const open = sts.filter(([, st]) => st === 'live' || st === 'done');

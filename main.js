@@ -3058,7 +3058,7 @@ async function hostPotg(s) {
     }
     // 🎬 리플레이 녹화(방장 PC) — 그동안은 「준비 중」(showAt 없음 → 아무 창도 안 뜸) · 3분 넘거나 실패하면 카드로
     await fbUpdate(`${RP()}/session`, { potg: Object.assign({}, card, { pending: true, pendingAt: Date.now() }) });
-    if (s.series && s.series.tid && (s.series.games || []).map(String).includes(String(s.game.id)) && Date.now() >= TCLIP_FROM) card.keep = true;   // 🏆 대회 경기 영상 = 1년 보관(대회 페이지 웹 재생 · 처리방침 시행일부터)
+    if (s.series && s.series.tid && (s.series.games || []).map(String).includes(String(s.game.id))) card.keep = true;   // 🏆 v0.1.331 대회 경기 영상 = 1년 보관(중계 tclips- · 대회 페이지 웹 재생) · v0.1.333 날짜 제한 없앰(사장님: 아직 오픈 전)
     recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}`, keep: !!card.keep }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
   } finally { _potgBusy = false; }
 }
@@ -3328,8 +3328,6 @@ async function skipPublish(card, path) {   // 건너뛴 판 = 팟지 없음으�
   await fbUpdate(path, { potg: none }).catch(() => {});
   return none;
 }
-// 🏆 v0.1.331 대회 경기 팟지 영상 1년 보관(중계 tclips-) = 개인정보 처리방침 시행일(2026-12-09 · 12-02 공지)부터 · 그 전 대회 경기는 예전처럼 3일
-const TCLIP_FROM = Date.parse('2026-12-09T00:00:00+09:00');
 async function recordPotgClip(card, g) {
   if (flagOff('rec')) { console.log('[flags] 리플레이 녹화 꺼짐 → 카드만'); return [null, null]; }   // 🛑 원격 끄기 rec   // g = { id: 게임 번호, path: 녹화 기록 남길 경기 기록 경로 } → [팟지 영상 meta, 숨은 영웅 영상 meta] (실패한 쪽은 null)
   replayBusy = true; _recLog = []; _potgSkip = false;
