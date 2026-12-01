@@ -2,13 +2,16 @@
 //   읽기 = 기본 서버 today/communities/{서버}(이름·전용 서버) → 그 서버 today/c/{서버}/tourneys(목록 shallow + 대회마다 st → 진행 중·끝난 대회만 통째 · 준비 중은 안 받음)
 //   경기 안(판마다 챔피언·K/D/A·MVP·팟지) = 대회 결과 칸 res/{경기}/{게임} = {w, day} → 그 서버 today/c/{서버}/days/{day}/matches/{게임}(경기 기록 · 처음 한 번만 받아 둠)
 //   ⚠️ 실시간 연결(SSE) 쓰지 말 것 — 서버 동시 접속 100에 셈(구경꾼이 선수 자리를 뺏음) · 짧은 REST는 안 셈 → 진행 중이면 30초마다 st·res·matches만 · 탭이 숨으면 멈춤
-//   챔피언 그림 = Data Dragon(라이엇 허용 자료 · 2026-12-02 원문 확인) · 팟지 영상 = 지금은 예시만(실제 영상은 중계가 앱 표식만 받아 웹 재생 안 됨 · 3일 보관)
+//   챔피언 그림 = Data Dragon(라이엇 허용 자료 · 2026-12-02 원문 확인) · 팟지 영상 = 중계 GET /clip/{id}?auth=(기본 서버 익명 표식) · 대회 경기 영상은 앱 v0.1.331+가 tclips- 릴리스에 올림(1년) · 그 전 영상은 3일
 //   🧪 ?demo=8 | 16 | rr = 서버 없이 가짜 대회(디자인 확인용 · 이름 전부 가짜)
 //   🔒 NAME_MODE = 선수 이름 공개 방식(사장님 결정 대기) — 'name' 롤 이름(#태그 없이) · 'team' 팀 이름만(선수 칸 = 챔피언 이름)
 (() => {
   const NAME_MODE = 'name';
   const POLL_MS = 30000, LIST_MS = 120000;
   const DEMO_CLIP = 'https://sohada2.github.io/today-naejeon/img/potg.mp4';
+  const RELAY = 'https://today-naejeon-clips.shm2644.workers.dev';   // 영상 중계(worker/clips-proxy.js) GET /clip/{id}?auth=기본 서버 익명 표식 → GitHub 임시 주소로 넘김
+  // 팟지 영상 = 효과 넣은 완성본(final mp4) 먼저 · 없으면 녹화 원본(clip) · 대회 경기 영상(keep) = 1년 · 그 밖 = 3일(중계 정리) → 지난 건 버튼 대신 안내
+  const clipOf = p => { for (const m of [p && p.final, p && p.clip]) { if (!m || !m.gh) continue; const age = Date.now() - (m.at || 0); if (m.keep ? age < 360 * 86400e3 : age < 2 * 86400e3) return { id: Number(m.gh) }; return { gone: true }; } return null; };
   const $ = id => document.getElementById(id), B = window.TN_BASE, TT = window.tnTourney;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const Q = new URLSearchParams(location.search);
@@ -196,10 +199,10 @@
     return out.sort((a, b) => (b.g.at || 0) - (a.g.at || 0));
   }
   function potgCard(x, withMatch) {
-    const p = x.p, clip = DEMO ? DEMO_CLIP : null, who = NAME_MODE === 'team' ? chName(p.championId, p.champ) : pname(p.name);
+    const p = x.p, c = DEMO ? { id: 'demo' } : clipOf(p), clip = c && c.id ? String(c.id) : null, who = NAME_MODE === 'team' ? chName(p.championId, p.champ) : pname(p.name);
     const sp = (p.splash && /^https:\/\//.test(p.splash)) ? p.splash : chSplash(p.championId);
     return `<div class="pg"${clip ? ` data-clip="${esc(clip)}"` : ''}><img class="pg-bg" src="${esc(sp)}" alt="" loading="lazy"><div class="pg-in"><small>PLAY OF THE GAME${withMatch ? ` · ${esc(mTitle(x.m))} ${x.i}판` : ''}</small><b>${esc(p.label || '팟지')}</b><span>${cimg(p.championId)}${esc(who)} · ${esc(chName(p.championId, p.champ))}${(p.tags || []).length ? ' · ' + (p.tags || []).slice(0, 2).map(esc).join(' · ') : ''}</span></div>`
-      + (clip ? `<span class="pg-play">${svg('play')}</span>` : `<span class="pg-note">영상은 앱에서</span>`) + `</div>`;
+      + (clip ? `<span class="pg-play">${svg('play')}</span>` : `<span class="pg-note">${c && c.gone ? '영상 보관 기간이 지났습니다' : '영상 없음'}</span>`) + `</div>`;
   }
   const stdTable = st => `<table class="std"><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${st.map(p => `<tr class="${p.rank === 1 ? 'first' : ''}" data-team="${esc(p.id)}"><td><span class="rk">${p.rank}</span></td><td class="tm"><div>${em(p.id)}<span>${esc(p.name)}</span></div></td><td class="num">${p.w}</td><td class="num">${p.l}</td><td class="num gd">${p.gw}-${p.gl}</td></tr>`).join('')}</tbody></table>`;
 
@@ -360,9 +363,15 @@
   }
   function go(view, id) { const h = '#' + view + (id ? '/' + encodeURIComponent(id) : ''); if (location.hash !== h) location.hash = h; else { fromHash(); draw(true); } }
   addEventListener('hashchange', () => { fromHash(); $('tmenu').hidden = true; draw(true); });
-  function playClip(u) {
-    const o = document.createElement('div'); o.className = 'vmodal'; o.innerHTML = `<div class="vbox"><video src="${esc(u)}" controls autoplay playsinline></video><button class="vx" aria-label="닫기">✕</button></div>`;
+  async function playClip(id) {
+    const o = document.createElement('div'); o.className = 'vmodal'; o.innerHTML = `<div class="vbox"><p class="vmsg">영상을 불러오는 중입니다</p><button class="vx" aria-label="닫기">✕</button></div>`;
     o.onclick = e => { if (e.target === o || e.target.closest('.vx')) o.remove(); }; document.body.appendChild(o);
+    let u = DEMO_CLIP;
+    if (!DEMO) { try { u = `${RELAY}/clip/${encodeURIComponent(id)}?auth=${encodeURIComponent(await window.tnAnon(B.key))}`; } catch (_) { o.querySelector('.vmsg').textContent = '영상을 불러오지 못했습니다'; return; } }
+    const v = document.createElement('video'); v.controls = true; v.autoplay = true; v.playsInline = true; v.src = u;
+    v.onerror = () => { const m = o.querySelector('.vmsg'); if (m) { m.textContent = '영상을 불러오지 못했습니다 · 보관 기간이 지났거나 아직 올라가지 않았을 수 있습니다'; m.hidden = false; } v.remove(); };
+    v.onloadeddata = () => { const m = o.querySelector('.vmsg'); if (m) m.hidden = true; };
+    o.querySelector('.vbox').prepend(v);
   }
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-t]'); if (t) { S.sel = t.dataset.t; S.round = null; S.mr = 'all'; S.team = null; $('tmenu').hidden = true; const u = new URL(location.href); u.searchParams.set('t', S.sel); u.hash = ''; history.replaceState(null, '', u); fromHash(); draw(true); afterLoad(); return; }
