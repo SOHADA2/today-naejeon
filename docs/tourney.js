@@ -404,12 +404,14 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !DEMO) { clearTimeout(S.timer); S.timer = setTimeout(schedule, 0); } });
 
+  const OPEN_AT = Date.parse('2026-12-09T00:00:00+09:00');   // 🔒 대회 페이지 공개 = 개인정보 처리방침 제7조 ⑦ 시행일(2026-12-02 공지)
   async function main() {
     fromHash();
     $('legal').innerHTML = $('legaltpl').innerHTML;
     const champs = loadChamps();
     if (DEMO) { S.name = '큐'; window.tnLook('queue', S.name, $('logo')); window.tnLook('queue', S.name, $('logo2')); $('svname').textContent = $('svname2').textContent = '큐 서버 · 예시 대회'; S.list = demo(DEMO); await champs; draw(true); return; }
     if (!SID || SID.length < 2) { fail('대회 주소가 올바르지 않습니다', '받은 대회 페이지 링크를 그대로 열어 주세요.'); return; }
+    if (Date.now() < OPEN_AT) { fail('대회 페이지는 12월 9일부터 공개됩니다', '개인정보 처리방침 변경(대회 페이지 공개)이 시행된 뒤에 대진표와 경기 기록이 나옵니다.'); return; }
     try {
       const btok = await window.tnAnon(B.key);
       const info = await window.tnGet(B.db, btok, `today/communities/${SID}`);
