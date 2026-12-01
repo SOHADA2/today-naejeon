@@ -805,6 +805,64 @@
           }
         }
       },
+      "errors": {
+        ".read": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+        "$day": {
+          ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+          "$k": {
+            ".write": "(auth != null && !data.exists() && newData.exists()) || (auth != null && root.child('today/admins/' + auth.uid).exists())",
+            ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && $k.length <= 30 && newData.hasChildren(['at', 'kind', 'msg', 'v'])",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            },
+            "kind": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "where": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "msg": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "stack": {
+              ".validate": "newData.isString() && newData.val().length <= 1500"
+            },
+            "v": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "os": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "sc": {
+              ".validate": "newData.isNumber()"
+            },
+            "mon": {
+              ".validate": "newData.isNumber()"
+            },
+            "res": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "lol": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
+            "mem": {
+              ".validate": "newData.isNumber()"
+            },
+            "loc": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "c": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "up": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
       "c": {
         "$cid": {
           ".read": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
