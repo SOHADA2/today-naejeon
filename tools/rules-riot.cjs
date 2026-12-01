@@ -108,6 +108,13 @@ t.inquiries = { '.read': ADMIN, $uid: { '.read': 'auth != null && auth.uid === $
   '.validate': "$k.length <= 40 && newData.hasChildren(['at', 'cat', 'text', 'st'])",
   at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' }, cat: STR(10), text: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 1000' },
   name: STR(60), app: STR(20), c: STR(30), st: STR(10), reply: STR(1000), ra: NUM, rby: STR(40), $other: { '.validate': false } } } };
+// 🩺 오류 자동 보고(v0.1.329 · 사장님: 사용자 PC마다 달라 미리 시험할 수 없음 → 오류가 나면 바로 알게) = today/errors/{YYYY-MM-DD}/{키}
+//   로그인한 누구나(게스트 포함) 새로 쓰기만 · 읽기·지우기 = 운영자 · 개인 정보 없음(앱 버전·윈도우 버전·화면 배율·모니터 수·해상도·롤 위치 종류·메모리·언어·오류 글(사용자 폴더 이름 지움))
+t.errors = { '.read': ADMIN, $day: { '.write': ADMIN, $k: {
+  '.write': `(auth != null && !data.exists() && newData.exists()) || ${ADMIN}`,
+  '.validate': "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && $k.length <= 30 && newData.hasChildren(['at', 'kind', 'msg', 'v'])",
+  at: { '.validate': 'newData.isNumber() && newData.val() <= now + 60000' }, kind: STR(12), where: STR(60), msg: STR(300), stack: STR(1500), v: STR(20),
+  os: STR(40), sc: NUM, mon: NUM, res: STR(20), lol: STR(10), mem: NUM, loc: STR(12), c: STR(30), up: NUM, $other: { '.validate': false } } } };
 // 🏆 대회(v0.1.291) = 운영자가 만들고 고침(이름·팀·대진) · 누구나 읽음 · 결과 칸 res/{경기}/{게임} = 롤 로그인한 사람이 새로 쓰기만 —
 //   그 게임의 경기 기록(days/{day}/matches/{게임})이 실제로 있고 · 그 기록의 대회·경기 번호가 같고 · 이긴 팀이 같을 때만(= 없는 판·다른 승자는 못 씀)
 const GREC = "root.child('today/days/' + newData.child('day').val() + '/matches/' + $gid + '/series')";

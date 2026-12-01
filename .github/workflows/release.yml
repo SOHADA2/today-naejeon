@@ -1,7 +1,8 @@
 # 배포 자동화 — 아래 셋 중 아무거나로 Windows 러너에서 빌드 → GitHub Releases 업로드(자동 업데이트 소스)
 #  ① main에 package.json version을 올려 푸시(기본·태그 푸시가 막힌 원격 세션도 이걸로 자동 배포)
 #  ② 태그(vX.Y.Z) 푸시  ③ 수동 실행(workflow_dispatch)
-# electron-builder(releaseType release)가 v{version} 릴리스·태그를 직접 만듦 → 이미 있는 버전이면 건너뜀(중복 배포 방지)
+# electron-builder가 v{version} 릴리스를 초안(EP_DRAFT)으로 만듦 → 설치·실행 시험 통과 → 공개(태그도 이때 생김) · 이미 태그가 있는 버전이면 건너뜀(중복 배포 방지)
+# ⚠️ 시험이 실패하면 초안으로 남음(사용자에게 안 감) → 고쳐서 버전을 올려 다시 · 그 초안은 GitHub에서 지워도 됨
 name: release
 on:
   push:
@@ -34,8 +35,40 @@ jobs:
           node-version: 20
       - run: npm ci
         if: steps.ver.outputs.skip != 'true'
-      - name: Build & publish (electron-builder → GitHub Releases)
+      # 🧪 v0.1.329 = 초안(draft)으로 올림 → 깨끗한 윈도우에서 설치·실행 시험 → 통과해야 공개(초안은 자동 업데이트에 안 잡힘)
+      - name: Build & publish draft (electron-builder → GitHub Releases 초안)
         if: steps.ver.outputs.skip != 'true'
         run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EP_DRAFT: 'true'
+      - name: 깨끗한 윈도우에서 설치·실행 시험(시험 모드 TN_SMOKE_OUT)
+        if: steps.ver.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter '*setup*.exe' | Select-Object -First 1
+          if (-not $setup) { throw '설치 파일이 없음' }
+          Write-Host "설치: $($setup.Name) $([math]::Round($setup.Length/1MB,1))MB"
+          $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(240000)) { throw '설치가 4분 안에 안 끝남' }
+          Start-Sleep -Seconds 3
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\today-naejeon'
+          $exe = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1
+          if (-not $exe) { throw "설치 폴더에 실행 파일이 없음: $dir" }
+          Get-Process | Where-Object { $_.Path -and $_.Path -like "$dir*" } | Stop-Process -Force -ErrorAction SilentlyContinue   # 설치가 앱을 켰으면 끔(한 번에 하나만 켜짐)
+          Start-Sleep -Seconds 2
+          $out = Join-Path $env:RUNNER_TEMP 'smoke.json'
+          $env:TN_SMOKE_OUT = $out
+          $app = Start-Process $exe.FullName -PassThru
+          if (-not $app.WaitForExit(150000)) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue; throw '시험 모드가 2분 30초 안에 안 끝남(멈춤?)' }
+          if (-not (Test-Path $out)) { throw "결과 파일이 없음(앱이 바로 꺼짐?) · 종료 코드 $($app.ExitCode)" }
+          Get-Content $out -Raw | Write-Host
+          $r = Get-Content $out -Raw | ConvertFrom-Json
+          if (-not $r.ok) { throw '설치·실행 시험 실패 — 위 결과의 errors·pages를 보세요(초안 그대로 · 공개 안 함)' }
+          Write-Host "✅ 시험 통과 · 창 $($r.windows.Count)개 · 화면 $($r.pages.Count)개"
+      - name: 공개(초안 → 릴리스 · 자동 업데이트에 잡힘)
+        if: steps.ver.outputs.skip != 'true'
+        shell: bash
+        run: gh release edit "v${{ steps.ver.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

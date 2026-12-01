@@ -259,6 +259,47 @@ async function pruneInq() {   // 처리 끝난 지 1년 지난 문의 지움
   if (n) renderInq();
 }
 
+// 🩺 v0.1.329 앱 오류(앱이 저절로 보냄) — 기본 서버 today/errors/{UTC 날짜}/{키} = {at, kind, where, msg, stack, v, os, sc, mon, res, lol, mem, loc, c, up}
+//   전체 운영자만 · 같은 오류(종류·화면·글 앞부분)끼리 묶어 몇 번·몇 버전·어떤 PC 환경인지 · 30일 지난 날은 보드를 열 때 지움(개인정보 처리방침)
+const ER_KIND = { main: '앱 본체 오류', promise: '앱 본체(처리 안 된 실패)', renderer: '화면 오류', gone: '화면이 꺼짐', child: '보조 프로세스 꺼짐', load: '화면 안 열림', hang: '응답 없음' };
+const erDay = n => new Date(Date.now() - n * 86400e3).toISOString().slice(0, 10);
+async function loadErrs() {   // 최근 30일 날짜 칸만(날짜 목록 = shallow)
+  const days = await api('GET', 'today/errors', undefined, 'shallow=true').catch(() => null); if (!days) return {};
+  const keep = Object.keys(days).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= erDay(30)), out = {};
+  await Promise.all(keep.map(async d => { out[d] = (await get(`today/errors/${d}`).catch(() => null)) || {}; }));
+  return out;
+}
+function renderErrs() {
+  const tab = $('tab-err'); tab.classList.toggle('hide', !(ME && ME.global)); if (!(ME && ME.global)) return;
+  const n = Number($('er-days').value) || 7, from = erDay(n - 1), groups = {}; let total = 0;
+  for (const [d, m] of Object.entries(S.errs || {})) { if (d < from) continue; for (const [k, x] of Object.entries(m || {})) { if (!x || !x.at) continue; total++;
+    const sig = `${x.kind}|${x.where || ''}|${String(x.msg || '').slice(0, 120)}`, g = groups[sig] = groups[sig] || { kind: x.kind, where: x.where || '', msg: x.msg || '', stack: x.stack || '', n: 0, first: x.at, last: x.at, v: {}, os: {}, sc: {}, mon: {}, lol: {}, c: {}, keys: [] };
+    g.n++; g.first = Math.min(g.first, x.at); g.last = Math.max(g.last, x.at); g.keys.push(`${d}/${k}`); if (x.stack && !g.stack) g.stack = x.stack;
+    const inc = (o, v) => { if (v == null || v === '') return; o[v] = (o[v] || 0) + 1; }; inc(g.v, x.v); inc(g.os, x.os); inc(g.sc, x.sc != null ? Math.round(x.sc * 100) + '%' : null); inc(g.mon, x.mon != null ? x.mon + '대' : null); inc(g.lol, x.lol); inc(g.c, x.c || '기본'); } }
+  const today = Object.values((S.errs || {})[erDay(0)] || {}).filter(x => x && x.at).length;
+  $('err-n').textContent = today || '';
+  const L = Object.values(groups).sort((a, b) => b.last - a.last);
+  $('er-sp').textContent = `${n === 1 ? '오늘' : '최근 ' + n + '일'} ${total}건 · 종류 ${L.length}개`;
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${esc(k)}${v > 1 ? ' ×' + v : ''}`).join(' · ') || '-';
+  $('ers').innerHTML = L.length ? L.map((g, i) => `<div class="er ${g.n >= 5 ? 'hot' : ''}"><div class="top"><span class="tag ${g.kind === 'gone' || g.kind === 'main' ? 'red' : 'gold'}">${esc(ER_KIND[g.kind] || g.kind)}</span><b>${esc(g.msg)}</b><span class="sp">${g.n}번 · ${fmt(g.first)}${g.n > 1 ? ' ~ ' + fmt(g.last) : ''}</span></div>`
+    + `<div class="env">화면 ${esc(g.where || '-')} · 버전 ${top(g.v)}<br>윈도우 ${top(g.os)} · 배율 ${top(g.sc)} · 모니터 ${top(g.mon)} · 롤 위치 ${top(g.lol)} · 서버 ${top(g.c)}</div>`
+    + (g.stack ? `<details><summary>자세히(코드 위치)</summary><pre>${esc(g.stack)}</pre></details>` : '')
+    + `<div class="acts" style="margin-top:6px"><button class="btn sm" data-erdel="${i}">고쳤음 · 이 오류 지우기</button></div></div>`).join('') : '<div class="empty">이 기간에 들어온 오류가 없습니다</div>';
+  $('ers').__groups = L;
+}
+$('er-days').onchange = () => renderErrs();
+$('sec-err').onclick = async e => {
+  const b = e.target.closest('button[data-erdel]'); if (!b) return;
+  const g = ($('ers').__groups || [])[Number(b.dataset.erdel)]; if (!g) return;
+  if (!confirm(`이 오류 기록 ${g.n}건을 지울까요?\n(고친 뒤 정리용 · 다시 나면 새로 들어옵니다)`)) return;
+  try { for (const p of g.keys) { const [d, k] = p.split('/'); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !PKEY.test(k)) continue; await api('DELETE', `today/errors/${d}/${k}`); delete (S.errs[d] || {})[k]; }
+    toast('지웠습니다'); renderErrs(); } catch (er) { toast('하지 못했습니다 · ' + er.message, true); }
+};
+async function pruneErrs() {   // 30일 지난 날짜 칸 통째로
+  const days = await api('GET', 'today/errors', undefined, 'shallow=true').catch(() => null); if (!days) return;
+  for (const d of Object.keys(days)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < erDay(30)) { try { await api('DELETE', `today/errors/${d}`); } catch (_) {} }
+}
+
 // ── 시간 글자 ──
 const pad = n => String(n).padStart(2, '0');
 const fmt = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -330,11 +371,12 @@ async function load() {
     if (COMM) { const [gt, mb, ps, pg] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`, `${CT}/page`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; S.page = pg || null; } else { S.gate = null; S.members = {}; S.passes = {}; S.page = null; }   // 🛂🎟️ v0.1.298·299
     PS_NEW = [];
     S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
+    S.errs = ME && ME.global ? await loadErrs() : {};   // 🩺 v0.1.329
     S.at = Date.now();
     renderAll();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
     const rb = document.createElement('button'); rb.className = 'btn sm'; rb.textContent = '새로고침'; rb.onclick = load; $('loaded').appendChild(rb);
-    loadDays().catch(() => {}); if (COMM) pruneMembers().catch(() => {}); if (ME && ME.global) pruneInq().catch(() => {});
+    loadDays().catch(() => {}); if (COMM) pruneMembers().catch(() => {}); if (ME && ME.global) { pruneInq().catch(() => {}); pruneErrs().catch(() => {}); }
   } catch (e) { $('loaded').textContent = '불러오지 못했습니다 · ' + e.message; }
 }
 $('reload2').onclick = load;
@@ -367,7 +409,7 @@ const banOn = b => b && b.until > Date.now();
 function roomOf(key) { for (const [id, r] of Object.entries(S.rooms)) if (r && r.uids && r.uids[key]) return id; return null; }
 const latest = () => { let v = '0.0.0'; for (const p of Object.values(S.presence)) if (p && p.app && vcmp(p.app, v) > 0) v = p.app; return v; };
 
-function renderAll() { loadTour().catch(() => {}); renderMembers(); renderInq(); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
+function renderAll() { loadTour().catch(() => {}); renderMembers(); renderInq(); renderErrs(); renderKpis(); renderRooms(); renderVers(); renderPeople(); renderBans(); renderLog(); renderReports(); renderNotice(); renderAdmin(); renderGameDays(); }
 function renderKpis() {
   const P = people(), on = P.filter(x => x.on).length, guests = Object.entries(S.presence).filter(([k, p]) => k.startsWith('g_') && p && Date.now() - (p.at || 0) < ONLINE_MS).length;
   const open = Object.values(S.roomList).filter(r => r && r.name && Date.now() - Math.max(r.seen || 0, r.at || 0) < 90000).length;

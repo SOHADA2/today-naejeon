@@ -22,6 +22,70 @@ const FIREBASE_DB = 'https://today-naejeon-sohada-default-rtdb.asia-southeast1.f
 const FIREBASE_API_KEY = 'AIzaSyDhVbSzNQ306LUTcPo44Ru9G4_RqV9Dl_E';   // 웹 앱 키(공개용 식별자 — 비밀 아님)
 const TOGGLE_HOTKEY = 'Shift+F7';   // 기존 오버레이(Shift+F5)와 겹치지 않게
 const T = 'today';                  // ⚠️ 이 앱의 모든 쓰기 루트 — 사이트 노드(session·lobby·bridge·matches…)에 절대 쓰지 않음
+
+// ── 🩺 오류 자동 보고(v0.1.329) + 🧪 시험 모드 ─────────────────────────────────────────
+//   사장님: 사용자 PC는 다 달라 미리 시험할 수 없음 → 오류가 나면 바로 알게 · 배포 전에 깨끗한 윈도우에서 설치·실행 시험
+//   ① 보고 = 메인 예외·처리 안 된 약속 거절 · 화면 「Uncaught」 오류 · 화면/GPU 프로세스가 죽음 · 화면 안 열림 · 응답 없음
+//     → today/errors/{UTC 날짜}/{키} = {at, kind, where, msg, stack, v, os, sc, mon, res, lol, mem, loc, c, up}(기본 서버 · 운영 보드 「오류」)
+//     개인 정보 없음: 오류 글·위치에서 사용자 폴더 이름(C:\Users\이름)·앱 설치 경로를 지움 · 롤 위치는 종류만(C기본·D기본·기타·없음)
+//     같은 오류는 한 번 · 실행 한 번에 20개까지 · 개발 실행·시험 모드는 서버로 안 보냄
+//   ② 시험 모드 = 환경 변수 TN_SMOKE_OUT(결과 파일) — 배포본에서도 동작(GitHub 윈도우 PC가 설치본을 켤 때)
+//     약관 창·서버 접속·익명 로그인·자동 업데이트·롤 연결을 건너뜀 → 창이 다 뜬 뒤 화면 11개를 하나씩 열어 오류를 모으고 결과 파일을 쓰고 꺼짐
+const SMOKE = !!process.env.TN_SMOKE_OUT;
+const ERR = { sent: new Set(), n: 0, smoke: [] };
+const errScrub = s => String(s == null ? '' : s)
+  .replace(/[A-Za-z]:[\\/]+Users[\\/]+[^\\/:*?"<>|\r\n]+/gi, 'C:/Users/*')
+  .replace(/file:\/\/\/[^\s)'"]*?(app\.asar|today-naejeon)[\\/]/gi, '')
+  .replace(/[A-Za-z]:[\\/][^\s)'"]*?(app\.asar|today-naejeon)[\\/]/gi, '');
+function errLolKind() { try { const d = bridge && bridge.lolDir && bridge.lolDir(); if (!d) return 'none'; if (/^c:[\\/]+riot games/i.test(d)) return 'C기본'; if (/^d:[\\/]+riot games/i.test(d)) return 'D기본'; return '기타'; } catch (_) { return '?'; } }
+function errEnv() {
+  const o = { os: `${os.release()} ${process.arch}`.slice(0, 40), mem: Math.round(os.totalmem() / 1073741824), lol: errLolKind(), up: Math.round(process.uptime()) };
+  try { o.loc = app.getLocale().slice(0, 12); } catch (_) {}
+  try { const ds = screen.getAllDisplays(), p = screen.getPrimaryDisplay(); o.mon = ds.length; o.sc = p.scaleFactor; o.res = `${p.size.width}x${p.size.height}`; } catch (_) {}
+  try { if (community && community.id) o.c = String(community.id).slice(0, 30); } catch (_) {}
+  return o;
+}
+const errPage = wc => { try { const u = new URL(wc.getURL()); return decodeURIComponent(u.pathname).split('/').slice(-2).join('/').slice(0, 60); } catch (_) { return '?'; } };
+function reportErr(kind, msg, stack, where) {
+  const m = errScrub(msg).slice(0, 300), st = errScrub(stack).slice(0, 1500), w = String(where || '').slice(0, 60);
+  try { console.log('[err]', kind, w, m); } catch (_) {}
+  if (SMOKE) { ERR.smoke.push({ kind, where: w, msg: m, stack: st.slice(0, 600) }); return; }
+  if (!app.isPackaged) return;
+  const sig = `${kind}|${w}|${m.slice(0, 120)}`;
+  if (ERR.sent.has(sig) || ERR.n >= 20) return; ERR.sent.add(sig); ERR.n++;
+  const day = new Date().toISOString().slice(0, 10), k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  setTimeout(() => { try { fbSet(`${T}/errors/${day}/${k}`, Object.assign({ at: Date.now(), kind, where: w, msg: m || '(내용 없음)', stack: st, v: app.getVersion() }, errEnv())).catch(() => {}); } catch (_) {} }, 1500);   // 켜자마자 난 오류 = 로그인 준비 뒤
+}
+process.on('uncaughtException', e => reportErr('main', e && e.message, e && e.stack, 'main'));
+process.on('unhandledRejection', r => reportErr('promise', r && r.message ? r.message : String(r), r && r.stack, 'main'));
+app.on('render-process-gone', (_e, wc, d) => reportErr('gone', `${d && d.reason} ${d && d.exitCode}`, '', errPage(wc)));
+app.on('child-process-gone', (_e, d) => { if (d && d.reason !== 'clean-exit' && d.reason !== 'killed') reportErr('child', `${d.type} ${d.reason} ${d.exitCode}`, '', String(d.name || d.serviceName || '').slice(0, 60)); });
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('console-message', (ev, lvl, msg, line, src) => {   // Electron 45 = 이벤트 객체(level·message·lineNumber·sourceId) · 옛 = 인자
+    const o = ev && typeof ev.message === 'string' ? ev : { level: lvl, message: msg, lineNumber: line, sourceId: src };
+    const L = o.level === 'error' || o.level === 3;
+    if (L && /^Uncaught/.test(String(o.message || ''))) reportErr('renderer', o.message, `${o.sourceId || ''}:${o.lineNumber || ''}`, errPage(wc));
+  });
+  wc.on('did-fail-load', (_e2, code, desc, url, isMain) => { if (isMain && code !== -3) reportErr('load', `${code} ${desc}`, '', errScrub(url).slice(-60)); });
+  wc.on('unresponsive', () => reportErr('hang', '응답 없음', '', errPage(wc)));
+});
+async function smokeRun() {   // 🧪 시험 모드: 창이 다 뜬 뒤 화면 11개를 진짜 preload로 하나씩 열어 봄 → 결과 파일 → 끔
+  await new Promise(r => setTimeout(r, 12000));
+  const wins = BrowserWindow.getAllWindows().map(w => { try { return { page: errPage(w.webContents), crashed: w.webContents.isCrashed(), loading: w.webContents.isLoading() }; } catch (e) { return { err: e.message }; } });
+  const PAGES = ['overlay/overlay.html', 'sidepanel/sidepanel.html', 'home/home.html', 'potg/potg.html', 'desktop/foldtab.html', 'desktop/quit-confirm.html', 'desktop/rec.html', 'potg/shrink.html', 'slot/slot.html', 'slot/cping.html', 'desktop/terms.html'];
+  const pages = [];
+  for (const p of PAGES) {
+    const w = new BrowserWindow({ width: 900, height: 700, show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+    const before = ERR.smoke.length; let ok = true;
+    try { await w.loadFile(path.join(__dirname, p), p.includes('foldtab') ? { query: { side: 'L' } } : undefined); await new Promise(r => setTimeout(r, 1500)); ok = !w.webContents.isCrashed(); } catch (e) { ok = false; ERR.smoke.push({ kind: 'load', where: p, msg: e.message }); }
+    pages.push({ page: p, ok: ok && ERR.smoke.length === before, errors: ERR.smoke.length - before });
+    try { w.destroy(); } catch (_) {}
+  }
+  const out = { v: app.getVersion(), packaged: app.isPackaged, env: errEnv(), windows: wins, pages, errors: ERR.smoke };
+  out.ok = !ERR.smoke.length && pages.every(x => x.ok) && wins.length >= 3 && wins.every(w => !w.crashed);
+  try { fs.writeFileSync(process.env.TN_SMOKE_OUT, JSON.stringify(out, null, 2)); } catch (_) {}
+  app._quitting = true; app.exit(out.ok ? 0 : 1);
+}
 // 🏘️ v0.1.258 커뮤니티 공간(사장님: 한 프로그램 + 커뮤니티마다 따로 · A안 = 같은 서버 안에서 칸만 나눔)
 //   기본 커뮤니티 = 지금까지의 today/… 그대로(옮기지 않음 · 옛 앱도 여기) · 다른 커뮤니티 = today/c/{id}/… (CT)
 //   커뮤니티마다 따로(CT) = 방 목록·방·접속 중·경기 기록(기록·순위·프로필·내전 등급)·공지·신고·경고·채팅 금지·정지·운영 기록·운영자
@@ -1071,7 +1135,7 @@ async function riotPost(accessToken, proj) {   // 중계 /riot-auth(앱 표시 �
   } catch (e) { return { err: e.message }; }
 }
 async function fbToken() {
-  if (!FIREBASE_API_KEY) return NOAUTH;
+  if (!FIREBASE_API_KEY || SMOKE) return NOAUTH;   // 🧪 시험 모드 = 익명 계정을 만들지 않음
   const who = fbWant();
   if (_fbTok && _fbWho === who && Date.now() - _fbTokAt < 50 * 60 * 1000) return _fbTok;   // idToken 수명 1h → 50분 캐시
   if (_fbTok && _fbWho === 'anon' && who !== 'anon' && Date.now() - _riotFailAt < 60000 && Date.now() - _fbTokAt < 50 * 60 * 1000) return _fbTok;   // 롤 로그인이 방금 실패 = 1분은 익명 그대로
@@ -4988,6 +5052,7 @@ ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/t
 const TERMS_VER = '2026-11-30';
 let _termsWin = null;
 function termsGate() {
+  if (SMOKE) return Promise.resolve(true);   // 🧪 시험 모드
   if (config.terms && config.terms.v === TERMS_VER) return Promise.resolve(true);
   if (!app.isPackaged && (process.env.TN_TERMS_SKIP || (process.env.TN_HIDDEN && !process.env.TN_TERMS_TEST))) return Promise.resolve(true);   // TN_TERMS_TEST = 숨긴 앱에서도 약관 창 시험
   return new Promise(resolve => {
@@ -5304,9 +5369,9 @@ else {
     discord = makeDiscord({ pipe: !app.isPackaged && process.env.TN_DISCORD_PIPE ? (i => `\\\\?\\pipe\\${process.env.TN_DISCORD_PIPE}-${i}`) : undefined, log: m => { try { console.log(m); } catch (_) {} }, onUser: (u) => { if (u) _dcLinked = null; dcLink(); broadcastSettings(); dcPresence(); } });   // 🎧 v0.1.130
     setInterval(dcPresence, 3000); setTimeout(dcPresence, 4000);
     setInterval(pushStart, 5000);                        // 🚀 v0.1.227 롤 켜짐/꺼짐 → 「롤 클라이언트 켜기」 버튼
-    if (!_quiet) seatGate();                             // 🚦 자리 있으면 실시간 연결(접속 표시·방 목록·방) · 꽉 찼으면 안내하고 30초마다 다시
-    setInterval(liveTick, 3000);                         // 💤 v0.1.246 자동 실행(트레이에만)은 롤을 켜거나 창을 열 때 연결 · 필요 없는 상태 10분 = 연결 쉼
-    setupAutoUpdate();
+    if (!_quiet && !SMOKE) seatGate();                             // 🚦 자리 있으면 실시간 연결(접속 표시·방 목록·방) · 꽉 찼으면 안내하고 30초마다 다시
+    if (!SMOKE) setInterval(liveTick, 3000);                         // 💤 v0.1.246 자동 실행(트레이에만)은 롤을 켜거나 창을 열 때 연결 · 필요 없는 상태 10분 = 연결 쉼
+    if (!SMOKE) setupAutoUpdate(); else smokeRun();   // 🧪 시험 모드 = 업데이트 안 함 · 화면 시험 뒤 꺼짐
     setTimeout(() => { _bootReady = true; if (_joinQ) { const c = _joinQ; _joinQ = null; joinFromLink(c); } }, 2500);   // 🎟️ 창이 다 뜬 뒤 초대장 링크
     replayRec = makeReplayRec(Object.assign(makeReplayRec.defaults(), {   // 🎬 방장 PC가 팟지 장면을 리플레이로 녹화
       lcuRaw: bridge.lcuRaw, lolDir: bridge.lolDir, outDir: path.join(app.getPath('userData'), 'replay-rec'),
@@ -5331,7 +5396,7 @@ else {
     setInterval(() => ratingUpdate(false), 30 * 60e3);
     potg = makePotg({ T, FIREBASE_DB, fbSet, fbDelete, getJson, getToken: fbToken, dayKey, normName, userData: app.getPath('userData'), getPlayers: () => latestPlayers, log: (m) => { try { console.log(m); } catch (_) {} } });
     setTimeout(() => { if (_live) potg.cleanup().catch(() => {}); }, 8000); setInterval(() => { if (_live) potg.cleanup().catch(() => {}); }, 30 * 60 * 1000);   // 🎬 3일 지난 영상·수집 지우기
-    bridge.start({ liveExtra: srLiveExtra, getToken: fbToken, route: p => onC(p) ? { base: CDB.url, tok: () => cAuth.token() } : null, getOperatorName: () => config.myName || null, isHost: () => !!config.isHost, appVer: app.getVersion(), onAccount: setAccount, onEog: onBridgeEog, onLobbySeat, onChampSelect, onNormal: (e) => recordNormal(e).catch(err => console.log('[normal] 오류', err && err.message)), fakeLcu: (!app.isPackaged && process.env.TN_FAKE_LCU) || null, log: (m) => { try { console.log(m); } catch (_) {} } });
+    if (!SMOKE) bridge.start({ liveExtra: srLiveExtra, getToken: fbToken, route: p => onC(p) ? { base: CDB.url, tok: () => cAuth.token() } : null, getOperatorName: () => config.myName || null, isHost: () => !!config.isHost, appVer: app.getVersion(), onAccount: setAccount, onEog: onBridgeEog, onLobbySeat, onChampSelect, onNormal: (e) => recordNormal(e).catch(err => console.log('[normal] 오류', err && err.message)), fakeLcu: (!app.isPackaged && process.env.TN_FAKE_LCU) || null, log: (m) => { try { console.log(m); } catch (_) {} } });
     // 🧪 개발용: 롤 없이 테스트 — TN_FAKE_ACCOUNT="이름#태그" (배포본에선 안 씀) · TN_FAKE_DELAY=ms(기본 1500 · 50이면 창 로딩 도중 계정이 잡히는 경우 재현)
     if (!app.isPackaged && process.env.TN_FAKE_ACCOUNT) { const [g, t] = process.env.TN_FAKE_ACCOUNT.split('#'); setTimeout(() => setAccount({ puuid: 'fake-' + g, gameName: g, tagLine: t || 'KR1', iconId: 29 }), +(process.env.TN_FAKE_DELAY || 1500)); }
   });

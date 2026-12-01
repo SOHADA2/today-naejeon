@@ -181,6 +181,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .tag.ban{border-color:rgba(255,90,110,.6);color:#ffb3bd}
 .tag.old{border-color:rgba(255,90,110,.4);color:#ff9ca8}
 .tag.gold{border-color:rgba(214,179,106,.6);color:var(--gold)}
+.tag.red{border-color:rgba(255,90,110,.6);color:#ffb3bd}
 .tag.teal{border-color:rgba(62,199,167,.6);color:#3ec7a7}
 /* 🛂 v0.1.298 가입 승인 */
 .gt{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -205,6 +206,9 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .iq.open{border-color:rgba(214,179,106,.55)} .iq.done{opacity:.75}
 .iq .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)} .iq .top b{color:var(--ink);font-size:14px} .iq .top .sp{margin-left:auto}
 .iq .q{margin-top:8px;white-space:pre-wrap;word-break:break-word;line-height:1.55}
+.er{border:1px solid var(--rule-2);padding:10px 14px;margin-bottom:10px;clip-path:var(--cut-sm)} .er.hot{border-color:rgba(255,123,134,.6)}
+.er .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)} .er .top b{color:var(--ink);font-size:14px;word-break:break-all} .er .top .sp{margin-left:auto}
+.er .env{margin-top:6px;font-size:12px;color:var(--ink-2);line-height:1.6} .er details{margin-top:6px;font-size:12px} .er pre{white-space:pre-wrap;word-break:break-all;margin:6px 0 0;color:var(--ink-2)}
 .iq .a{margin-top:8px;padding:8px 10px;border-left:2px solid #3ec7a7;background:rgba(62,199,167,.06);white-space:pre-wrap;word-break:break-word}
 .iq textarea{width:100%;min-height:70px;margin-top:8px;padding:8px 10px;background:#081017;border:1px solid var(--rule-2);color:var(--ink);font:inherit;resize:vertical}
 .iq .acts{display:flex;gap:6px;margin-top:6px;justify-content:flex-end}
@@ -328,7 +332,8 @@ textarea{width:100%;min-height:62px;resize:vertical}
     <div class="grp"><span class="gh">운영</span>
       <button data-t="now" class="on">현황</button>
       <button data-t="reports">신고함<span class="nb" id="rep-n"></span></button>
-      <button data-t="inq" id="tab-inq" class="hide">문의<span class="nb" id="inq-n"></span></button></div>
+      <button data-t="inq" id="tab-inq" class="hide">문의<span class="nb" id="inq-n"></span></button>
+      <button data-t="errs" id="tab-err" class="hide">오류<span class="nb" id="err-n"></span></button></div>
     <div class="grp"><span class="gh">서버</span>
       <button data-t="members" id="tab-mem" class="hide">입장 코드<span class="nb" id="mem-n"></span></button>
       <button data-t="page" id="tab-page" class="hide">서버 페이지</button>
@@ -409,6 +414,13 @@ textarea{width:100%;min-height:62px;resize:vertical}
         <div class="ps-tools"><label class="mute"><input type="checkbox" id="iq-all"> 처리 끝난 문의도 보기</label></div>
         <div id="iqs"></div></div>
     </section>
+    <!-- 🩺 v0.1.329 오류(앱이 저절로 보냄 · 전체 운영자만) -->
+    <section data-p="errs" class="hide" id="sec-err">
+      <div class="sec card"><div class="sec-h"><span class="en">ERRORS</span><h2>앱 오류</h2><span class="sp" id="er-sp"></span></div>
+        <div class="mute" style="margin:-4px 0 10px;font-size:12.5px">사용자 PC에서 앱 오류가 나면 저절로 들어옵니다 · 같은 오류끼리 묶음 · 이름·계정 같은 개인 정보는 없습니다(윈도우·화면 배율·모니터 수·롤 위치 종류만) · 30일 지난 기록은 열 때 지웁니다</div>
+        <div class="ps-tools"><label class="mute">기간 <select id="er-days"><option value="1">오늘</option><option value="3">3일</option><option value="7" selected>7일</option><option value="30">30일</option></select></label></div>
+        <div id="ers"></div></div>
+    </section>
     <!-- 신고함 -->
     <section data-p="reports" class="hide">
       <div class="sec card"><div class="sec-h"><span class="en">REPORTS</span><h2>신고함</h2><span class="sp">대기 먼저 · 최근 순</span></div><div id="reps"></div></div>
@@ -457,8 +469,8 @@ textarea{width:100%;min-height:62px;resize:vertical}
 <div class="drawer" id="dr"><div class="bk" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="../servers.js?v=202611292317"></script>
-<script src="tourney.js?v=202611292317"></script>
-<script type="module" src="admin.js?v=202611292317"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="../servers.js?v=202612012027"></script>
+<script src="tourney.js?v=202612012027"></script>
+<script type="module" src="admin.js?v=202612012027"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
