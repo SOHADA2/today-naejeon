@@ -31,7 +31,12 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           if [ "${GITHUB_REF_TYPE}" != "tag" ] && git ls-remote --tags origin "refs/tags/v$V" | grep -q .; then
             echo "v$V 은 이미 배포됨 → 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "$(gh release view "v$V" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
+            # 손으로 공개해 생긴 태그 푸시로 다시 도는 것 막기(2026-12-01 · 이미 공개된 릴리스면 빌드·시험 없이 끝)
+            echo "v$V 릴리스는 이미 공개됨 → 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
         if: steps.ver.outputs.skip != 'true'
         with:
@@ -74,10 +79,15 @@ jobs:
           Write-Host "설치: $($setup.Name) $([math]::Round($setup.Length/1MB,1))MB · 윈도우 $([Environment]::OSVersion.Version)"
           $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(240000)) { throw '설치가 4분 안에 안 끝남' }
-          Start-Sleep -Seconds 3
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs\today-naejeon'
-          $exe = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1
-          if (-not $exe) { throw "설치 폴더에 실행 파일이 없음: $dir" }
+          # 설치 프로그램이 먼저 끝나고 파일은 조금 뒤에 생길 때가 있음(2026-12-01 windows-latest = 6초 만에 끝·폴더 없음) → 2분까지 기다림
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\today-naejeon'; $exe = $null
+          for ($i = 0; $i -lt 60 -and -not $exe; $i++) {
+            Start-Sleep -Seconds 2
+            $busy = Get-Process | Where-Object { $_.Path -and $_.Path -like '*today-naejeon-setup*' }
+            if (-not $busy -and (Test-Path $dir)) { $exe = Get-ChildItem $dir -Filter '*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike 'Uninstall*' } | Select-Object -First 1 }
+          }
+          if (-not $exe) { throw "설치 폴더에 실행 파일이 없음(2분 기다림): $dir · 설치 종료 코드 $($p.ExitCode)" }
+          Write-Host "설치 끝 $($i * 2)초 뒤 확인 · $($exe.FullName)"
           Get-Process | Where-Object { $_.Path -and $_.Path -like "$dir*" } | Stop-Process -Force -ErrorAction SilentlyContinue   # 설치가 앱을 켰으면 끔(한 번에 하나만 켜짐)
           Start-Sleep -Seconds 2
           $out = Join-Path $env:RUNNER_TEMP 'smoke.json'
