@@ -1,6 +1,7 @@
 // 🎞️ 투데이 내전 영상 중계(Cloudflare Workers · 무료) — 2026-11-02
 // GitHub 토큰(비공개 저장소 today-naejeon-clips · Contents 읽기쓰기)은 **여기 비밀값 GH_TOKEN에만** 있음.
 // 앱은 토큰 없이 이 중계에 「올리기·받기·화면 보내기」만 부탁 → 토큰이 앱·Firebase에 없으니 꺼내 갈 수 없음.
+// 🏆 2026-12-02 대회 경기 영상 = &keep=1 → tclips-YYYY-MM-DD(1년 보관) · 대회 페이지 웹 재생 = GET /clip/{id}?auth=표식
 // 할 수 있는 것 = 그날 릴리스(clips-YYYY-MM-DD)에 영상 올리기 · 영상 받기(서명된 임시 주소로 넘김) · 증강 화면(aug-shots 릴리스) 올리기
 // 못 하는 것 = 지우기·덮어쓰기·다른 파일 읽기(지우기는 매일 정리 cron만 · 3일 지난 clips- 릴리스)
 // 경로: POST /upload?day=&name= (video/webm|mp4 · 45MB 이하) → {id} · GET /clip/{id} → 302 · POST /shot?name= (jpg·json 8MB 이하) → {id}
@@ -32,6 +33,8 @@ function gh(env, method, p, body, headers) {
 }
 const dayOk = day => DAY.test(day || '') && Math.abs(Date.now() - Date.parse(day + 'T00:00:00Z')) < 3 * 86400000;   // 앱 하루(새벽 6시 기준) ±여유
 
+// 🏆 2026-12-02 keep = 대회 경기 영상 → tclips-날짜(3일 정리에서 빠짐 · 1년 뒤 정리) · 아니면 그날 clips-날짜(3일)
+const clipRel = (env, day, keep) => keep ? release(env, `tclips-${day}`, `대회 팟지 영상 ${day}`) : release(env, `clips-${day}`, `팟지 영상 ${day}`);
 async function release(env, tag, title) {   // 그 태그 릴리스(없으면 만듦 · 동시에 만들어 422면 다시 찾음)
   let r = await gh(env, 'GET', `/releases/tags/${tag}`); if (r.ok) return r.json();
   r = await gh(env, 'POST', '/releases', JSON.stringify({ tag_name: tag, name: title, body: '투데이 내전 앱이 자동으로 올리고 지움' }), { 'Content-Type': 'application/json' }); if (r.ok) return r.json();
@@ -117,7 +120,8 @@ async function customToken(env, uid, p) {   // Firebase 커스텀 로그인 증�
 
 async function route(req, env) {
   const u = new URL(req.url);
-  if (req.headers.get('x-tn-app') !== 'today-naejeon') return json({ err: 'forbidden' }, 403);
+  const webClip = req.method === 'GET' && /^\/clip\/\d{1,12}$/.test(u.pathname) && u.searchParams.has('auth');   // 🏆 대회 페이지 <video src>(앱 머리말을 못 붙임 · 표식은 아래에서 확인)
+  if (!webClip && req.headers.get('x-tn-app') !== 'today-naejeon') return json({ err: 'forbidden' }, 403);
   if (req.method === 'POST' && u.pathname === '/riot-auth') {   // 🔐 롤 계정 로그인(위 verifyRiotToken) — 익명 표식 없이도 받음(이 증표 자체가 확인 수단) · IP당 1분 10번
     if (env.UP_LIMIT && !(await env.UP_LIMIT.limit({ key: `ra:${req.headers.get('cf-connecting-ip') || ''}` })).success) return json({ err: 'too many' }, 429);
     const b = await req.json().catch(() => null);
@@ -129,7 +133,10 @@ async function route(req, env) {
     return json({ token: await customToken(env, puuid, p), uid: puuid });
   }
   const auth = req.headers.get('authorization') || '';
-  const tok = auth.startsWith('Bearer ') ? auth.slice(7) : '', who = tok ? await verifyIdToken(tok) : null;
+  // 🏆 2026-12-02 대회 페이지(웹) 영상 재생 = <video src>는 머리를 못 붙임 → GET /clip/{id}만 ?auth=표식(익명 게스트 표식도 됨 · 1시간)
+  const qtok = !auth && req.method === 'GET' && /^\/clip\/\d{1,12}$/.test(u.pathname) ? (u.searchParams.get('auth') || '') : '';
+  const tok = auth.startsWith('Bearer ') ? auth.slice(7) : qtok, who = tok ? await verifyIdToken(tok) : null;
+  if (qtok && !who) return json({ err: 'bad token' }, 401);
   const uid = who ? who.uid : null, riot = !!(who && who.riot);   // riot = 롤 계정으로 확인된 사람(uid = puuid) · 익명(게스트) 표식은 false
   if (auth && !uid) return json({ err: 'bad token' }, 401);
   if (!uid && env.REQUIRE_AUTH === '1') return json({ err: 'login required' }, 401);
@@ -142,7 +149,7 @@ async function route(req, env) {
     const day = u.searchParams.get('day'), name = u.searchParams.get('name');
     if (!dayOk(day) || !CLIP.test(name || '') || !/^video\/(webm|mp4)$/.test(type) || !(len > 0 && len <= MAX_CLIP)) return json({ err: 'bad request' }, 400);
     const buf = await req.arrayBuffer(); if (buf.byteLength !== len) return json({ err: 'length' }, 400);
-    const rel = await release(env, `clips-${day}`, `팟지 영상 ${day}`); if (!rel) return json({ err: 'release' }, 502);
+    const rel = await clipRel(env, day, u.searchParams.get('keep') === '1'); if (!rel) return json({ err: 'release' }, 502);
     return upload(env, rel, name, type, buf);
   }
   if (req.method === 'POST' && u.pathname === '/upload-token') {   // ⚡ 직접 올리기용 임시 토큰 + 그날 릴리스 올리기 주소(로그인 표식 필수)
@@ -150,7 +157,7 @@ async function route(req, env) {
     const day = u.searchParams.get('day'); if (!dayOk(day)) return json({ err: 'bad request' }, 400);
     if (!env.GH_APP_KEY || !env.GH_APP_ID || !env.GH_INSTALL_ID) return json({ err: 'no app' }, 501);
     const t = await appToken(env); if (!t) return json({ err: 'token' }, 502);
-    const rel = await release(env, `clips-${day}`, `팟지 영상 ${day}`); if (!rel) return json({ err: 'release' }, 502);
+    const rel = await clipRel(env, day, u.searchParams.get('keep') === '1'); if (!rel) return json({ err: 'release' }, 502);
     return json({ token: t.token, upload: rel.upload_url.replace(/\{.*$/, ''), exp: t.exp });
   }
   if (req.method === 'POST' && u.pathname === '/shot') return json({ err: 'gone' }, 410);   // 증강 화면 올리기 = 앱 v0.1.248부터 안 씀 → 닫음(2026-11-28)
@@ -204,7 +211,7 @@ async function route(req, env) {
   if (req.method === 'GET' && m) {
     const info = await gh(env, 'GET', `/releases/assets/${m[1]}`); if (!info.ok) return json({ err: 'not found' }, 404);
     const a = await info.json();
-    if (!/\/releases\/download\/clips-\d{4}-\d\d-\d\d\//.test(a.browser_download_url || '')) return json({ err: 'not a clip' }, 404);   // 영상만(증강 화면 등은 안 넘김)
+    if (!/\/releases\/download\/t?clips-\d{4}-\d\d-\d\d\//.test(a.browser_download_url || '')) return json({ err: 'not a clip' }, 404);   // 영상만(증강 화면 등은 안 넘김)
     const r = await gh(env, 'GET', `/releases/assets/${m[1]}`, undefined, { Accept: 'application/octet-stream' });
     const loc = r.headers.get('location'); if (!loc) return json({ err: 'no location', status: r.status }, 502);
     return Response.redirect(loc, 302);   // 서명된 임시 주소(몇 분짜리) — 토큰 없이 받음
@@ -404,10 +411,12 @@ async function discordSetup(env, gid, dry, icon) {   // icon = 서버 아이콘 
 
 async function cleanup(env) {   // 매일: 3일 지난 clips- 릴리스와 태그 지움(앱 KEEP_DAYS와 같음)
   const oldest = new Date(Date.now() + 9 * 3600000 - 6 * 3600000 - (KEEP_DAYS - 1) * 86400000).toISOString().slice(0, 10);   // 한국 새벽 6시 기준 하루
+  const oldYear = new Date(Date.now() + 9 * 3600000 - 6 * 3600000 - 365 * 86400000).toISOString().slice(0, 10);
   const r = await gh(env, 'GET', '/releases?per_page=100'); if (!r.ok) return [];
   const gone = [];
   for (const rel of await r.json()) {
-    const mm = /^clips-(\d{4}-\d\d-\d\d)$/.exec(rel.tag_name || ''); if (!mm || mm[1] >= oldest) continue;
+    const tk = /^tclips-(\d{4}-\d\d-\d\d)$/.exec(rel.tag_name || '');   // 🏆 대회 영상 = 1년(개인정보 처리방침)
+    const mm = tk || /^clips-(\d{4}-\d\d-\d\d)$/.exec(rel.tag_name || ''); if (!mm || mm[1] >= (tk ? oldYear : oldest)) continue;
     const del = await gh(env, 'DELETE', `/releases/${rel.id}`);
     if (del.ok || del.status === 404) { await gh(env, 'DELETE', `/git/refs/tags/${rel.tag_name}`); gone.push(mm[1]); }
   }

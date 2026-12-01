@@ -3058,7 +3058,8 @@ async function hostPotg(s) {
     }
     // 🎬 리플레이 녹화(방장 PC) — 그동안은 「준비 중」(showAt 없음 → 아무 창도 안 뜸) · 3분 넘거나 실패하면 카드로
     await fbUpdate(`${RP()}/session`, { potg: Object.assign({}, card, { pending: true, pendingAt: Date.now() }) });
-    recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}` }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
+    if (s.series && s.series.tid && (s.series.games || []).map(String).includes(String(s.game.id)) && Date.now() >= TCLIP_FROM) card.keep = true;   // 🏆 대회 경기 영상 = 1년 보관(대회 페이지 웹 재생 · 처리방침 시행일부터)
+    recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}`, keep: !!card.keep }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
   } finally { _potgBusy = false; }
 }
 // ── 🙈 v0.1.316 앱 사용자가 아닌 사람은 이름·계정 번호를 남기지 않음(개인정보 처리방침 · 사장님 B안) ─────────────
@@ -3327,6 +3328,8 @@ async function skipPublish(card, path) {   // 건너뛴 판 = 팟지 없음으�
   await fbUpdate(path, { potg: none }).catch(() => {});
   return none;
 }
+// 🏆 v0.1.331 대회 경기 팟지 영상 1년 보관(중계 tclips-) = 개인정보 처리방침 시행일(2026-12-09 · 12-02 공지)부터 · 그 전 대회 경기는 예전처럼 3일
+const TCLIP_FROM = Date.parse('2026-12-09T00:00:00+09:00');
 async function recordPotgClip(card, g) {
   if (flagOff('rec')) { console.log('[flags] 리플레이 녹화 꺼짐 → 카드만'); return [null, null]; }   // 🛑 원격 끄기 rec   // g = { id: 게임 번호, path: 녹화 기록 남길 경기 기록 경로 } → [팟지 영상 meta, 숨은 영웅 영상 meta] (실패한 쪽은 null)
   replayBusy = true; _recLog = []; _potgSkip = false;
@@ -3335,7 +3338,7 @@ async function recordPotgClip(card, g) {
   _recPlayers = card.normal ? (card.normal.us || []) : [...((sessionData && sessionData.teamA) || []), ...((sessionData && sessionData.teamB) || [])];
   recStage('리플레이 준비 중…');
   potgWaitStart(card, g).catch(() => {});   // ⏳ 기다림 화면
-  if (potg && potg.prepUpload) potg.prepUpload().catch(() => {});   // ⚡ v0.1.125: 올리기 토큰을 녹화하는 동안 미리(올리기 때 3초 아낌)
+  if (potg && potg.prepUpload) potg.prepUpload(!!g.keep).catch(() => {});   // ⚡ v0.1.125: 올리기 토큰을 녹화하는 동안 미리(올리기 때 3초 아낌)
   const fov = async id => potgFov(id).catch(() => FOV_BASE);
   // 🎥 연출 카메라(2026-11-01 · replayrec direct): 처음 2.4초 주인공 정면(누구 팟지인지) → 교전은 주인공 + 잡힐 상대가 다 보이게 · 팟지는 소개 몫으로 2초 앞부터
   //   이름이 안 잡히면 영문 챔피언 이름(alias)으로 — 한글 챔피언 이름은 리플레이가 못 알아들음(실측)
@@ -3375,7 +3378,7 @@ async function recordPotgClip(card, g) {
       // v0.1.71: 화질을 올려 원본보다 커질 수 있음 → 크기 비교 안 함(잘라 맞춘 화면 = 주인공 중심이 기준)
       if (small && small.buf.length > 100000 && small.buf.length <= CLIP_MAX) { _recLog.push(`${tag} 다시 녹화 ${(buf.length / 1048576).toFixed(1)}→${(small.buf.length / 1048576).toFixed(1)}MB ${small.w}×${small.h}`); buf = small.buf; }
       if (buf.length > CLIP_MAX) whys.push(`${tag} 너무 큼 ${(buf.length / 1048576).toFixed(1)}MB`);
-      else ups.push(potg.uploadClip(i ? g.id + 'h' : g.id, buf, 'video/webm').then(m => { metas[i] = m; if (!m) whys.push(tag + ' 올리기 실패'); }, () => { whys.push(tag + ' 올리기 실패'); }));   // v0.1.117: 두 영상 동시에(예전엔 차례로)
+      else ups.push(potg.uploadClip(i ? g.id + 'h' : g.id, buf, 'video/webm', !!g.keep).then(m => { metas[i] = m; if (!m) whys.push(tag + ' 올리기 실패'); }, () => { whys.push(tag + ' 올리기 실패'); }));   // v0.1.117: 두 영상 동시에(예전엔 차례로)
       try { fs.unlinkSync(file); } catch (_) {}   // 내용은 이미 메모리(buf)에
     }
     await Promise.all(ups);
@@ -5270,7 +5273,7 @@ function bakeFinal(card, recPath, day) {   // 방장 PC: 팟지가 다 나온 �
     const r = await makeFinal(card, f => filePush(key, { pct: Math.round(f * 100), stage: 'make' }));
     if (!r.ok) { console.log('[potg] 완성본 못 만듦', r.err || (r.busy ? '다른 영상 만드는 중' : '')); return null; }
     if (r.ext === 'mp4') {
-      const meta = await potg.uploadFinal(card.gameId + 'v', r.buf, 'video/mp4').catch(() => null);
+      const meta = await potg.uploadFinal(card.gameId + 'v', r.buf, 'video/mp4', !!card.keep).catch(() => null);
       if (meta) { meta.w = r.w; card.final = meta; await fbUpdate(`${recPath}/potg`, { final: meta }).catch(() => {}); console.log('[potg] 완성본 올림', (r.buf.length / 1048576).toFixed(1) + 'MB'); }
     }
     return r;

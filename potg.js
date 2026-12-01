@@ -408,47 +408,49 @@ module.exports = function makePotg(d) {
   // ⚡ v0.1.124: 중계가 미국 LA(Cloudflare 무료 colo=LAX)라 큰 영상이 1~3분·자주 끊김 → 중계에선 **1시간짜리 올리기 토큰**(GitHub App · clips 저장소만)만 받고
   //   영상은 GitHub(uploads.github.com)로 **직접**(9MB 2~4초) · 토큰/직접이 안 되면 예전처럼 중계로
   //   v0.1.125: 토큰 받기(실측 ~3초)를 녹화 시작 때 미리(`prepUpload` · main recordPotgClip) → 올리기는 GitHub로 보내는 시간만
-  let _upTok = null, _upTokP = null;
-  async function upToken(day) {   // → {token, upload, exp} 또는 null(동시에 부르면 한 번만 받음)
-    if (_upTok && _upTok.day === day && _upTok.exp - Date.now() > 5 * 60e3) return _upTok;
-    if (_upTokP) return _upTokP;
-    _upTokP = (async () => {
+  //   🏆 2026-12-02 keep = 대회 경기 영상 → 중계가 tclips-날짜 릴리스(1년 보관 · 대회 페이지 웹 재생)에 올리게 &keep=1 · 토큰은 릴리스마다 따로
+  const _upTok = {}, _upTokP = {};
+  async function upToken(day, keep) {   // → {token, upload, exp} 또는 null(같은 릴리스를 동시에 부르면 한 번만 받음)
+    const k = (keep ? 't' : '') + day, c = _upTok[k];
+    if (c && c.exp - Date.now() > 5 * 60e3) return c;
+    if (_upTokP[k]) return _upTokP[k];
+    _upTokP[k] = (async () => {
       const base = await proxy(); if (!base) return null;
-      const r = await fetch(`${base}/upload-token?day=${day}`, { method: 'POST', headers: await pxHead(), signal: AbortSignal.timeout(20000) });
+      const r = await fetch(`${base}/upload-token?day=${day}${keep ? '&keep=1' : ''}`, { method: 'POST', headers: await pxHead(), signal: AbortSignal.timeout(20000) });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.token || !/^https:\/\/uploads\.github\.com\//.test(j.upload || '')) { log(`올리기 토큰 못 받음 ${r.status} ${JSON.stringify(j || {}).slice(0, 80)}`); return null; }
-      return (_upTok = { day, token: j.token, upload: j.upload, exp: Number(j.exp) || Date.now() + 50 * 60e3 });
-    })().catch(e => { log('올리기 토큰 못 받음 ' + e.message); return null; }).finally(() => { _upTokP = null; });
-    return _upTokP;
+      return (_upTok[k] = { day, token: j.token, upload: j.upload, exp: Number(j.exp) || Date.now() + 50 * 60e3 });
+    })().catch(e => { log('올리기 토큰 못 받음 ' + e.message); return null; }).finally(() => { delete _upTokP[k]; });
+    return _upTokP[k];
   }
-  const prepUpload = () => upToken(d.dayKey());
-  async function uploadDirect(name, buf, mime, day) {   // → assetId 또는 null
-    if (!(await upToken(day))) return null;
+  const prepUpload = keep => upToken(d.dayKey(), keep);
+  async function uploadDirect(name, buf, mime, day, keep) {   // → assetId 또는 null
+    const tk = await upToken(day, keep); if (!tk) return null;
     const t0 = Date.now();
-    const r = await fetch(`${_upTok.upload}?name=${encodeURIComponent(name)}`, { method: 'POST', body: buf, signal: AbortSignal.timeout(90000),
-      headers: { Authorization: `Bearer ${_upTok.token}`, 'Content-Type': mime, Accept: 'application/vnd.github+json', 'User-Agent': 'today-naejeon' } });
+    const r = await fetch(`${tk.upload}?name=${encodeURIComponent(name)}`, { method: 'POST', body: buf, signal: AbortSignal.timeout(90000),
+      headers: { Authorization: `Bearer ${tk.token}`, 'Content-Type': mime, Accept: 'application/vnd.github+json', 'User-Agent': 'today-naejeon' } });
     const j = await r.json().catch(() => null);
-    if (r.status === 401) _upTok = null;
+    if (r.status === 401) delete _upTok[(keep ? 't' : '') + day];
     if (!r.ok || !j || !j.id) { log(`GitHub 직접 올리기 실패 ${r.status} ${JSON.stringify(j || {}).slice(0, 80)}`); return null; }
     log(`GitHub 직접 올리기 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
     return j.id;
   }
-  async function uploadGh(gameId, buf, mime, day) {   // → assetId 또는 null
+  async function uploadGh(gameId, buf, mime, day, keep) {   // → assetId 또는 null
     try {
       const name = `${String(gameId).replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.${extOf(mime)}`;   // 같은 판 다시 올려도 안 부딪힘
-      const id = await uploadDirect(name, buf, mime, day).catch(e => { log('GitHub 직접 올리기 실패 ' + e.message); return null; })
-        || await pxUpload(`/upload?day=${day}`, name.replace(/(\.\w+)$/, 'r$1'), buf, mime, 180000);   // 직접이 반쯤 올라갔을 수 있어 이름을 바꿔 중계로
-      if (id) log(`영상 올림 ✅ ${(buf.length / 1048576).toFixed(1)}MB · GitHub ${name}`);
+      const id = await uploadDirect(name, buf, mime, day, keep).catch(e => { log('GitHub 직접 올리기 실패 ' + e.message); return null; })
+        || await pxUpload(`/upload?day=${day}${keep ? '&keep=1' : ''}`, name.replace(/(\.\w+)$/, 'r$1'), buf, mime, 180000);   // 직접이 반쯤 올라갔을 수 있어 이름을 바꿔 중계로
+      if (id) log(`영상 올림 ✅ ${(buf.length / 1048576).toFixed(1)}MB · GitHub ${name}${keep ? ' · 대회 보관' : ''}`);
       return id;
     } catch (e) { log('GitHub 영상 올리기 실패 ' + e.message); return null; }
   }
   // ⏱️ v0.1.117: 중계(→ GitHub)가 가끔 아주 느림(실측 2026-11-04: 0.5MB 9초 · 3MB 77초 · 9MB 9초 · 실제 판 9MB는 3분 시간 초과 → 99%에서 4분 멈춤)
   //   → 중계가 40초 안에 안 끝나면 Firebase 예비 조각도 **같이** 올려 먼저 끝난 쪽을 씀(늦게 끝난 쪽은 버려져도 3일 정리로 지워짐)
   const GH_WAIT = 40000;
-  async function uploadClip(gameId, buf, mime) {
+  async function uploadClip(gameId, buf, mime, keep) {
     const day = d.dayKey();
     mime = mime || 'video/webm';
-    const ghP = uploadGh(gameId, buf, mime, day).then(id => id ? { day, gameId: String(gameId), n: 0, size: buf.length, mime, at: Date.now(), gh: id } : null, () => null);
+    const ghP = uploadGh(gameId, buf, mime, day, keep).then(id => id ? Object.assign({ day, gameId: String(gameId), n: 0, size: buf.length, mime, at: Date.now(), gh: id }, keep ? { keep: true } : {}) : null, () => null);
     const first = await Promise.race([ghP, new Promise(r => setTimeout(() => r('slow'), GH_WAIT))]);
     if (first && first !== 'slow') return first;
     if (first === null) return uploadChunks(gameId, buf, mime, day);   // 중계가 바로 실패
@@ -477,9 +479,9 @@ module.exports = function makePotg(d) {
     return Buffer.from(await res.arrayBuffer());
   }
   // 💾 v0.1.251 저장용 완성본(방장 PC가 한 번 만든 mp4) — GitHub만(Firebase 예비 조각은 한도 때문에 안 씀) · 받을 때 진행 막대
-  async function uploadFinal(gameId, buf, mime) {
-    const day = d.dayKey(), id = await uploadGh(gameId, buf, mime, day);
-    return id ? { day, gameId: String(gameId), n: 0, size: buf.length, mime, at: Date.now(), gh: id } : null;
+  async function uploadFinal(gameId, buf, mime, keep) {
+    const day = d.dayKey(), id = await uploadGh(gameId, buf, mime, day, keep);
+    return id ? Object.assign({ day, gameId: String(gameId), n: 0, size: buf.length, mime, at: Date.now(), gh: id }, keep ? { keep: true } : {}) : null;
   }
   async function getFinal(meta, onProg) {   // → Buffer(크기 확인) · onProg(0~1)
     if (!meta || !meta.gh) return null;
