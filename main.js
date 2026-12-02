@@ -837,12 +837,30 @@ function autoSeat() {
   if (want == null) return;
   const key = String(lastFormed) + '|' + (s.lolMapAt || '');   // v0.1.215 방 안에서 다리를 바꾸면(lolMapAt) 자리를 한 번 더 확인
   if (_seatDone === key) return;
-  if (lobbySeat === want) { _seatDone = key; return; }
+  if (lobbySeat === want) { _seatDone = key; tmLanePick(key).catch(() => {}); return; }   // 🏟️ 자리가 맞으면 대회 라인도
   if (_seatKey !== key) { _seatKey = key; _seatTries = 0; }
   if (_seatTries >= 5 || Date.now() - _seatAt < 3000) return;
   _seatTries++; _seatAt = Date.now();
   const team = want === 1 ? 'TEAM1' : want === 2 ? 'TEAM2' : 'SPECTATOR';
   bridge.lcuRaw('POST', `/lol-lobby/v2/lobby/team/${team}`).then(r => console.log('[seat] 자동 자리 이동', team, r && r.status)).catch(() => {});
+}
+// 🏟️ 2026-12-03 대회 라인(사장님: 각자 정해진 라인도 선택되게) — 대회 경기 팀이 정해지고 롤 로비에서 내 자리가 맞으면 → 내 포지션 선호를 대회에서 정한 라인으로
+//   라인 = 운영 보드 팀 등록의 그 팀 포지션(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 둘째 = 부 포지션(pts.p2) 또는 FILL
+//   실측(2026-12-03): 사용자 설정 협곡 로비는 라인 고르는 화면이 없지만(showPositionSelector false) PUT position-preferences가 그 사람 칸 first/secondPositionPreference를 바꿈(기본 TOP/FILL)
+//   · 봇 시험(v0.1.326) = 게임 안 포지션이 로비 칸을 따름(안 정한 사람 = TOP) → 판마다(팀 결성·다리 바꿈 키) 한 번 · 실패하면 다음 자리 확인 때 다시
+let _laneDone = null;
+async function tmLanePick(key) {
+  const s = sessionData, sc = s && s.series;
+  if (!sc || !sc.tid || !account || _laneDone === key || !bridge || !bridge.lcuRaw || lobbyPhase !== 'Lobby' || lobbyCustom !== true || !s || s.lolGame !== 'sr') return;
+  const t = _tn.raw && _tn.raw[sc.tid]; if (!t) return;
+  const me = account.puuid, tmId = [sc.ta, sc.tb].find(id => t.teams && t.teams[id] && t.teams[id].mem && t.teams[id].mem[me]); if (!tmId) return;
+  const P = tourney.POS, mm = t.teams[tmId].mem[me] || {}, pp = (t.pts || {})[me] || {};
+  const first = P.includes(mm.pos) ? mm.pos : P.includes(pp.p1) ? pp.p1 : null; if (!first) return;
+  const second = P.includes(pp.p2) && pp.p2 !== first ? pp.p2 : 'FILL';
+  _laneDone = key;
+  const r = await bridge.lcuRaw('PUT', '/lol-lobby/v2/lobby/members/localMember/position-preferences', { firstPreference: first, secondPreference: second }).catch(() => null);
+  console.log('[seat] 대회 라인', first, '/', second, r && r.status);
+  if (!r || r.status >= 300) _laneDone = null;
 }
 function onLobbySeat(d) {
   const prevPhase = lobbyPhase;
