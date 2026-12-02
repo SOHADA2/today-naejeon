@@ -898,6 +898,15 @@
           }
         }
       },
+      "tlogos": {
+        ".read": "auth != null",
+        "$tid": {
+          "$team": {
+            ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+            ".validate": "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
+          }
+        }
+      },
       "c": {
         "$cid": {
           ".read": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
@@ -1361,6 +1370,15 @@
                     }
                   }
                 }
+              }
+            }
+          },
+          "tlogos": {
+            ".read": "auth != null",
+            "$tid": {
+              "$team": {
+                ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
+                ".validate": "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
               }
             }
           },

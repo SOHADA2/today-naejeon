@@ -100,6 +100,18 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   T = await db('today/tourneys/' + tid); check('정리 = 1팀 4명 · 2팀 2명', Object.keys(T.teams[teamIds[0]].mem).length === 4 && Object.keys(T.teams[teamIds[1]].mem).length === 2, [T.teams[teamIds[0]].mem, T.teams[teamIds[1]].mem]);
   check('검색', await js(`const q = document.getElementById('tn-q'); q.value = '하늘'; q.dispatchEvent(new Event('input')); return document.querySelectorAll('#tn-plist [data-drag]').length === 1`));
   await js(`const q = document.getElementById('tn-q'); q.value = ''; q.dispatchEvent(new Event('input'))`);
+  // 🎨 팀 색 · 로고(캔버스로 만든 PNG를 파일 칸에 넣음 → 128px webp로 줄여 tlogos에)
+  await js(`document.querySelector('[data-ta="thue"][data-k="${teamIds[0]}"][data-v="48"]').click()`); await sleep(450);
+  check('팀 색 = teams/{팀}/hue', (await db('today/tourneys/' + tid + '/teams/' + teamIds[0] + '/hue')) === 48);
+  check('고른 색 표시', await js(`return !!document.querySelector('[data-ta="thue"][data-k="${teamIds[0]}"][data-v="48"].on')`));
+  await js(`const c = document.createElement('canvas'); c.width = 420; c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#b33'; x.fillRect(0, 0, 420, 300); x.fillStyle = '#fff'; x.font = 'bold 140px sans-serif'; x.fillText('FIR', 40, 210);
+    const b = await new Promise(r => c.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([b], 'logo.png', { type: 'image/png' }));
+    const i = document.querySelector('input[data-logo="${teamIds[0]}"]'); i.files = dt.files; i.dispatchEvent(new Event('change'));`); await sleep(1200);
+  const lg = await db('today/tlogos/' + tid + '/' + teamIds[0]);
+  check('로고 = tlogos/{대회}/{팀} webp · 6만 자 이하', typeof lg === 'string' && lg.startsWith('data:image/webp;base64,') && lg.length < 60000, lg && lg.length);
+  check('로고 = 대회 칸 밖(앱이 받는 대회 자료에 안 섞임)', !JSON.stringify(await db('today/tourneys/' + tid)).includes('data:image'));
+  check('팀 카드에 로고', await js(`return !!document.querySelector('.tn-emb.lg img')`));
+  await js(`document.querySelector('[data-ta="tlogodel"][data-k="${teamIds[1]}"]')`);
   // 시드: 2번을 위로 → 대진 만들기
   await shot('2-teams'); await view('matches');
   check('대진 짜기 화면 = 미리 보기 대진표', await js(`return !!document.querySelector('.tn-bk .m.pre')`));
@@ -126,7 +138,17 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await pick('r2m0');
   const txt2 = await js(`return document.querySelector('.tn-det').innerText`);
   check('결승 대진이 채워짐', /결승/.test(txt2) && /번개/.test(txt2) && /바람/.test(txt2), txt2);
-  await shot('4-bracket'); await pick('r1m0');
+  await shot('4-bracket');
+  // 🗓️ 경기 시간
+  const wm = await js(`const i = document.querySelector('input[data-when]'); if (!i) return null; i.value = '2026-12-24T20:00'; return i.dataset.when`);
+  if (wm) { await js(`document.querySelector('[data-ta="when"][data-k="${wm}"]').click()`); await sleep(450);
+    const want = await js(`return new Date('2026-12-24T20:00').getTime()`);
+    check('경기 시간 = matches/{경기}/when', (await db('today/tourneys/' + tid + '/matches/' + wm + '/when')) === want, await db('today/tourneys/' + tid + '/matches/' + wm));
+    check('경기 시간 다시 보임', (await js(`const i = document.querySelector('input[data-when="${wm}"]'); return i && i.value`)) === '2026-12-24T20:00');
+    await js(`document.querySelector('[data-ta="whenclr"][data-k="${wm}"]').click()`); await sleep(450);
+    check('경기 시간 지우기', (await db('today/tourneys/' + tid + '/matches/' + wm + '/when')) == null);
+  } else check('경기 시간 칸이 있음', false);
+  await pick('r1m0');
   // 결과 지우기 · 운영 기록
   await js(`document.querySelector('[data-ta="rclr"][data-k="r1m0"]').click()`); await sleep(500);
   check('결과 지우기', !(await db('today/tourneys/' + tid + '/res/r1m0')));

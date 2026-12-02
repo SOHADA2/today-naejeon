@@ -129,4 +129,8 @@ t.tourneys = { '.read': AUTH, $tid: { '.write': ADMIN, '.validate': "$tid.length
   res: { $mid: { $gid: { '.write': `${RIOT} && !data.exists() && newData.exists() && ${GREC}.child('tid').val() === $tid && ${GREC}.child('mid').val() === $mid && ${GREC}.child('w').val() === newData.child('w').val() && ${TRES}`,
     '.validate': "$mid.length <= 20 && $gid.length <= 40 && newData.hasChildren(['w', 'day', 'at'])", w: STR(40), day: STR(10), at: NUM, n: NUM, $other: { '.validate': false } } } } } };
 
+// 🎨 2026-12-02 대회 팀 로고 = today/tlogos/{대회}/{팀} = 그림 글(data:image/… · 6만 자 이하) · 읽기 = 로그인 누구나 · 쓰기 = 운영자
+//   대회 칸(tourneys) 밖에 따로 둠 = 앱이 대회 자료를 10분마다 통째로 받을 때 로고까지 받지 않게(전송량) · 팀 색은 대회 칸 teams/{팀}/hue(숫자)
+t.tlogos = { '.read': AUTH, $tid: { $team: { '.write': ADMIN, '.validate': "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')" } } };
+
 process.stdout.write(JSON.stringify(src, null, 2) + '\n');
