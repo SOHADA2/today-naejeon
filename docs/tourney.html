@@ -110,6 +110,18 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .home { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr); gap:16px; align-items:start; }
 .home > div { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .hero { position:relative; padding:20px 22px 18px; background:linear-gradient(115deg, rgba(var(--gold-rgb),0.13), rgba(16,22,28,0.6) 50%, rgba(10,14,18,0.9)); border:1px solid rgba(var(--gold-rgb),0.35); border-left:3px solid var(--gold); clip-path:var(--cut); overflow:hidden; }
+/* 🧭 2026-12-02 잘린 모서리(왼쪽 위·오른쪽 아래)에도 테두리 선(예전 = 모서리가 열려 보였음 · 사장님 「정렬이 안 맞음」) — 모서리 크기 = --cut 14px / --cut-sm 7px · 선 색 = --bc */
+.card, .gcard, .alive button, .sb, .mc, .ti { position:relative; }
+.card::before, .gcard::before, .hero::before, .vs::before, .pg::before { content:''; position:absolute; z-index:6; inset:-1px; pointer-events:none; background:linear-gradient(to bottom right, transparent 50%, var(--bc, var(--rule-2)) 50%, var(--bc, var(--rule-2)) calc(50% + 1px), transparent calc(50% + 1px)) left top / 14px 14px no-repeat, linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc, var(--rule-2)) calc(50% - 1px), var(--bc, var(--rule-2)) 50%, transparent 50%) right bottom / 14px 14px no-repeat; }
+.alive button::before, .sb::before, .mc::before, .ti::before, .champ::before { content:''; position:absolute; z-index:6; inset:-1px; pointer-events:none; background:linear-gradient(to bottom right, transparent 50%, var(--bc, var(--rule-2)) 50%, var(--bc, var(--rule-2)) calc(50% + 1px), transparent calc(50% + 1px)) left top / 7px 7px no-repeat, linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc, var(--rule-2)) calc(50% - 1px), var(--bc, var(--rule-2)) 50%, transparent 50%) right bottom / 7px 7px no-repeat; }
+.hero { --bc:rgba(var(--gold-rgb),0.35); }
+.pg { --bc:rgba(var(--gold-rgb),0.4); }
+.champ { --bc:rgba(var(--gold-rgb),0.55); }
+.vs.live { --bc:rgba(232,84,90,0.55); }
+.vs[data-match]:hover { --bc:rgba(var(--gold-rgb),0.45); }
+.hero::before { left:-3px; }   /* 왼쪽 테두리가 3px */
+.hero > * { position:relative; z-index:1; }   /* 뒤 큰 글자(TOURNAMENT)가 진행 막대 글자를 덮지 않게 */
+.hero > .badge { position:absolute; }
 .hero::after { content:'TOURNAMENT'; position:absolute; right:-4px; bottom:-14px; font:italic 700 78px/1 var(--en); color:rgba(var(--gold-rgb),0.06); pointer-events:none; white-space:nowrap; }
 .hero .k { font:italic 700 12px/1 var(--en); letter-spacing:0.3em; color:var(--gold); }
 .hero h2 { margin-top:7px; font-size:clamp(24px, 3.4vw, 34px); font-weight:800; letter-spacing:-0.035em; line-height:1.15; word-break:keep-all; padding-right:70px; }
