@@ -280,6 +280,36 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tn-mem .none{border:0;background:none;padding:4px 0;color:var(--ink-3);font-size:12.5px}
 .tn-addrow{display:flex;gap:6px;margin-top:auto} .tn-addrow input{flex:1;min-width:0;padding:6px 9px} .tn-addrow select{padding:6px 6px}
 .tn-team.new{border-style:dashed;background:none;justify-content:center}
+/* 🧲 2026-12-02 팀 등록 끌어 놓기 — 왼쪽 명단 · 오른쪽 팀 칸(팀장·선수·후보) */
+.tn-reg{display:grid;grid-template-columns:270px minmax(0,1fr);gap:12px;align-items:start}
+.tn-pool{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--rule-2);background:var(--bg-2);padding:11px 12px 12px;clip-path:var(--cut-sm);max-height:calc(100vh - 40px);min-width:0}
+.tn-pool .ph{display:flex;align-items:baseline;gap:8px} .tn-pool .ph b{font-size:15px} .tn-pool .ph small{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.tn-pool input{padding:7px 9px}
+.tn-pool .tn-help{margin:0;font-size:12px;line-height:1.5}
+.tn-plist{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;overflow:auto;min-height:80px;padding:2px}
+.tn-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid var(--rule-2);background:var(--bg);font-size:13px;line-height:1.3;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;max-width:100%}
+.tn-chip small{color:var(--ink-3);font-size:11px}
+.tn-chip:hover{border-color:rgba(214,179,106,.55)}
+.tn-chip.off{opacity:.45;cursor:not-allowed;touch-action:auto}
+.tn-chip.off:hover{border-color:var(--rule-2)}
+.tn-chip.picked{border-color:var(--gold);background:rgba(214,179,106,.14)}
+.tn-chip.lift{opacity:.35}
+.tn-chip.in{padding-right:2px}
+.tn-chip.cap{border-color:rgba(214,179,106,.6);color:var(--gold)}
+.tn-chip.sub{border-style:dashed;color:var(--ink-2)}
+.tn-ghost{position:fixed;left:0;top:0;z-index:999;pointer-events:none;border-color:var(--gold);background:#1b222b;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+body.tn-dragging,body.tn-dragging *{cursor:grabbing!important}
+.tn-zone{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:36px;padding:5px 6px;border:1px dashed transparent;transition:border-color .12s,background .12s}
+.tn-zone em{flex:none;width:34px;font-style:normal;font-size:11.5px;color:var(--ink-3)}
+.tn-zone.cap em{color:var(--gold)}
+.tn-zone + .tn-zone{border-top-color:var(--rule)}
+.tn-reg .tn-grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.tn-slot{display:inline-block;width:50px;height:25px;border:1px dashed var(--rule-2);opacity:.55}
+body.tn-dragging .tn-zone,body.tn-picking .tn-zone,body.tn-dragging .tn-pool,body.tn-picking .tn-pool{border-color:rgba(214,179,106,.28);border-style:dashed}
+body.tn-picking .tn-zone{cursor:pointer}
+.tn-zone.hot,.tn-pool.hot{border-color:var(--gold)!important;background:rgba(214,179,106,.09)}
+@media (max-width:900px){.tn-reg{grid-template-columns:1fr}.tn-pool{position:static;max-height:none}.tn-plist{max-height:220px}}
+
 .tn-team.new .row input{min-width:0}
 .tn-two{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;align-items:start}
 .tn-seed{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--rule)}
@@ -475,6 +505,6 @@ textarea{width:100%;min-height:62px;resize:vertical}
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612021400"></script>
-<script type="module" src="admin.js?v=202612021400"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612021500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
 const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = function () {}, signInWithPopup = async () => {}, signOut = async () => {}, onAuthStateChanged = (a, cb) => setTimeout(() => cb(a.currentUser), 0);
 ` + ajs;
   const acc = {}; const NM = ['가람', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함'];
-  NM.forEach((n, i) => { acc['p' + i] = Object.assign({ name: n, tag: 'KR1', lastSeen: 1000 + i }, n === '동의안함' ? {} : { pub: 1 }); });
+  NM.forEach((n, i) => { acc['p' + i] = Object.assign({ name: n, tag: 'KR1', lastSeen: Date.now() - i * 60000 }, n === '동의안함' ? {} : { pub: 1 }); });
   const boot = `window.__db = ${JSON.stringify({ today: { admins: { adm1: { name: '시험', owner: true } }, accounts: acc } })}; window.__prompts = []; window.__toasts = [];
     window.confirm = () => true; window.prompt = () => window.__prompts.length ? window.__prompts.shift() : null;
     (function () { const seg = u => decodeURIComponent(new URL(u).pathname).replace(/\\.json$/, '').split('/').filter(Boolean);
@@ -61,16 +61,45 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   // 선수: 첫 팀에 3명(첫 사람 = 팀장) + 후보 1 · 동의 안 한 사람 거절 · 다른 팀 중복 거절
   const view = async v => { await js(`document.querySelector('[data-tv="${v}"]').click()`); await sleep(250); };   // v0.1.292 「팀」/「대진」 화면
   const pick = async mid => { await js(`document.querySelector('[data-bm="${mid}"]').click()`); await sleep(250); };   // 대진표에서 경기 고르기
-  const add = async (k, who, sub) => { await js(`const i = document.querySelector('.tn-add[data-k="${k}"]'); i.value = ${JSON.stringify(who)}; document.querySelector('.tn-role[data-k="${k}"]').value = ${JSON.stringify(sub ? 'sub' : '')}; document.querySelector('[data-ta="madd"][data-k="${k}"]').click()`); await sleep(450); };
-  await add(teamIds[0], '가람#KR1'); await add(teamIds[0], '나래'); await add(teamIds[0], '다온'); await add(teamIds[0], '라온', true);
-  await add(teamIds[0], '동의안함'); check('기록 공개 동의 안 한 계정 거절', /동의/.test(await toast()), await toast());
-  await add(teamIds[1], '가람'); check('다른 팀 선수 중복 거절', /이미/.test(await toast()), await toast());
-  await add(teamIds[1], '마루'); await add(teamIds[1], '바다');
+  // 🧲 2026-12-02 끌어 놓기 = 실제 pointer 이벤트(누름 → 움직임 → 뗌)로 명단 칩을 팀 칸에 · 다른 팀으로 · 명단으로
+  const drag = async (p, k, zone) => { const r = await js(`const c = document.querySelector('[data-drag="${p}"]'), z = document.querySelector(${JSON.stringify(k ? `[data-zone="${zone}"][data-k="${k}"]` : '[data-zone="pool"]')});
+      if (!c || !z) return 'no ' + (!c ? 'chip' : 'zone');
+      const a = c.getBoundingClientRect(), b = z.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = b.left + Math.min(b.width - 6, 60), y1 = b.top + b.height / 2;
+      const ev = (t, x, y, el) => (el || document).dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1, isPrimary: true }));
+      ev('pointerdown', x0, y0, c); for (let i = 1; i <= 6; i++) ev('pointermove', x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * i / 6); ev('pointerup', x1, y1); return 'ok';`);
+    await sleep(450); return r; };
+  const tap = async sel => { await js(`const e = document.querySelector(${JSON.stringify(sel)}); const b = e.getBoundingClientRect(), x = b.left + 8, y = b.top + b.height / 2;
+      const ev = t => e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 2, isPrimary: true }));
+      ev('pointerdown'); ev('pointerup'); e.click();`); await sleep(200); };
+  check('명단에 동의한 사람 14명', (await js(`return document.querySelectorAll('#tn-plist [data-drag]').length`)) === 14, await js(`return document.getElementById('tn-pn').textContent`));
+  check('동의 안 한 사람 = 흐리게 · 끌 수 없음', await js(`const c = [...document.querySelectorAll('#tn-plist .tn-chip')].find(x => x.textContent.includes('동의안함')); return !!c && c.classList.contains('off') && !c.dataset.drag`));
+  check('끌어 놓기 p0 → 1팀', (await drag('p0', teamIds[0], 'main')) === 'ok');
+  await drag('p1', teamIds[0], 'main'); await drag('p2', teamIds[0], 'main'); await drag('p3', teamIds[0], 'sub');
+  await drag('p4', teamIds[1], 'main'); await drag('p5', teamIds[1], 'main');
   T = await db('today/tourneys/' + tid);
-  check('선수 등록', Object.keys(T.teams[teamIds[0]].mem).length === 4 && T.teams[teamIds[0]].mem.p0.r === 'cap' && T.teams[teamIds[0]].mem.p3.r === 'sub' && Object.keys(T.teams[teamIds[1]].mem).length === 2, T.teams[teamIds[0]].mem);
-  // 역할 바꾸기: 나래(선수) → 팀장 = 가람은 선수로
-  await js(`document.querySelector('[data-ta="mrole"][data-k="${teamIds[0]}"][data-p="p1"]').click()`); await sleep(450);
+  check('선수 등록', Object.keys(T.teams[teamIds[0]].mem).length === 4 && T.teams[teamIds[0]].mem.p0.r === 'cap' && T.teams[teamIds[0]].mem.p3.r === 'sub' && T.teams[teamIds[0]].mem.p1.n === '나래' && Object.keys(T.teams[teamIds[1]].mem).length === 2, T.teams[teamIds[0]].mem);
+  check('팀에 넣은 사람은 명단에서 빠짐', (await js(`return document.querySelectorAll('#tn-plist [data-drag]').length`)) === 8);
+  // 역할 바꾸기: 나래(선수)를 팀장 칸에 → 가람은 선수로
+  await drag('p1', teamIds[0], 'cap');
   T = await db('today/tourneys/' + tid); check('팀장은 한 명', T.teams[teamIds[0]].mem.p1.r === 'cap' && T.teams[teamIds[0]].mem.p0.r === '', T.teams[teamIds[0]].mem);
+  // 다른 팀으로 옮기기 = 한 번에(빼기·넣기)
+  await drag('p5', teamIds[2], 'main');
+  T = await db('today/tourneys/' + tid); check('다른 팀으로 옮김(첫 선수 = 팀장)', !T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[2]].mem.p5 && T.teams[teamIds[2]].mem.p5.r === 'cap', [T.teams[teamIds[1]].mem, T.teams[teamIds[2]].mem]);
+  // 명단으로 = 빼기
+  await drag('p5', null, 'pool');
+  T = await db('today/tourneys/' + tid); check('명단으로 끌면 팀에서 빠짐', !(T.teams[teamIds[2]].mem || {}).p5, T.teams[teamIds[2]].mem);
+  // 누르고 칸 누르기(휴대폰) = 바다 → 2팀 선수
+  await tap('#tn-plist [data-drag="p5"]'); check('누르면 골라짐', await js(`return document.body.classList.contains('tn-picking') && !!document.querySelector('#tn-plist .tn-chip.picked')`));
+  await js(`document.querySelector('[data-zone="main"][data-k="${teamIds[1]}"]').click()`); await sleep(450);
+  T = await db('today/tourneys/' + tid); check('누르고 칸 누르기로 넣기', T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[1]].mem.p5.r === '', T.teams[teamIds[1]].mem);
+  // 꽉 찬 칸 = 거절
+  for (const p of ['p6', 'p7', 'p8']) await drag(p, teamIds[0], 'main');
+  await drag('p9', teamIds[0], 'main'); check('선수 5명 넘으면 거절', /5명까지/.test(await toast()) && !(await db('today/tourneys/' + tid)).teams[teamIds[0]].mem.p9, await toast());
+  await drag('p9', teamIds[0], 'sub'); await drag('p10', teamIds[0], 'sub'); check('후보 2명 넘으면 거절', /후보는 2명까지/.test(await toast()), await toast());
+  for (const p of ['p6', 'p7', 'p8', 'p9']) await drag(p, null, 'pool');
+  T = await db('today/tourneys/' + tid); check('정리 = 1팀 4명 · 2팀 2명', Object.keys(T.teams[teamIds[0]].mem).length === 4 && Object.keys(T.teams[teamIds[1]].mem).length === 2, [T.teams[teamIds[0]].mem, T.teams[teamIds[1]].mem]);
+  check('검색', await js(`const q = document.getElementById('tn-q'); q.value = '하늘'; q.dispatchEvent(new Event('input')); return document.querySelectorAll('#tn-plist [data-drag]').length === 1`));
+  await js(`const q = document.getElementById('tn-q'); q.value = ''; q.dispatchEvent(new Event('input'))`);
   // 시드: 2번을 위로 → 대진 만들기
   await shot('2-teams'); await view('matches');
   check('대진 짜기 화면 = 미리 보기 대진표', await js(`return !!document.querySelector('.tn-bk .m.pre')`));
