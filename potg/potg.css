@@ -724,3 +724,38 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .me2-main { min-height:0; }
 .me2-gear .augs { grid-template-columns:repeat(3, minmax(0, 1fr)); }
 .wr-body { scrollbar-gutter:stable; }
+
+/* ⚔️ 한타 팟지(2026-12-02) — 위 가운데 스코어 · 양 팀 킬 피드 색 · 결과 카드 */
+.pg-score { position:absolute; top:calc(7% + 10px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:5px 16px; background:linear-gradient(90deg, rgba(1,10,19,0), rgba(1,10,19,0.88) 18%, rgba(1,10,19,0.88) 82%, rgba(1,10,19,0)); font-weight:800; }
+.pg-score .tn { font-size:13px; letter-spacing:0.04em; }
+.pg-score .tn.t1 { color:var(--t1); } .pg-score .tn.t2 { color:var(--t2); }
+.pg-score b { display:inline-block; min-width:22px; text-align:center; font-size:30px; line-height:1; color:var(--ink); }
+.pg-score .sa { color:var(--t1); } .pg-score .sb { color:var(--t2); }
+.pg-score i { font-style:normal; font-size:20px; color:var(--ink-soft); }
+.pg-fk.ka { --tc:var(--t1); --vc:var(--t2); } .pg-fk.kb { --tc:var(--t2); --vc:var(--t1); }
+.pg-fres { position:absolute; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at center, rgba(1,10,19,0.72), rgba(1,10,19,0.92)); }
+.pg-fres .fr-in { width:min(560px, 86%); display:flex; flex-direction:column; align-items:center; gap:10px; }
+.pg-fres .fr-eb { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; letter-spacing:0.3em; color:var(--gold); }
+.pg-fres .fr-eb i { width:22px; height:2px; background:var(--gold); }
+.pg-fres .fr-eb span { letter-spacing:0.04em; color:var(--ink-soft); font-weight:600; }
+.pg-fres .fr-sc { display:flex; align-items:center; gap:16px; font-weight:900; }
+.pg-fres .fr-sc b { font-size:64px; line-height:1; opacity:0.55; }
+.pg-fres .fr-sc b.w { opacity:1; text-shadow:0 0 24px currentColor; }
+.pg-fres .fr-sc .t1 { color:var(--t1); } .pg-fres .fr-sc .t2 { color:var(--t2); }
+.pg-fres .fr-sc i { font-style:normal; font-size:36px; color:var(--ink-soft); }
+.pg-fres .fr-sc .tn { font-size:16px; opacity:0.6; } .pg-fres .fr-sc .tn.w { opacity:1; }
+.pg-fres .fr-lab { font-size:15px; font-weight:800; color:var(--ink); }
+.pg-fres .fr-rows { width:100%; display:flex; flex-direction:column; gap:5px; margin-top:4px; }
+.pg-fres .fr-r { display:grid; grid-template-columns:34px auto 1fr auto 44px 32px; align-items:center; gap:9px; padding:5px 10px 5px 5px; background:rgba(255,255,255,0.04); border-left:3px solid var(--tc); }
+.pg-fres .fr-r.mvp { background:linear-gradient(90deg, var(--tc-soft), rgba(255,255,255,0.04)); }
+.pg-fres .fr-r .pg-av { width:34px; height:34px; }
+.pg-fres .fr-r b { font-size:14px; white-space:nowrap; }
+.pg-fres .fr-r .nm { font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pg-fres .fr-r .st { font-size:15px; font-weight:800; white-space:nowrap; }
+.pg-fres .fr-r .st small { font-size:10.5px; font-weight:600; color:var(--ink-soft); margin:0 4px 0 1px; }
+.pg-fres .fr-r em { font-style:normal; text-align:center; font-size:10.5px; font-weight:800; padding:2px 0; color:#08131c; background:var(--tc); }
+.pg-fres .fr-r em.no { background:none; padding:0; }
+.pg-fres .fr-r strong { font-size:10.5px; font-weight:900; letter-spacing:0.1em; color:var(--gold); }
+.pg-fres .fr-aft { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin-top:4px; font-size:13.5px; color:var(--ink); }
+.pg-fres .fr-aft b { color:var(--gold); }
+.pg-fres .fr-aft small { color:var(--ink-soft); }

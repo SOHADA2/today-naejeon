@@ -125,7 +125,7 @@ async function runShow(my, c) {
   coverIn();
   // ① 소개
   bgmStart(3.2 + (c.clip ? 0.25 + realToFreeze(c) : cardDropAt(c)));   // 영상이면 정지 화면, 카드면 마지막 킬 칸에서 「터짐」
-  if (!await showIntro(my, c, { eyebrow: 'PLAY OF THE GAME', en: enLabel(c.label), ko: c.label, tags: c.tags, dur: 3200 })) return false;
+  if (!await showIntro(my, c, { eyebrow: c.fight ? 'TEAMFIGHT · 한타 MVP' : 'PLAY OF THE GAME', en: enLabel(c.label), ko: c.label, tags: c.tags, dur: 3200 })) return false;
   // ② 장면
   let shown = false;
   if (c.clip) {
@@ -134,6 +134,7 @@ async function runShow(my, c) {
     else if (my !== run) return false;
   }
   if (!shown) { await showCard(my); if (my !== run) return false; }
+  if (c.fight) { await showFightResult(my, c); if (my !== run) return false; }   // ⚔️ 한타 결과(스코어 · 이긴 팀 기여 · 이어진 결과) — 저장 영상에도 들어감
   // ③ 숨은 영웅(v0.1.44) — 킬 아닌 서포터·탱커 장면
   if (c.hero) await playHero(my);
   return true;
@@ -174,6 +175,32 @@ async function showIntro(my, c, o) {
   go(intro, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.05)' }], { duration: 360, easing: 'ease-in' });
   setTimeout(() => { if (my === run) { intro.style.display = 'none'; intro.getAnimations().forEach(a => a.cancel()); } }, 360);
   return true;
+}
+// ⚔️ 한타 결과 카드(2026-12-02) — 영상이 끝나면 3.4초 · 큰 스코어(팀 색) · 이긴 팀 기여(킬·어시·이니시 = 첫 킬 관여) · 이어진 결과(게임 끝·바론·억제기…)
+//   CC는 롤이 시각별로 안 알려 줘서 「이니시」(첫 킬에 관여)로 대신 · 화면 띄울 때와 저장 영상이 같음(runShow)
+async function showFightResult(my, c) {
+  const F = c.fight; if (!F) return;
+  const box = document.createElement('div'); box.className = 'pg-fres'; box.id = 'pg-fres';
+  const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const winA = F.win === 'teamA', aft = [];
+  for (const x of (F.after || []).filter(x => x.t >= c.t1 - 1).sort((x, y) => x.t - y.t)) { const g = aft.find(y => y.what === x.what); if (g) { g.n++; g.t = x.t; } else aft.push(Object.assign({ n: 1 }, x)); }   // 같은 것끼리 묶음(포탑 3)
+  box.innerHTML = `<div class="fr-in">
+    <div class="fr-eb"><i></i>TEAMFIGHT RESULT<span>${esc(mmss(c.t0))} · ${Math.max(1, Math.round(c.t1 - c.t0))}초</span></div>
+    <div class="fr-sc"><span class="tn t1${winA ? ' w' : ''}">1팀</span><b class="num t1${winA ? ' w' : ''}">${F.sa}</b><i>:</i><b class="num t2${!winA ? ' w' : ''}">${F.sb}</b><span class="tn t2${!winA ? ' w' : ''}">2팀</span></div>
+    <div class="fr-lab">${esc(c.label)}${F.alt >= 2 ? ' · 주고받은 한타' : ''}${F.ace ? ' · 에이스' : ''}</div>
+    <div class="fr-rows">${(F.contrib || []).slice(0, 5).map((x, i) => `<div class="fr-r${i ? '' : ' mvp'}">${av(x.championId)}<b>${esc(x.champ || x.name)}</b><span class="nm">${esc(x.name !== x.champ ? x.name : '')}</span><span class="st num">${x.k}<small>킬</small> ${x.a}<small>어시</small>${x.d ? ` ${x.d}<small>데스</small>` : ''}</span>${x.first ? '<em>이니시</em>' : '<em class="no"></em>'}<strong>${i ? '' : 'MVP'}</strong></div>`).join('')}</div>
+    ${aft.length ? `<div class="fr-aft">${aft.map(x => `<span>→ <b>${esc(x.what)}${x.n > 1 ? ' ' + x.n : ''}</b> <small class="num">${mm(x.t)}</small></span>`).join('')}</div>` : ''}
+  </div>`;
+  el('pg').appendChild(box);
+  const rows = [...box.querySelectorAll('.fr-r')];
+  go(box, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+  go(box.querySelector('.fr-sc'), [{ opacity: 0, transform: 'scale(1.5)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 420, delay: 120, easing: 'cubic-bezier(.2,1.3,.4,1)' });
+  rows.forEach((r, i) => go(r, [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 320, delay: 420 + i * 110, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+  const af = box.querySelector('.fr-aft'); if (af) go(af, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 420 + rows.length * 110 + 150, fill: 'backwards' });
+  playSfx('hit');
+  await sleep(3400);
+  go(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+  await sleep(300); box.remove();
 }
 function setTeam(team) { el('pg').className = 'pg' + (team === 'teamA' ? ' t1' : team === 'teamB' ? ' t2' : ''); }
 
@@ -325,7 +352,8 @@ const fav = (id, cls, name) => `<span class="${cls}" data-n="${esc(String(name |
 const feedRow = (heroId, victimId, label, as, heroName, victimName) => `${label ? `<b class="lb">${esc(label)}</b>` : ''}${fav(heroId, 'pg-av me', heroName)}<i class="sw${as ? ' as' : ''}"></i>${fav(victimId, 'pg-av vic', victimName)}`;
 // 큰 영문 자막(v0.1.43) — e스포츠 하이라이트식 · 한글은 아래 팀 색 띠
 const EN = { 처치: 'KILL', 킬: 'KILL', 솔로킬: 'SOLO KILL', 더블킬: 'DOUBLE KILL', 트리플킬: 'TRIPLE KILL', 쿼드라킬: 'QUADRA KILL', 펜타킬: 'PENTA KILL',
-  '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL' };
+  '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL',
+  '결승 한타': 'GAME-WINNING FIGHT', '바론 한타': 'BARON FIGHT', '난타전': 'SLUGFEST', '에이스 한타': 'ACE', 한타: 'TEAMFIGHT' };   // ⚔️ 2026-12-02 한타 팟지(potg.js pickFight)
 const enLabel = ko => EN[ko] || 'PLAY OF THE GAME';
 const rgbIn = from => [   // 들어올 때만 빨강·청록으로 한 번 갈라졌다 붙음
   { opacity: 0, transform: from, textShadow: '-7px 0 rgba(255,40,80,0.9), 7px 0 rgba(0,230,255,0.9)' },
@@ -459,8 +487,14 @@ function playVideo(my) {
     let frozen = 0, raf = 0, rate = 1, done = false, slowFired = false;
     resetFx(); fxBegin();
     fx.style.display = '';
-    el('pg-tag').innerHTML = `${av(c.championId)}<div><small>PLAY OF THE GAME</small><b>${esc(c.name)}${c.champ ? ' · ' + esc(c.champ) : ''}</b>`
-      + `<span class="pg-pips">${ms.map(() => '<i></i>').join('')}</span></div>`;   // 킬 칸 — 킬마다 하나씩 팀 색으로
+    el('pg-tag').innerHTML = `${av(c.championId)}<div><small>${c.fight ? 'TEAMFIGHT · 한타 MVP' : 'PLAY OF THE GAME'}</small><b>${esc(c.name)}${c.champ ? ' · ' + esc(c.champ) : ''}</b>`
+      + (c.fight ? '' : `<span class="pg-pips">${ms.map(() => '<i></i>').join('')}</span>`) + `</div>`;   // 킬 칸 — 킬마다 하나씩 팀 색으로(한타는 위 스코어가 대신)
+    { const sc = el('pg-score'); if (sc) sc.remove(); }
+    if (c.fight) {   // ⚔️ 위 가운데 스코어 = 1팀 n : m 2팀 · 킬마다 오름(주고받는 흐름이 보이게)
+      const sc = document.createElement('div'); sc.id = 'pg-score'; sc.className = 'pg-score';
+      sc.innerHTML = `<span class="tn t1">1팀</span><b class="sa num">0</b><i>:</i><b class="sb num">0</b><span class="tn t2">2팀</span>`;
+      fx.appendChild(sc); go(sc, [{ opacity: 0, transform: 'translate(-50%,-10px)' }, { opacity: 1, transform: 'translate(-50%,0)' }], { duration: 420, delay: 200 });
+    }
     fx.querySelectorAll('.pg-bar').forEach(b => go(b, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 450 }));
     go(fx.querySelector('.pg-vig'), [{ opacity: 0 }, { opacity: 1 }], { duration: 600 });
     go(el('pg-tag'), [{ opacity: 0, transform: 'translateX(-30px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 420, delay: 300 });
@@ -511,7 +545,14 @@ function playVideo(my) {
     function onKill(i) {
       const k = (c.kills || [])[i];
       go(el('pg-flash'), [{ opacity: 0.16 }, { opacity: 0 }], { duration: 220, easing: 'ease-out' });   // 2026-11-01: 0.55 섬광 + 6px 흔들림은 과했음(사장님) → 은은한 빛만
-      if (k) {
+      if (k && c.fight) {   // ⚔️ 한타 = 누가 누구를(양 팀) · 스코어 올림
+        const row = document.createElement('div'); row.className = 'pg-fk ' + (k.side === 'teamA' ? 'ka' : 'kb');
+        row.innerHTML = feedRow(k.kchampId, k.championId, '', false, k.kchamp, k.champ);
+        el('pg-feed').appendChild(row); while (el('pg-feed').children.length > 5) el('pg-feed').firstChild.remove();
+        go(row, [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 220, easing: 'ease-out' });
+        const sq = (c.fight.seq || [])[i], sc = el('pg-score');
+        if (sq && sc) { const b = sc.querySelector(k.side === 'teamA' ? '.sa' : '.sb'); sc.querySelector('.sa').textContent = sq[1]; sc.querySelector('.sb').textContent = sq[2]; go(b, [{ transform: 'scale(1.7)', color: '#fff' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' }); }
+      } else if (k) {
         const row = document.createElement('div'); row.className = 'pg-fk';
         row.innerHTML = feedRow(c.championId, k.championId, i ? MULTI[Math.min(i, 4)] : '', false, c.champ, k.champ);
         el('pg-feed').appendChild(row);
@@ -520,7 +561,7 @@ function playVideo(my) {
       const pip = el('pg-tag').querySelectorAll('.pg-pips i')[i];   // 이름표 킬 칸 채움
       if (pip) { pip.classList.add('on'); go(pip, [{ transform: 'skewX(-20deg) scaleY(2.4)' }, { transform: 'skewX(-20deg) scaleY(1)' }], { duration: 300 }); }
       if (i !== ms.length - 1) playSfx('hit');   // 중간 킬 「쾅」(마지막 킬은 「느려지는 떨림」의 타격 → 정지 화면 「쾅」)
-      if (i !== ms.length - 1 && ms.length > 1) {   // 중간 킬 = 「KILL」「DOUBLE KILL」… 은은하게(2026-11-01 사장님: 가운데 킬 자막에 시선이 가면 안 되고 게임 플레이가 느껴지게)
+      if (i !== ms.length - 1 && ms.length > 1 && !c.fight) {   // 중간 킬 = 「KILL」「DOUBLE KILL」… 은은하게(2026-11-01 사장님: 가운데 킬 자막에 시선이 가면 안 되고 게임 플레이가 느껴지게)
         //   화면 아래쪽 · 작고 반투명한 흰 글자가 살짝 떠올랐다 사라짐 · 한글 띠·상대 이름은 오른쪽 킬 피드에 있으니 뺌 · 색 갈라짐·닦아 들어옴 없음 · 마지막 킬(정지 화면)은 그대로 크게
         const ko = MULTI[Math.min(i, 4)];
         el('pg-kb').className = 'pg-kb soft';

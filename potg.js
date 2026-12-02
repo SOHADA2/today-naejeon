@@ -74,6 +74,7 @@ module.exports = function makePotg(d) {
       if (Array.isArray(e.Assisters) && e.Assisters.length) o.a = e.Assisters.map(String);
       if (e.KillStreak) o.s = e.KillStreak; if (e.Acer) o.k = String(e.Acer); if (e.AcingTeam) o.team = e.AcingTeam;
       if (e.Recipient) o.k = String(e.Recipient); if (e.Stolen === 'True' || e.Stolen === true) o.stolen = 1; if (e.DragonType) o.dt = e.DragonType;
+      if (e.TurretKilled) o.w = String(e.TurretKilled).slice(0, 40); if (e.InhibKilled) o.w = String(e.InhibKilled).slice(0, 40);   // ⚔️ 어느 건물인지(Turret_T1_… = 1팀 쪽 건물) · 한타 뒤 결과 표시용
       return o;
     });
     const rec = { name: c.me, at: Date.now(), events, hp: c.hp, ms: c.ms, players: c.players.map(p => ({ name: p.name, champ: p.champ, teamId: p.teamId, skin: p.skin == null ? null : p.skin })) };
@@ -128,6 +129,7 @@ module.exports = function makePotg(d) {
     // 🐉 v0.1.325 오브젝트 스틸은 팟지와 안 다툼(사장님: 숨은 영웅처럼 따로) → pickHero가 숨은 영웅 자리로
     const only = opt && opt.only ? new Set(opt.only.map(norm)) : null;
     if (only) for (let i = cands.length - 1; i >= 0; i--) if (!only.has(norm(cands[i].killer))) cands.splice(i, 1);
+    if (opt && opt.minKills) for (let i = cands.length - 1; i >= 0; i--) if (cands[i].ks.length < opt.minKills) cands.splice(i, 1);   // ⚔️ 협곡 = 개인 팟지는 쿼드라킬 이상(2026-12-02 사장님)
     if (!cands.length) return null;
     const fb = ev.find(e => e.n === 'FirstBlood');
     // 💥 딜량(v0.1.45) — 게임 중엔 순간 딜량을 롤이 안 알려줘서 판 전체 딜량(정산)으로: 1위 +50 · 2위의 1.4배+면 +100 · 2위 +20 (킬 장면끼리 비슷할 때 딜러 쪽으로)
@@ -367,6 +369,68 @@ module.exports = function makePotg(d) {
       assists: c.kind === 'play' ? c.myKs.map(k => Object.assign(who(norm(k.v)), { t: k.t, mine: norm(k.k) === c.n })) : null,
     };
   }
+  // ⚔️ 한타 팟지(협곡 내전 · 2026-12-02 사장님: 트리플킬·더블킬은 개인 팟지로 약함 → 개인은 쿼드라킬 이상 · 한타에서 킬을 주고받으며 결정 난 싸움을 킬·이니시 종합으로)
+  //   한타 = 킬을 시간으로 묶음(앞 킬과 FIGHT_GAP초 안) · 3킬 이상 · 게임 중 사건엔 위치가 없어 시간만(동시에 따로 난 싸움이 섞일 수 있음 · 그웬 판 실측 = 3킬 이상 3개 정상)
+  //   점수 = 킬 수 · 주고받음(킬 쪽이 바뀐 횟수) · 결과로 이어짐(60초 안 게임 끝 > 바론 > 억제기 > 드래곤·전령·포탑) · 에이스 · 늦은 시간 · CC는 롤이 시각별로 안 알려 줘서 「첫 킬 관여 = 이니시」로 대신
+  //   카드 = 팟지와 같은 모양 + fight {sa, sb(1팀·2팀 킬), win, seq[[t, a, b]], alt, contrib[{name, champ, championId, k, a, d, first}], after[{t, what}], ace} · 주인공(name) = 이긴 팀 기여 1위
+  const FIGHT_GAP = 15, FIGHT_MIN = 3;
+  function pickFight(raws, s, eog, opt) {
+    const list = Object.values(raws || {}).filter(Boolean);
+    if (!list.length) return null;
+    const src = list.slice().sort((a, b) => (b.events || []).length - (a.events || []).length)[0];
+    const fix = nameFixer(list, eog, knownOf(s, opt)), players = fixedPlayers(list, fix), ev = fixedEvents(src, fix), champId = champIdOf(eog);
+    const tid = n => (players[norm(n)] || {}).teamId || null;
+    const sideOfTid = t => { const any = Object.values(players).find(p => p.teamId === t); if (!any) return null; return (s.teamA || []).some(x => norm(x) === norm(any.name)) ? 'teamA' : (s.teamB || []).some(x => norm(x) === norm(any.name)) ? 'teamB' : null; };
+    const kills = ev.filter(e => e.n === 'ChampionKill' && players[norm(e.v)]).map(e => ({ t: e.t, k: e.k, v: e.v, a: e.a || [], kt: tid(e.k) || (tid(e.v) === 100 ? 200 : tid(e.v) === 200 ? 100 : null) })).filter(k => k.kt);
+    const fights = []; let cur = null;
+    for (const k of kills) { if (cur && k.t - cur.end <= FIGHT_GAP) { cur.ks.push(k); cur.end = k.t; } else { if (cur) fights.push(cur); cur = { ks: [k], start: k.t, end: k.t }; } }
+    if (cur) fights.push(cur);
+    const OBJ = { BaronKill: ['바론', 70], InhibKilled: ['억제기', 50], DragonKill: ['드래곤', 25], HeraldKill: ['전령', 25], HordeKill: ['공허 유충', 15], TurretKilled: ['포탑', 20] };
+    const cands = [];
+    for (const f of fights) {
+      if (f.ks.length < FIGHT_MIN) continue;
+      let a100 = 0, a200 = 0, alt = 0; const seq = [];
+      f.ks.forEach((k, i) => { k.kt === 100 ? a100++ : a200++; if (i && k.kt !== f.ks[i - 1].kt) alt++; seq.push([k.t, a100, a200]); });
+      if (a100 === a200) continue;   // 비긴 싸움은 「결정」이 아님
+      const win = a100 > a200 ? 100 : 200;
+      const after = [];
+      for (const e of ev) { if (e.t < f.start - 5 || e.t > f.end + 60) continue;
+        if (e.n === 'GameEnd') after.push({ t: e.t, what: '게임 끝', w: 120 });
+        else if (OBJ[e.n] && (!e.k || !tid(e.k) || tid(e.k) === win)) after.push({ t: e.t, what: OBJ[e.n][0], w: OBJ[e.n][1] }); }
+      const ace = ev.some(e => e.n === 'Ace' && e.t >= f.start - 1 && e.t <= f.end + 3 && (!e.k || tid(e.k) === win));
+      const C = {}, add = (n, key) => { if (!players[norm(n)]) return; const o = C[norm(n)] = C[norm(n)] || { n, k: 0, a: 0, d: 0, first: 0 }; o[key]++; };
+      f.ks.forEach((k, i) => { add(k.k, 'k'); k.a.forEach(x => add(x, 'a')); add(k.v, 'd'); if (i === 0) { add(k.k, 'first'); k.a.forEach(x => add(x, 'first')); } });
+      const contrib = Object.values(C).filter(c => tid(c.n) === win).map(c => Object.assign(c, { sc: c.k * 3 + c.a * 2 + c.first * 2 - c.d * 2 })).sort((x, y) => y.sc - x.sc || y.k - x.k);
+      if (!contrib.length) continue;
+      const big = after.reduce((m, x) => Math.max(m, x.w), 0);
+      const score = 20 * f.ks.length + 25 * alt + big + (ace ? 40 : 0) + Math.min(60, f.start / 30);
+      cands.push({ f, a100, a200, alt, seq, win, after, ace, contrib, score });
+    }
+    if (opt && opt.only) { const only = new Set(opt.only.map(norm)); for (let i = cands.length - 1; i >= 0; i--) if (!cands[i].contrib.some(c => only.has(norm(c.n)))) cands.splice(i, 1); }
+    if (!cands.length) return null;
+    cands.sort((x, y) => y.score - x.score);
+    const c = cands[0], f = c.f, mvp = c.contrib[0], p = players[norm(mvp.n)] || {}, team = sideOfTid(c.win);
+    const nameOf = k => (s.teamA || []).concat(s.teamB || []).find(x => norm(x) === norm(k)) || String(k).split('#')[0];
+    const sideA = sideOfTid(100) === 'teamA', sa = sideA ? c.a100 : c.a200, sb = sideA ? c.a200 : c.a100;
+    const end = c.after.find(x => x.what === '게임 끝'), baron = c.after.find(x => x.what === '바론');
+    const label = end ? '결승 한타' : baron ? '바론 한타' : c.alt >= 2 ? '난타전' : c.ace ? '에이스 한타' : '한타';
+    const tl = team === 'teamA' ? '1팀' : team === 'teamB' ? '2팀' : '';
+    const w = Math.max(sa, sb), l = Math.min(sa, sb), mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    const nxt = c.after.filter(x => x.t >= f.end - 1).sort((x, y) => y.w - x.w)[0];
+    const tags = [`${tl ? tl + ' ' : ''}${w} : ${l}`, mm(f.start)].concat(c.alt >= 2 && label !== '난타전' ? ['주고받은 한타'] : []).concat(c.ace && label !== '에이스 한타' ? ['에이스'] : []).concat(nxt && !end ? [`→ ${nxt.what}`] : []);
+    const clipFrom = Math.max(0, Math.floor(Math.max(f.start - 6, f.end - 28))), clipTo = Math.ceil(f.end + 2.5);
+    const sideOf = n => sideOfTid(tid(n));
+    return {
+      kind: 'fight', name: nameOf(mvp.n), champ: p.champ || '', championId: champId(mvp.n), team, skin: p.skin == null ? null : p.skin,
+      label, tags, score: Math.round(c.score), t0: f.start, t1: f.end, clipFrom, clipTo,
+      kills: f.ks.filter(k => k.t >= clipFrom).map(k => { const v = players[norm(k.v)] || {}, q = players[norm(k.k)] || {}; return { t: k.t, victim: String(k.v).split('#')[0], champ: v.champ || '', championId: champId(k.v), solo: !k.a.length, killer: String(k.k).split('#')[0], kchamp: q.champ || '', kchampId: champId(k.k), side: sideOfTid(k.kt) }; }),
+      fight: { sa, sb, win: team, alt: c.alt, ace: c.ace, seq: c.seq.map(([t, x, y]) => [t, sideA ? x : y, sideA ? y : x]),
+        contrib: c.contrib.slice(0, 5).map(x => { const q = players[norm(x.n)] || {}; return { name: nameOf(x.n), champ: q.champ || '', championId: champId(x.n), k: x.k, a: x.a, d: x.d, first: x.first }; }),
+        lose: Object.values(players).filter(q => q.teamId && q.teamId !== c.win).map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name) })),
+        after: c.after.map(x => ({ t: x.t, what: x.what })) },
+      obj: null, alts: [],
+    };
+  }
   async function readRaws(gameId) {
     for (const day of [d.dayKey(), d.dayKey(Date.now() - 6 * 3600 * 1000)]) {
       const r = await d.getJson(`${d.FIREBASE_DB}/${d.T}/potg/raw/${day}/${gameId}.json`);
@@ -547,5 +611,5 @@ module.exports = function makePotg(d) {
     return cdPath(s.splashPath || s.uncenteredSplashPath);
   }
 
-  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
+  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
 };
