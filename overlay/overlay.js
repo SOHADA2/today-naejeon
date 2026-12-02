@@ -419,13 +419,19 @@ function tmLine(box, T, on) {
     const left = T.ready ? Math.max(0, Math.ceil((T.ready.until - Date.now()) / 1000)) : 0;
     const team = (x, c) => `<span class="tm-t ${c}"><b>${esc(x.name)}</b> <i class="num">${x.have}/${x.need}</i></span>`;
     const miss = [...T.a.miss, ...T.b.miss];
-    const h = T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
+    const SDx = T.side, me = ((lobbyData && lobbyData.members) || []).find(x => x.me), wnm = SDx ? (SDx.w === 2 ? SDx.tb : SDx.ta) : '', pleft = SDx ? Math.max(0, Math.ceil((SDx.until - Date.now()) / 1000)) : 0;
+    const picking = SDx && !SDx.pick && Date.now() > SDx.at + FP_MS - 200;
+    const h = picking ? (me && me.key === SDx.k ? `<span class="tm-st go">⚔ 줄다리기 승리 · 진영을 고르세요 <b class="num">${pleft}</b>초</span><button class="lb-mini tm-blue" data-pick="blue" title="블루 = 1팀 · 왼쪽 자리">블루</button><button class="lb-mini tm-red" data-pick="red" title="레드 = 2팀 · 오른쪽 자리">레드</button>`
+        : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루</small></span>`)
+      : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀)' : '레드(2팀)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
+      : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
       : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
-    if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); }
+    if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }
   };
   draw();
-  if (T.ready && !T.hold) { if (!_tmTimer) _tmTimer = setInterval(() => { const L = lobbyData && lobbyData.tm; if (!L || !L.ready || L.hold) { clearInterval(_tmTimer); _tmTimer = null; return; } T = L; draw(); }, 500); }
+  const ticking = L2 => L2 && !L2.hold && (L2.ready || (L2.side && !L2.pick));
+  if (ticking(T)) { if (!_tmTimer) _tmTimer = setInterval(() => { const L = lobbyData && lobbyData.tm; if (!ticking(L)) { clearInterval(_tmTimer); _tmTimer = null; if (L) { T = L; draw(); } return; } T = L; draw(); }, 500); }
   else if (_tmTimer) { clearInterval(_tmTimer); _tmTimer = null; }
   if (T.side && T.side.at !== _tmSideShown) {
     _tmSideShown = T.side.at;
@@ -482,7 +488,7 @@ function playTug(layer, box, s, W) {   // → 멈추는 함수
     + `${blk(1)}${blk(2)}<span class="tw-vs"><b>VS</b></span></div>`
     + `<i class="tw-vig"></i><i class="tw-top"></i>`
     + `<div class="tw-meter"><span class="tw-pc t1">50%</span><span class="tw-bar"><i class="t1"></i><i class="t2"></i><b></b></span><span class="tw-pc t2">50%</span></div>`
-    + `<div class="tw-res t${SD ? 1 : W}" data-n="${SD ? 1 : W}"><i class="tw-rl"></i><span class="tw-ren">${SD ? esc(tnm(W)) : `TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">${SD ? 'BLUE SIDE' : 'FIRST PICK'}</b><small class="tw-sub">${SD ? `${esc(tnm(W))} = 블루 진영(1팀 · 왼쪽 자리)` : `${W}팀 선픽 · 팀장이 먼저 고릅니다`}</small><i class="tw-rl"></i></div></div>`;
+    + `<div class="tw-res t${W}" data-n="${W}"><i class="tw-rl"></i><span class="tw-ren">${SD ? esc(tnm(W)) : `TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">${SD ? 'SIDE PICK' : 'FIRST PICK'}</b><small class="tw-sub">${SD ? `${esc(tnm(W))} 팀장이 진영(블루·레드)을 고릅니다` : `${W}팀 선픽 · 팀장이 먼저 고릅니다`}</small><i class="tw-rl"></i></div></div>`;
   const tw = box.firstChild, $ = c => tw.querySelector(c), $$ = c => [...tw.querySelectorAll(c)];
   const cam = $('.tw-cam'), S = [$('.tw-s.t1'), $('.tw-s.t2')], STK = S.map(e => [...e.querySelectorAll('.tw-stk')]), IN = [$('.tw-in.t1'), $('.tw-in.t2')], GL = [$('.tw-glow.t1'), $('.tw-glow.t2')];
   const line = $('.tw-line'), flash = $('.tw-flash'), vs = $('.tw-vs'), vig = $('.tw-vig'), meter = $('.tw-meter'), PC = $$('.tw-pc'), BF = $$('.tw-bar i'), BK = $('.tw-bar b'), res = $('.tw-res'), head = layer.querySelector('.fp-head');

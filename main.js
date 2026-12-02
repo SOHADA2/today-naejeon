@@ -2752,7 +2752,7 @@ function tmHostWant() {   // 이 방 방장이 될 사람(계정 번호)
 function tmView() {   // 대기실 화면용(대회 경기 방만)
   const x = tmMatch(); if (!x) return null;
   const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tourney.MAIN_MAX;
-  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1 } : null, hold: !!L.thold,
+  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'red' || L.tpick.side === 'blue') ? L.tpick.side : null, auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold,
     a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) } };
 }
 async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운트다운 → 진영 줄다리기 → 팀 확정
@@ -2779,20 +2779,34 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
     if (now < L.tready.until) return;
     if (!L.tside || !L.tside.at || L.tside.at < L.tready.at) {
       const w = !app.isPackaged && /^[12]$/.test(process.env.TN_TM_SIDE || '') ? Number(process.env.TN_TM_SIDE) : Math.random() < 0.5 ? 1 : 2;   // 🧪 개발 시험만 진영 고정(TN_TM_SIDE)
-      await up({ tside: { at: now, a: (R.a.cap && R.a.cap.name) || R.a.name, b: (R.b.cap && R.b.cap.name) || R.b.name, ta: R.a.name, tb: R.b.name, w } });
-      console.log('[tm] 진영 줄다리기 →', w === 1 ? R.a.name : R.b.name, '블루'); return;
+      const wc = w === 1 ? R.a.cap : R.b.cap;
+      await up({ tside: { at: now, a: (R.a.cap && R.a.cap.name) || R.a.name, b: (R.b.cap && R.b.cap.name) || R.b.name, ta: R.a.name, tb: R.b.name, w, k: (wc && wc.key) || '' }, tpick: null });
+      console.log('[tm] 진영 줄다리기 →', w === 1 ? R.a.name : R.b.name, '승리(진영 선택권)'); return;
     }
     if (now < L.tside.at + FP_MS + 400) return;
-    const blue = L.tside.w === 2 ? 'b' : 'a', red = blue === 'a' ? 'b' : 'a', multi = Object.values(x.t.matches || {}).filter(q => q.r === x.m.r).length > 1;
+    const pk = L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'blue' || L.tpick.side === 'red') ? L.tpick.side : null;   // 🏟️ 2026-12-03 사장님: 진영은 줄다리기 이긴 팀장이 고름
+    if (!pk) { if (now < L.tside.at + FP_MS + TM_PICK_MS) return; await up({ tpick: { side: 'blue', at: now, auto: true } }); console.log('[tm] 진영 안 고름 → 블루'); return; }
+    const win = L.tside.w === 2 ? 'b' : 'a', blue = pk === 'blue' ? win : (win === 'a' ? 'b' : 'a'), red = blue === 'a' ? 'b' : 'a', multi = Object.values(x.t.matches || {}).filter(q => q.r === x.m.r).length > 1;
     const c = serCfg({ bo: x.m.bo, a: R[blue].name, b: R[red].name, tid: x.tid, mid: x.mid, ta: x.m[blue], tb: x.m[red], tn: x.t.name, rn: x.m.rn + (multi ? ` ${x.m.no}경기` : '') });
     const sides = {}; R[blue].play.forEach(p => { sides[fbKeyOf(p.name)] = 'teamA'; }); R[red].play.forEach(p => { sides[fbKeyOf(p.name)] = 'teamB'; });
     await up(Object.assign({ series: c, sides, mode: 'manual', captains: null, tready: null, tgo: null }, tnGameUp(x.t)));
+    console.log('[tm] 진영', R[win].name, '팀장이', pk === 'blue' ? '블루' : '레드', '고름' + (L.tpick.auto ? '(시간 지나 자동)' : ''));
     for (const p of [...R.a.play, ...R.b.play]) await fbSet(`${RP()}/lobby/join/${p.key}`, null).catch(() => {});   // 관전으로 둔 사람도 이번 판 참가
     const r = await lobbyStart();
     console.log('[tm] 대회 경기 시작', R[blue].name, '(블루) vs', R[red].name, r && r.ok ? '' : '실패 ' + (r && r.err));
     if (!r || !r.ok) await up({ thold: true });   // 계속 다시 시도하지 않게 멈춤(운영진·방장이 확인)
   } finally { _tmStartBusy = false; }
 }
+const TM_PICK_MS = 20000;   // 🏟️ 진영 고르기 시간(줄다리기 끝난 뒤)
+ipcMain.handle('tm-pick', async (_e, side) => {   // 🏟️ 줄다리기 이긴 팀장 = 블루(1팀)/레드(2팀) 고르기
+  const L = lobbyRaw || {}, T = L.tside;
+  if (!tmRoomOn() || !account || !T || !T.at) return { ok: false, err: '진영을 고를 때가 아닙니다' };
+  if (String(T.k || '') !== account.puuid) return { ok: false, err: '줄다리기에서 이긴 팀장만 고를 수 있습니다' };
+  if (L.tpick && L.tpick.at >= T.at) return { ok: false, err: '이미 골랐습니다' };
+  const v = { side: side === 'red' ? 'red' : 'blue', by: account.puuid, at: Date.now() };
+  lobbyLocal(Lx => { Lx.tpick = v; });
+  return lobbyWrite(fbUpdate(`${RP()}/lobby`, { tpick: v }));
+});
 ipcMain.handle('tm-hold', async (_e, on) => {   // 방장: 자동 시작 멈춤/다시
   if (!config.isHost || !tmRoomOn()) return { ok: false, err: '대회 경기 방의 방장만 할 수 있습니다' };
   lobbyLocal(L => { L.thold = on ? true : null; L.tready = null; L.tside = null; });

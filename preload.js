@@ -113,7 +113,8 @@ contextBridge.exposeInMainWorld('api', {
   lobbyKick: (key) => ipcRenderer.invoke('lobby-kick', { key }),   // 🚪 v0.1.217 방장 강퇴
   onKicked: (cb) => ipcRenderer.on('kicked', (_e, d) => cb(d)),
   onTmNote: (cb) => ipcRenderer.on('tm-note', (_e, d) => cb(d)),   // 🏟️ 대회 경기 방 자동 입장 안내
-  tmHold: (on) => ipcRenderer.invoke('tm-hold', !!on),   // 🏟️ 대회 경기 방 자동 시작 멈춤/다시(방장)
+  tmHold: (on) => ipcRenderer.invoke('tm-hold', !!on),
+  tmPick: (side) => ipcRenderer.invoke('tm-pick', side),   // 🏟️ 줄다리기 이긴 팀장 = 진영 고르기   // 🏟️ 대회 경기 방 자동 시작 멈춤/다시(방장)
   lobbyMode: (mode) => ipcRenderer.invoke('lobby-mode', { mode }),
   lobbyGame: (game, pick) => ipcRenderer.invoke('lobby-game', { game, pick }),   // 🗺️ v0.1.232 내전 게임 = 아수라장 | 협곡(sr)         // 👑 랜덤/드래프트
   lobbyCaptain: (name, rand) => ipcRenderer.invoke('lobby-captain', { name, rand }),   // 👑 팀장 지정

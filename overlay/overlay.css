@@ -975,3 +975,4 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-vs .vs-tm .tm-t.t1 i { color:var(--t1); } .lb-vs .vs-tm .tm-t.t2 i { color:var(--t2); }
 .lb-vs .vs-tm small { flex-basis:100%; font-size:11px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #tm-note { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:60; max-width:92%; padding:8px 14px; font-size:12.5px; font-weight:700; color:var(--ink); background:rgba(3,9,16,0.94); border:1px solid rgba(200,170,110,0.6); pointer-events:none; }
+.lb-vs .vs-tm .tm-blue { color:#fff; background:var(--t1); border-color:var(--t1); } .lb-vs .vs-tm .tm-red { color:#fff; background:var(--t2); border-color:var(--t2); }   /* 🏟️ 진영 고르기 */
