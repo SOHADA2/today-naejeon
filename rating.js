@@ -72,10 +72,28 @@ function highOf(rk) {
     for (const [tk, dk] of [['highestTier', 'highestDivision'], ['previousSeasonHighestTier', 'previousSeasonHighestDivision']]) { const v = rkVal(x[tk], x[dk]); if (v >= 0 && (!hi || v > hi.v)) hi = { v, t: String(x[tk]).toUpperCase().slice(0, 20), d: x[dk] && x[dk] !== 'NA' && v < 28 ? String(x[dk]).slice(0, 4) : null }; } }
   return hi;
 }
-function rankOf(rk) {   // 대회 점수용 = 현재(soloOf) + 최고(ht·hd · 지금보다 높을 때만) · 지금 랭크가 없어도 최고가 있으면 {ht, hd}만
+function rankOf(rk) {   // (v0.1.338 옛 모양 · 솔로·자유를 섞은 한 칸) — 지금은 rankQueues를 씀 · 시험용으로 남김
   const cur = soloOf(rk), hi = highOf(rk), out = cur ? Object.assign({}, cur) : {};
   if (hi && hi.v > (cur ? rkVal(cur.tier, cur.div) : -1)) { out.ht = hi.t; if (hi.d) out.hd = hi.d; }
   return Object.keys(out).length ? out : null;
+}
+// 🏆 v0.1.339(사장님: 솔로·자유 구분 · 티어 없으면 언랭) — 큐마다 {tier(없으면 'UNRANKED'), div, lp, w, l, ht·hd(이번 시즌 최고), pt·pd(지난 시즌 최고)}
+//   ⚠️ 응답 맨 위 highestPreviousSeasonEndTier·highestCurrentSeasonReachedTierSR은 안 씀 — 롤토체스(TFT) 티어가 섞여 있음(2026-12-02 친구 40명 실측: 협곡 랭크 없는 5명의 값이 전부 TFT)
+const RK_Q = { solo: 'RANKED_SOLO_5x5', flex: 'RANKED_FLEX_SR' };
+function rankQueues(rk) {   // → {solo, flex} · 응답을 못 읽으면 null(언랭과 구분)
+  if (!rk || typeof rk !== 'object' || !(rk.queueMap || Array.isArray(rk.queues))) return null;
+  const list = Array.isArray(rk.queues) ? rk.queues : [], out = {};
+  const tv = (t, d) => { const v = rkVal(t, d); return v < 0 ? null : { t: String(t).toUpperCase().slice(0, 20), d: d && d !== 'NA' && v < 28 ? String(d).toUpperCase().slice(0, 4) : null }; };
+  for (const [k, qt] of Object.entries(RK_Q)) {
+    const x = (rk.queueMap && rk.queueMap[qt]) || list.find(v => v && v.queueType === qt) || {};
+    const cur = tv(x.tier, x.division), hi = tv(x.highestTier, x.highestDivision), pv = tv(x.previousSeasonHighestTier, x.previousSeasonHighestDivision);
+    const o = cur ? { tier: cur.t, lp: Number(x.leaguePoints) || 0, w: Number(x.wins) || 0, l: Number(x.losses) || 0 } : { tier: 'UNRANKED' };
+    if (cur && cur.d) o.div = cur.d;
+    if (hi) { o.ht = hi.t; if (hi.d) o.hd = hi.d; }
+    if (pv) { o.pt = pv.t; if (pv.d) o.pd = pv.d; }
+    out[k] = o;
+  }
+  return out;
 }
 function soloOf(rk) {   // 공식 랭크 → {tier, div, lp, w, l, q}(솔로 우선 · 없으면 자유)
   if (!rk) return null;
@@ -272,10 +290,10 @@ function makeRating(d) {   // d = { lcuGet(path) → data|null, userData, log }
     const games = [...lcu.map(([, c]) => c), ...add].sort((x, y) => y.t - x.t);
     const out = { at: Date.now(), v: 3, mayhem: scoreQueue(games), src: { list: list.length, mayhem: games.length } };
     // 🏆 2026-12-02 공식 랭크 다시 올림(대회 점수 · 운영 보드가 참가자 티어를 자동으로 채움 · 프로필·화면엔 안 띄움) — v0.1.114에 뺐던 것
-    try { const rk = rankOf(await d.lcuGet('/lol-ranked/v1/current-ranked-stats').catch(() => null)); if (rk) out.solo = rk; } catch (_) {}
+    try { const q = rankQueues(await d.lcuGet('/lol-ranked/v1/current-ranked-stats').catch(() => null)); if (q) { out.solo = q.solo; out.flex = q.flex; } } catch (_) {}   // 🏆 v0.1.339 큐별 · 없으면 UNRANKED
     const lab = x => x ? (x.gr ? `${x.s}점(${x.n}판)` : '배치 ' + x.pl) : '-';
     d.log(`🏅 점수(아수라장 ${SEASON.name} · ${SEASON.patch}~) — 전적 목록 ${list.length}판(이번에 아수라장 일반 ${want.mayhem.length} · 새로 받은 상세 ${fetched}) · 모아 둔 롤 전적 ${lcu.length} + 투데이 내전 기록 ${add.length} · 아수라장 일반 ${lab(out.mayhem)}`);
     return out;
   }
-  return { collect, _compactGame: compactGame, _scoreQueue: scoreQueue, _soloOf: soloOf, _rankOf: rankOf, _gradeOf: gradeOf };
+  return { collect, _compactGame: compactGame, _scoreQueue: scoreQueue, _soloOf: soloOf, _rankOf: rankOf, _rankQueues: rankQueues, _gradeOf: gradeOf };
 }

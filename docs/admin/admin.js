@@ -744,7 +744,7 @@ function tnPtsHtml(t, PC, EV) {
   const rows = Object.entries(PP).map(([k, p]) => ({ k, p: p || {}, v: TNC.playerPts(p || {}, sr ? (p || {}).p1 : null, PC, EV[k]) })).sort((a, b) => (a.v == null ? -1 : 0) - (b.v == null ? -1 : 0) || (b.v || 0) - (a.v || 0));
   const nm = k => esc(((S.accounts || {})[k] || {}).name || (PP[k] || {}).n || '?');
   const RK = tnRatings(), fillN = RK ? tnFillable(t).length : 0;   // 🏆 앱이 올린 공식 랭크
-  const srcTx = (k, p) => { const a = RK ? tnAppRank(k) : null; if (p.src === 'app') return `<small class="src app" title="앱이 롤 클라이언트에서 읽어 올린 공식 랭크">앱 확인 ${p.sa ? esc(fmt(p.sa).split(' ')[0]) : ''}</small>`;
+  const srcTx = (k, p) => { const a = RK ? tnAppRank(k) : null; if (p.src === 'app') return `<small class="src app" title="앱이 롤 클라이언트에서 읽어 올린 공식 랭크${p.qx ? ' · ' + esc(p.qx) : ''}">앱 확인 ${p.sa ? esc(fmt(p.sa).split(' ')[0]) : ''}${p.un ? ' · 언랭' : ''}</small>${p.qx ? `<small class="src qx">${esc(p.qx)}</small>` : ''}`;
     if (p.src === 'admin') return `<small class="src" title="운영진이 고친 값 · 「앱 랭크로 채우기」에서 빠짐${a ? ' · 앱 랭크: ' + esc(TNC.TIER_KO[a.t || a.ht] || '') : ''}">직접 입력</small>`;
     return a ? '<small class="src">앱 랭크 있음</small>' : (p.t ? '' : `<small class="src no" title="이 사람 앱이 아직 랭크를 올리지 않았습니다(앱 v0.1.338부터 롤 로그인 때 올림) · 직접 넣어 주세요">랭크 미확인</small>`); };
   const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
@@ -782,17 +782,35 @@ function tnRatings(force) {   // today/ratings 통째(작음 · 사람마다 요
   return force ? p.then(() => S.ratings) : (S.ratings || null);
 }
 const TN_DIVN = { I: 1, II: 2, III: 3, IV: 4 };
-function tnAppRank(k) {   // 앱이 올린 공식 랭크 → 대회 점수 칸 모양 {t, d, lp, ht, hd, sa} · 없으면 null
-  const r = ((S.ratings || {})[k] || {}), so = r.solo; if (!so || (!so.tier && !so.ht)) return null;
-  const ok = x => TNC.TIERS.includes(String(x || '').toUpperCase()), hi = x => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x), o = { sa: Number(r.at) || 0 };
-  if (ok(so.tier)) { o.t = String(so.tier).toUpperCase(); o.d = hi(o.t) ? null : (TN_DIVN[String(so.div || '').toUpperCase()] || 4); o.lp = Number(so.lp) || 0; }
-  if (ok(so.ht)) { o.ht = String(so.ht).toUpperCase(); o.hd = hi(o.ht) ? null : (TN_DIVN[String(so.hd || '').toUpperCase()] || 4); }
-  return o.t || o.ht ? o : null;
+// 🏆 앱 v0.1.339 = 큐별 {solo, flex} · 큐마다 tier(없으면 'UNRANKED')·div·lp·ht/hd(이번 시즌 최고)·pt/pd(지난 시즌 최고) · v0.1.338 옛 모양 = solo 한 칸(솔로·자유 섞음 · q)
+//   대회 점수 칸 = 현재 = 솔로 → 없으면 자유 · 최고 = 두 큐의 이번·지난 시즌 최고 중 가장 높은 것(지금보다 높을 때만) · 둘 다 아무것도 없으면 un(언랭)
+const TN_HI = x => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x);
+const tnTierOk = x => TNC.TIERS.includes(String(x || '').toUpperCase());
+const tnDv = (t, d) => TN_HI(t) ? null : (TN_DIVN[String(d || '').toUpperCase()] || 4);
+const tnQLab = q => { if (!q) return '모름'; const t = String(q.tier || '').toUpperCase(); if (!tnTierOk(t)) return '언랭'; const dv = tnDv(t, q.div); return (TNC.TIER_KO[t] || t) + (dv ? ' ' + ['I', 'II', 'III', 'IV'][dv - 1] : ''); };
+function tnAppRank(k) {   // 앱이 올린 공식 랭크 → 대회 점수 칸 모양 {t, d, lp, ht, hd, sa, un, qx} · 앱이 아직 안 올렸으면 null
+  const r = ((S.ratings || {})[k] || {}), so = r.solo, fx = r.flex; if (!so && !fx) return null;
+  const o = { sa: Number(r.at) || 0 };
+  const nw = !!fx || !!(so && (so.tier === 'UNRANKED' || so.pt));
+  if (!nw) {   // v0.1.338 옛 모양
+    if (!so.tier && !so.ht) return null;
+    if (tnTierOk(so.tier)) { o.t = String(so.tier).toUpperCase(); o.d = tnDv(o.t, so.div); o.lp = Number(so.lp) || 0; }
+    if (tnTierOk(so.ht)) { o.ht = String(so.ht).toUpperCase(); o.hd = tnDv(o.ht, so.hd); }
+    return o.t || o.ht ? o : null;
+  }
+  const cur = [so, fx].find(q => q && tnTierOk(q.tier));
+  if (cur) { o.t = String(cur.tier).toUpperCase(); o.d = tnDv(o.t, cur.div); o.lp = Number(cur.lp) || 0; }
+  let best = null;
+  for (const q of [so, fx]) for (const [t, d] of q ? [[q.ht, q.hd], [q.pt, q.pd]] : []) { if (!tnTierOk(t)) continue; const T = String(t).toUpperCase(), D = tnDv(T, d), v = TNC.tierPts(T, D, 0); if (v != null && (!best || v > best.v)) best = { v, t: T, d: D }; }
+  if (best && best.v > (o.t ? TNC.tierPts(o.t, o.d, o.lp) : -1)) { o.ht = best.t; o.hd = best.d; }
+  if (!o.t && !o.ht) o.un = true;
+  o.qx = `솔로 ${tnQLab(so)} · 자유 ${tnQLab(fx)}`;
+  return o;
 }
-function tnRankUp(k, a) {   // 앱 랭크 → pts 칸 PATCH 조각
-  return { [`pts/${k}/t`]: a.t || null, [`pts/${k}/d`]: a.t ? a.d : null, [`pts/${k}/lp`]: a.t ? a.lp : null, [`pts/${k}/ht`]: a.ht || null, [`pts/${k}/hd`]: a.ht ? a.hd : null, [`pts/${k}/src`]: 'app', [`pts/${k}/sa`]: a.sa || Date.now() };
+function tnRankUp(k, a) {   // 앱 랭크 → pts 칸 PATCH 조각(un = 솔로·자유 둘 다 언랭 · 점수 모름으로 남고 운영진이 넣음)
+  return { [`pts/${k}/t`]: a.t || null, [`pts/${k}/d`]: a.t ? a.d : null, [`pts/${k}/lp`]: a.t ? a.lp : null, [`pts/${k}/ht`]: a.ht || null, [`pts/${k}/hd`]: a.ht ? a.hd : null, [`pts/${k}/un`]: a.un ? true : null, [`pts/${k}/qx`]: a.qx || null, [`pts/${k}/src`]: 'app', [`pts/${k}/sa`]: a.sa || Date.now() };
 }
-const tnRkSame = (p, a) => (p.t || null) === (a.t || null) && (p.t ? Number(p.d || 0) === Number(a.d || 0) : true) && (p.ht || null) === (a.ht || null) && (p.ht ? Number(p.hd || 0) === Number(a.hd || 0) : true);
+const tnRkSame = (p, a) => (p.t || null) === (a.t || null) && (p.t ? Number(p.d || 0) === Number(a.d || 0) : true) && (p.ht || null) === (a.ht || null) && (p.ht ? Number(p.hd || 0) === Number(a.hd || 0) : true) && !!p.un === !!a.un && (p.qx || null) === (a.qx || null);
 function tnFillable(t) { const PP = t.pts || {}; return Object.keys(PP).filter(k => { const p = PP[k] || {}, a = tnAppRank(k); return a && p.src !== 'admin' && !tnRkSame(p, a); }); }
 function tnPtsInit(box, t) {
   const q = $('tn-pq'); if (q) { q.oninput = () => { TPQ = q.value; const pos = q.selectionStart; renderTourDetail(); const q2 = $('tn-pq'); if (q2) { q2.focus(); q2.setSelectionRange(pos, pos); } }; }

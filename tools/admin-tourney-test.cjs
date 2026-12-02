@@ -135,6 +135,13 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await js(`document.querySelector('[data-tv="pts"]').click()`); await sleep(300); await js(`document.querySelector('[data-pw="TOP"]').dispatchEvent(new Event('change'))`); await sleep(500);
   await js(`const b = document.querySelector('[data-ta="pfill"]'); if (b) b.click()`); await sleep(600);
   { const q = await db('today/tourneys/' + tid + '/pts/' + kai), q1 = await db('today/tourneys/' + tid + '/pts/p1'); check('🏆 앱 랭크로 채우기 = 바뀐 사람만 · 직접 입력은 그대로', q && q.t === 'DIAMOND' && q.d === 3 && q.ht === 'DIAMOND' && q.hd === 1 && q1.t === 'PLATINUM' && q1.src === 'admin', [q, q1]); }
+  // 🏆 앱 v0.1.339 큐별 모양(solo·flex · 없으면 UNRANKED · pt/pd = 지난 시즌 최고)
+  const refill = async () => { await js(`document.querySelector('[data-tv="pts"]').click()`); await sleep(300); await js(`document.querySelector('[data-pw="TOP"]').dispatchEvent(new Event('change'))`); await sleep(500); await js(`const b = document.querySelector('[data-ta="pfill"]'); if (b) b.click()`); await sleep(600); };
+  await js(`window.__db.today.ratings.p10 = { at: Date.now(), solo: { tier: 'UNRANKED', pt: 'PLATINUM', pd: 'II' }, flex: { tier: 'GOLD', div: 'I', lp: 20, w: 5, l: 3, ht: 'EMERALD', hd: 'IV' } }`); await refill();
+  { const q = await db('today/tourneys/' + tid + '/pts/' + kai); check('🏆 큐별 = 솔로 언랭이면 자유 현재 · 최고는 두 큐 중 가장 높은 것 · 솔로/자유 글', q && q.t === 'GOLD' && q.d === 1 && q.ht === 'EMERALD' && q.hd === 4 && !q.un && q.qx === '솔로 언랭 · 자유 골드 I', q); }
+  await js(`window.__db.today.ratings.p10 = { at: Date.now(), solo: { tier: 'UNRANKED' }, flex: { tier: 'UNRANKED' } }`); await refill();
+  { const q = await db('today/tourneys/' + tid + '/pts/' + kai); check('🏆 솔로·자유 모두 언랭 = un · 티어 비움(점수 모름) · 화면에 「언랭」', q && !q.t && !q.ht && q.un === true && q.qx === '솔로 언랭 · 자유 언랭', q);
+    check('🏆 참가자 줄에 솔로/자유 글', await js(`return [...document.querySelectorAll('small.src.qx')].some(e => e.textContent === '솔로 언랭 · 자유 언랭')`)); }
   await setF(kai, 't', 'DIAMOND'); await setF(kai, 'p1', 'JUNGLE');
   await view('teams');
   check('팀 카드에 대회 점수·포지션 줄', await js(`return document.querySelectorAll('.tn-ptl').length === 4 && document.querySelectorAll('.tn-pp').length === 4`));

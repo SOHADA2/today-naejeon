@@ -434,6 +434,44 @@
             "hd": {
               ".validate": "newData.isString() && newData.val().length <= 4"
             },
+            "pt": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "pd": {
+              ".validate": "newData.isString() && newData.val().length <= 4"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "flex": {
+            "tier": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "div": {
+              ".validate": "newData.isString() && newData.val().length <= 4"
+            },
+            "lp": {
+              ".validate": "newData.isNumber()"
+            },
+            "w": {
+              ".validate": "newData.isNumber()"
+            },
+            "l": {
+              ".validate": "newData.isNumber()"
+            },
+            "ht": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "hd": {
+              ".validate": "newData.isString() && newData.val().length <= 4"
+            },
+            "pt": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "pd": {
+              ".validate": "newData.isString() && newData.val().length <= 4"
+            },
             "$other": {
               ".validate": false
             }
