@@ -267,6 +267,7 @@ async function showFightResult(my, c) {
   const af = box.querySelector('.fr-aft'); if (af) go(af, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 420 + rows.length * 110 + 150, fill: 'backwards' });
   playSfx('hit');
   await sleep(3400);
+  if (EXPORT && !c.hero) return;   // 🎞️ 저장 영상의 마지막 장면이면 카드를 둔 채 끝냄(음악이 잦아드는 동안 같이 흐려짐 · 예전엔 카드가 사라진 뒤 어두운 화면이 ~4초 남았음 — 사장님 2026-12-02)
   go(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
   await sleep(300); box.remove();
 }
@@ -802,10 +803,10 @@ window.__exportGo = async ({ card: c }) => {   // v0.1.251: 화면에 띄울 때
   const my = ++run, t0 = performance.now();
   const tick = setInterval(() => { try { window.api.potgExportTick((performance.now() - t0) / 1000); } catch (_) {} }, 1000);
   const guard = sleep(240000);   // 아무리 길어도 4분
-  const job = (async () => { await runShow(my, c); await sleep(2500); })();   // 끝 장면 = 화면에서 끝 화면이 뜬 뒤 음악이 2.5초 더 들리는 것과 같게
+  const job = (async () => { await runShow(my, c); await sleep(c.fight && !c.hero ? 0 : 2500); })();   // ⚔️ 한타 = 결과 카드가 마지막 장면(바로 음악을 줄이며 끝냄)   // 끝 장면 = 화면에서 끝 화면이 뜬 뒤 음악이 2.5초 더 들리는 것과 같게
   await Promise.race([job, guard]);
   clearInterval(tick);
-  run++; bgmEnd(1200); await sleep(1250);
+  run++; bgmEnd(1200); if (c.fight && !c.hero) go(el('pg'), [{ opacity: 1 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' });   // ⚔️ 결과 카드째 검게 사라짐 await sleep(1250);
   rec.stop(); await new Promise(r => { rec.onstop = r; }); s.getTracks().forEach(t => t.stop());
   const buf = await new Blob(ch, { type: MT.split(';')[0] }).arrayBuffer();
   return { ok: buf.byteLength > 10000, mime: MT.split(';')[0], data: buf, err: buf.byteLength > 10000 ? null : '녹화된 내용이 없음', mix: (_mix ? _mix.ac.state + ' ' + _mixN : 'none') + (_mixErr ? ' ERR ' + _mixErr : '') };
