@@ -2613,7 +2613,7 @@ async function tnLoad(force) {
     if (!c || c.t.st !== st || (st === 'live' && (force || now - c.at >= TN_FULL_MS))) {
       const t = await getJson(`${B}/${tid}.json`);
       if (tnBad(t)) throw new Error('t');
-      if (t && typeof t === 'object') { _tn.c[tid] = { t, at: now, lt: now }; out[tid] = t; }
+      if (t && typeof t === 'object') { _tn.c[tid] = { t, at: now, lt: now, lg: (c && c.lg) || {} }; out[tid] = t; await tnLogos(tid, t, _tn.c[tid].lg).catch(() => {}); }
       return;
     }
     if (st === 'live' && now - c.lt >= TN_LIVE_MS) {
@@ -2624,6 +2624,24 @@ async function tnLoad(force) {
   }));
   return out;
 }
+// 🎨 v0.1.335 팀 로고 = `${CT}/tlogos/{대회}/{팀}`(128px 그림 글 · 대회 칸 밖) — 대회를 통째로 받을 때만 목록(shallow · 이름만)을 보고 **처음 보는 팀·바뀐 팀만** 받음
+//   바뀜 = 운영 보드가 로고를 올릴 때 대회 칸 teams/{팀}/lg에 찍는 도장(시각) · 도장이 없는 옛 로고 = 앱을 켠 뒤 한 번만 · 로고가 없는 대회 = 목록 한 번(수십 바이트)
+const TN_LOGO_RE = /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/;
+async function tnLogos(tid, t, L) {
+  const keys = await getJson(`${FIREBASE_DB}/${CT}/tlogos/${tid}.json?shallow=true`);
+  if (tnBad(keys)) return;
+  const has = keys && typeof keys === 'object' ? keys : {}, teams = (t && t.teams) || {};
+  for (const k of Object.keys(L)) if (!has[k] || !teams[k]) delete L[k];
+  await Promise.all(Object.keys(has).filter(k => teams[k]).map(async k => {
+    const ver = Number(teams[k].lg) || 0;
+    if (L[k] && L[k].v === ver) return;
+    const u = await getJson(`${FIREBASE_DB}/${CT}/tlogos/${tid}/${encodeURIComponent(k)}.json`);
+    if (typeof u === 'string' && u.length <= 60000 && TN_LOGO_RE.test(u)) L[k] = { v: ver, u }; else if (u == null) delete L[k];
+  }));
+}
+// 🎨 팀 색 = 운영 보드에서 고른 색(teams/{팀}/hue · 색상 각도) · 안 골랐으면 시드 순서로 정해진 색(대회 페이지·운영 보드와 같은 표)
+const TN_HUES = [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140, 290, 172, 22, 250];
+function tnHue(t, id, idx) { const tm = t.teams[id]; if (tm.hue != null && tm.hue !== '' && isFinite(tm.hue)) return ((Math.round(Number(tm.hue)) % 360) + 360) % 360; const seed = Number(tm.seed) || (idx + 1); return TN_HUES[(((seed - 1) % TN_HUES.length) + TN_HUES.length) % TN_HUES.length]; }
 function tnFetch(force) {
   if (_tn.fixed) return Promise.resolve(_tn.raw = _tn.fixed);   // 🧪 개발용(배포본엔 없음 · global.__tnDev.fix) = 서버 대신 정해 둔 대회 자료
   if (!force && _tn.at && Date.now() - _tn.at < 20000) return Promise.resolve(_tn.raw);
@@ -2636,12 +2654,12 @@ const TN_ROLE = { cap: 0, '': 1, sub: 2 };
 async function tourneyView(force) {
   const raw = (await tnFetch(force)) || {}, me = account ? account.puuid : null, cur = serCfg(lobbyRaw && lobbyRaw.series);
   const list = Object.entries(raw).filter(([, t]) => t && t.name && (t.st === 'live' || t.st === 'done') && t.matches).sort((a, b) => (a[1].st === 'live' ? 0 : 1) - (b[1].st === 'live' ? 0 : 1) || (b[1].at || 0) - (a[1].at || 0)).slice(0, 12).map(([id, t]) => {
-    const R = tourney.resolve(t);
-    const teams = Object.entries(t.teams || {}).map(([k, tm]) => ({ id: k, name: tm.name || '?', tag: tm.tag || '', mine: !!(me && tm.mem && tm.mem[me]),
+    const R = tourney.resolve(t), LG = (_tn.c[id] && _tn.c[id].lg) || {}, whenOf = mid => { const w = Number(t.matches[mid] && t.matches[mid].when); return w > 0 ? w : 0; };   // 🎨🗓️ v0.1.335 팀 색·로고 · 경기 시간
+    const teams = Object.entries(t.teams || {}).map(([k, tm], ti) => ({ id: k, name: tm.name || '?', tag: tm.tag || '', mine: !!(me && tm.mem && tm.mem[me]), hue: tnHue(t, k, ti), logo: LG[k] ? LG[k].u : null,
       mem: Object.entries(tm.mem || {}).map(([p2, m]) => ({ key: p2, n: (m && m.n) || '?', r: (m && m.r) || '' })).sort((x, y) => (TN_ROLE[x.r] ?? 1) - (TN_ROLE[y.r] ?? 1) || x.n.localeCompare(y.n, 'ko')) }));
     const myTeam = (teams.find(x => x.mine) || {}).id || null;
     return { id, name: t.name, fmt: R.fmt, bo: t.bo || 1, boF: t.boF || null, st: t.st, at: t.at || 0, champ: R.champ, standings: R.standings, myTeam, teams,
-      rounds: R.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length,
+      rounds: R.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length, when: whenOf(m.id),
         mine: !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur.tid === id && cur.mid === m.id })) })) };
   });
   return { ok: true, list, canStart: !!(config.isHost && room), inRoom: !!room, cur: cur.tid ? { tid: cur.tid, mid: cur.mid } : null, web: community ? community.id : null };   // 🏆 v0.1.332 web = 대회 페이지(todaynaejeon.pages.dev/t/{서버}) · 기본 서버는 없음

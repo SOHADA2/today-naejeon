@@ -113,6 +113,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
     const i = document.querySelector('input[data-logo="${teamIds[0]}"]'); i.files = dt.files; i.dispatchEvent(new Event('change'));`); await sleep(1200);
   const lg = await db('today/tlogos/' + tid + '/' + teamIds[0]);
   check('로고 = tlogos/{대회}/{팀} webp · 6만 자 이하', typeof lg === 'string' && lg.startsWith('data:image/webp;base64,') && lg.length < 60000, lg && lg.length);
+  check('로고 도장 = teams/{팀}/lg(앱이 바뀐 로고만 다시 받는 표시)', (await db('today/tourneys/' + tid + '/teams/' + teamIds[0] + '/lg')) > 1700000000000);
   check('로고 = 대회 칸 밖(앱이 받는 대회 자료에 안 섞임)', !JSON.stringify(await db('today/tourneys/' + tid)).includes('data:image'));
   check('팀 카드에 로고', await js(`return !!document.querySelector('.tn-emb.lg img')`));
   await js(`document.querySelector('[data-ta="tlogodel"][data-k="${teamIds[1]}"]')`);

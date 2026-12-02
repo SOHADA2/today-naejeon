@@ -77,13 +77,23 @@ for (const w of [300, 400]) {
       for (const [mid, w, k] of play || []) { const m = TC.resolve(t).matches[mid]; t.res[mid] = t.res[mid] || {}; for (let i = 0; i < k; i++) t.res[mid]['g' + Object.keys(t.res[mid]).length] = { w: m[w], at: Object.keys(t.res[mid]).length + 1 }; }
       return t; };
     const view = (id, t, me, cur) => { const Rv = TC.resolve(t), RO = { cap: 0, '': 1, sub: 2 };
-      const teams = Object.entries(t.teams).map(([k, tm]) => ({ id: k, name: tm.name, tag: tm.tag || '', mine: !!tm.mem[me], mem: Object.entries(tm.mem).map(([p2, m]) => ({ key: p2, n: m.n, r: m.r || '' })).sort((x, y) => RO[x.r] - RO[y.r]) }));
+      const HU = [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140, 290, 172, 22, 250];   // 🎨 v0.1.335 팀 색(안 고르면 순서대로)·로고·경기 시간
+      const teams = Object.entries(t.teams).map(([k, tm], ti) => ({ id: k, name: tm.name, tag: tm.tag || '', mine: !!tm.mem[me], hue: tm.hue != null ? tm.hue : HU[ti % 16], logo: tm.logo || null, mem: Object.entries(tm.mem).map(([p2, m]) => ({ key: p2, n: m.n, r: m.r || '' })).sort((x, y) => RO[x.r] - RO[y.r]) }));
       const myTeam = (teams.find(x => x.mine) || {}).id || null;
       return { id, name: t.name, fmt: Rv.fmt, bo: t.bo, boF: t.boF, st: t.st, at: t.at, champ: Rv.champ, standings: Rv.standings, myTeam, teams,
-        rounds: Rv.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length, mine: !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur === m.id })) })) }; };
+        rounds: Rv.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length, when: Number((t.matches[m.id] || {}).when) || 0, mine: !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur === m.id })) })) }; };
+    // 시험용 로고 = 작은 PNG(가운데 마름모) — 앱은 png·webp·jpeg·gif 그림 글만 받음
+    const png = (r, g, b) => { const zlib = require('zlib'), N = 48, raw = Buffer.alloc(N * (N * 3 + 1));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * (N * 3 + 1) + 1 + x * 3, in2 = Math.abs(x - N / 2) + Math.abs(y - N / 2) < 15; raw[o] = in2 ? 255 : r; raw[o + 1] = in2 ? 255 : g; raw[o + 2] = in2 ? 255 : b; }
+      const crc = buf => { let c = ~0; for (const v of buf) { c ^= v; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return (~c) >>> 0; };
+      const ch = (ty, d) => { const L = Buffer.alloc(4), C = Buffer.alloc(4), td = Buffer.concat([Buffer.from(ty), d]); L.writeUInt32BE(d.length); C.writeUInt32BE(crc(td)); return Buffer.concat([L, td, C]); };
+      const hd = Buffer.alloc(13); hd.writeUInt32BE(N, 0); hd.writeUInt32BE(N, 4); hd[8] = 8; hd[9] = 2;
+      return 'data:image/png;base64,' + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hd), ch('IDAT', zlib.deflateSync(raw)), ch('IEND', Buffer.alloc(0))]).toString('base64'); };
     const se = mk('se', 5, '가을 멸망전', 'live', [['r1m1', 'a', 2], ['r2m1', 'a', 1]]);
     const rr = mk('rr', 4, '큐 리그 시즌 1', 'live', [['r1m0', 'a', 2], ['r1m1', 'b', 2], ['r2m0', 'a', 1]]);
     const done = mk('se', 4, '여름 멸망전', 'done', [['r1m0', 'a', 2], ['r1m1', 'b', 2], ['r2m0', 'b', 3]]);
+    se.teams.t1.hue = 48; se.teams.t1.logo = png(190, 60, 40); se.teams.t4.logo = png(40, 110, 190); rr.teams.t3.logo = png(60, 150, 90); done.teams.t2.hue = 268;
+    se.matches.r2m0.when = Date.now() + 135 * 60000; rr.matches.r2m0.when = Date.now() + 26 * 3600000;
     const go = " await window.tourneyReload(true); switchCat('tour');" + wait;
     S.push(sc('tr-se', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, web: 'queue', list: [view('a', se, 'p0')] } }), more: go }));
     S.push(sc('tr-se-host', w, { me: 0, host: true, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: true, inRoom: true, list: [view('a', se, 'p0', 'r2m1')] } }), more: go }));

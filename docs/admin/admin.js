@@ -673,7 +673,8 @@ async function tnLogoUp(k, file) {
   } catch (e) { return toast('그림을 읽지 못했습니다', true); }
   if (!/^data:image\/webp;base64,/.test(url) || url.length > 60000) return toast('그림이 너무 큽니다 · 더 단순한 그림으로 올려 주세요', true);
   const tm = (S.tn[TSEL] && S.tn[TSEL].teams || {})[k];
-  return tnDo(() => api('PUT', `${CT}/tlogos/${TSEL}/${k}`, url), `「${tm ? tm.name : '팀'}」 로고를 올렸습니다`);
+  // 🎨 v0.1.335 도장(teams/{팀}/lg = 올린 때) — 앱이 「로고가 바뀌었다」를 이걸로 알고 그 팀 로고만 다시 받음(로고 그림은 대회 칸 밖이라 앱이 매번 안 받음)
+  return tnDo(async () => { await api('PUT', `${CT}/tlogos/${TSEL}/${k}`, url); if (tm) await api('PUT', tnP(TSEL, `teams/${k}/lg`), Date.now()); }, `「${tm ? tm.name : '팀'}」 로고를 올렸습니다`);
 }
 function tnAct(b) {
   const t = S.tn[TSEL], a = b.dataset.ta, k = b.dataset.k, teams = tnTeams(t); if (!t) return;
@@ -696,7 +697,7 @@ function tnAct(b) {
     return tnDo(() => api('PUT', tnP(TSEL, `matches/${k}/when`), ms), ms ? '경기 시간을 정했습니다' : '경기 시간을 지웠습니다'); }
   const tm = t.teams && t.teams[k];
   if (a === 'thue' && tm) { const v = Number(b.dataset.v); if (!TN_HUES.includes(v)) return; return tnDo(() => api('PUT', tnP(TSEL, `teams/${k}/hue`), v), `「${tm.name}」 팀 색을 바꿨습니다`); }
-  if (a === 'tlogodel' && tm) { if (!confirm(`「${tm.name}」 로고를 뺄까요?`)) return; return tnDo(() => api('DELETE', `${CT}/tlogos/${TSEL}/${k}`), '로고를 뺐습니다'); }
+  if (a === 'tlogodel' && tm) { if (!confirm(`「${tm.name}」 로고를 뺄까요?`)) return; return tnDo(async () => { await api('DELETE', `${CT}/tlogos/${TSEL}/${k}`); await api('DELETE', tnP(TSEL, `teams/${k}/lg`)); }, '로고를 뺐습니다'); }
   if (a === 'trename' && tm) { const n = (prompt('팀 이름(12자)', tm.name) || '').trim().slice(0, 12); if (!n) return; const g = (prompt('태그(4자 · 비우면 없음)', tm.tag || '') || '').trim().toUpperCase().slice(0, 4);
     return tnDo(() => api('PATCH', tnP(TSEL, 'teams/' + k), { name: n, tag: g || null }), '바꿨습니다'); }
   if (a === 'tdel' && tm) { if (!confirm(`「${tm.name}」 팀을 지울까요?`)) return; return tnDo(() => api('DELETE', tnP(TSEL, 'teams/' + k)), '팀을 지웠습니다'); }
