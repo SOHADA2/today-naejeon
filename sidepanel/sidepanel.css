@@ -274,7 +274,7 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tr-web { flex:none; margin-left:6px; padding:0 6px; font:inherit; font-size:10.5px; font-weight:800; line-height:inherit; color:var(--ink); background:none; border:1px solid var(--hair); cursor:pointer; }
 .tr-web:hover { color:var(--gold-hi); border-color:var(--gold-line); }
 .tr-champ { display:flex; align-items:center; gap:8px; margin-top:7px; padding:6px 10px; background:var(--gold-soft); border:1px solid var(--gold); clip-path:var(--cut-sm); }
-.tr-champ b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; font-weight:900; color:var(--gold-hi); }
+.tr-champ b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-right:3px; font-size:18px; font-weight:900; font-style:italic; letter-spacing:-0.04em; color:var(--gold-hi); }
 /* 경기 카드 — 지금 볼 한 경기(내 경기 먼저) */
 .tr-focus { display:flex; flex-direction:column; gap:8px; padding:9px 12px 11px; background:linear-gradient(180deg, #121e29, var(--bg-2)); border:1px solid var(--line); clip-path:var(--cut); min-width:0; }
 .tr-focus.mine, .tr-focus.live { border-color:var(--gold-line); }
@@ -283,17 +283,21 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tf-h small { flex:none; font-size:10.5px; }
 .tr-st { flex:none; margin-left:auto; padding:0 5px; font-size:10.5px; font-weight:700; color:var(--dim); border:1px solid var(--hair); }
 .tr-st.live { color:#1a1206; background:var(--gold); border-color:var(--gold); }
-/* 🎨 v0.1.335 팀 문장(.te = 육각 · 팀 색 테두리 + 짙은 속 · 로고는 --lg) · 경기 카드 = 양쪽에 문장 + 이름(두 줄까지) · 가운데 점수 + 경기 시간 */
+/* 🎨 v0.1.335 팀 로고(.te = 육각 · 팀 색 테두리 · 로고는 --lg) · 경기 카드 = 양쪽에 팀 이름(두 줄까지) · 가운데 점수 + 경기 시간
+   🔤 v0.1.336 글자 넣은 문장 없앰 → 로고 없는 팀 = 팀 색 막대(.tb) · 팀 이름 = 굵게 기울인 글자 + 팀 색(사장님: 문장보다 이름을 타이포 느낌으로) */
+.tb { flex:none; display:inline-block; width:4px; height:15px; background:hsl(var(--h,210) 72% 60%); transform:skewX(-14deg); }
+.tb.md { width:5px; height:24px; } .tb.lg { width:34px; height:4px; }
 .te { --hex:polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); position:relative; z-index:0; flex:none; display:inline-grid; place-items:center; width:18px; height:20px; clip-path:var(--hex); background:hsl(var(--h,210) 46% 52%); font:800 10px/1 var(--f-body); font-style:normal; letter-spacing:-0.02em; color:#fff; overflow:hidden; }
 .te::before { content:''; position:absolute; z-index:-1; inset:1.5px; clip-path:var(--hex); background:hsl(var(--h,210) 40% 20%); }
 .te.img::after { content:''; position:absolute; inset:1.5px; clip-path:var(--hex); background:var(--lg) center / cover no-repeat; }
 .te.md { width:26px; height:29px; font-size:13px; }
 .te.lg { width:40px; height:45px; font-size:13px; } .te.lg::before, .te.lg.img::after { inset:2px; }
-.te.tbd { background:var(--line-2); color:var(--dim); } .te.tbd::before { background:var(--bg-1); }
 .tr-focus { background:linear-gradient(90deg, hsl(var(--ha,210) 50% 34% / 0.26), transparent 44%, transparent 56%, hsl(var(--hb,210) 50% 34% / 0.26)), linear-gradient(180deg, #121e29, var(--bg-2)); }
 .tf-vs { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:start; gap:8px; }
-.tf-side { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; }
-.tf-n { max-width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:13.5px; font-weight:900; line-height:1.25; letter-spacing:-0.01em; text-align:center; word-break:break-all; text-wrap:balance; color:var(--ink); }
+.tf-side { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:45px; }
+.tf-n { max-width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; padding:0 3px; font-size:21px; font-weight:900; font-style:italic; line-height:1.15; letter-spacing:-0.045em; text-align:center; word-break:break-all; text-wrap:balance; color:hsl(var(--h,40) 85% 86%); }
+.tf-side:has(.te) .tf-n { font-size:16px; }   /* 로고가 있으면 이름은 조금 작게 */
+.tf-side.tbd .tf-n { font-size:13.5px; font-weight:700; font-style:normal; letter-spacing:-0.01em; color:var(--dim); }
 .tf-side.win .tf-n { color:var(--gold-hi); } .tf-side.lose { opacity:0.45; }
 .tf-mid { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:56px; min-height:45px; justify-content:center; }
 .tf-when { display:flex; flex-direction:column; align-items:center; gap:2px; white-space:nowrap; }
@@ -336,7 +340,7 @@ button.sp-card:hover { border-color:var(--gold-line); }
 /* 풀리그 — 순위표 + 한 줄짜리 경기 */
 .tr-tb td, .tr-tb th { width:34px; } .tr-tb th.n, .tr-tb td.n { width:auto; } .tr-tb td.r, .tr-tb th:first-child { width:22px; color:var(--dim); }
 .tr-tb tr.me td { background:var(--gold-soft); }
-.tr-tb td.n .te { vertical-align:middle; margin:-2px 6px 0 0; }
+.tr-tb td.n .te, .tr-tb td.n .tb { vertical-align:middle; margin:-2px 7px 0 2px; }
 .tr-lines { display:flex; flex-direction:column; gap:3px; }
 .tr-line { -webkit-app-region:no-drag; display:grid; grid-template-columns:1fr 56px 1fr; align-items:center; gap:6px; height:30px; padding:0 9px; font:inherit; color:inherit; background:var(--bg-2); border:1px solid var(--hair); cursor:pointer; min-width:0; }
 .tr-line:hover { border-color:var(--line-2); }
@@ -352,12 +356,13 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tr-tm { -webkit-app-region:no-drag; display:flex; align-items:center; gap:5px; min-width:0; height:32px; padding:0 8px 0 7px; font:inherit; text-align:left; color:var(--ink); background:var(--bg-2); border:1px solid var(--hair); cursor:pointer; }
 .tr-tm:hover { border-color:var(--line-2); }
 .tr-tm.mine { box-shadow:2px 0 0 var(--gold) inset; } .tr-tm.on { border-color:var(--gold); background:var(--gold-soft); }
-.tr-tm b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; font-weight:800; }
+.tr-tm b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-right:2px; font-size:13.5px; font-weight:900; font-style:italic; letter-spacing:-0.035em; color:hsl(var(--h,40) 80% 86%); }
+.tr-tm .tb { margin:0 2px 0 1px; }
 .tr-tm small { flex:none; font:700 10px var(--f-num); letter-spacing:0.06em; color:var(--gold); }
 .tr-tm span { margin-left:auto; flex:none; font:600 11px var(--f-num); color:var(--dim); }
 .tr-mem { display:flex; flex-wrap:wrap; gap:5px 12px; padding:9px 11px 10px; font-size:12px; background:var(--bg-1); border:1px solid var(--gold-line); clip-path:var(--cut-sm); }
 .tr-mem { border-color:hsl(var(--h,40) 45% 45% / 0.7); }
-.tr-mem-h { flex-basis:100%; display:flex; align-items:center; gap:8px; min-width:0; } .tr-mem-h b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; font-weight:800; color:hsl(var(--h,40) 70% 76%); } .tr-mem-h small { flex:none; } .tr-mem-h small { font-size:11px; color:var(--dim); }
+.tr-mem-h { flex-basis:100%; display:flex; align-items:center; gap:8px; min-width:0; } .tr-mem-h b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-right:3px; font-size:18px; font-weight:900; font-style:italic; letter-spacing:-0.04em; color:hsl(var(--h,40) 85% 86%); } .tr-mem-h small { flex:none; } .tr-mem-h small { font-size:11px; color:var(--dim); }
 .tr-mem > span { display:inline-flex; align-items:baseline; gap:4px; min-width:0; max-width:100%; color:var(--ink-soft); }
 .tr-mem .pf-link { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tr-mem > span small { flex:none; font-size:10px; font-weight:700; color:var(--gold); } .tr-mem .sub small { color:var(--dim); }
