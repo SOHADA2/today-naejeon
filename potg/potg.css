@@ -759,3 +759,31 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .pg-fres .fr-aft { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 14px; margin-top:4px; font-size:13.5px; color:var(--ink); }
 .pg-fres .fr-aft b { color:var(--gold); }
 .pg-fres .fr-aft small { color:var(--ink-soft); }
+
+/* ⚔️ 한타 소개(양 팀 얼굴 · 2026-12-02) */
+.pg-fint { position:absolute; inset:0; z-index:25; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#050b12; }
+.pg-fint .fi-bg { position:absolute; top:-10%; bottom:-10%; width:62%; opacity:0.55; }
+.pg-fint .fi-bg.a { left:-8%; background:linear-gradient(90deg, rgba(60,130,255,0.5), rgba(60,130,255,0)); }
+.pg-fint .fi-bg.b { right:-8%; background:linear-gradient(270deg, rgba(255,70,90,0.5), rgba(255,70,90,0)); }
+.pg-fint .fi-cut { position:absolute; left:50%; top:-10%; bottom:-10%; width:2px; transform:skewX(-12deg); background:linear-gradient(180deg, transparent, rgba(255,240,210,0.6), transparent); }
+.pg-fint .fi-top { position:relative; display:flex; align-items:center; gap:12px; font-size:13px; font-weight:800; letter-spacing:0.32em; color:var(--gold); }
+.pg-fint .fi-top .eb { display:flex; align-items:center; gap:8px; } .pg-fint .fi-top .eb i { width:26px; height:2px; background:var(--gold); }
+.pg-fint .fi-top .t { letter-spacing:0.05em; color:var(--ink-soft); }
+.pg-fint .fi-row { position:relative; display:flex; align-items:center; gap:14px; }
+.pg-fint .fi-side { display:flex; align-items:flex-end; gap:6px; }
+.pg-fint .fi-side .tn { writing-mode:vertical-rl; font-size:12px; font-weight:900; letter-spacing:0.2em; align-self:center; }
+.pg-fint .fi-side.a .tn { color:var(--t1); } .pg-fint .fi-side.b .tn { color:var(--t2); }
+.pg-fint .fi-c { position:relative; width:78px; display:flex; flex-direction:column; gap:4px; }
+.pg-fint .fi-c .im { width:78px; height:142px; background-size:cover; background-position:center 18%; background-color:#0c1620; clip-path:polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow:inset 0 -40px 30px -20px rgba(0,0,0,0.7); }
+.pg-fint .fi-c.a .im { outline:2px solid var(--t1); outline-offset:-2px; } .pg-fint .fi-c.b .im { outline:2px solid var(--t2); outline-offset:-2px; }
+.pg-fint .fi-c.mvp .im { outline:3px solid var(--gold); outline-offset:-3px; box-shadow:0 0 22px rgba(240,200,110,0.55), inset 0 -40px 30px -20px rgba(0,0,0,0.7); }
+.pg-fint .fi-c .nm { display:flex; flex-direction:column; align-items:center; text-align:center; min-height:30px; }
+.pg-fint .fi-c .nm b { font-size:12px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.pg-fint .fi-c .nm span { font-size:10px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.pg-fint .fi-c em { position:absolute; top:6px; left:50%; transform:translateX(-50%); font-style:normal; font-size:10px; font-weight:900; letter-spacing:0.12em; padding:2px 6px; color:#1a1206; background:var(--gold); }
+.pg-fint .fi-vs { font-size:42px; font-weight:900; font-style:italic; color:#fff; text-shadow:0 0 18px rgba(255,255,255,0.45); padding:0 4px; }
+.pg-fint .fi-lab { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; }
+.pg-fint .fi-lab .en { font-style:italic; font-weight:900; font-size:38px; line-height:1; letter-spacing:0.01em; color:#fff; text-shadow:0 2px 16px rgba(0,0,0,0.6); }
+.pg-fint .fi-lab .ko { display:flex; align-items:center; gap:8px; }
+.pg-fint .fi-lab .ko b { padding:3px 10px; font-size:13px; font-weight:900; color:#fff; background:var(--tc); }
+.pg-fint .fi-lab .ko span { font-size:13px; font-weight:700; color:var(--ink); }

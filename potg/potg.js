@@ -125,7 +125,8 @@ async function runShow(my, c) {
   coverIn();
   // ① 소개
   bgmStart(3.2 + (c.clip ? 0.25 + realToFreeze(c) : cardDropAt(c)));   // 영상이면 정지 화면, 카드면 마지막 킬 칸에서 「터짐」
-  if (!await showIntro(my, c, { eyebrow: c.fight ? 'TEAMFIGHT · 한타 MVP' : 'PLAY OF THE GAME', en: enLabel(c.label), ko: c.label, tags: c.tags, dur: 3200 })) return false;
+  if (c.fight && c.fight.teams) { if (!await showFightIntro(my, c)) return false; }   // ⚔️ 한타 = 양 팀 얼굴
+  else if (!await showIntro(my, c, { eyebrow: c.fight ? 'TEAMFIGHT · 한타 MVP' : 'PLAY OF THE GAME', en: enLabel(c.label), ko: c.label, tags: c.tags, dur: 3200 })) return false;
   // ② 장면
   let shown = false;
   if (c.clip) {
@@ -174,6 +175,41 @@ async function showIntro(my, c, o) {
   go(el('pg-iflash'), [{ opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 360, easing: 'ease-out' });
   go(intro, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.05)' }], { duration: 360, easing: 'ease-in' });
   setTimeout(() => { if (my === run) { intro.style.display = 'none'; intro.getAnimations().forEach(a => a.cancel()); } }, 360);
+  return true;
+}
+// ⚔️ 한타 소개(2026-12-02 사장님: 한타 팟지인데 첫 화면에 한 명만 나와 이상함 → 챔피언들 얼굴) — 양 팀 5명씩 세로 초상(로딩 화면 그림) · 가운데 VS
+//   들어올 때 양쪽에서 한 장씩 밀려 들어옴 → VS 박힘 → 이름표 → 진 팀은 어두워지고 MVP 카드가 금색으로 · 3.2초(팟지 소개와 같은 길이 = 음악 박자 그대로)
+const portraitUrl = id => id ? `https://cdn.communitydragon.org/latest/champion/${Number(id)}/portrait` : '';
+async function showFightIntro(my, c) {
+  const F = c.fight || {}, T = F.teams || {};
+  setTeam(c.team);
+  { const o = el('pg-fint'); if (o) o.remove(); }
+  { const it = el('pg-intro'); it.getAnimations().forEach(a => a.cancel()); it.style.display = 'none'; }   // 개인 소개 화면(불투명)이 남아 영상을 가리지 않게
+  const box = document.createElement('div'); box.className = 'pg-fint'; box.id = 'pg-fint';
+  const card = (p, side) => `<div class="fi-c ${side === 'teamA' ? 'a' : 'b'}${p.name === c.name ? ' mvp' : ''}${F.win === side ? ' w' : ' l'}"><div class="im" style="background-image:url('${portraitUrl(p.championId)}')"></div><div class="nm"><b>${esc(p.champ || p.name)}</b>${p.name !== p.champ ? `<span>${esc(p.name)}</span>` : ''}</div>${p.name === c.name ? '<em>MVP</em>' : ''}</div>`;
+  box.innerHTML = `<i class="fi-bg a"></i><i class="fi-bg b"></i><i class="fi-cut"></i>
+    <div class="fi-top"><span class="eb"><i></i>TEAMFIGHT</span><span class="t num">${esc(mmss(c.t0))}</span></div>
+    <div class="fi-row"><div class="fi-side a"><small class="tn">1팀</small>${(T.teamA || []).map(p => card(p, 'teamA')).join('')}</div><div class="fi-vs">VS</div><div class="fi-side b">${(T.teamB || []).map(p => card(p, 'teamB')).join('')}<small class="tn">2팀</small></div></div>
+    <div class="fi-lab"><i class="en">${esc(enLabel(c.label))}</i><div class="ko"><b>${esc(c.label)}</b>${(c.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>`;
+  el('pg').appendChild(box);
+  const A = [...box.querySelectorAll('.fi-c.a')], B = [...box.querySelectorAll('.fi-c.b')];
+  go(box.querySelector('.fi-bg.a'), [{ transform: 'translateX(-60%) skewX(-12deg)' }, { transform: 'translateX(0) skewX(-12deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
+  go(box.querySelector('.fi-bg.b'), [{ transform: 'translateX(60%) skewX(-12deg)' }, { transform: 'translateX(0) skewX(-12deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
+  A.forEach((n, i) => go(n, [{ opacity: 0, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 380, delay: 120 + (A.length - 1 - i) * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+  B.forEach((n, i) => go(n, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 380, delay: 120 + i * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+  go(box.querySelector('.fi-vs'), [{ opacity: 0, transform: 'scale(2.4)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 360, delay: 560, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' });
+  go(box.querySelector('.fi-top'), [{ opacity: 0, letterSpacing: '0.6em' }, { opacity: 1 }], { duration: 500, delay: 100, fill: 'backwards' });
+  go(box.querySelector('.fi-lab'), rgbIn('translateY(16px)'), { duration: 460, delay: 1050, easing: 'cubic-bezier(.15,.9,.3,1)', fill: 'backwards' });
+  playSfx('intro');
+  setTimeout(() => { if (my !== run) return;   // 결과 쪽으로 기울임: 진 팀 어둡게 · MVP 금색
+    box.querySelectorAll('.fi-c.l').forEach(n => go(n, [{ filter: 'none', opacity: 1 }, { filter: 'grayscale(.75) brightness(.55)', opacity: 0.8 }], { duration: 500, fill: 'forwards' }));
+    const m = box.querySelector('.fi-c.mvp'); if (m) go(m, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1.06)' }], { duration: 520, fill: 'forwards', easing: 'cubic-bezier(.2,1.3,.4,1)' });
+  }, 1900);
+  await sleep(3200); if (my !== run) { box.remove(); return false; }
+  el('pg-stage').style.display = '';
+  go(el('pg-iflash'), [{ opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 360, easing: 'ease-out' });
+  go(box, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.05)' }], { duration: 360, easing: 'ease-in' });
+  setTimeout(() => box.remove(), 360);
   return true;
 }
 // ⚔️ 한타 결과 카드(2026-12-02) — 영상이 끝나면 3.4초 · 큰 스코어(팀 색) · 이긴 팀 기여(킬·어시·이니시 = 첫 킬 관여) · 이어진 결과(게임 끝·바론·억제기…)
@@ -695,7 +731,8 @@ window.__exportGo = async ({ card: c }) => {   // v0.1.251: 화면에 띄울 때
   await Promise.all([clipP, heroP]);   // 녹화 전에 영상 둘 다 받아 둠(화면에선 소개 동안 받음 = 저장본엔 「영상 받는 중」이 안 끼게)
   { // 소개에 쓰는 스킨 일러스트·챔피언 얼굴을 녹화 전에 미리 받아 둠(안 하면 영상 첫 1초가 빈 소개 화면)
     const pre = u => new Promise(r => { if (!u) return r(); const i = new Image(); i.onload = i.onerror = () => r(); i.src = u; setTimeout(r, 5000); });
-    await Promise.all([c, c.hero].filter(Boolean).flatMap(w => [pre(w.splash), pre(w.championId ? champUrl(w.championId) : null)]));
+    await Promise.all([c, c.hero].filter(Boolean).flatMap(w => [pre(w.splash), pre(w.championId ? champUrl(w.championId) : null)])
+      .concat(c.fight && c.fight.teams ? [...(c.fight.teams.teamA || []), ...(c.fight.teams.teamB || [])].flatMap(p => [pre(portraitUrl(p.championId)), pre(champUrl(p.championId))]) : []));   // ⚔️ 한타 소개 초상
   }
   await sleep(400);   // 글꼴·그림 자리 잡기
   let s;

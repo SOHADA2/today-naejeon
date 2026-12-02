@@ -427,9 +427,30 @@ module.exports = function makePotg(d) {
       fight: { sa, sb, win: team, alt: c.alt, ace: c.ace, seq: c.seq.map(([t, x, y]) => [t, sideA ? x : y, sideA ? y : x]),
         contrib: c.contrib.slice(0, 5).map(x => { const q = players[norm(x.n)] || {}; return { name: nameOf(x.n), champ: q.champ || '', championId: champId(x.n), k: x.k, a: x.a, d: x.d, first: x.first }; }),
         lose: Object.values(players).filter(q => q.teamId && q.teamId !== c.win).map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name) })),
+        teams: { teamA: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamA').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin })), teamB: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamB').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin })) },
         after: c.after.map(x => ({ t: x.t, what: x.what })) },
       obj: null, alts: [],
     };
+  }
+  // 🎥 한타 카메라 대본(2026-12-02 사장님: 멀리서만 보면 밋밋 · 시점 변화 필수) — 넓게 시작(위에서 · 시야 62) → 킬 2.2초 전마다 그 킬을 낸 챔피언 뒤 위에서 가까이(fps 붙기 · 비스듬히)
+  //   → 킬 0.8초 뒤 다시 넓게(다음 킬이 3초 안이면 바로 다음 사람에게) · 마지막 킬은 가까이 붙은 채 옆으로 돌며(camRamp) → 끝에 넓게 빠짐
+  //   aliasOf(championId) = 리플레이가 알아듣는 영문 챔피언 이름 · 반환 = replayrec recordOne의 camAt·camRamp
+  function fightCam(card, aliasOf) {
+    const ks = (card.kills || []).slice().sort((a, b) => a.t - b.t); if (!ks.length) return null;
+    const mvp = aliasOf(card.championId) || card.champ;
+    const WIDE = sel => ({ selectionName: sel, cameraMode: 'top', cameraAttached: true, fieldOfView: 62 });
+    const CLOSE = sel => ({ selectionName: sel, cameraMode: 'fps', cameraAttached: true, selectionOffset: { x: 0, y: 950, z: -650 }, cameraRotation: { x: 0, y: 50, z: 0 }, fieldOfView: 50 });
+    const camAt = [], last = ks[ks.length - 1];
+    ks.forEach((k, i) => {
+      const who = aliasOf(k.kchampId) || k.kchamp; if (!who) return;
+      const nx = ks[i + 1], at = Math.max(card.clipFrom + 1, k.t - 2.2, i ? ks[i - 1].t + 0.5 : 0);   // 앞 킬 순간을 끊지 않게
+      if (!camAt.length || camAt[camAt.length - 1].set.selectionName !== who || camAt[camAt.length - 1].set.cameraMode !== 'fps') camAt.push({ t: +at.toFixed(2), set: CLOSE(who) });
+      if (k !== last && (!nx || nx.t - k.t > 3.2)) camAt.push({ t: +(k.t + 0.8).toFixed(2), set: WIDE(who) });
+    });
+    for (let i = camAt.length - 1; i > 0; i--) if (camAt[i].t <= camAt[i - 1].t) camAt.splice(i - 1, 1);   // 겹치면 뒤 것만
+    camAt.push({ t: +(last.t + 1.1).toFixed(2), set: Object.assign(WIDE(aliasOf(last.kchampId) || mvp), { fieldOfView: 66 }) });
+    const camRamp = [{ t0: +(last.t - 1.6).toFixed(2), t1: +(last.t + 1).toFixed(2), from: { selectionOffset: { x: -420, y: 980, z: -620 } }, to: { selectionOffset: { x: 380, y: 760, z: -560 } } }];
+    return { camAt, camRamp, first: WIDE(mvp) };
   }
   async function readRaws(gameId) {
     for (const day of [d.dayKey(), d.dayKey(Date.now() - 6 * 3600 * 1000)]) {
@@ -611,5 +632,5 @@ module.exports = function makePotg(d) {
     return cdPath(s.splashPath || s.uncenteredSplashPath);
   }
 
-  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
+  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, fightCam, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
 };

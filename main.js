@@ -3355,8 +3355,9 @@ async function recordPotgClip(card, g) {
   const aramMap = nm ? !(nm.gameMode === 'CLASSIC' || SRQ.includes(Number(nm.queueId)) || /협곡|랭크|신속|빠른|교차/.test(nm.queue || '')) : !(sessionData && sessionData.lolGame === 'sr');
   if (!aramMap) console.log('[potg] 협곡 판 → 연출 카메라 없이 주인공 따라가기');
   const srIn = !aramMap && !nm;   // 🗺️ v0.1.324 협곡 내전 = 연출 카메라(소개만 기본 방향 · replayrec c.sr) · 그웬 판 실측: 따라붙기 카메라는 협곡 추격에서 주인공이 화면 끝·싸움이 가운데에 없음
-  const parts = [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: card.fight ? Math.max(62, await fov(card.championId)) : await fov(card.championId), direct: card.fight ? null : aramMap ? { victims } : srIn ? { victims, sr: true } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
+  const parts = [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: card.fight ? 62 : await fov(card.championId), direct: card.fight ? null : aramMap ? { victims } : srIn ? { victims, sr: true } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
     .concat(H ? [{ from: H.clipFrom, to: H.clipTo, focus: H.name, champ: alias(H.championId), fov: await fov(H.championId), direct: aramMap ? { victims: [] } : srIn ? { victims: [], sr: true } : null, speed: slowKeys(heroSlow(H.peak), [H.peak - 0.6, H.peak + 0.35]) }] : []);
+  if (card.fight && potg.fightCam) { const fc = potg.fightCam(card, alias); if (fc) Object.assign(parts[0], { camAt: fc.camAt, camRamp: fc.camRamp }); }   // 🎥 한타 = 넓게 ↔ 킬 낸 사람 가까이(시점 변화)
   recProgStart(parts);
   // 🚫 v0.1.206(사장님: 건너뛰기를 바로 눌렀는데 정상으로 돌아가며 녹화가 다시 시작됨) — 녹화 모듈은 record()를 부를 때 건너뛰기 표시(_cancel)를 지움
   //   → 위 준비(챔피언 정보·시야 계산 · 2~3초) 사이에 누른 건너뛰기가 사라져 리플레이를 열었음(11/14 00:38 판: 누름 00:38:17 → 녹화 시작 00:38:20)
