@@ -177,34 +177,58 @@ async function showIntro(my, c, o) {
   setTimeout(() => { if (my === run) { intro.style.display = 'none'; intro.getAnimations().forEach(a => a.cancel()); } }, 360);
   return true;
 }
-// ⚔️ 한타 소개(2026-12-02 사장님: 한타 팟지인데 첫 화면에 한 명만 나와 이상함 → 챔피언들 얼굴) — 양 팀 5명씩 세로 초상(로딩 화면 그림) · 가운데 VS
-//   들어올 때 양쪽에서 한 장씩 밀려 들어옴 → VS 박힘 → 이름표 → 진 팀은 어두워지고 MVP 카드가 금색으로 · 3.2초(팟지 소개와 같은 길이 = 음악 박자 그대로)
+// ⚔️ 한타 소개(2026-12-02 사장님: 첫 화면에 한 명만 나와 이상함 → 챔피언 얼굴 · 「라인에 맞춰 · 효과 더 · 한 사람 말고 팀으로」)
+//   라인 다섯 줄(탑·정글·미드·원딜·서폿) = 왼쪽 1팀 · 가운데 라인 이름 · 오른쪽 2팀이 마주 봄(초상 = 로딩 화면 그림 얼굴 부분)
+//   팀 배경이 양쪽에서 들어옴 → 줄마다 양쪽에서 미끄러져 와 가운데서 부딪힘(불꽃 · 라인 이름 박힘) → 제목이 꽂히며 살짝 흔들림
+//   → 이긴 팀 쪽 줄을 빛이 훑고 WIN이 찍힘 · 진 팀은 어두워짐 · 3.2초(팟지 소개와 같은 길이 = 음악 박자 그대로) · MVP 한 사람 강조는 안 함(결과 카드에서)
 const portraitUrl = id => id ? `https://cdn.communitydragon.org/latest/champion/${Number(id)}/portrait` : '';
+const FLANES = [['TOP', 'TOP', '탑'], ['JUNGLE', 'JUNGLE', '정글'], ['MIDDLE', 'MID', '미드'], ['BOTTOM', 'BOT', '원딜'], ['UTILITY', 'SUPPORT', '서폿']];
+const laneSlots = list => {   // 포지션 칸에 맞춰 · 모르면 빈 칸에 차례로
+  const out = [null, null, null, null, null], rest = [];
+  for (const p of list || []) { const i = FLANES.findIndex(l => l[0] === String(p.pos || '').toUpperCase()); if (i >= 0 && !out[i]) out[i] = p; else rest.push(p); }
+  for (let i = 0; i < 5 && rest.length; i++) if (!out[i]) out[i] = rest.shift();
+  return out;
+};
 async function showFightIntro(my, c) {
-  const F = c.fight || {}, T = F.teams || {};
+  const F = c.fight || {}, T = F.teams || {}, A = laneSlots(T.teamA), B = laneSlots(T.teamB), win = F.win;
   setTeam(c.team);
   { const o = el('pg-fint'); if (o) o.remove(); }
   { const it = el('pg-intro'); it.getAnimations().forEach(a => a.cancel()); it.style.display = 'none'; }   // 개인 소개 화면(불투명)이 남아 영상을 가리지 않게
   const box = document.createElement('div'); box.className = 'pg-fint'; box.id = 'pg-fint';
-  const card = (p, side) => `<div class="fi-c ${side === 'teamA' ? 'a' : 'b'}${p.name === c.name ? ' mvp' : ''}${F.win === side ? ' w' : ' l'}"><div class="im" style="background-image:url('${portraitUrl(p.championId)}')"></div><div class="nm"><b>${esc(p.champ || p.name)}</b>${p.name !== p.champ ? `<span>${esc(p.name)}</span>` : ''}</div>${p.name === c.name ? '<em>MVP</em>' : ''}</div>`;
-  box.innerHTML = `<i class="fi-bg a"></i><i class="fi-bg b"></i><i class="fi-cut"></i>
-    <div class="fi-top"><span class="eb"><i></i>TEAMFIGHT</span><span class="t num">${esc(mmss(c.t0))}</span></div>
-    <div class="fi-row"><div class="fi-side a"><small class="tn">1팀</small>${(T.teamA || []).map(p => card(p, 'teamA')).join('')}</div><div class="fi-vs">VS</div><div class="fi-side b">${(T.teamB || []).map(p => card(p, 'teamB')).join('')}<small class="tn">2팀</small></div></div>
+  const strip = (p, side) => { const k = side === 'teamA' ? 'a' : 'b', wl = win ? (win === side ? ' w' : ' l') : '';
+    if (!p) return `<div class="fl-s ${k} empty${wl}"></div>`;
+    return `<div class="fl-s ${k}${wl}"><div class="im" style="background-image:url('${portraitUrl(p.championId)}')"></div><div class="tx"><b>${esc(p.champ || p.name)}</b>${p.name && p.name !== p.champ ? `<span>${esc(p.name)}</span>` : ''}</div><i class="sh"></i></div>`; };
+  const tm = side => `<div class="fl-tm ${side === 'teamA' ? 'a' : 'b'}${win === side ? ' w' : ''}"><b>${side === 'teamA' ? '1팀' : '2팀'}</b>${win === side ? '<em>WIN</em>' : ''}</div>`;
+  box.innerHTML = `<i class="fi-bg a"></i><i class="fi-bg b"></i><i class="fl-streak"></i><i class="fl-flash"></i>
+    <div class="fl-head">${tm('teamA')}<div class="fl-eb"><i></i>TEAMFIGHT<span class="num">${esc(mmss(c.t0))}</span><i></i></div>${tm('teamB')}</div>
+    <div class="fl-rows">${FLANES.map((l, i) => `<div class="fl-row">${strip(A[i], 'teamA')}<div class="fl-lane"><b>${l[1]}</b><small>${l[2]}</small><i class="sp"></i></div>${strip(B[i], 'teamB')}</div>`).join('')}</div>
     <div class="fi-lab"><i class="en">${esc(enLabel(c.label))}</i><div class="ko"><b>${esc(c.label)}</b>${(c.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>`;
   el('pg').appendChild(box);
-  const A = [...box.querySelectorAll('.fi-c.a')], B = [...box.querySelectorAll('.fi-c.b')];
-  go(box.querySelector('.fi-bg.a'), [{ transform: 'translateX(-60%) skewX(-12deg)' }, { transform: 'translateX(0) skewX(-12deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
-  go(box.querySelector('.fi-bg.b'), [{ transform: 'translateX(60%) skewX(-12deg)' }, { transform: 'translateX(0) skewX(-12deg)' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.2,1)' });
-  A.forEach((n, i) => go(n, [{ opacity: 0, transform: 'translateX(-60px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 380, delay: 120 + (A.length - 1 - i) * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
-  B.forEach((n, i) => go(n, [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 380, delay: 120 + i * 70, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
-  go(box.querySelector('.fi-vs'), [{ opacity: 0, transform: 'scale(2.4)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 360, delay: 560, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' });
-  go(box.querySelector('.fi-top'), [{ opacity: 0, letterSpacing: '0.6em' }, { opacity: 1 }], { duration: 500, delay: 100, fill: 'backwards' });
-  go(box.querySelector('.fi-lab'), rgbIn('translateY(16px)'), { duration: 460, delay: 1050, easing: 'cubic-bezier(.15,.9,.3,1)', fill: 'backwards' });
+  const q = s => box.querySelector(s), qa = s => [...box.querySelectorAll(s)];
+  const OUT = 'cubic-bezier(.2,.9,.2,1)';
+  go(q('.fi-bg.a'), [{ transform: 'translateX(-70%) skewX(-14deg)' }, { transform: 'translateX(0) skewX(-14deg)' }], { duration: 480, easing: OUT });
+  go(q('.fi-bg.b'), [{ transform: 'translateX(70%) skewX(-14deg)' }, { transform: 'translateX(0) skewX(-14deg)' }], { duration: 480, easing: OUT });
+  go(q('.fl-head'), [{ opacity: 0, transform: 'translateY(-14px)', letterSpacing: '0.3em' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 120, easing: OUT, fill: 'backwards' });
+  qa('.fl-row').forEach((row, i) => {   // 줄마다 양쪽에서 와 가운데서 부딪힘
+    const d = 200 + i * 105, hit = d + 330;
+    go(row.querySelector('.fl-s.a'), [{ opacity: 0, transform: 'translateX(-240px) skewX(-14deg)' }, { opacity: 1, transform: 'translateX(10px) skewX(-14deg)', offset: 0.75 }, { opacity: 1, transform: 'translateX(0) skewX(-14deg)' }], { duration: 440, delay: d, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+    go(row.querySelector('.fl-s.b'), [{ opacity: 0, transform: 'translateX(240px) skewX(-14deg)' }, { opacity: 1, transform: 'translateX(-10px) skewX(-14deg)', offset: 0.75 }, { opacity: 1, transform: 'translateX(0) skewX(-14deg)' }], { duration: 440, delay: d, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'backwards' });
+    go(row.querySelector('.fl-lane b'), [{ opacity: 0, transform: 'scale(2.2)', filter: 'blur(4px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 260, delay: hit, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
+    go(row.querySelector('.fl-lane small'), [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: hit + 80, fill: 'backwards' });
+    go(row.querySelector('.fl-lane .sp'), [{ opacity: 0, transform: 'scaleX(0.1)' }, { opacity: 1, transform: 'scaleX(1.15)', offset: 0.3 }, { opacity: 0, transform: 'scaleX(1.6)' }], { duration: 420, delay: hit, easing: 'ease-out' });   // 부딪히는 불꽃
+  });
+  const LAB = 200 + 4 * 105 + 460;
+  go(q('.fi-lab'), rgbIn('translateY(18px) scale(1.06)'), { duration: 440, delay: LAB, easing: 'cubic-bezier(.15,.9,.3,1)', fill: 'backwards' });
+  go(q('.fl-rows'), [{ transform: 'none' }, { transform: 'translate(-5px,3px)' }, { transform: 'translate(4px,-3px)' }, { transform: 'translate(-2px,1px)' }, { transform: 'none' }], { duration: 240, delay: LAB + 60 });   // 제목이 꽂힐 때 흔들림
+  go(q('.fl-streak'), [{ opacity: 0, transform: 'translateX(-140%) skewX(-24deg)' }, { opacity: 1, offset: 0.35 }, { opacity: 0, transform: 'translateX(330%) skewX(-24deg)' }], { duration: 700, delay: LAB, easing: 'cubic-bezier(.55,0,.25,1)' });
   playSfx('intro');
-  setTimeout(() => { if (my !== run) return;   // 결과 쪽으로 기울임: 진 팀 어둡게 · MVP 금색
-    box.querySelectorAll('.fi-c.l').forEach(n => go(n, [{ filter: 'none', opacity: 1 }, { filter: 'grayscale(.75) brightness(.55)', opacity: 0.8 }], { duration: 500, fill: 'forwards' }));
-    const m = box.querySelector('.fi-c.mvp'); if (m) go(m, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1.06)' }], { duration: 520, fill: 'forwards', easing: 'cubic-bezier(.2,1.3,.4,1)' });
-  }, 1900);
+  setTimeout(() => { if (my !== run) return;   // 이긴 팀 쪽으로: 빛이 훑고 WIN · 진 팀 어둡게
+    qa('.fl-s.l').forEach(n => go(n, [{ filter: 'none', opacity: 1 }, { filter: 'grayscale(.8) brightness(.5)', opacity: 0.75 }], { duration: 480, fill: 'forwards' }));
+    qa('.fl-s.w .sh').forEach((n, i) => go(n, [{ opacity: 0, transform: 'translateX(-120%) skewX(-20deg)' }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: 'translateX(220%) skewX(-20deg)' }], { duration: 560, delay: i * 55, easing: 'ease-in-out' }));
+    qa('.fl-s.w').forEach((n, i) => go(n, [{ boxShadow: '0 0 0 rgba(0,0,0,0)' }, { boxShadow: '0 0 26px var(--wc)' }, { boxShadow: '0 0 14px var(--wc)' }], { duration: 700, delay: i * 55, fill: 'forwards' }));
+    const wm = q('.fl-tm.w em'); if (wm) go(wm, [{ opacity: 0, transform: 'scale(2.4) rotate(-8deg)' }, { opacity: 1, transform: 'scale(1) rotate(-8deg)' }], { duration: 300, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'forwards' });   // WIN은 이때 처음 보임(CSS opacity 0)
+    const fl = q('.fl-flash'); if (fl && win) { fl.classList.add(win === 'teamA' ? 'a' : 'b'); go(fl, [{ opacity: 0 }, { opacity: 0.5, offset: 0.2 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' }); }
+  }, 1950);
   await sleep(3200); if (my !== run) { box.remove(); return false; }
   el('pg-stage').style.display = '';
   go(el('pg-iflash'), [{ opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 360, easing: 'ease-out' });
@@ -523,7 +547,7 @@ function playVideo(my) {
     let frozen = 0, raf = 0, rate = 1, done = false, slowFired = false;
     resetFx(); fxBegin();
     fx.style.display = '';
-    el('pg-tag').innerHTML = `${av(c.championId)}<div><small>${c.fight ? 'TEAMFIGHT · 한타 MVP' : 'PLAY OF THE GAME'}</small><b>${esc(c.name)}${c.champ ? ' · ' + esc(c.champ) : ''}</b>`
+    el('pg-tag').innerHTML = (c.fight ? `<span class="pg-tteam">${c.fight.win === 'teamA' ? '1팀' : c.fight.win === 'teamB' ? '2팀' : '한타'}</span><div><small>TEAMFIGHT · ${esc(mmss(c.t0))}</small><b>${esc(c.label || '한타')}</b>` : `${av(c.championId)}<div><small>PLAY OF THE GAME</small><b>${esc(c.name)}${c.champ ? ' · ' + esc(c.champ) : ''}</b>`)   // ⚔️ 한타 = 한 사람 말고 이긴 팀
       + (c.fight ? '' : `<span class="pg-pips">${ms.map(() => '<i></i>').join('')}</span>`) + `</div>`;   // 킬 칸 — 킬마다 하나씩 팀 색으로(한타는 위 스코어가 대신)
     { const sc = el('pg-score'); if (sc) sc.remove(); }
     if (c.fight) {   // ⚔️ 위 가운데 스코어 = 1팀 n : m 2팀 · 킬마다 오름(주고받는 흐름이 보이게)

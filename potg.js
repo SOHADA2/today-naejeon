@@ -379,6 +379,7 @@ module.exports = function makePotg(d) {
     if (!list.length) return null;
     const src = list.slice().sort((a, b) => (b.events || []).length - (a.events || []).length)[0];
     const fix = nameFixer(list, eog, knownOf(s, opt)), players = fixedPlayers(list, fix), ev = fixedEvents(src, fix), champId = champIdOf(eog);
+    const posOf = n => { const p = (eog || []).find(x => x && norm(x.summonerName || '') === norm(n)) || (eog || []).find(x => x && x.championName && norm(x.championName) === norm(String(n).split('#')[0])); return p && p.pos ? String(p.pos) : ''; };
     const tid = n => (players[norm(n)] || {}).teamId || null;
     const sideOfTid = t => { const any = Object.values(players).find(p => p.teamId === t); if (!any) return null; return (s.teamA || []).some(x => norm(x) === norm(any.name)) ? 'teamA' : (s.teamB || []).some(x => norm(x) === norm(any.name)) ? 'teamB' : null; };
     const kills = ev.filter(e => e.n === 'ChampionKill' && players[norm(e.v)]).map(e => ({ t: e.t, k: e.k, v: e.v, a: e.a || [], kt: tid(e.k) || (tid(e.v) === 100 ? 200 : tid(e.v) === 200 ? 100 : null) })).filter(k => k.kt);
@@ -427,7 +428,7 @@ module.exports = function makePotg(d) {
       fight: { sa, sb, win: team, alt: c.alt, ace: c.ace, seq: c.seq.map(([t, x, y]) => [t, sideA ? x : y, sideA ? y : x]),
         contrib: c.contrib.slice(0, 5).map(x => { const q = players[norm(x.n)] || {}; return { name: nameOf(x.n), champ: q.champ || '', championId: champId(x.n), k: x.k, a: x.a, d: x.d, first: x.first }; }),
         lose: Object.values(players).filter(q => q.teamId && q.teamId !== c.win).map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name) })),
-        teams: { teamA: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamA').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin })), teamB: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamB').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin })) },
+        teams: { teamA: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamA').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin, pos: posOf(q.name) })), teamB: Object.values(players).filter(q => sideOfTid(q.teamId) === 'teamB').map(q => ({ name: nameOf(q.name), champ: q.champ || '', championId: champId(q.name), skin: q.skin == null ? null : q.skin, pos: posOf(q.name) })) },   // 🗺️ pos = 정산 포지션(한타 소개를 라인끼리 맞세움)
         after: c.after.map(x => ({ t: x.t, what: x.what })) },
       obj: null, alts: [],
     };

@@ -323,12 +323,13 @@ function makeReplayRec(d) {
             await seekTo(t0);
             return { cameraPosition: kp, cameraRotation: kr };
           };
-          // ⚔️ 한타 연출 카메라(2026-12-02 사장님: 킬 낸 사람만 확대하면 밋밋 · 시점이 바뀌어야 함 · 아수라장처럼 그 챔피언 시점 · 킬은 멀리서도 나니 죽인 사람과 죽은 사람을 한 화면에)
+          // ⚔️ 한타 연출 카메라(2026-12-02 사장님: 킬 낸 사람만 확대하면 밋밋 · 시점 변화 필요 · 죽인 사람과 죽은 사람을 한 화면에
+          //   → 시안 3 = 킬마다 어깨 너머로 돌았더니 「가깝게 계속 돌려서 어지러움」 → 대회 중계처럼: 처음만 연출 · 한타는 기본 방향 고정)
           //   c.fight = [{t, killer, kalias, victim, valias}] · 미리 보기(scout)로 킬마다 두 사람 위치를 기록 →
-          //   ① 시작 = 첫 킬을 낸 챔피언 앞 낮은 곳에서 얼굴을 보며 옆으로 돌아 등 뒤로(아수라장 소개 카메라와 같은 생각)
-          //   ② 킬마다 = 그 킬을 낸 챔피언 어깨 너머(등 뒤 위)에서 죽을 상대 쪽을 봄 · 두 사람 거리만큼 물러나 둘 다 화면 안 · 킬마다 어깨 좌우를 바꿈
-          //      다음 킬 2.4초 전(앞 킬 0.7초 뒤부터) 그 킬을 낸 사람 어깨로 옮겨 감(0.5초) · 슬로 구간은 게임 시각이라 천천히 보임
-          //   ③ 마지막 킬 0.9초 뒤 = 같은 방향 그대로 위로 크게 빠짐(1.4초) → 결과 카드
+          //   ① 시작 2.4초 = 첫 킬을 낸 챔피언 얼굴 앞 낮은 곳에서 75° 돎(아수라장 소개와 같음) → 1.2초 동안 위로 올라가며 기본 방향으로
+          //   ② 한타 = 롤 기본 방향(남→북 · 55°) 고정 · 방향은 안 돌림 · 지금 킬을 낸 사람 + 곧 죽을 상대가 다 들어오게 거리만 자동(1700~3200) · ±0.6초 평균
+          //      다음 킬이 멀리(교전 화면 가운데에서 1500 넘게)서 나면 날아가지 않고 끊어서 넘어감(중계 컷)
+          //   ③ 마지막 킬만 = 1.3초 전 그 킬을 낸 챔피언 어깨 너머로 끊어 들어감(슬로 구간) → 0.7초 뒤 다시 기본 방향으로 끊고 천천히 넓게 빠짐
           const fightSeq = async (c, t0, t1) => {
             const ks = (c.fight || []).filter(k => k && Number.isFinite(k.t) && (k.killer || k.kalias)).sort((a, b) => a.t - b.t);
             if (!ks.length) return {};
@@ -357,44 +358,71 @@ function makeReplayRec(d) {
               const back = 480 + 0.2 * g.L, lat = s.side * (170 + 0.1 * g.L), hgt = Math.max(620, 0.9 * (back + 0.5 * g.L)), px = -g.uz, pz = g.ux;
               return { pos: { x: g.h.x - g.ux * back + px * lat, y: g.h.y + hgt, z: g.h.z - g.uz * back + pz * lat }, tgt: { x: g.h.x + (g.v.x - g.h.x) * 0.5, y: (g.h.y + g.v.y) / 2 + 70, z: g.h.z + (g.v.z - g.h.z) * 0.5 } };
             };
-            const s0 = shots[0], oA = t0, oB = s0.a;
-            const opening = t => {   // ① 앞에서 얼굴 → 옆으로 돌아 등 뒤 쪽으로(90°) · 돌며 조금씩 멀어지고 높아짐
-              const g = geo(s0, t); if (!g) return null;
-              const e = sm3((t - oA) / Math.max(0.5, oB - oA)), ang = (s0.side * 90 * e) * Math.PI / 180, r = 560 + 260 * e, hgt = 330 + 220 * e;
-              const fx = g.ux * Math.cos(ang) - g.uz * Math.sin(ang), fz = g.ux * Math.sin(ang) + g.uz * Math.cos(ang);
-              return { pos: { x: g.h.x + fx * r, y: g.h.y + hgt, z: g.h.z + fz * r }, tgt: { x: g.h.x, y: g.h.y + 110, z: g.h.z } };
+            const PI55 = 55 * Math.PI / 180;
+            const std = (cx, cy, cz, D) => ({ pos: { x: cx, y: cy + D * Math.sin(PI55), z: cz - D * Math.cos(PI55) }, tgt: { x: cx, y: cy, z: cz } });
+            const frameOf = (s, t) => {   // 그 킬의 죽인 사람(+ 죽기 0.4초 뒤까지 죽을 상대) → 가운데·거리
+              const g = geo(s, t); if (!g) return null;
+              const ps = [g.h]; if (t <= s.k.t + 0.4 && Math.hypot(g.v.x - g.h.x, g.v.z - g.h.z) < 2600) ps.push(g.v);
+              const xs = ps.map(q => q.x), zs = ps.map(q => q.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+              const r = Math.max(...ps.map(q => Math.hypot(q.x - cx, q.z - cz))) + 300;
+              return { x: cx, y: g.h.y, z: cz, d: Math.min(3200, Math.max(1700, r * 2.6)) };
             };
-            const last = shots[shots.length - 1], pA = last.k.t + 0.9, pB = pA + 1.4;
-            const pull = t => {   // ③ 같은 방향으로 위로 크게
-              const g = geo(last, last.k.t); if (!g) return null;
-              const m = { x: (g.h.x + g.v.x) / 2, y: (g.h.y + g.v.y) / 2, z: (g.h.z + g.v.z) / 2 }, D = 2500, PI = 58 * Math.PI / 180;
-              return { pos: { x: m.x - g.ux * D * Math.cos(PI), y: m.y + D * Math.sin(PI), z: m.z - g.uz * D * Math.cos(PI) }, tgt: m };
+            const shotAt = t => { let i = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].a) i = j; return i; };
+            // 끊어 넘어가는 시각(장면 번호가 바뀜 → 평균을 그 앞뒤로 안 섞음)
+            const cuts = [];
+            for (let i = 1; i < shots.length; i++) { const A = frameOf(shots[i - 1], shots[i].a), B = frameOf(shots[i], shots[i].a); if (A && B && Math.hypot(A.x - B.x, A.z - B.z) > 1500) cuts.push(shots[i].a); }
+            const last = shots[shots.length - 1], spA = Math.max(from + 3.8, last.k.t - 1.3), spB = last.k.t + 0.7, special = spA < last.k.t - 0.3;
+            if (special) cuts.push(spA, spB);
+            cuts.sort((x, y) => x - y);
+            const segOf = t => cuts.filter(c => t >= c).length;
+            // ① 소개(아수라장 lowCam과 같은 생각 · 협곡은 벽이 있어 조금 멀리)
+            const s0 = shots[0], iA = Math.max(t0, from), IN = 2.4, BL = 1.2;
+            const g0 = geo(s0, iA);
+            //   사장님(시안 3): 한 사람(트리스타나)에게 잡혀 있음 → 한타니까 팀으로 = 한타에 낀 사람들 가운데를 이긴 팀 등 뒤 비스듬한 곳에서 보며 60° 돎
+            const crowd = t => { const c0 = g0 && g0.h; if (!c0) return null; let x = 0, y = 0, z = 0, n = 0; for (const key of Object.keys(P)) { const q = posOf(key, t); if (q && Math.hypot(q.x - c0.x, q.z - c0.z) < 2600) { x += q.x; y += q.y; z += q.z; n++; } } return n ? { x: x / n, y: y / n, z: z / n } : c0; };
+            const introCam = t => {
+              const tt = Math.max(t, iA), m = crowd(tt); if (!m || !g0) return null;
+              const e = sm3((tt - iA) / IN), ang = (180 + s0.side * (60 * e - 30)) * Math.PI / 180;   // 이긴 팀(죽인 사람) 쪽 등 뒤에서 시작
+              const fx = g0.ux * Math.cos(ang) - g0.uz * Math.sin(ang), fz = g0.ux * Math.sin(ang) + g0.uz * Math.cos(ang);
+              return { pos: { x: m.x + fx * 1150, y: m.y + 950, z: m.z + fz * 1150 }, tgt: { x: m.x, y: m.y + 60, z: m.z } };
             };
-            let prevCam = null;
+            const lastF = frameOf(last, last.k.t);
             const raw = ts.map(t => {
-              let cam;
-              if (t < oB && oB - oA > 0.8) { const o = opening(t), sh = shoulder(s0, t), w = sm3((t - (oB - 0.9)) / 0.9); cam = o && sh ? { pos: L3(o.pos, sh.pos, w), tgt: L3(o.tgt, sh.tgt, w) } : o || sh; }
-              else {
-                let i = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].a) i = j;
-                cam = shoulder(shots[i], t);
-                if (i > 0 && t < shots[i].a + 0.5) { const pc = shoulder(shots[i - 1], t), w = sm3((t - shots[i].a) / 0.5); if (pc && cam) cam = { pos: L3(pc.pos, cam.pos, w), tgt: L3(pc.tgt, cam.tgt, w) }; else cam = cam || pc; }
-              }
-              if (t > pA) { const pu = pull(t), w = sm3((t - pA) / (pB - pA)); if (pu && cam) cam = { pos: L3(cam.pos, pu.pos, w), tgt: L3(cam.tgt, pu.tgt, w) }; }
-              if (!cam) cam = prevCam; prevCam = cam; return cam;
+              if (special && t >= spA && t < spB) return { sp: shoulder(last, t) };   // ③ 마지막 킬 어깨 너머(평균 안 섞음)
+              let f;
+              if (special && t >= spB && lastF) { const e = sm3((t - spB) / 2.2); f = { x: lastF.x, y: lastF.y, z: lastF.z, d: lastF.d + (3200 - lastF.d) * e * 0.8 }; }   // 끝 = 마지막 킬 자리에서 천천히 넓게
+              else f = frameOf(shots[shotAt(t)], t);
+              return { f };
             });
-            if (!raw.some(Boolean)) { log('한타 카메라: 위치 기록 실패 → 위에서 보기'); return {}; }
-            for (let i = 0; i < raw.length; i++) if (!raw[i]) raw[i] = raw.find(Boolean);
-            // 흔들림 없게 ±0.4초 평균(옮겨 가는 0.5초도 더 부드럽게)
-            const avg = (i, key) => { let x = 0, y = 0, z = 0, w = 0; for (let j = -4; j <= 4; j++) { const r = raw[Math.min(raw.length - 1, Math.max(0, i + j))][key], g = Math.exp(-(j * j) / 8); x += r.x * g; y += r.y * g; z += r.z * g; w += g; } return { x: x / w, y: y / w, z: z / w }; };
+            if (!raw.some(r => r.f || r.sp)) { log('한타 카메라: 위치 기록 실패 → 위에서 보기'); return {}; }
+            { let pf = raw.find(r => r.f) && raw.find(r => r.f).f; raw.forEach(r => { if (r.sp === null) r.sp = undefined; if (!r.sp) { if (r.f) pf = r.f; else r.f = pf; } }); }
+            const seg = ts.map(segOf);
+            const sm = ts.map((t, i) => {   // 같은 장면 안에서만 ±0.6초 평균
+              if (raw[i].sp) return null;
+              let x = 0, y = 0, z = 0, d = 0, w = 0;
+              for (let j = -6; j <= 6; j++) { const k = i + j; if (k < 0 || k >= ts.length || seg[k] !== seg[i] || !raw[k].f) continue; const r = raw[k].f, g = Math.exp(-(j * j) / 18); x += r.x * g; y += r.y * g; z += r.z * g; d += r.d * g; w += g; }
+              return w ? { x: x / w, y: y / w, z: z / w, d: d / w } : raw[i].f;
+            });
+            const cams = ts.map((t, i) => {
+              if (raw[i].sp) return raw[i].sp;
+              const f = sm[i], fight = std(f.x, f.y, f.z, f.d);
+              if (t < iA + IN + BL) { const ic = introCam(t); if (ic) { const w = sm3((t - (iA + IN)) / BL); return { pos: L3(ic.pos, fight.pos, w), tgt: L3(ic.tgt, fight.tgt, w) }; } }
+              return fight;
+            });
             const kp = [], kr = []; let yawPrev = null;
-            ts.forEach((t, i) => {
-              const pos = avg(i, 'pos'), tgt = avg(i, 'tgt'), dx = tgt.x - pos.x, dz = tgt.z - pos.z;
+            const push = (time, c) => {
+              const dx = c.tgt.x - c.pos.x, dz = c.tgt.z - c.pos.z;
               let yaw = Math.atan2(dx, dz) * 180 / Math.PI; if (yawPrev != null) { while (yaw - yawPrev > 180) yaw -= 360; while (yaw - yawPrev < -180) yaw += 360; } yawPrev = yaw;
-              const pitch = Math.atan2(pos.y - tgt.y, Math.hypot(dx, dz)) * 180 / Math.PI;
-              kp.push({ time: t, value: { x: +pos.x.toFixed(1), y: +pos.y.toFixed(1), z: +pos.z.toFixed(1) }, blend: 'linear' });
-              kr.push({ time: t, value: { x: +yaw.toFixed(2), y: +pitch.toFixed(2), z: 0 }, blend: 'linear' });
+              const pitch = Math.atan2(c.pos.y - c.tgt.y, Math.hypot(dx, dz)) * 180 / Math.PI;
+              kp.push({ time: +time.toFixed(3), value: { x: +c.pos.x.toFixed(1), y: +c.pos.y.toFixed(1), z: +c.pos.z.toFixed(1) }, blend: 'linear' });
+              kr.push({ time: +time.toFixed(3), value: { x: +yaw.toFixed(2), y: +pitch.toFixed(2), z: 0 }, blend: 'linear' });
+            };
+            ts.forEach((t, i) => {
+              if (i && seg[i] !== seg[i - 1] && cams[i - 1]) push(t - 0.02, cams[i - 1]);   // ✂️ 끊어 넘어감 = 바로 앞 값을 0.02초 전에 한 번 더(롤이 사이를 잇지 않게)
+              if (cams[i]) push(t, cams[i]);
             });
-            log(`한타 카메라: 위치 기록 ${Object.keys(P).length}/${need.size}명 · 장면 ${shots.map(s => `${(s.k.kalias || s.k.killer)}→${(s.k.valias || s.k.victim)} ${s.a.toFixed(1)}~`).join(' · ')} · 키프레임 ${kp.length}개 (${sec()}초)`);
+            if (!kp.length) { log('한타 카메라: 위치 기록 실패 → 위에서 보기'); return {}; }
+            log(`한타 카메라: 위치 기록 ${Object.keys(P).length}/${need.size}명 · 장면 ${shots.map(s => `${(s.k.kalias || s.k.killer)}→${(s.k.valias || s.k.victim)} ${s.a.toFixed(1)}~`).join(' · ')} · 끊어 넘김 ${cuts.length}번${special ? ' · 마지막 킬 어깨 너머' : ''} · 키프레임 ${kp.length}개 (${sec()}초)`);
             await seekTo(t0);
             return { cameraPosition: kp, cameraRotation: kr };
           };
