@@ -4894,7 +4894,7 @@ const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord &
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
 const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew, staff: _staff });   // 🛠️ staff = 운영 메뉴(운영진만)
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }
-ipcMain.handle('settings-get', () => { staffCheck(false).catch(() => {}); return settingsView(); });   // 🛠️ 설정을 열 때 운영 메뉴도 확인(10분 안에 본 건 그대로)
+ipcMain.handle('settings-get', () => { staffCheck(false, 30e3).catch(() => {}); return settingsView(); });   // 🛠️ 설정을 열 때 운영 메뉴도 확인(30초 안에 본 건 그대로 · 바뀌면 열린 설정 화면이 바로 다시 그려짐)
 // 🧭 v0.1.228 홈 화면(롤 없이 켬)에서도 사용법을 볼 수 있게 — 홈 「사용법 둘러보기」 = 숨겨 둔 왼쪽 창만 홈 가운데 위에 띄움(_tutHome) · 닫으면(tutorial-done · 창 ✕/–) 다시 숨기고 합친 자리로
 //   그사이 롤 클라가 켜지면 평소대로 좌우로 붙음(홈이 사라지므로 _tutHome만 지움)
 let _tutHome = false;
@@ -5094,11 +5094,11 @@ setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInte
 //   읽기 = 본인만(서버 규칙) · 10분마다·계정·서버가 바뀔 때 · 못 읽으면(규칙에 막힘·네트워크) 안 보임 · 주소는 앱이 정함(화면에서 주소를 받지 않음)
 const ADMIN_URL = 'https://sohada2.github.io/today-naejeon/admin/';
 let _staff = null, _staffAt = 0, _staffKey = '', _staffBusy = false;
-async function staffCheck(force) {
+async function staffCheck(force, maxAge) {
   if (_staffBusy) return;
   if (!account || !_live) { if (_staff) { _staff = null; _staffKey = ''; try { broadcastSettings(); } catch (_) {} } return; }
   const key = account.puuid + '|' + CT;
-  if (!force && key === _staffKey && Date.now() - _staffAt < 10 * 60e3) return;
+  if (!force && key === _staffKey && Date.now() - _staffAt < (maxAge || 10 * 60e3)) return;
   _staffBusy = true;
   try {
     const a = account, path = `${CT}/staff/${a.puuid}`;
