@@ -184,6 +184,11 @@ function renderRooms() {
 // 🏆 v0.1.288 시리즈·팀 이름 — session.series {bo, need, names, wins, n, done} (main newSeries)
 const TN = (s, t) => (s && s.series && s.series.names && s.series.names[t]) || (t === 'teamA' ? '1팀' : '2팀');
 const BO_KO = bo => bo === 5 ? '5판 3선승' : bo === 3 ? '3판 2선승' : '';
+// 🏟️ 2026-12-03 진영 글(사장님: 1팀·2팀만 써 있어 블루·레드가 안 보임) — 롤 실측: 1팀 = 로비 왼쪽 칸(팀 100) = 게임 블루(아래 왼쪽 기지) · 2팀 = 오른쪽 칸(팀 200) = 레드(위 오른쪽)
+//   교차 선택·토너먼트 교차 선택(협곡 3110·3130) = 블루가 먼저 밴·픽(선픽) · 레드가 마지막 픽
+const draftSr = s => !!(s && s.lolGame === 'sr' && [3110, 3130].includes(Number(s.srPick)));
+const SIDE = (t, s) => (t === 'teamA' ? '블루 · 1팀' : '레드 · 2팀') + (draftSr(s) ? (t === 'teamA' ? ' · 선픽' : ' · 마지막 픽') : '');
+const SIDE_TIP = t => t === 'teamA' ? '1팀 = 롤 로비 왼쪽 칸 = 블루(아래 왼쪽 기지)' : '2팀 = 롤 로비 오른쪽 칸 = 레드(위 오른쪽 기지)';
 const serOn = s => !!(s && s.series && (s.series.bo > 1 || s.series.tid));   // 시리즈(3·5판) 또는 🏆 대회 경기(단판도)
 const serHead = (S, n) => [S.tn, S.rn, BO_KO(S.bo) || (S.tid ? '단판' : ''), S.bo > 1 && n ? n + '번째 판' : ''].filter(Boolean).map(esc).join(' · ');   // 「가을 멸망전 · 4강 1경기 · 3판 2선승 · 2번째 판」
 const serScore = s => { const w = (s.series && s.series.wins) || {}; return `${Number(w.teamA) || 0} : ${Number(w.teamB) || 0}`; };   // 🛡️ v0.1.293 서버 값은 숫자로만
@@ -192,7 +197,7 @@ function serBoard(s, mt) {   // 팀 화면 점수판 = 「3판 2선승 · 2번�
   const S = s.series, me = mt === 1 ? 'teamA' : mt === 2 ? 'teamB' : null;
   const nm = t => `<b class="sb-n ${t === 'teamA' ? 't1' : 't2'}${me === t ? ' me' : ''}">${esc(TN(s, t))}</b>`;
   return (S.tn ? `<span class="sb-tn">🏆 ${esc(S.tn)}</span>` : '') + `<span class="sb-bo">${serHead(Object.assign({}, S, { tn: '' }), (Number(S.n) || 0) + 1)}</span><span class="sb-row">${nm('teamA')}<span class="sb-sc num">${serScore(s)}</span>${nm('teamB')}</span>`
-    + `<span class="sb-me">${me ? `내 팀 · <b>${esc(TN(s, me))}</b> ${me === 'teamA' ? 'BLUE' : 'RED'}` : (s.spectators || []).some(x => nn(x) === nn(myName)) ? '이번 판은 관전' : '이번 판 팀 배정'}</span>`;
+    + `<span class="sb-me">${me ? `내 팀 · <b>${esc(TN(s, me))}</b> ${SIDE(me, s)} · 롤 로비 ${me === 'teamA' ? '왼쪽' : '오른쪽'} 칸` : (s.spectators || []).some(x => nn(x) === nn(myName)) ? '이번 판은 관전' : '이번 판 팀 배정'}</span>`;
 }
 function myTeam() {
   const s = sessionData; if (!s) return 0;
@@ -217,13 +222,13 @@ function renderTeam() {
   const s = sessionData, A = s.teamA || [], B = s.teamB || [], mt = myTeam();
   const band = el('tv-band');
   band.className = 'tv-band' + (mt === 1 ? ' t1' : mt === 2 ? ' t2' : '');
-  band.innerHTML = mt === 1 ? `<span class="tv-lead">내가 들어갈 팀</span><b class="tv-team">${esc(TN(s, 'teamA'))} <span class="lb-sec-en">BLUE</span></b>`
-    : mt === 2 ? `<span class="tv-lead">내가 들어갈 팀</span><b class="tv-team">${esc(TN(s, 'teamB'))} <span class="lb-sec-en">RED</span></b>`
+  band.innerHTML = mt === 1 ? `<span class="tv-lead">내가 들어갈 팀</span><b class="tv-team">${esc(TN(s, 'teamA'))} <span class="lb-sec-en">BLUE</span></b><small class="tv-side">${SIDE('teamA', s)} · 롤 로비 왼쪽 칸</small>`
+    : mt === 2 ? `<span class="tv-lead">내가 들어갈 팀</span><b class="tv-team">${esc(TN(s, 'teamB'))} <span class="lb-sec-en">RED</span></b><small class="tv-side">${SIDE('teamB', s)} · 롤 로비 오른쪽 칸</small>`
     : (s.spectators || []).some(x => nn(x) === nn(myName)) ? '이번 판은 <b>관전</b>입니다' : '이번 판 팀 배정';
   el('team1').className = 'ta-team blue' + (mt === 1 ? ' mine' : mt === 2 ? ' dim' : '');
   el('team2').className = 'ta-team red' + (mt === 2 ? ' mine' : mt === 1 ? ' dim' : '');
   if (serOn(s)) { band.className = 'tv-band sb' + (mt === 1 ? ' t1' : mt === 2 ? ' t2' : ''); band.innerHTML = serBoard(s, mt); }   // 🏆 시리즈 = 점수판 한 장
-  el('t1-label').textContent = TN(s, 'teamA'); el('t2-label').textContent = TN(s, 'teamB');
+  el('t1-label').innerHTML = `${esc(TN(s, 'teamA'))}<em class="side-tg blue" title="${SIDE_TIP('teamA')}">${SIDE('teamA', s)}</em>`; el('t2-label').innerHTML = `${esc(TN(s, 'teamB'))}<em class="side-tg red" title="${SIDE_TIP('teamB')}">${SIDE('teamB', s)}</em>`;   // 🏟️ 진영
   el('t1-count').textContent = A.length + '명';
   el('t2-count').textContent = B.length + '명';
   el('t1-players').innerHTML = A.map(playerRow).join('');
@@ -421,9 +426,9 @@ function tmLine(box, T, on) {
     const miss = [...T.a.miss, ...T.b.miss];
     const SDx = T.side, me = ((lobbyData && lobbyData.members) || []).find(x => x.me), wnm = SDx ? (SDx.w === 2 ? SDx.tb : SDx.ta) : '', pleft = SDx ? Math.max(0, Math.ceil((SDx.until - Date.now()) / 1000)) : 0;
     const picking = SDx && !SDx.pick && Date.now() > SDx.at + FP_MS - 200;
-    const h = picking ? (me && me.key === SDx.k ? `<span class="tm-st go">⚔ 줄다리기 승리 · 진영을 고르세요 <b class="num">${pleft}</b>초</span><button class="lb-mini tm-blue" data-pick="blue" title="블루 = 1팀 · 왼쪽 자리">블루</button><button class="lb-mini tm-red" data-pick="red" title="레드 = 2팀 · 오른쪽 자리">레드</button>`
-        : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루</small></span>`)
-      : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀)' : '레드(2팀)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
+    const h = picking ? (me && me.key === SDx.k ? `<span class="tm-st go">⚔ 줄다리기 승리 · 진영을 고르세요 <b class="num">${pleft}</b>초</span><button class="lb-mini tm-blue" data-pick="blue" title="블루 = 1팀 · 롤 로비 왼쪽 칸 · 아래 왼쪽 기지 · 밴·픽을 먼저(선픽)">블루 · 선픽</button><button class="lb-mini tm-red" data-pick="red" title="레드 = 2팀 · 롤 로비 오른쪽 칸 · 위 오른쪽 기지 · 마지막 픽">레드 · 마지막 픽</button>`
+        : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루(선픽)</small></span>`)
+      : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
       : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
       : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
@@ -488,7 +493,7 @@ function playTug(layer, box, s, W) {   // → 멈추는 함수
     + `${blk(1)}${blk(2)}<span class="tw-vs"><b>VS</b></span></div>`
     + `<i class="tw-vig"></i><i class="tw-top"></i>`
     + `<div class="tw-meter"><span class="tw-pc t1">50%</span><span class="tw-bar"><i class="t1"></i><i class="t2"></i><b></b></span><span class="tw-pc t2">50%</span></div>`
-    + `<div class="tw-res t${W}" data-n="${W}"><i class="tw-rl"></i><span class="tw-ren">${SD ? esc(tnm(W)) : `TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">${SD ? 'SIDE PICK' : 'FIRST PICK'}</b><small class="tw-sub">${SD ? `${esc(tnm(W))} 팀장이 진영(블루·레드)을 고릅니다` : `${W}팀 선픽 · 팀장이 먼저 고릅니다`}</small><i class="tw-rl"></i></div></div>`;
+    + `<div class="tw-res t${W}" data-n="${W}"><i class="tw-rl"></i><span class="tw-ren">${SD ? esc(tnm(W)) : `TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">${SD ? 'SIDE PICK' : 'FIRST PICK'}</b><small class="tw-sub">${SD ? `${esc(tnm(W))} 팀장이 진영을 고릅니다 · 블루 선픽 / 레드 마지막 픽` : `${W}팀 선픽 · 팀장이 먼저 고릅니다`}</small><i class="tw-rl"></i></div></div>`;
   const tw = box.firstChild, $ = c => tw.querySelector(c), $$ = c => [...tw.querySelectorAll(c)];
   const cam = $('.tw-cam'), S = [$('.tw-s.t1'), $('.tw-s.t2')], STK = S.map(e => [...e.querySelectorAll('.tw-stk')]), IN = [$('.tw-in.t1'), $('.tw-in.t2')], GL = [$('.tw-glow.t1'), $('.tw-glow.t2')];
   const line = $('.tw-line'), flash = $('.tw-flash'), vs = $('.tw-vs'), vig = $('.tw-vig'), meter = $('.tw-meter'), PC = $$('.tw-pc'), BF = $$('.tw-bar i'), BK = $('.tw-bar b'), res = $('.tw-res'), head = layer.querySelector('.fp-head');
