@@ -569,6 +569,7 @@ function autoLobbyMode() {
   if (!config.isHost || lobbyPhase !== 'Lobby' || lobbyCustom == null) { if (lobbyPhase !== 'Lobby') _autoModeKey = null; return; }
   const key = lobbyCustom ? 'custom' : 'queue'; if (key === _autoModeKey) return; _autoModeKey = key;
   const cur = (lobbyRaw && lobbyRaw.mode) || 'random';
+  if (tnSeries()) { if (lobbyCustom && cur !== 'manual') { console.log('[lobby] 대회 경기 → 방식 직접(등록 선수)'); lobbySetMode('manual', true).catch(() => {}); } return; }   // 🏆 2026-12-03 대회 경기 중엔 일반 큐 대기방에 들어가도 「일반판」으로 안 바꿈(바뀌면 시작이 막혔음)
   const want = lobbyCustom ? (cur === 'normal' ? (config.lastTeamMode || 'random') : null) : (cur !== 'normal' ? 'normal' : null);
   if (want) { console.log('[lobby] 롤 대기방이', key === 'custom' ? '롤 로비' : '일반 큐', '→ 방식', want); lobbySetMode(want, true).catch(() => {}); }
 }
@@ -580,6 +581,7 @@ function autoLobbyGame() {
   const key = c.map + '|' + (c.q || ''); if (key === _autoGameKey) return; _autoGameKey = key;
   const sr = Number(c.map) === 11;
   if (!sr && Number(c.map) !== 12) return;
+  { const sc = tnSeries(), t = sc && _tn.raw && _tn.raw[sc.tid]; if (t && tnGameUp(t).hasOwnProperty('game')) return; }   // 🏆 2026-12-03 대회가 게임을 정해 둔 경기 = 롤 로비를 따라가지 않음(팀이 정해지면 롤 로비를 대회 게임으로 바꿈)
   const cur = lobbyGame();
   if (sr ? (cur.game === 'sr' && (!SR_PICKS[c.q] || cur.pick === Number(c.q))) : cur.game !== 'sr') return;
   console.log('[lobby] 롤 로비(사용자 설정 게임)가', sr ? '협곡' : '아수라장', '→ 대기실 게임도');
@@ -2666,9 +2668,17 @@ async function tourneyStart(tid, mid) {   // 👑 방장: 이 방에서 이 대�
     const mem = (t.teams[tmId] && t.teams[tmId].mem) || {};
     v.members.filter(x => x.st === 'in' && mem[x.key]).sort((x, y) => (TN_ROLE[mem[x.key].r || ''] ?? 1) - (TN_ROLE[mem[y.key].r || ''] ?? 1)).slice(0, tourney.MAIN_MAX).forEach(x => { sides[fbKeyOf(x.name)] = team; });
   }
-  lobbyLocal(L2 => { L2.series = c; L2.sides = sides; L2.mode = 'manual'; L2.captains = null; });
-  return lobbyWrite(fbUpdate(`${RP()}/lobby`, { series: c, sides: Object.keys(sides).length ? sides : null, mode: 'manual', captains: null }));
+  const gu = tnGameUp(t);   // 🗺️ 2026-12-03 대회 게임(협곡/아수라장)도 대기실에 — 안 하면 방장이 직접 안 바꿨을 때 롤 로비가 다른 게임으로 만들어졌음
+  lobbyLocal(L2 => { L2.series = c; L2.sides = sides; L2.mode = 'manual'; L2.captains = null; Object.assign(L2, gu); });
+  return lobbyWrite(fbUpdate(`${RP()}/lobby`, Object.assign({ series: c, sides: Object.keys(sides).length ? sides : null, mode: 'manual', captains: null }, gu)));
 }
+// 🗺️ 대회 게임 = 운영 보드 「참가자·점수」의 계산 방법(pcfg.game sr|aram) · 정해 둔 대회만(옛 대회 = 대기실 그대로) · 협곡 픽 방식 = 지금 고른 것 · 없으면 토너먼트 교차 선택
+function tnGameUp(t) {
+  const g = t && t.pcfg && (t.pcfg.game === 'sr' || t.pcfg.game === 'aram') ? t.pcfg.game : null;
+  if (!g) return {};
+  return g === 'sr' ? { game: 'sr', srPick: srPickOf(lobbyRaw && lobbyRaw.game === 'sr' ? lobbyRaw.srPick : SR_PICK_DEF) } : { game: null, srPick: null };
+}
+const tnSeries = () => { const sc = lobbyRaw && lobbyRaw.series; return sc && sc.tid ? sc : null; };   // 지금 대기실이 대회 경기인지
 async function tourneyCancel() {   // 👑 방장: 대회 경기 고른 것 취소(대기실을 보통 내전으로)
   if (!config.isHost) return { ok: false, err: '방장만 할 수 있습니다' };
   lobbyLocal(L => { L.series = null; });
