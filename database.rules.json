@@ -254,6 +254,9 @@
           "pub": {
             ".validate": "newData.isNumber() && newData.val() >= 0"
           },
+          "app": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
           "$other": {
             ".validate": false
           }

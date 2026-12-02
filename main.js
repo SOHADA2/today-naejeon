@@ -2038,7 +2038,7 @@ function setAccount(acc) {
   try { guestBeat(); sendHome(); pushStart(); } catch (_) {}   // 👤 로그인하면 게스트 표시 지움 · 홈의 「나」 갱신 · 시작 상태(v0.1.227)
   if (acc) {
     beatPresence();
-    fbUpdate(`${T}/accounts/${acc.puuid}`, { name: acc.gameName, tag: acc.tagLine || null, icon: acc.iconId || null, lastSeen: Date.now() }).catch(() => {});
+    fbUpdate(`${T}/accounts/${acc.puuid}`, { name: acc.gameName, tag: acc.tagLine || null, icon: acc.iconId || null, lastSeen: Date.now(), app: app.getVersion() })   // 🧭 v0.1.334 app = 운영 보드 「앱 버전」(접속 표시는 끄면 지워져서).catch(() => {});
     if (!_presenceTimer) _presenceTimer = setInterval(beatPresence, PRESENCE_MS);
     setTimeout(() => ratingUpdate(true), 20000);   // 🏅 롤 로그인 → 전적 점수
     banCheck().catch(() => {}); setTimeout(() => banCheck().catch(() => {}), 8000);   // 🚫 v0.1.244

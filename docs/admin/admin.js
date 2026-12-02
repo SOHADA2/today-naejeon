@@ -429,15 +429,15 @@ function renderRooms() {
   }).join('') : '<div class="empty">열린 방이 없습니다</div>';
 }
 $('rooms').onclick = e => { const b = e.target.closest('[data-rdel]'); if (b) roomDelete(b.dataset.rdel); };
-function renderVers() {   // 🧭 최근 14일 앱을 켠 계정(accounts.lastSeen · 접속 표시 시각 중 늦은 것) · 버전 = 그 사람 접속 표시에 남은 값(정상 종료하면 표시가 지워져 「버전 모름」)
+function renderVers() {   // 🧭 최근 14일 앱을 켠 계정(accounts.lastSeen · 접속 표시 시각 중 늦은 것) · 버전 = 계정 칸 app(v0.1.334~ 롤 로그인 때) 또는 접속 표시 중 더 최근 것 · 둘 다 없으면 「버전 모름」
   const cnt = {}, L = latest(), since = Date.now() - 14 * 86400e3;
   let unk = 0, all = 0;
-  for (const x of people()) { if (x.last <= since) continue; all++; const v = x.p && x.p.app; if (v) cnt[v] = (cnt[v] || 0) + 1; else unk++; }
+  for (const x of people()) { if (x.last <= since) continue; all++; const a = S.accounts[x.key] || {}, pv = x.p && x.p.app, v = a.app && (!pv || (a.lastSeen || 0) >= ((x.p && x.p.at) || 0)) ? a.app : (pv || a.app); if (v) cnt[v] = (cnt[v] || 0) + 1; else unk++; }
   const rows = Object.entries(cnt).sort((a, b) => vcmp(b[0], a[0])), max = Math.max(1, unk, ...rows.map(r => r[1]));
   const bar = (lab, n, cls) => `<div class="bar"><span>${lab}</span><span class="t"><i class="${cls}" style="width:${n / max * 100}%"></i></span><span class="n">${n}명</span></div>`;
   $('vers-n').textContent = all ? `최근 14일 앱을 켠 계정 ${all}명` : '최근 14일 앱을 켠 계정';
   $('vers').innerHTML = all ? rows.map(([v, n]) => bar(`v${esc(v)}${v === L ? ' <span class="tag gold">최신</span>' : ''}`, n, v === L ? '' : 'old')).join('') + (unk ? bar('<span class="mute">버전 모름</span>', unk, 'unk') : '')
-    + '<div class="mute vers-note">버전 = 그 계정에 마지막으로 남은 접속 기록 기준(그 뒤 업데이트됐을 수 있음) · 버전 모름 = 앱을 정상 종료해 접속 기록이 지워진 계정</div>' : '<div class="empty">최근 14일 앱을 켠 계정이 없습니다</div>';
+    + '<div class="mute vers-note">버전 = 그 계정이 마지막으로 앱을 켤 때의 버전(그 뒤 업데이트됐을 수 있음) · 버전 모름 = v0.1.334 전에 마지막으로 켠 뒤 접속 기록이 지워진 계정(다음에 켜면 채워짐)</div>' : '<div class="empty">최근 14일 앱을 켠 계정이 없습니다</div>';
 }
 function renderDays() {
   const D = S.days || [], max = Math.max(1, ...D.map(x => x.m + x.n));
