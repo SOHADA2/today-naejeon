@@ -394,7 +394,21 @@ async function loadAllDays(fresh) {   // 사람 카드용 — 기록 전체(한 
 }
 
 // ── 사람 목록 ──
-function people() {
+// 🏘️ 2026-12-02(사장님: 큐 서버인데 왜 기본 서버 사람들이 있어?) — 계정 목록(today/accounts)은 모든 서버 공통이라 예전엔 커뮤니티 서버를 골라도 모든 계정이 보였음
+//   → 커뮤니티 서버면 「그 서버 사람」만: 가입(members) · 지금 접속(presence) · 그 서버 내전·일반 판 기록(days ids · S.allDays를 처음 한 번 받음) · 그 서버 정지·채팅 금지·경고·신고 대상
+//   all = true면 전부(이름 검색 = 아직 그 서버에 안 온 사람도 찾기 · 대회 선수 명단 검색)
+function commKeys() {
+  if (!COMM) return null;
+  const s = new Set(), add = k => { if (k && PKEY.test(k) && !String(k).startsWith('g_')) s.add(k); };
+  for (const k of Object.keys(S.members || {})) add(k);
+  for (const k of Object.keys(S.presence || {})) add(k);
+  for (const o of [S.bans, S.mutes, S.warns]) for (const k of Object.keys(o || {})) add(k);
+  for (const r of Object.values(S.reports || {})) if (r) add(r.target);
+  for (const kinds of Object.values(S.allDays || {})) for (const kind of ['matches', 'normals']) for (const g of Object.values((kinds || {})[kind] || {})) if (g && g.ids) for (const k of Object.values(g.ids)) add(k);
+  return s;
+}
+function commDaysLoad(then) { if (!COMM || S.allDays || commDaysLoad._busy) return; commDaysLoad._busy = true; loadAllDays().then(() => { commDaysLoad._busy = false; then && then(); }).catch(() => { commDaysLoad._busy = false; }); }
+function people(all) {
   const out = new Map(), now = Date.now();
   for (const [k, a] of Object.entries(S.accounts)) if (a) out.set(k, { key: k, name: a.name || '?', tag: a.tag || '', last: a.lastSeen || 0 });
   for (const [k, p] of Object.entries(S.presence)) {
@@ -404,7 +418,8 @@ function people() {
   }
   for (const r of Object.values(S.reports || {})) if (r && r.target && PKEY.test(r.target) && !out.has(r.target)) out.set(r.target, { key: r.target, name: r.name || '?', tag: '', last: 0 });
   for (const [k, b] of Object.entries(S.bans)) { const o = out.get(k) || { key: k, name: b.name || '?', tag: '', last: 0 }; o.ban = b; out.set(k, o); }
-  return [...out.values()];
+  const K = !all && commKeys();
+  return K ? [...out.values()].filter(x => K.has(x.key)) : [...out.values()];
 }
 const banOn = b => b && b.until > Date.now();
 function roomOf(key) { for (const [id, r] of Object.entries(S.rooms)) if (r && r.uids && r.uids[key]) return id; return null; }
@@ -445,7 +460,8 @@ function renderDays() {
 }
 function renderPeople() {
   const q = $('q').value.trim().toLowerCase().replace(/\s/g, ''), L = latest();
-  let P = people();
+  commDaysLoad(() => { renderPeople(); renderVers(); renderKpis(); });   // 🏘️ 커뮤니티 서버 = 그 서버 기록에 나온 사람(처음 한 번 받음)
+  let P = people(!!q);
   if (q) P = P.filter(x => (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q));
   P.sort((a, b) => (b.on - a.on) || (b.last - a.last));
   $('ppl').innerHTML = P.length ? P.map(x => {
@@ -453,7 +469,8 @@ function renderPeople() {
     return `<tr class="click" data-k="${esc(x.key)}"><td><b>${esc(x.name)}</b><span class="mute">#${esc(x.tag)}</span>${banOn(x.ban) ? '<span class="tag ban">정지</span>' : ''}${banOn(S.mutes[x.key]) ? '<span class="tag old">채팅 금지</span>' : ''}${warnN(x.key) ? `<span class="tag">경고 ${warnN(x.key)}</span>` : ''}${openReports().some(r => r.target === x.key) ? '<span class="tag ban">신고</span>' : ''}</td>
       <td><span class="dot ${x.on ? 'on' : ''}"></span>${x.on ? (room ? esc(room.name) + ' 방' : '접속 중') : '오프라인'}</td>
       <td>${v ? `v${esc(v)}${vcmp(v, L) < 0 ? ' <span class="tag old">옛 버전</span>' : ''}` : '<span class="mute">—</span>'}</td><td class="mute">${ago(x.last)}</td></tr>`;
-  }).join('') : '<tr><td colspan="4" class="empty">찾는 사람이 없습니다</td></tr>';
+  }).join('') : `<tr><td colspan="4" class="empty">${q ? '찾는 사람이 없습니다' : COMM ? '이 서버에 가입했거나 이 서버에서 내전을 한 사람이 아직 없습니다 · 이름으로 찾으면 모든 계정에서 찾습니다' : '찾는 사람이 없습니다'}</td></tr>`;
+  const cap = $('ppl-cap'); if (cap) cap.textContent = COMM ? (q ? '모든 계정에서 찾는 중' : `이 서버 사람 ${P.length}명 · 가입·접속·이 서버 기록 기준${S.allDays ? '' : ' · 기록 불러오는 중'} · 이름으로 찾으면 모든 계정`) : '';
 }
 $('q').oninput = renderPeople;
 $('ppl').onclick = e => { const r = e.target.closest('tr[data-k]'); if (r) openPerson(r.dataset.k); };
@@ -542,7 +559,7 @@ function renderTourDetail() {
     const ptTag = (tm, m) => { if (!ptOn || m.r === 'sub') return ''; const pos = posOf(m), v = PP[m.k] ? TNC.playerPts(PP[m.k], pos, PC, EV[m.k]) : null;
       return (PC.game === 'sr' ? `<button class="tn-pos${pos ? '' : ' no'}${pos && PP[m.k] && PP[m.k].p1 && pos !== PP[m.k].p1 ? ' off' : ''}" title="이 팀에서 뛸 포지션 · 누르면 바뀜" data-ta="mpos" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">${pos ? TNC.POS_KO[pos] : '포지션'}</button>` : '') + `<i class="tn-pv${v == null ? ' no' : ''}" title="${v == null ? '참가자·점수 단계에서 티어를 넣어 주세요' : '대회 점수'}">${v == null ? '?' : v}</i>`; };
     const zone = (tm, z, list, slots, lab) => `<div class="tn-zone ${z}" data-zone="${z}" data-k="${esc(tm.id)}"><em>${lab}</em>${list.map(m => `<span class="tn-chip in ${m.r === 'cap' || m.r === 'sub' ? m.r : ''}" data-drag="${esc(m.k)}" title="끌어서 다른 칸·팀으로 옮기거나 명단으로 빼기">${esc(m.n || '?')}${ptTag(tm, m)}<button class="tn-ib" title="빼기" data-ta="mdel" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">✕</button></span>`).join('')}${'<i class="tn-slot">＋</i>'.repeat(Math.max(0, slots - list.length))}</div>`;
-    h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? '이 서버에 가입한 사람' : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
+    h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? (S.gate && S.gate.on ? '이 서버 승인 회원' : '이 서버에 가입했거나 이 서버에서 내전을 한 사람 · 이름으로 찾으면 모든 계정') : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
       + `<div><div class="tn-sum">준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}${ptOn && teams.length > 1 ? (() => { const full = teams.every(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX); if (!full) return '<em class="tn-gap">팀 간 점수 차이는 모든 팀이 5명이 차면 나옵니다</em>'; const S2 = teams.map(x => TNC.teamPts(x, t, EV).sum); const d = Math.round((Math.max(...S2) - Math.min(...S2)) * 10) / 10; return `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`; })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}</div>${tnAutoHtml(t)}<div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
         const hue = tnHue(t, tm.id);   // 🗑️ 2026-12-02 팀 로고 뺌(사장님) = 꾸미기 = 팀 색만
@@ -587,8 +604,9 @@ let TNQ = '', _tnDrag = null, _tnPick = null, _tnJust = null, TLOOK = null;
 function tnPoolList(t) {
   const inTeam = {}; for (const tm of tnTeams(t)) for (const k of Object.keys(tm.mem || {})) inTeam[k] = 1;
   const now = Date.now(), q = TNQ.trim().toLowerCase().replace(/\s/g, ''), M = S.members || {};
-  const P = people().filter(x => PKEY.test(x.key) && !inTeam[x.key]);
-  const ok = x => COMM ? !!(M[x.key] && M[x.key].st === 'ok' && !(M[x.key].exp && M[x.key].exp < now)) : (!!q || x.last > now - 30 * 86400e3);
+  const P = people(!!q).filter(x => PKEY.test(x.key) && !inTeam[x.key]);
+  const mOk = k => !!(M[k] && M[k].st === 'ok' && !(M[k].exp && M[k].exp < now)), gateOn = !!(S.gate && S.gate.on);
+  const ok = x => COMM ? (gateOn ? mOk(x.key) : (!!q || !M[x.key] || mOk(x.key))) : (!!q || x.last > now - 30 * 86400e3);   // 🏘️ 2026-12-02 커뮤니티 = 그 서버 사람(가입 승인을 켰으면 승인 회원만) · 검색하면 모든 계정
   return P.filter(x => ok(x) && (!q || (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)))
     .map(x => ({ key: x.key, name: x.name, tag: x.tag, pub: ((S.accounts || {})[x.key] || {}).pub > 0, last: x.last }))
     .sort((a, b) => (b.pub - a.pub) || (b.last - a.last)).slice(0, 300);
@@ -601,7 +619,7 @@ function tnPoolRender(t) {
   on.sort((a, b) => (PP[b.key] ? 1 : 0) - (PP[a.key] ? 1 : 0));
   el.innerHTML = (on.map(x => `<span class="tn-chip${PP[x.key] ? ' pt' : ''}" data-drag="${esc(x.key)}">${esc(x.name)}${PP[x.key] ? pv(x.key) : `<small>#${esc(x.tag)}</small>`}</span>`).join('')
     + off.map(x => `<span class="tn-chip off" title="아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의하면 넣을 수 있습니다">${esc(x.name)}<small>동의 전</small></span>`).join(''))
-    || `<span class="mute" style="font-size:12.5px">${TNQ ? '찾는 사람이 없습니다' : COMM ? '팀이 없는 가입자가 없습니다' : '최근 30일 앱을 켠 사람이 모두 팀에 있습니다 · 이름으로 찾아보세요'}</span>`;
+    || `<span class="mute" style="font-size:12.5px">${TNQ ? '찾는 사람이 없습니다' : COMM ? '팀이 없는 이 서버 사람이 없습니다 · 이름으로 찾아보세요' : '최근 30일 앱을 켠 사람이 모두 팀에 있습니다 · 이름으로 찾아보세요'}</span>`;
   el.querySelectorAll('[data-drag]').forEach(c => c.addEventListener('pointerdown', tnDown));
   if (_tnPick) tnPickSet(_tnPick);
 }
@@ -736,7 +754,7 @@ function tnPtsHtml(t, PC, EV) {
       : `<div class="tn-pw">`) + `<label>최고 티어 반영 %<input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.hi * 100)}" data-pc="hi"${dis}></label><label>평가전 기간(일)<input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}></label><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button></div>`
     + `<p class="tn-help warn">가중치·감점은 아직 실제 대회 기록이 없어 가정값입니다(멸망전처럼 정글·미드 조금 높게 · 서포터 조금 낮게) · 대회를 치르며 고쳐 주세요</p>`
     + `<div class="tn-pw"><span class="lb">팀 점수 상한</span><label>상한<input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button><span class="tn-help" style="margin:0">팀장이 고를 때 넘으면 안 되는 5명 합 · 팀 카드에 막대로 보입니다</span></div></div>`;
-  const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people().filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
+  const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people(true).filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="참가자 더하기 · 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length ? '<span class="mute">찾는 사람이 없습니다(기록 공개 동의한 계정만)</span>' : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`;
   const known = rows.filter(r => r.v != null).length;
@@ -855,7 +873,7 @@ function tnAct(b) {
     return tnDo(() => api('PATCH', tnP(TSEL, 'teams/' + k), { name: n, tag: g || null }), '바꿨습니다'); }
   if (a === 'tdel' && tm) { if (!confirm(`「${tm.name}」 팀을 지울까요?`)) return; return tnDo(() => api('DELETE', tnP(TSEL, 'teams/' + k)), '팀을 지웠습니다'); }
   if (a === 'madd' && tm) { const inp = $('tn-detail').querySelector(`.tn-add[data-k="${CSS.escape(k)}"]`), q = (inp.value || '').trim(); if (!q) return toast('이름#태그를 적어 주세요', true);
-    const low = q.toLowerCase(), P = people().filter(x => !x.key.startsWith('g_')), hit = P.filter(x => (x.name + (x.tag ? '#' + x.tag : '')).toLowerCase() === low), byName = hit.length ? hit : P.filter(x => x.name.toLowerCase() === low);
+    const low = q.toLowerCase(), P = people(true).filter(x => !x.key.startsWith('g_')), hit = P.filter(x => (x.name + (x.tag ? '#' + x.tag : '')).toLowerCase() === low), byName = hit.length ? hit : P.filter(x => x.name.toLowerCase() === low);
     if (!byName.length) return toast('그 이름의 계정이 없습니다 · 앱을 한 번이라도 켠 계정만 등록됩니다', true);
     if (byName.length > 1) return toast('같은 이름이 여러 명입니다 · 이름#태그로 적어 주세요', true);
     const rs = $('tn-detail').querySelector(`.tn-role[data-k="${CSS.escape(k)}"]`), u = byName[0], acc = S.accounts[u.key] || {}, role = (rs && rs.value) || '', c = TNC.rosterCount(tm);
@@ -934,7 +952,7 @@ function renderLog() {
 // ── 사람 카드 ──
 async function openPerson(key) {
   if (!PKEY.test(String(key || ''))) { toast('계정 번호가 올바르지 않은 신고입니다(조작된 값일 수 있음)'); return; }
-  const x = people().find(p => p.key === key) || { key, name: '?', tag: '' };
+  const x = people(true).find(p => p.key === key) || { key, name: '?', tag: '' };
   const rid = roomOf(key), room = rid && S.roomList[rid], b = x.ban;
   const hist = Object.values(S.modlog).filter(l => l && l.target === key).sort((a, c) => c.at - a.at);
   $('pn').innerHTML = `<button class="x" data-close>×</button><div class="en">PLAYER</div><h3>${esc(x.name)}<span class="mute" style="font-size:15px">#${esc(x.tag)}</span></h3>

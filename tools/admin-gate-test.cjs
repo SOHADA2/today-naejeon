@@ -135,6 +135,16 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   const L3 = Object.values((await db('today/c/queue/modlog')) || {}).concat(Object.values((await db('today/modlog')) || {})).map(x => x.act);
   check('운영 기록(문의 답변·처리 끝)', L3.includes('inqreply') && L3.includes('inqdone'), L3);
   // 🧭 사이드바 서버 카드 = 지금 서버 이름 · 누르면 목록 · 고르면 바뀜
+  // 🏘️ 2026-12-02 사람 탭 = 이 서버 사람만(사장님: 큐 서버인데 왜 기본 서버 사람들이 있어?) — 계정은 모든 서버 공통 → 가입·접속·이 서버 기록·정지 등에 나온 사람만 · 이름으로 찾으면 모든 계정
+  await js(`const A = window.__db.today.accounts; for (const [k, n] of [['p1','가람'],['p3','다온'],['x1','기본만1'],['x2','기본만2'],['x3','큐에서한판'],['x4','큐정지']]) A[k] = { name: n, tag: 'KR1', lastSeen: Date.now() - 3600e3 };
+    const Q = window.__db.today.c.queue; Q.days = { '2026-12-01': { matches: { g1: { ids: { '큐에서한판': 'x3' }, teamA: ['큐에서한판'], teamB: [], winner: 'teamA' } } } }; Q.bans = { x4: { name: '큐정지', until: Date.now() + 86400e3 } };`);
+  await click('#reload2'); await sleep(900); await click('nav.tabs button[data-t="people"]'); await sleep(1200);
+  { const names = await js(`return [...document.querySelectorAll('#ppl tr[data-k]')].map(r => r.dataset.k).sort().join(',')`);
+    check('🏘️ 큐 서버 사람 탭 = 회원·이 서버 기록·정지만(기본 서버 계정 빠짐)', !/x1|x2/.test(names) && /x3/.test(names) && /x4/.test(names) && /p1/.test(names) && /p3/.test(names), names);
+    check('🏘️ 안내 줄', /이 서버 사람/.test(await js(`return document.getElementById('ppl-cap').textContent`)), await js(`return document.getElementById('ppl-cap').textContent`)); }
+  await js(`const q = document.getElementById('q'); q.value = '기본만1'; q.dispatchEvent(new Event('input'))`); await sleep(300);
+  check('🏘️ 이름으로 찾으면 모든 계정', (await js(`return [...document.querySelectorAll('#ppl tr[data-k]')].map(r => r.dataset.k).join(',')`)) === 'x1');
+  await js(`const q = document.getElementById('q'); q.value = ''; q.dispatchEvent(new Event('input'))`);
   check('서버 카드 = 큐', (await js(`return document.getElementById('srv-nm').textContent`)) === '큐');
   await click('#srv-btn'); await sleep(200);
   check('서버 카드 목록 2개(기본 · 큐)', (await js(`return document.querySelectorAll('#srv-menu button').length`)) === 2 && !(await js(`return document.getElementById('srv-menu').classList.contains('hide')`)));
