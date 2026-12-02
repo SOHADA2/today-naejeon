@@ -323,13 +323,88 @@ function makeReplayRec(d) {
             await seekTo(t0);
             return { cameraPosition: kp, cameraRotation: kr };
           };
+          // ⚔️ 한타 연출 카메라(2026-12-02 사장님: 킬 낸 사람만 확대하면 밋밋 · 시점이 바뀌어야 함 · 아수라장처럼 그 챔피언 시점 · 킬은 멀리서도 나니 죽인 사람과 죽은 사람을 한 화면에)
+          //   c.fight = [{t, killer, kalias, victim, valias}] · 미리 보기(scout)로 킬마다 두 사람 위치를 기록 →
+          //   ① 시작 = 첫 킬을 낸 챔피언 앞 낮은 곳에서 얼굴을 보며 옆으로 돌아 등 뒤로(아수라장 소개 카메라와 같은 생각)
+          //   ② 킬마다 = 그 킬을 낸 챔피언 어깨 너머(등 뒤 위)에서 죽을 상대 쪽을 봄 · 두 사람 거리만큼 물러나 둘 다 화면 안 · 킬마다 어깨 좌우를 바꿈
+          //      다음 킬 2.4초 전(앞 킬 0.7초 뒤부터) 그 킬을 낸 사람 어깨로 옮겨 감(0.5초) · 슬로 구간은 게임 시각이라 천천히 보임
+          //   ③ 마지막 킬 0.9초 뒤 = 같은 방향 그대로 위로 크게 빠짐(1.4초) → 결과 카드
+          const fightSeq = async (c, t0, t1) => {
+            const ks = (c.fight || []).filter(k => k && Number.isFinite(k.t) && (k.killer || k.kalias)).sort((a, b) => a.t - b.t);
+            if (!ks.length) return {};
+            const shots = ks.map((k, i) => ({ k, side: i % 2 ? -1 : 1, a: i ? Math.min(k.t - 0.5, Math.max(ks[i - 1].t + 0.7, k.t - 2.4)) : Math.max(t0, k.t - 2.4) }));
+            // 사람마다 필요한 구간 하나로 모아 한 번씩만 미리 보기(3배속)
+            const need = new Map(), want = (name, alias, a, b) => { const key = name || alias; if (!key) return; const o = need.get(key) || { name: name || alias, alias, a: Infinity, b: -Infinity }; o.a = Math.min(o.a, a); o.b = Math.max(o.b, b); need.set(key, o); };
+            shots.forEach((s, i) => { const nb = shots[i + 1] ? shots[i + 1].a + 0.6 : t1; want(s.k.killer, s.k.kalias, (i ? s.a : t0) - 0.4, nb + 0.4); want(s.k.victim, s.k.valias, Math.max(t0, s.k.t - 3.4) - 0.4, s.k.t + 0.5); });
+            const P = {};
+            for (const [key, o] of need) { const pts = await scout(o.name, Math.max(0, o.a), Math.min(t1 + 0.5, o.b), 3, o.alias); if (pts) P[key] = pts; if (_cancel) return {}; }
+            const posOf = (key, t) => { const p = P[key]; return p ? at(p, Math.min(Math.max(t, p[0].t), p[p.length - 1].t)) : null; };
+            await live('POST', '/replay/render', { cameraAttached: false, cameraMode: 'fps' });
+            const STEP = 0.1, ts = []; for (let t = t0; t <= t1 + 1e-6; t += STEP) ts.push(+t.toFixed(2));
+            const sm3 = x => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+            const L3 = (A, B, w) => ({ x: A.x + (B.x - A.x) * w, y: A.y + (B.y - A.y) * w, z: A.z + (B.z - A.z) * w });
+            const geo = (s, t) => {   // → {h: 죽인 사람, v: 죽을 사람(죽은 뒤엔 죽은 자리), u: h→v 방향}
+              const h = posOf(s.k.killer || s.k.kalias, t); if (!h) return null;
+              let v = posOf(s.k.victim || s.k.valias, Math.min(t, s.k.t)); if (!v) v = posOf(s.k.victim || s.k.valias, s.k.t);
+              let ux = v ? v.x - h.x : 0, uz = v ? v.z - h.z : 1; const L = Math.hypot(ux, uz);
+              if (!v || L < 120) { const h2 = posOf(s.k.killer || s.k.kalias, t + 0.6) || h; ux = h2.x - h.x; uz = h2.z - h.z; const l2 = Math.hypot(ux, uz); if (l2 < 30) { ux = 0; uz = 1; } else { ux /= l2; uz /= l2; } }
+              else { ux /= L; uz /= L; }
+              return { h, v: v || { x: h.x + ux * 500, y: h.y, z: h.z + uz * 500 }, ux, uz, L: v ? Math.min(2400, L) : 500 };
+            };
+            const shoulder = (s, t) => {   // ② 어깨 너머
+              const g = geo(s, t); if (!g) return null;
+              //   높이 = 내려다보는 각 약 42°(멀리서 나는 킬에서 더 낮으면 하늘·맵 끝이 보였음 · 시안 3 실측) · 죽인 사람은 화면 아래쪽, 죽을 사람은 위쪽
+              const back = 480 + 0.2 * g.L, lat = s.side * (170 + 0.1 * g.L), hgt = Math.max(620, 0.9 * (back + 0.5 * g.L)), px = -g.uz, pz = g.ux;
+              return { pos: { x: g.h.x - g.ux * back + px * lat, y: g.h.y + hgt, z: g.h.z - g.uz * back + pz * lat }, tgt: { x: g.h.x + (g.v.x - g.h.x) * 0.5, y: (g.h.y + g.v.y) / 2 + 70, z: g.h.z + (g.v.z - g.h.z) * 0.5 } };
+            };
+            const s0 = shots[0], oA = t0, oB = s0.a;
+            const opening = t => {   // ① 앞에서 얼굴 → 옆으로 돌아 등 뒤 쪽으로(90°) · 돌며 조금씩 멀어지고 높아짐
+              const g = geo(s0, t); if (!g) return null;
+              const e = sm3((t - oA) / Math.max(0.5, oB - oA)), ang = (s0.side * 90 * e) * Math.PI / 180, r = 560 + 260 * e, hgt = 330 + 220 * e;
+              const fx = g.ux * Math.cos(ang) - g.uz * Math.sin(ang), fz = g.ux * Math.sin(ang) + g.uz * Math.cos(ang);
+              return { pos: { x: g.h.x + fx * r, y: g.h.y + hgt, z: g.h.z + fz * r }, tgt: { x: g.h.x, y: g.h.y + 110, z: g.h.z } };
+            };
+            const last = shots[shots.length - 1], pA = last.k.t + 0.9, pB = pA + 1.4;
+            const pull = t => {   // ③ 같은 방향으로 위로 크게
+              const g = geo(last, last.k.t); if (!g) return null;
+              const m = { x: (g.h.x + g.v.x) / 2, y: (g.h.y + g.v.y) / 2, z: (g.h.z + g.v.z) / 2 }, D = 2500, PI = 58 * Math.PI / 180;
+              return { pos: { x: m.x - g.ux * D * Math.cos(PI), y: m.y + D * Math.sin(PI), z: m.z - g.uz * D * Math.cos(PI) }, tgt: m };
+            };
+            let prevCam = null;
+            const raw = ts.map(t => {
+              let cam;
+              if (t < oB && oB - oA > 0.8) { const o = opening(t), sh = shoulder(s0, t), w = sm3((t - (oB - 0.9)) / 0.9); cam = o && sh ? { pos: L3(o.pos, sh.pos, w), tgt: L3(o.tgt, sh.tgt, w) } : o || sh; }
+              else {
+                let i = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].a) i = j;
+                cam = shoulder(shots[i], t);
+                if (i > 0 && t < shots[i].a + 0.5) { const pc = shoulder(shots[i - 1], t), w = sm3((t - shots[i].a) / 0.5); if (pc && cam) cam = { pos: L3(pc.pos, cam.pos, w), tgt: L3(pc.tgt, cam.tgt, w) }; else cam = cam || pc; }
+              }
+              if (t > pA) { const pu = pull(t), w = sm3((t - pA) / (pB - pA)); if (pu && cam) cam = { pos: L3(cam.pos, pu.pos, w), tgt: L3(cam.tgt, pu.tgt, w) }; }
+              if (!cam) cam = prevCam; prevCam = cam; return cam;
+            });
+            if (!raw.some(Boolean)) { log('한타 카메라: 위치 기록 실패 → 위에서 보기'); return {}; }
+            for (let i = 0; i < raw.length; i++) if (!raw[i]) raw[i] = raw.find(Boolean);
+            // 흔들림 없게 ±0.4초 평균(옮겨 가는 0.5초도 더 부드럽게)
+            const avg = (i, key) => { let x = 0, y = 0, z = 0, w = 0; for (let j = -4; j <= 4; j++) { const r = raw[Math.min(raw.length - 1, Math.max(0, i + j))][key], g = Math.exp(-(j * j) / 8); x += r.x * g; y += r.y * g; z += r.z * g; w += g; } return { x: x / w, y: y / w, z: z / w }; };
+            const kp = [], kr = []; let yawPrev = null;
+            ts.forEach((t, i) => {
+              const pos = avg(i, 'pos'), tgt = avg(i, 'tgt'), dx = tgt.x - pos.x, dz = tgt.z - pos.z;
+              let yaw = Math.atan2(dx, dz) * 180 / Math.PI; if (yawPrev != null) { while (yaw - yawPrev > 180) yaw -= 360; while (yaw - yawPrev < -180) yaw += 360; } yawPrev = yaw;
+              const pitch = Math.atan2(pos.y - tgt.y, Math.hypot(dx, dz)) * 180 / Math.PI;
+              kp.push({ time: t, value: { x: +pos.x.toFixed(1), y: +pos.y.toFixed(1), z: +pos.z.toFixed(1) }, blend: 'linear' });
+              kr.push({ time: t, value: { x: +yaw.toFixed(2), y: +pitch.toFixed(2), z: 0 }, blend: 'linear' });
+            });
+            log(`한타 카메라: 위치 기록 ${Object.keys(P).length}/${need.size}명 · 장면 ${shots.map(s => `${(s.k.kalias || s.k.killer)}→${(s.k.valias || s.k.victim)} ${s.a.toFixed(1)}~`).join(' · ')} · 키프레임 ${kp.length}개 (${sec()}초)`);
+            await seekTo(t0);
+            return { cameraPosition: kp, cameraRotation: kr };
+          };
           log(`되감기 ${warmAt}초 ${await seekTo(warmAt) ? '완료' : '확인 못 함'} (${sec()}초)`);
           const view = { cameraAttached: true, cameraMode: 'top', selectionOffset: { x: 0, y: 0, z: 0 }, fieldOfView: 50, interfaceScoreboard: false, interfaceChat: false, interfaceTimeline: false, interfaceReplay: false, interfaceMinimap: false, interfaceFrames: false, interfaceScore: false, interfaceTarget: false, interfaceQuests: false, interfaceKillCallouts: false, interfaceAnnounce: false };   // 화면 깨끗하게(체력바만 남김 · 롤 킬 알림은 확대하면 위가 잘려서 끄고 팟지 킬 피드로 대신)
           await live('POST', '/replay/render', Object.assign({ selectionName: focus }, view));
           const r = await live('GET', '/replay/render');
           if (champ && !(r.data && r.data.selectionName)) { await live('POST', '/replay/render', Object.assign({ selectionName: champ }, view)); log('카메라: 챔피언 이름으로 다시 지정'); }   // 게임 이름이 안 먹으면
           if (cam) await live('POST', '/replay/render', cam);
-          if (direct) seq = Object.assign({}, seq, await directSeq(direct, warmAt, to + 0.6));   // 🎥 연출 카메라(소개 → 교전)
+          if (direct) seq = Object.assign({}, seq, await (direct.fight ? fightSeq : directSeq)(direct, warmAt, to + 0.6));   // 🎥 연출 카메라(소개 → 교전) · ⚔️ 한타 = fightSeq
           if (_cancel) return null;   // 🚫 미리 보기 도중 건너뛰기
           // seq = 키프레임 연출(롤이 매 프레임 이어 줌 · /replay/sequence 형식 {fieldOfView: [{time, value, blend}], …}) — camAt(0.1초마다 render 바꾸기)은 계단식이라 슬로모션에서 버벅여 보였음(2026-11-01)
           // 🐢 v0.1.120: 슬로 구간 재생 속도 키프레임(speed = [[게임 초, 속도], …] · main slowKeys) — 그 구간을 느리게 재생하며 실제 시간으로 찍어 슬로도 1초 30장
