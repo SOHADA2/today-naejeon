@@ -730,6 +730,16 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
   .pf-t b { font-size:22px; }
   .pf-tags span { white-space:normal; }
 }
+/* 🏟️ 2026-12-03 드래프트 */
+.g-draft { margin:4px 0 12px; padding:10px 12px; border:1px solid var(--line, #26313b); background:rgba(255,255,255,0.02); }
+.g-draft .gd-h { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; font-size:12px; color:var(--ink-3, #8b877d); } .g-draft .gd-h b { letter-spacing:0.2em; color:var(--gold, #d6b36a); font-size:11px; } .g-draft .gd-h em { font-style:normal; color:#ff6b7d; font-weight:700; }
+.g-draft .gd-r { display:grid; grid-template-columns:38px minmax(60px, 120px) auto 1fr; align-items:center; gap:8px; padding:4px 0; }
+.g-draft .gd-s { font-size:11px; font-weight:800; text-align:center; padding:2px 0; color:#fff; } .g-draft .gd-r.blue .gd-s { background:#3a78d8; } .g-draft .gd-r.red .gd-s { background:#d04656; }
+.g-draft .gd-t { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:hsl(var(--h) 70% 72%); }
+.g-draft .gd-b, .g-draft .gd-p { display:flex; gap:3px; flex-wrap:wrap; } .g-draft .gd-b .ci { width:24px; height:24px; filter:grayscale(1) brightness(0.6); }
+.g-draft .gd-pk { position:relative; } .g-draft .gd-pk .ci { width:30px; height:30px; } .g-draft .gd-pk i { position:absolute; right:-2px; bottom:-2px; font-style:normal; font-size:9.5px; font-weight:800; padding:0 3px; color:#000; background:var(--gold, #d6b36a); }
+.g-draft .gd-pk.viol .ci { outline:2px solid #ff4d64; outline-offset:-2px; }
+@media (max-width:560px) { .g-draft .gd-r { grid-template-columns:34px 1fr; } .g-draft .gd-b, .g-draft .gd-p { grid-column:1 / -1; } }
 </style>
 </head>
 <body>
@@ -753,7 +763,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 </div>
 <template id="legaltpl"><p><a href="./">투데이 내전 홈페이지</a> · <a href="terms.html">이용 약관</a> · <a href="privacy.html">개인정보 처리방침</a></p><p>이 대회는 커뮤니티가 운영하는 대회이며 라이엇 게임즈의 공식 대회가 아니고, 라이엇 게임즈가 후원하거나 보증하지 않습니다.</p><p>Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></template>
 <script src="servers.js"></script>
-<script src="admin/tourney.js?v=202612031200"></script>
-<script src="tourney.js?v=202612031200"></script>
+<script src="admin/tourney.js?v=202612031900"></script>
+<script src="tourney.js?v=202612031900"></script>
 </body>
 </html>

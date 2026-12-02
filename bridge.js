@@ -216,7 +216,20 @@ async function handleChampSelect() {
       timerPhase: session.timer?.phase || '', updatedAt: Date.now(),
     });
     const me = (session.myTeam || []).find(p => p.cellId === session.localPlayerCellId) || (session.myTeam || []).find(p => p.isSelf);
-    try { _onChampSelect({ mine: (me && me.championId) || 0, bench: (session.benchChampions || []).map(c => c.championId).filter(x => x > 0) }); } catch (_) {}
+    // 🏟️ 2026-12-03 밴픽 기록(대회 페이지 드래프트 · 피어리스) — 끝난 밴·픽 순서 [b|p, B(블루 = 팀 1 = 로비 왼쪽 팀 100)|R, 챔피언, 이름, 포지션] · 지금 내 차례에 올려 둔 챔피언(hover)
+    let draft = null;
+    try {
+      const cells = {}; for (const p of [...(session.myTeam || []), ...(session.theirTeam || [])]) cells[p.cellId] = { s: p.team === 2 ? 'R' : 'B', n: String(p.gameName || p.riotIdGameName || p.summonerName || '').slice(0, 24), pos: String(p.assignedPosition || '').toUpperCase().slice(0, 8) };
+      const seq = []; let hover = 0;
+      for (const g of session.actions || []) for (const a of g || []) {
+        if (!a || (a.type !== 'ban' && a.type !== 'pick')) continue;
+        const c = cells[a.actorCellId] || {};
+        if (a.completed && a.championId > 0) seq.push([a.type === 'ban' ? 'b' : 'p', c.s || (a.isAllyAction ? 'B' : 'R'), a.championId, a.type === 'pick' ? c.n || '' : '', a.type === 'pick' ? c.pos || '' : '']);
+        else if (a.actorCellId === session.localPlayerCellId && a.type === 'pick' && a.isInProgress && a.championId > 0) hover = a.championId;
+      }
+      draft = { seq, hover, phase: session.timer?.phase || '', mine: (me && me.championId) || 0 };
+    } catch (_) {}
+    try { _onChampSelect({ mine: (me && me.championId) || 0, bench: (session.benchChampions || []).map(c => c.championId).filter(x => x > 0), draft }); } catch (_) {}
   } catch (_) {}
 }
 

@@ -199,6 +199,18 @@ function serBoard(s, mt) {   // 팀 화면 점수판 = 「3판 2선승 · 2번�
   return (S.tn ? `<span class="sb-tn">🏆 ${esc(S.tn)}</span>` : '') + `<span class="sb-bo">${serHead(Object.assign({}, S, { tn: '' }), (Number(S.n) || 0) + 1)}</span><span class="sb-row">${nm('teamA')}<span class="sb-sc num">${serScore(s)}</span>${nm('teamB')}</span>`
     + `<span class="sb-me">${me ? `내 팀 · <b>${esc(TN(s, me))}</b> ${SIDE(me, s)} · 롤 로비 ${me === 'teamA' ? '왼쪽' : '오른쪽'} 칸` : (s.spectators || []).some(x => nn(x) === nn(myName)) ? '이번 판은 관전' : '이번 판 팀 배정'}</span>`;
 }
+// 🏟️ 2026-12-03 피어리스 칸(팀 화면 맨 위) — 「피어리스(하드) · 이 시리즈에서 못 쓰는 챔피언 n」 아이콘 · 내 차례에 그 챔피언을 올리면 빨간 경고 · 누가 골랐으면 「피어리스 위반」
+function flBox(s) {
+  const F = lobbyData && lobbyData.fl, band = el('tv-band');
+  let b = document.getElementById('tv-fl');
+  if (!F || !F.ban || !F.ban.length) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'tv-fl'; band.insertAdjacentElement('afterend', b); }
+  const ic = c => `<img class="fl-ic" src="${champUrl(c)}" alt="" loading="lazy">`;
+  const h = (F.warn ? `<div class="fl-warn">🚫 지금 올린 챔피언은 피어리스로 <b>이 시리즈에서 못 씁니다</b> · 다른 챔피언을 골라 주세요</div>` : '')
+    + (F.viol && F.viol.length ? `<div class="fl-warn">⚠ 피어리스 위반 · ${F.viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ')} · 운영진에게 기록됩니다</div>` : '')
+    + `<div class="fl-h"><b>피어리스 · ${F.mode === 'hard' ? '하드' : '소프트'}</b><span>${F.mode === 'hard' ? '앞 판에서 두 팀이 쓴 챔피언' : '앞 판에서 우리 팀이 쓴 챔피언'}은 못 씁니다 · ${F.ban.length}</span></div><div class="fl-list">${F.ban.map(ic).join('')}</div>`;
+  if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.className = 'fl-box' + (F.warn || (F.viol && F.viol.length) ? ' bad' : ''); }
+}
 function myTeam() {
   const s = sessionData; if (!s) return 0;
   const me = nn(myName); if (!me) return 0;
@@ -229,6 +241,7 @@ function renderTeam() {
   el('team2').className = 'ta-team red' + (mt === 2 ? ' mine' : mt === 1 ? ' dim' : '');
   if (serOn(s)) { band.className = 'tv-band sb' + (mt === 1 ? ' t1' : mt === 2 ? ' t2' : ''); band.innerHTML = serBoard(s, mt); }   // 🏆 시리즈 = 점수판 한 장
   el('t1-label').innerHTML = `${esc(TN(s, 'teamA'))}<em class="side-tg blue" title="${SIDE_TIP('teamA')}">${SIDE('teamA', s)}</em>`; el('t2-label').innerHTML = `${esc(TN(s, 'teamB'))}<em class="side-tg red" title="${SIDE_TIP('teamB')}">${SIDE('teamB', s)}</em>`;   // 🏟️ 진영
+  flBox(s);   // 🏟️ 피어리스
   el('t1-count').textContent = A.length + '명';
   el('t2-count').textContent = B.length + '명';
   el('t1-players').innerHTML = A.map(playerRow).join('');

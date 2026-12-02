@@ -848,6 +848,12 @@ function autoSeat() {
 //   라인 = 운영 보드 팀 등록의 그 팀 포지션(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 둘째 = 부 포지션(pts.p2) 또는 FILL
 //   실측(2026-12-03): 사용자 설정 협곡 로비는 라인 고르는 화면이 없지만(showPositionSelector false) PUT position-preferences가 그 사람 칸 first/secondPositionPreference를 바꿈(기본 TOP/FILL)
 //   · 봇 시험(v0.1.326) = 게임 안 포지션이 로비 칸을 따름(안 정한 사람 = TOP) → 판마다(팀 결성·다리 바꿈 키) 한 번 · 실패하면 다음 자리 확인 때 다시
+function draftSave(next) {   // 챔피언 선택이 끝남 → 게임으로 넘어가면 방에 기록(로비로 돌아가면 = 닷지 · 안 씀)
+  const d = _csDraft, s = sessionData; _csDraft = null;
+  if (!room || !d || !s || !s.teamsFormedAt || !['GameStart', 'InProgress'].includes(next)) return;
+  const fv = flView(), c = draftClean(Object.assign({}, d, { viol: fv && fv.viol.length ? fv.viol : null, fl: fv ? fv.mode : null })); if (!c) return;
+  fbSet(`${RP()}/bridge/draft`, Object.assign({ tf: s.teamsFormedAt, at: Date.now() }, c)).then(r => console.log('[draft] 밴픽 기록', c.seq.length, '칸', r && r.ok ? '' : '못 씀')).catch(() => {});
+}
 let _laneDone = null;
 async function tmLanePick(key) {
   const s = sessionData, sc = s && s.series;
@@ -864,6 +870,7 @@ async function tmLanePick(key) {
 }
 function onLobbySeat(d) {
   const prevPhase = lobbyPhase;
+  if (prevPhase === 'ChampSelect' && d && d.phase && d.phase !== 'ChampSelect') draftSave(d.phase);   // 🏟️ 밴픽 기록
   lobbyPhase = d && d.phase || null; lobbySeat = d ? d.seat : null; lobbyCustom = d ? d.custom : null;
   { const pp = JSON.stringify(lobbyParty) + JSON.stringify(lobbyCust); lobbyParty = d && d.party || null; lobbyCust = d && d.cust || null; try { autoLobbyGame(); } catch (_) {} if (room && (pp !== JSON.stringify(lobbyParty) + JSON.stringify(lobbyCust) || prevPhase !== lobbyPhase)) broadcast('lobby', lobbyView()); }   // 🎮 v0.1.217 롤 로비 사람·초대 상태도   // 🎮 v0.1.191 일반 파티 인원·큐 상태를 대기실 버튼에
   autoLobbyMode(); autoSeat();
@@ -2475,7 +2482,7 @@ function lobbyView() {
   for (const n of inNames) { const t = sd[fbKeyOf(n)]; if (t === 'teamA' || t === 'teamB') sides[n] = t; }
   const _sc = serCfg(L.series), _tt = _sc.tid && _tn.raw && _tn.raw[_sc.tid] && _tn.raw[_sc.tid].teams, tnRoster = {};   // 🏆 v0.1.292 대회 경기 = 방 사람마다 등록된 팀(없으면 관전만)
   if (_tt) for (const m of members) { if (_tt[_sc.ta] && (_tt[_sc.ta].mem || {})[m.key]) tnRoster[m.key] = 'teamA'; else if (_tt[_sc.tb] && (_tt[_sc.tb].mem || {})[m.key]) tnRoster[m.key] = 'teamB'; }
-  return { tm: tmView(), tnRoster: _tt ? tnRoster : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
+  return { fl: flView(), tm: tmView(), tnRoster: _tt ? tnRoster : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
     dcGuild: dcRoomGuild(members), dcInv: !!((dcRoomInfo(members) || {}).inv), dcJoin: dcJoinView(members), hostName: hostRec && hostAlive(hostRec) ? hostRec.name : null, hostStale: hostRec && !hostAlive(hostRec) ? hostRec.name : null, isHost: !!config.isHost, latest: latestVer(members), room: room ? { id: room.id, name: room.name, priv: room.priv } : null, lol: room ? { inCustom: lobbyPhase === 'Lobby' && lobbyCustom === true, phase: lobbyPhase || null, invite: _lolInv, party: lobbyCustom === false ? lobbyParty : null, ids: lobbyCustom === true && lobbyCust ? lobbyCust.ids : null, invs: lobbyCustom === true && lobbyCust ? lobbyCust.inv : null, cmap: lobbyCustom === true && lobbyCust ? lobbyCust.map : null, cq: lobbyCustom === true && lobbyCust ? lobbyCust.q : null, nq: LOL_NQ.includes(config.lolNormalQ) ? config.lolNormalQ : 2400 } : null, game: lobbyGame().game, srPick: lobbyGame().pick };   // 🎮 v0.1.185 롤 로비
 }
 // 🔄 버전 비교(v0.1.56) — 대기실 내 자리 「업데이트 필요」·내 안내 줄
@@ -2919,7 +2926,7 @@ async function pollSession() {
   lobbyRaw = lob || null; presenceRaw = pres || null;
   onHostRec(h);
   roomRejoin(); roomAutoHost(); roomGc().catch(() => {});   // 🚪 다시 켰으면 있던 방으로 · 방장 없으면 남은 사람이 이어받음 · 빈 방 정리
-  tmJoinTick().catch(() => {}); tmStartTick().catch(e => console.log('[tm] 시작 오류', e && e.message));   // 🏟️ 대회 경기 방 = 자동 입장 · 자동 시작
+  tmJoinTick().catch(() => {}); tmStartTick().catch(e => console.log('[tm] 시작 오류', e && e.message)); flCompute().catch(() => {});   // 🏟️ 피어리스   // 🏟️ 대회 경기 방 = 자동 입장 · 자동 시작
   const formed = (s && s.teamsFormedAt) || 0;
   if (formed && formed !== lastFormed) {          // 새 팀 배정 → 오버레이 자동 표시
     const first = lastFormed === 0;
@@ -3747,6 +3754,7 @@ async function recordGame(winner, eog) {
     roomName: room ? room.name : null, roomId: room ? room.id : null,   // 🚪 「오늘」 순위 = 방 이름별
     uid: account ? account.puuid : null,   // 🛡️ v0.1.293 기록한 사람(방장) — 방에서 나간 뒤에도 이 사람은 팟지·투표 칸을 붙일 수 있게(규칙)
   };
+  { const dr = await roomGet('bridge/draft').catch(() => null); if (dr && dr.tf === s.teamsFormedAt && Date.now() - (dr.at || 0) < 4 * 3600e3) { const c = draftClean(dr); if (c) rec.draft = c; } }   // 🏟️ 밴픽 기록(이번 팀 결성의 마지막 챔피언 선택)
   let ser = null;   // 🏆 v0.1.288 시리즈 = 점수 올림 · 경기 기록에 몇 번째 판인지
   if (s.series && !s.series.done) {
     const S = s.series, wins = { teamA: (S.wins && S.wins.teamA) || 0, teamB: (S.wins && S.wins.teamB) || 0 };
@@ -4247,7 +4255,54 @@ async function augRecords() {
 }
 // 챔피언 선택 화면 상태(브릿지 onChampSelect) → 오른쪽 창 「증강」 탭(v0.1.73: 왼쪽 창은 팀 화면 그대로)
 let champSel = null, _champSelSig = '';
+// 🏟️ 2026-12-03 밴픽 기록(사장님: 토너먼트 교차 선택 밴픽에 대회적인 도움 = ① 밴픽 기록·대회 페이지 드래프트 ② 피어리스)
+//   ① 챔피언 선택이 끝나 게임으로 넘어가면(닷지로 로비로 돌아가면 안 씀) 방 안 앱이 rooms/{방}/bridge/draft = {tf(팀 결성 시각), at, seq, viol} → 방장 recordGame이 그 판 기록 draft로 붙임
+//      seq = [b|p, B|R, 챔피언, 이름, 포지션](끝난 순서 · B = 블루 = 1팀) · 대회 페이지 경기 화면 「드래프트」 · 기록실 「많이 밴된 챔피언」
+//   ② 피어리스(운영 보드 대회 설정 fearless = 'hard' 양 팀이 이 시리즈에서 쓴 챔피언 전부 | 'soft' 우리 팀이 쓴 챔피언) — 대회 경기 시리즈의 앞 판 기록(대회 res의 day)에서 쓴 챔피언
+//      → 팀 화면 「피어리스 · 못 쓰는 챔피언」 · 내 차례에 그 챔피언을 올리면 경고 · 고르면 방 전원에게 「피어리스 위반」 + 기록 draft.viol(대회 페이지에 표시) · 롤 자체는 못 막음
+let _csDraft = null;
+const _fl = { key: '', val: null, busy: false, rc: {} };
+function flTeamOfSide(rec, side) { const S = rec && rec.series; return S ? (side === 'B' ? S.a : S.b) : null; }
+async function flCompute() {   // → {mode, games, byTeam: {팀: [챔피언]}, all: [챔피언]} | null
+  const s = sessionData, S = s && s.series; if (!S || !S.tid || !S.mid || !room) { _fl.key = ''; _fl.val = null; return; }
+  const t = _tn.raw && _tn.raw[S.tid], mode = t && (t.fearless === 'hard' || t.fearless === 'soft') ? t.fearless : null;
+  const res = (t && t.res && t.res[S.mid]) || {}, gids = Object.keys(res).sort((a, b) => ((res[a] || {}).at || 0) - ((res[b] || {}).at || 0));
+  const key = [S.tid, S.mid, mode, gids.join(',')].join('|'); if (key === _fl.key || _fl.busy) return; _fl.busy = true;
+  try {
+    if (!mode) { _fl.key = key; _fl.val = null; return; }
+    const byTeam = {}, all = new Set();
+    for (const gid of gids) {
+      const day = (res[gid] || {}).day; if (!day) continue;
+      let r = _fl.rc[gid]; if (!r) { r = await getJson(`${FIREBASE_DB}/${CT}/days/${day}/matches/${gid}.json`).catch(() => null); if (r) _fl.rc[gid] = r; }
+      if (!r) continue;
+      const add = (tid, c) => { if (!tid || !(c > 0)) return; (byTeam[tid] = byTeam[tid] || []).includes(c) || byTeam[tid].push(c); all.add(c); };
+      if (r.draft && Array.isArray(r.draft.seq)) for (const x of r.draft.seq) { if (x && x[0] === 'p') add(flTeamOfSide(r, x[1]), Number(x[2])); }
+      else for (const p of (Array.isArray(r.stats) ? r.stats : Object.values(r.stats || {}))) { if (!p) continue; const nm = normName(p.summonerName || ''); const side = (r.teamA || []).some(n => normName(n) === nm) ? 'B' : (r.teamB || []).some(n => normName(n) === nm) ? 'R' : null; add(side && flTeamOfSide(r, side), Number(p.championId)); }
+    }
+    _fl.key = key; _fl.val = { mode, games: gids.length, byTeam, all: [...all] };
+    console.log('[fearless]', mode, '· 앞 판', gids.length, '· 못 쓰는 챔피언', all.size);
+    try { broadcast('lobby', lobbyView()); } catch (_) {}
+  } finally { _fl.busy = false; }
+}
+function flBan(side) {   // 그 쪽(B|R)이 못 쓰는 챔피언 번호
+  const v = _fl.val, S = sessionData && sessionData.series; if (!v || !S) return [];
+  return v.mode === 'hard' ? v.all : (v.byTeam[side === 'B' ? S.ta : S.tb] || []);
+}
+function flView() {   // 대기실·팀 화면용
+  const v = _fl.val, s = sessionData; if (!v || !s || !s.series || !s.series.tid || !v.games) return null;
+  const me = normName(config.myName || ''), mySide = (s.teamA || []).some(n => normName(n) === me) ? 'B' : (s.teamB || []).some(n => normName(n) === me) ? 'R' : null;
+  const ban = mySide ? flBan(mySide) : v.all, d = lobbyPhase === 'ChampSelect' && _csDraft ? _csDraft : null;
+  const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c)) || 0;
+  const viol = d ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
+  return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide };
+}
+function draftClean(d) {   // 기록에 넣을 모양(작게)
+  if (!d || !Array.isArray(d.seq)) return null;
+  const seq = d.seq.filter(x => Array.isArray(x) && (x[0] === 'b' || x[0] === 'p') && (x[1] === 'B' || x[1] === 'R') && Number(x[2]) > 0).slice(0, 30).map(x => [x[0], x[1], Number(x[2]), String(x[3] || '').slice(0, 24), String(x[4] || '').slice(0, 8)]);
+  return seq.some(x => x[0] === 'p') ? { seq, viol: Array.isArray(d.viol) ? d.viol.slice(0, 10) : null, fl: d.fl || null } : null;
+}
 function onChampSelect(d) {
+  if (d && d.draft) { const nd = d.draft, ch = JSON.stringify([nd.seq, nd.hover, nd.mine]) !== JSON.stringify(_csDraft && [_csDraft.seq, _csDraft.hover, _csDraft.mine]); _csDraft = Object.assign({ at: Date.now() }, nd); if (ch && _fl.val) { try { broadcast('lobby', lobbyView()); } catch (_) {} } }   // 🏟️ 밴픽 기록 · 피어리스 경고
   const sig = d ? JSON.stringify([d.mine, d.bench]) : '';
   if (sig === _champSelSig) return;
   _champSelSig = sig; champSel = d;

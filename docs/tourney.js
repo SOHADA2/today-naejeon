@@ -239,7 +239,7 @@
     return n => Object.entries(pc[pname(n).toLowerCase()] || {}).sort((a, b) => b[1] - a[1]).map(([cid]) => cid);
   }
   function agg() {
-    const P = {}, C = {}, A = { games: 0, kills: 0, time: 0, P: [], C, topDmg: null, topKill: null, longest: null };
+    const P = {}, C = {}, A = { B: {}, bg: 0, games: 0, kills: 0, time: 0, P: [], C, topDmg: null, topKill: null, longest: null };
     for (const m of allM()) for (const g of m.games) {
       const sd = sides(m, g); if (!sd) continue; const r = sd.rec, gi = m.games.indexOf(g) + 1;
       A.games++; A.time += r.gameTime || 0;
@@ -253,6 +253,8 @@
         if (!A.topKill || p.k > A.topKill.v) A.topKill = { v: p.k, p, tid, m, gi };
         const c = C[p.c] = C[p.c] || { n: 0, w: 0 }; c.n++; if (tid === g.w) c.w++;
       }
+      if (r.draft && Array.isArray(r.draft.seq)) for (const x of r.draft.seq) if (x && x[0] === 'b') { A.B[x[2]] = (A.B[x[2]] || 0) + 1; A.bg = (A.bg || 0); }   // 🏟️ 많이 밴된 챔피언
+      if (r.draft) A.bg = (A.bg || 0) + 1;
     }
     A.P = Object.values(P);
     return A;
@@ -291,7 +293,9 @@
       const th = (k, t) => `<th class="srt${S.rs === k ? ' on' : ''}" data-rs="${k}">${t}</th>`, on = k => S.rs === k ? ' on' : '';
       table = `<div class="card"><div class="ch"><span class="k">PLAYERS</span><b>선수 기록</b><span class="sp"></span><span class="more">제목을 누르면 정렬</span></div><div class="tw"><table class="pt"><thead><tr><th>선수</th>${th('g', '판')}<th>승</th>${th('k', 'K/D/A')}${th('kda', 'KDA')}${th('dmg', '판당 딜량')}${th('mvp', 'MVP')}<th>챔피언</th></tr></thead><tbody>${L.map((p, i) => `<tr data-team="${esc(p.tid)}" class="${i < 3 ? 'top' : ''}"><td class="pn"><div><i class="rk">${i + 1}</i>${em(p.tid)}<span>${esc(p.n)}</span></div></td><td class="num${on('g')}">${p.g}</td><td class="num">${p.w}</td><td class="num${on('k')}"><b>${p.k}</b>/${p.d}/${p.a}</td><td class="num${on('kda')}">${kdaOf(p).toFixed(2)}</td><td class="num${on('dmg')}">${fmtN(p.dmg / p.g)}</td><td class="num${on('mvp')}">${p.mvp || '<u>–</u>'}</td><td class="pcs">${Object.entries(p.ch).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cid]) => cimg(cid, 'sm')).join('')}</td></tr>`).join('')}</tbody></table></div></div>`;
     }
-    return top + awC + recs + `<div class="rgrid">${table}${champC}</div>` + mlegal();
+    const BL = Object.entries(A.B).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const banC = BL.length ? `<div class="card"><div class="ch"><span class="k">BANS</span><b>많이 밴된 챔피언</b></div><div class="cps">${BL.map(([cid, n], i) => `<div class="cp">${cimg(cid)}<div><b>${esc(chName(cid))}</b><small>${n}번 밴 · 밴픽 기록 ${A.bg}판 중</small></div>${i < 3 ? `<i>${i + 1}</i>` : ''}</div>`).join('')}</div></div>` : '';
+    return top + awC + recs + `<div class="rgrid">${table}${champC}${banC}</div>` + mlegal();
   }
 
   // 🆚 2026-12-02 매치업 미리보기(아직 판이 없는 경기) — 두 팀의 이 대회 기록을 나란히 · 선수마다 많이 고른 챔피언
@@ -347,7 +351,17 @@
     const col = id => { const L = (sd[id] || []).slice().sort((a, b) => b.dmg - a.dmg); const tk = L.reduce((s, p) => s + p.k, 0);
       return `<div class="g-col${id === g.w ? ' win' : ''}"><div class="g-ct" data-team="${esc(id)}">${em(id)}<b>${esc((S.T.teams[id] || {}).name || '?')}</b><span class="num">${tk} 킬</span></div>${L.map(p => `<div class="pl">${cimg(p.c)}<div class="pl-n"><b>${esc(p.n)}${p.mvp ? '<em class="mvp">MVP</em>' : ''}</b><small>${esc(p.cn)}</small></div><span class="kda num">${p.k}/<i>${p.d}</i>/${p.a}</span><span class="dm"><i style="width:${Math.round(p.dmg / max * 100)}%;--h:${hueOf(id)}"></i><small class="num">${(p.dmg / 1000).toFixed(1)}k</small></span></div>`).join('')}</div>`; };
     const pot = r.potg && r.potg.championId ? potgCard({ m, g, p: r.potg, i: n }, false) : '';
-    return `<div class="gcard">${hd}<div class="g-b">${col(m.a)}${col(m.b)}</div>${pot}</div>`;
+    return `<div class="gcard">${hd}${draftHtml(r)}<div class="g-b">${col(m.a)}${col(m.b)}</div>${pot}</div>`;
+  }
+  // 🏟️ 2026-12-03 드래프트(밴픽) — 블루(1팀 · 선픽)·레드 줄마다 밴 5 · 픽 5(고른 순서 번호) · 피어리스 위반 = 빨간 테두리
+  function draftHtml(r) {
+    const D = r && r.draft; if (!D || !Array.isArray(D.seq) || !D.seq.length || !r.series) return '';
+    const V = new Set((D.viol || []).map(v => v && v.s + ':' + v.c)); let pn = 0;
+    const row = (sd, tid) => { const tm = S.T.teams[tid] || {}, bans = D.seq.filter(x => x[0] === 'b' && x[1] === sd), picks = [];
+      D.seq.forEach(x => { if (x[0] === 'p') { pn++; if (x[1] === sd) picks.push([x, pn]); } });
+      return `<div class="gd-r ${sd === 'B' ? 'blue' : 'red'}" style="--h:${hueOf(tid)}"><span class="gd-s">${sd === 'B' ? '블루' : '레드'}</span><b class="gd-t">${esc(tm.name || '?')}</b><span class="gd-b">${bans.map(x => cimg(x[2], 'ban')).join('')}</span><span class="gd-p">${picks.map(([x, i]) => `<span class="gd-pk${V.has(sd + ':' + x[2]) ? ' viol' : ''}" title="${esc((x[3] ? x[3] + ' · ' : '') + chName(x[2]) + (V.has(sd + ':' + x[2]) ? ' · 피어리스 위반' : ''))}">${cimg(x[2])}<i>${i}</i></span>`).join('')}</span></div>`; };
+    pn = 0; const blue = row('B', r.series.a); pn = 0; const red = row('R', r.series.b);
+    return `<div class="g-draft"><div class="gd-h"><b>DRAFT</b><span>밴 · 픽(고른 순서)${D.fl ? ' · 피어리스 ' + (D.fl === 'hard' ? '하드' : '소프트') : ''}${(D.viol || []).length ? ' · <em>피어리스 위반 ' + D.viol.length + '</em>' : ''}</span></div>${blue}${red}</div>`;
   }
 
   // ── 화면: 대진표 ──
@@ -611,7 +625,7 @@
     }
     const fav = {}; ids.forEach((id, i) => { fav[id] = [CH[(i * 5) % CH.length], CH[(i * 5 + 1) % CH.length], CH[(i * 5 + 2) % CH.length], CH[(i * 5 + 3) % CH.length], CH[(i * 5 + 4) % CH.length]]; });
     const now = Date.now(), fmt = kind === 'rr' ? 'rr' : 'se';
-    const T = { name: kind === 'rr' ? '큐 겨울 리그' : kind === '16' ? '큐 멸망전 시즌 1' : '가을 멸망전', fmt, bo: kind === 'rr' ? 1 : (kind === '16' ? 1 : 3), boF: kind === 'rr' ? undefined : (kind === '16' ? 3 : 5), st: 'live', at: now, teams };
+    const T = { fearless: kind === '8' ? 'hard' : null, name: kind === 'rr' ? '큐 겨울 리그' : kind === '16' ? '큐 멸망전 시즌 1' : '가을 멸망전', fmt, bo: kind === 'rr' ? 1 : (kind === '16' ? 1 : 3), boF: kind === 'rr' ? undefined : (kind === '16' ? 3 : 5), st: 'live', at: now, teams };
     T.matches = fmt === 'rr' ? TT.makeRR(ids, T.bo) : TT.makeSE(ids, T.bo, T.boF);
     T.res = {}; let k = 0, t0 = now - 3 * 3600e3;
     const LBL = [['트리플킬', ['체력 18%']], ['더블킬', ['에이스']], ['쿼드라킬', ['딜량 1위']], ['펜타킬', ['체력 9%', '에이스']], ['더블킬', ['바론 한타']]];
@@ -621,7 +635,12 @@
       const stats = side(w, true).concat(side(l, false)), top = stats.filter(p => p.isWin).sort((a, b) => (b.kills + b.assists) / Math.max(1, b.deaths) - (a.kills + a.assists) / Math.max(1, a.deaths))[0];
       const star = stats.filter(p => p.isWin).sort((a, b) => b.kills - a.kills)[0], L = LBL[ri(0, LBL.length - 1)];
       const hp = stats.filter(p => p.isWin && p !== star)[ri(0, 3)], HK = [['버티기', ['받아낸 피해 1위']], ['광역 이니시', ['적 4명']], ['바론 스틸', ['21:40']], ['생명줄', ['아군 2명 살림']]][ri(0, 3)];
-      S.recs[gid] = { r: { stats, winner: mm.a === w ? 'teamA' : 'teamB', gameTime: ri(1080, 1860), mvp: top.summonerName, potg: { name: star.summonerName, championId: star.championId, label: L[0], tags: L[1], hero: ri(0, 2) ? { name: hp.summonerName, championId: hp.championId, label: HK[0], tags: HK[1] } : null } }, at: now };
+      // 🏟️ 예시 밴픽(블루 = 진 팀·이긴 팀 번갈아 · 토너먼트 교차 선택 순서 B R B R B R / 픽 B R R B B R / 밴 R B R B / 픽 R B B R)
+      const bl = ri(0, 1) ? w : l, rd = bl === w ? l : w, pkB = stats.filter(p => (p.isWin ? w : l) === bl), pkR = stats.filter(p => (p.isWin ? w : l) === rd), bn = CH.filter(c => !stats.some(p => p.championId === c)).slice(ri(0, 4), ri(0, 4) + 10);
+      const ord = [['b', 'B'], ['b', 'R'], ['b', 'B'], ['b', 'R'], ['b', 'B'], ['b', 'R'], ['p', 'B'], ['p', 'R'], ['p', 'R'], ['p', 'B'], ['p', 'B'], ['p', 'R'], ['b', 'R'], ['b', 'B'], ['b', 'R'], ['b', 'B'], ['p', 'R'], ['p', 'B'], ['p', 'B'], ['p', 'R']];
+      let bi = 0, ib = 0, ir = 0; const seq = ord.map(([t, sd]) => t === 'b' ? ['b', sd, bn[bi++] || CH[bi], '', ''] : (x => ['p', sd, x.championId, x.summonerName, ''])(sd === 'B' ? pkB[ib++] : pkR[ir++]));
+      const draft = { seq, fl: T.fearless || null, viol: gid === 'g1' ? [{ s: 'R', c: seq.find(x => x[0] === 'p' && x[1] === 'R')[2] }] : null };
+      S.recs[gid] = { r: { draft, series: { a: bl, b: rd }, stats, winner: mm.a === w ? 'teamA' : 'teamB', gameTime: ri(1080, 1860), mvp: top.summonerName, potg: { name: star.summonerName, championId: star.championId, label: L[0], tags: L[1], hero: ri(0, 2) ? { name: hp.summonerName, championId: hp.championId, label: HK[0], tags: HK[1] } : null } }, at: now };
     };
     const play = (mid, wins) => { T.res[mid] = {}; wins.forEach(w => { const gid = 'g' + (k++); T.res[mid][gid] = { w, at: t0 += 600e3, day: '2026-12-01', n: 1 }; }); };
     if (fmt === 'rr') {
