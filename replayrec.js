@@ -328,8 +328,7 @@ function makeReplayRec(d) {
           //   c.fight = [{t, killer, kalias, victim, valias}] · 미리 보기(scout)로 킬마다 두 사람 위치를 기록 →
           //   ① 시작 2.4초 = 첫 킬을 낸 챔피언 얼굴 앞 낮은 곳에서 75° 돎(아수라장 소개와 같음) → 1.2초 동안 위로 올라가며 기본 방향으로
           //   ② 한타 = 롤 기본 방향(남→북 · 55°) 고정 · 방향은 안 돌림 · 지금 킬을 낸 사람 + 곧 죽을 상대가 다 들어오게 거리만 자동(1700~3200) · ±0.6초 평균
-          //      다음 킬이 멀리(교전 화면 가운데에서 1500 넘게)서 나면 날아가지 않고 끊어서 넘어감(중계 컷)
-          //   ③ 마지막 킬만 = 1.3초 전 그 킬을 낸 챔피언 어깨 너머로 끊어 들어감(슬로 구간) → 0.7초 뒤 다시 기본 방향으로 끊고 천천히 넓게 빠짐
+          //      다음 킬 쪽으로는 끊지 않고 가운데를 이어 옮김(시안 4에서 끊었더니 「이어지는 느낌이 없음」) · 마지막 킬 뒤 천천히 넓게
           const fightSeq = async (c, t0, t1) => {
             const ks = (c.fight || []).filter(k => k && Number.isFinite(k.t) && (k.killer || k.kalias)).sort((a, b) => a.t - b.t);
             if (!ks.length) return {};
@@ -368,12 +367,10 @@ function makeReplayRec(d) {
               return { x: cx, y: g.h.y, z: cz, d: Math.min(3200, Math.max(1700, r * 2.6)) };
             };
             const shotAt = t => { let i = 0; for (let j = 0; j < shots.length; j++) if (t >= shots[j].a) i = j; return i; };
-            // 끊어 넘어가는 시각(장면 번호가 바뀜 → 평균을 그 앞뒤로 안 섞음)
-            const cuts = [];
-            for (let i = 1; i < shots.length; i++) { const A = frameOf(shots[i - 1], shots[i].a), B = frameOf(shots[i], shots[i].a); if (A && B && Math.hypot(A.x - B.x, A.z - B.z) > 1500) cuts.push(shots[i].a); }
-            const last = shots[shots.length - 1], spA = Math.max(from + 3.8, last.k.t - 1.3), spB = last.k.t + 0.7, special = spA < last.k.t - 0.3;
-            if (special) cuts.push(spA, spB);
-            cuts.sort((x, y) => x - y);
+            // 🎞️ 시안 4 사장님: 끊어 넘어가면 이어지는 느낌이 없음 · 마지막 어깨 너머도 빼고 처음만 시점 변화 → 끊지 않고 다음 킬 쪽으로 가운데를 이어 옮김
+            //   옮기는 시간 = 0.7초 + 거리/3000(최대 1.5초 · 다음 킬 0.25초 전엔 다 옮겨 감) · 멀면 옮기는 동안 살짝 넓게(가운데에서 +최대 450)
+            const cuts = [], special = false, last = shots[shots.length - 1];
+            const trans = shots.map((s, i) => { if (!i) return null; const A = frameOf(shots[i - 1], s.a), B = frameOf(s, s.a); const dist = A && B ? Math.hypot(A.x - B.x, A.z - B.z) : 0; return { dur: Math.max(0.3, Math.min(0.7 + dist / 3000, 1.5, s.k.t - 0.25 - s.a)), dist }; });
             const segOf = t => cuts.filter(c => t >= c).length;
             // ① 소개(아수라장 lowCam과 같은 생각 · 협곡은 벽이 있어 조금 멀리)
             const s0 = shots[0], iA = Math.max(t0, from), IN = 2.4, BL = 1.2;
@@ -388,10 +385,13 @@ function makeReplayRec(d) {
             };
             const lastF = frameOf(last, last.k.t);
             const raw = ts.map(t => {
-              if (special && t >= spA && t < spB) return { sp: shoulder(last, t) };   // ③ 마지막 킬 어깨 너머(평균 안 섞음)
               let f;
-              if (special && t >= spB && lastF) { const e = sm3((t - spB) / 2.2); f = { x: lastF.x, y: lastF.y, z: lastF.z, d: lastF.d + (3200 - lastF.d) * e * 0.8 }; }   // 끝 = 마지막 킬 자리에서 천천히 넓게
-              else f = frameOf(shots[shotAt(t)], t);
+              const i = shotAt(t), tr = trans[i];
+              if (lastF && t > last.k.t + 0.9) { const e = sm3((t - last.k.t - 0.9) / 2.4); f = { x: lastF.x, y: lastF.y, z: lastF.z, d: lastF.d + (3000 - lastF.d) * e * 0.6 }; }   // 끝 = 마지막 킬 자리에서 천천히 넓게(방향 그대로)
+              else if (tr && t < shots[i].a + tr.dur) {   // 앞 킬 쪽 → 이 킬 쪽으로 이어 옮김
+                const A = frameOf(shots[i - 1], t), B = frameOf(shots[i], t), e = sm3((t - shots[i].a) / tr.dur);
+                f = A && B ? { x: A.x + (B.x - A.x) * e, y: A.y + (B.y - A.y) * e, z: A.z + (B.z - A.z) * e, d: A.d + (B.d - A.d) * e + Math.min(450, tr.dist * 0.3) * Math.sin(Math.PI * e) } : B || A;
+              } else f = frameOf(shots[i], t);
               return { f };
             });
             if (!raw.some(r => r.f || r.sp)) { log('한타 카메라: 위치 기록 실패 → 위에서 보기'); return {}; }
