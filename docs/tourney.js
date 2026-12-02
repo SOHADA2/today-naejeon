@@ -166,9 +166,10 @@
     const team = (id, tm, side) => `<div class="vs-t ${side}${m.win && m.win !== id ? ' lose' : ''}"${tm ? ` data-team="${esc(id)}"` : ''}>${em(id)}<b>${tm ? esc(tm.name) : esc(feeder(m, side))}</b><small>${tm ? `SEED ${esc(S.T.teams[id].seed || '-')}` : ''}${m.win === id ? ' · <em>WIN</em>' : ''}</small></div>`;
     const pips = Array.from({ length: m.bo }, (_, i) => { const g = m.games[i]; if (g) return `<i class="w" style="--h:${hueOf(g.w)}" title="${i + 1}판 ${esc((S.T.teams[g.w] || {}).name || '')}">${i + 1}</i>`; if (lv && i === m.games.length) return `<i class="now">${i + 1}</i>`; return `<i>${i + 1}</i>`; }).join('');
     const mid = (m.ta && m.tb && (m.games.length || done)) ? `<div class="vs-sc${flash}"><span class="${m.sa > m.sb ? 'w' : ''}">${m.sa}</span><i>:</i><span class="${m.sb > m.sa ? 'w' : ''}">${m.sb}</span></div>` : `<div class="vs-x">VS</div>`;
-    const sub = lv ? `<span class="g">GAME ${m.games.length + 1}</span>` : done ? '<span class="fin">FINAL</span>' : `<span>${esc(BO(m.bo))}</span>`;
+    const wn = !lv && !done ? whenOf(m) : 0;
+    const sub = lv ? `<span class="g">GAME ${m.games.length + 1}</span>` : done ? '<span class="fin">FINAL</span>' : wn ? `<span class="vs-when"><b>${esc(fmtT(wn))}</b><em class="cd" data-at="${wn}">${esc(cdTx(wn))}</em></span>` : `<span>${esc(BO(m.bo))}</span>`;
     return `<div class="vs${big ? ' big' : ''}${lv ? ' live' : ''}"${big ? '' : ` data-match="${esc(m.id)}"`}><div class="vs-bg">${bg(m.a, sa, 'l')}${bg(m.b, sb, 'r')}<svg class="vs-cut" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="56" y1="-2" x2="44" y2="102"/></svg></div>`
-      + `<div class="vs-top"><b>${esc(mTitle(m))}</b><span>${esc(BO(m.bo))}</span><span class="sp"></span>${whenHtml(m)}${lv ? '<span class="badge live">LIVE</span>' : done ? '<span class="badge done">끝</span>' : '<span class="badge next">다음</span>'}</div>`
+      + `<div class="vs-top"><b>${esc(mTitle(m))}</b><span>${esc(BO(m.bo))}</span><span class="sp"></span>${lv ? '<span class="badge live">LIVE</span>' : done ? '<span class="badge done">끝</span>' : '<span class="badge next">다음</span>'}</div>`
       + `<div class="vs-m">${team(m.a, m.ta, 'a')}<div class="vs-c">${mid}${sub}</div>${team(m.b, m.tb, 'b')}</div>`
       + `<div class="vs-p">${pips}</div></div>`;
   }
@@ -268,16 +269,16 @@
     // 파이널 MVP = 결승(마지막 라운드) 판들에서 MVP를 가장 많이 받은 사람
     const fin = S.T.fmt !== 'rr' && S.R.champ ? S.R.byRound[S.R.byRound.length - 1].matches.find(m => m.state === 'done') : null;
     if (fin && NAME_MODE !== 'team') { const cnt = {}; for (const g of fin.games) { const sd = sides(fin, g); for (const p of (sd && sd[g.w]) || []) if (p.mvp) { const k = g.w + '|' + p.n.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; } }
-      const kx = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], fp = kx && P.find(p => p.tid + '|' + p.n.toLowerCase() === kx[0]); if (fp) aw.push(['FINALS MVP', '파이널 MVP', fp, `결승 MVP ${kx[1]}회`, 'gold']); }
+      const kx = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], fp = kx && P.find(p => p.tid + '|' + p.n.toLowerCase() === kx[0]); if (fp) aw.push(['FINALS MVP', '파이널 MVP', fp, [String(kx[1]), '회 · 결승 MVP'], 'gold']); }
     if (NAME_MODE !== 'team') {
-      const mv = best(P, p => p.mvp); if (mv && mv.mvp) aw.push(['MVP', 'MVP 최다', mv, `${mv.mvp}회`]);
-      const kk = best(P, p => p.k); if (kk && kk.k) aw.push(['KILLS', '킬 왕', kk, `${kk.k}킬 · ${kk.g}판`]);
-      const dd = best(Q, p => p.dmg / p.g); if (dd) aw.push(['DAMAGE', '딜량 왕', dd, `판당 ${fmtN(dd.dmg / dd.g)}`]);
-      const ka = best(Q, kdaOf); if (ka) aw.push(['KDA', 'KDA 왕', ka, `${kdaOf(ka).toFixed(2)} · ${ka.k}/${ka.d}/${ka.a}`]);
-      if (P.some(p => p.tk)) { const tk = best(Q, p => p.tk / p.g); if (tk && tk.tk) aw.push(['TANK', '철벽', tk, `판당 받은 피해 ${fmtN(tk.tk / tk.g)}`]); }
-      const pg = best(P, p => p.pg); if (pg && pg.pg) aw.push(['PLAY OF THE GAME', '팟지 최다', pg, `${pg.pg}회`]);
+      const mv = best(P, p => p.mvp); if (mv && mv.mvp) aw.push(['MVP', 'MVP 최다', mv, [String(mv.mvp), '회']]);
+      const kk = best(P, p => p.k); if (kk && kk.k) aw.push(['KILLS', '킬 왕', kk, [String(kk.k), `킬 · ${kk.g}판`]]);
+      const dd = best(Q, p => p.dmg / p.g); if (dd) aw.push(['DAMAGE', '딜량 왕', dd, [fmtN(dd.dmg / dd.g), '판당 딜량']]);
+      const ka = best(Q, kdaOf); if (ka) aw.push(['KDA', 'KDA 왕', ka, [kdaOf(ka).toFixed(2), `KDA · ${ka.k}/${ka.d}/${ka.a}`]]);
+      if (P.some(p => p.tk)) { const tk = best(Q, p => p.tk / p.g); if (tk && tk.tk) aw.push(['TANK', '철벽', tk, [fmtN(tk.tk / tk.g), '판당 받은 피해']]); }
+      const pg = best(P, p => p.pg); if (pg && pg.pg) aw.push(['PLAY OF THE GAME', '팟지 최다', pg, [String(pg.pg), '회']]);
     }
-    const awC = aw.length ? `<div class="aws">${aw.map(([en, t, p, v, cls]) => `<div class="aw${cls ? ' ' + cls : ''}" style="--h:${hueOf(p.tid)}" data-team="${esc(p.tid)}"><img class="aw-bg" src="${esc(chSplash(favOf(p)))}" alt="" loading="lazy"><div class="aw-in"><small>${esc(en)}</small><b class="aw-t">${esc(t)}</b><div class="aw-who">${em(p.tid)}<span>${esc(p.n)}</span></div><em class="aw-v">${esc(v)}</em></div></div>`).join('')}</div>` : '';
+    const awC = aw.length ? `<div class="aws">${aw.map(([en, t, p, v, cls]) => `<div class="aw${cls ? ' ' + cls : ''}" style="--h:${hueOf(p.tid)}" data-team="${esc(p.tid)}"><img class="aw-bg" src="${esc(chSplash(favOf(p)))}" alt="" loading="lazy"><div class="aw-hd"><small>${esc(en)}</small><b class="aw-t">${esc(t)}</b></div><div class="aw-in"><em class="aw-v"><b>${esc(v[0])}</b>${esc(v[1])}</em><div class="aw-who">${em(p.tid)}<span>${esc(p.n)}</span><i>${esc((S.T.teams[p.tid] || {}).name || '')}</i></div></div></div>`).join('')}</div>` : '';
     const rec1 = (k, t, x, v) => x ? `<div class="r1" data-match="${esc(x.m.id)}"><small>${k}</small><b>${esc(t)}</b><span>${v}</span><i>${esc(mTitle(x.m))} ${x.gi}판</i></div>` : '';
     const nm = x => NAME_MODE === 'team' ? esc(chName(x.p.c)) : `${esc(x.p.n)} · ${esc(chName(x.p.c))}`;
     const recs = `<div class="r1s">${[`<div class="r1 sum"><small>TOTAL</small><b>${A.games}판 · ${fmtN(A.kills)}킬</b><span>챔피언 ${Object.keys(A.C).length}종 · 평균 ${esc(mmss(A.time / A.games))}</span></div>`, rec1('MOST DAMAGE', '한 판 최고 딜량', A.topDmg, A.topDmg ? `${fmtN(A.topDmg.v)} · ${nm(A.topDmg)}` : ''), rec1('MOST KILLS', '한 판 최다 킬', A.topKill, A.topKill ? `${A.topKill.v}킬 · ${nm(A.topKill)}` : ''), A.longest ? `<div class="r1" data-match="${esc(A.longest.m.id)}"><small>LONGEST</small><b>가장 긴 판</b><span>${esc(mmss(A.longest.v))}</span><i>${esc(mTitle(A.longest.m))} ${A.longest.gi}판</i></div>` : ''].join('')}</div>`;
@@ -287,8 +288,8 @@
     if (NAME_MODE !== 'team') {
       const SORT = { kda: kdaOf, k: p => p.k, dmg: p => p.dmg / p.g, mvp: p => p.mvp, g: p => p.g };
       const L = P.slice().sort((a, b) => SORT[S.rs](b) - SORT[S.rs](a) || b.g - a.g).slice(0, 40);
-      const th = (k, t) => `<th class="srt${S.rs === k ? ' on' : ''}" data-rs="${k}">${t}</th>`;
-      table = `<div class="card"><div class="ch"><span class="k">PLAYERS</span><b>선수 기록</b><span class="sp"></span><span class="more">제목을 누르면 정렬</span></div><div class="tw"><table class="pt"><thead><tr><th>선수</th>${th('g', '판')}<th>승</th>${th('k', 'K/D/A')}${th('kda', 'KDA')}${th('dmg', '판당 딜량')}${th('mvp', 'MVP')}<th>챔피언</th></tr></thead><tbody>${L.map(p => `<tr data-team="${esc(p.tid)}"><td class="pn"><div>${em(p.tid)}<span>${esc(p.n)}</span></div></td><td class="num">${p.g}</td><td class="num">${p.w}</td><td class="num">${p.k}/${p.d}/${p.a}</td><td class="num">${kdaOf(p).toFixed(2)}</td><td class="num">${fmtN(p.dmg / p.g)}</td><td class="num">${p.mvp || ''}</td><td class="pcs">${Object.entries(p.ch).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cid]) => cimg(cid, 'sm')).join('')}</td></tr>`).join('')}</tbody></table></div></div>`;
+      const th = (k, t) => `<th class="srt${S.rs === k ? ' on' : ''}" data-rs="${k}">${t}</th>`, on = k => S.rs === k ? ' on' : '';
+      table = `<div class="card"><div class="ch"><span class="k">PLAYERS</span><b>선수 기록</b><span class="sp"></span><span class="more">제목을 누르면 정렬</span></div><div class="tw"><table class="pt"><thead><tr><th>선수</th>${th('g', '판')}<th>승</th>${th('k', 'K/D/A')}${th('kda', 'KDA')}${th('dmg', '판당 딜량')}${th('mvp', 'MVP')}<th>챔피언</th></tr></thead><tbody>${L.map((p, i) => `<tr data-team="${esc(p.tid)}" class="${i < 3 ? 'top' : ''}"><td class="pn"><div><i class="rk">${i + 1}</i>${em(p.tid)}<span>${esc(p.n)}</span></div></td><td class="num${on('g')}">${p.g}</td><td class="num">${p.w}</td><td class="num${on('k')}"><b>${p.k}</b>/${p.d}/${p.a}</td><td class="num${on('kda')}">${kdaOf(p).toFixed(2)}</td><td class="num${on('dmg')}">${fmtN(p.dmg / p.g)}</td><td class="num${on('mvp')}">${p.mvp || '<u>–</u>'}</td><td class="pcs">${Object.entries(p.ch).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cid]) => cimg(cid, 'sm')).join('')}</td></tr>`).join('')}</tbody></table></div></div>`;
     }
     return top + awC + recs + `<div class="rgrid">${table}${champC}</div>` + mlegal();
   }
@@ -310,10 +311,13 @@
     const col = (id, side) => `<div class="pv-c ${side}"><div class="lu-h" data-team="${esc(id)}">${em(id)}<b>${esc((S.T.teams[id] || {}).name || '?')}</b></div><h4>올라온 길</h4><ul class="pv-p">${path(id)}</ul>${roster(id) ? `<h4>선수 · 많이 고른 챔피언</h4>${roster(id)}` : ''}</div>`;
     return `<div class="card pv"><div class="ch"><span class="k">PREVIEW</span><b>매치업 미리보기</b><span class="sp"></span>${whenHtml(m)}</div><div class="cmps">${bars}</div><div class="pv-g">${col(m.a, 'a')}${col(m.b, 'b')}</div></div>`;
   }
+  // 그 판에서 그 선수의 팀(팀 문장을 붙이려고) — 판 기록의 선수 이름으로 찾음
+  function teamOfPlayer(m, g, name) { const sd = sides(m, g), k = pname(name).toLowerCase(); if (!sd) return null; for (const id of [m.a, m.b]) if ((sd[id] || []).some(p => p.n.toLowerCase() === k)) return id; return null; }
   function potgCard(x, withMatch, big) {
     const p = x.p, hero = x.kind === 'hero', c = DEMO ? { id: 'demo' } : clipOf(p), clip = c && c.id ? String(c.id) : null, who = NAME_MODE === 'team' ? chName(p.championId, p.champ) : pname(p.name);
-    const sp = (p.splash && /^https:\/\//.test(p.splash)) ? p.splash : chSplash(p.championId);
-    return `<div class="pg${hero ? ' hero' : ''}${big ? ' big' : ''}"${clip ? ` data-clip="${esc(clip)}"` : ''}><img class="pg-bg" src="${esc(sp)}" alt="" loading="lazy"><div class="pg-in"><small>${hero ? 'UNSUNG HERO' : 'PLAY OF THE GAME'}${withMatch ? ` · ${esc(mTitle(x.m))} ${x.i}판` : ''}</small><b>${esc(p.label || '팟지')}</b><span>${cimg(p.championId)}${esc(who)} · ${esc(chName(p.championId, p.champ))}${(p.tags || []).length ? ' · ' + (p.tags || []).slice(0, 2).map(esc).join(' · ') : ''}</span></div>`
+    const sp = (p.splash && /^https:\/\//.test(p.splash)) ? p.splash : chSplash(p.championId), tid = teamOfPlayer(x.m, x.g, p.name);
+    const tags = (withMatch ? [`<em class="mt">${esc(mTitle(x.m))} ${x.i}판</em>`] : []).concat((p.tags || []).slice(0, 2).map(t => `<em>${esc(t)}</em>`)).join('');
+    return `<div class="pg${hero ? ' hero' : ''}${big ? ' big' : ''}"${clip ? ` data-clip="${esc(clip)}"` : ''}><img class="pg-bg" src="${esc(sp)}" alt="" loading="lazy"><div class="pg-in"><small>${hero ? 'UNSUNG HERO' : 'PLAY OF THE GAME'}</small><b>${esc(p.label || '팟지')}</b><span class="pg-who">${tid ? em(tid) : ''}${cimg(p.championId)}<strong>${esc(who)}</strong>${NAME_MODE === 'team' ? '' : `<i>${esc(chName(p.championId, p.champ))}</i>`}</span>${tags ? `<span class="pg-tags">${tags}</span>` : ''}</div>`
       + (clip ? `<span class="pg-play">${svg('play')}</span>` : `<span class="pg-note">${c && c.gone ? '영상 보관 기간이 지났습니다' : '영상 없음'}</span>`) + `</div>`;
   }
   const stdTable = st => `<table class="std"><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${st.map(p => `<tr class="${p.rank === 1 ? 'first' : ''}" data-team="${esc(p.id)}"><td><span class="rk">${p.rank}</span></td><td class="tm"><div>${em(p.id)}<span>${esc(p.name)}</span></div></td><td class="num">${p.w}</td><td class="num">${p.l}</td><td class="num gd">${p.gw}-${p.gl}</td></tr>`).join('')}</tbody></table>`;

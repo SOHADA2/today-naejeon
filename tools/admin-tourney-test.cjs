@@ -94,6 +94,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   T = await db('today/tourneys/' + tid); check('누르고 칸 누르기로 넣기', T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[1]].mem.p5.r === '', T.teams[teamIds[1]].mem);
   // 꽉 찬 칸 = 거절
   for (const p of ['p6', 'p7', 'p8']) await drag(p, teamIds[0], 'main');
+  check('5명이 차면 준비 완료', await js(`return document.querySelectorAll('.tn-team.ready').length === 1 && !!document.querySelector('.tn-team.ready .tag.ok')`));
   await drag('p9', teamIds[0], 'main'); check('선수 5명 넘으면 거절', /5명까지/.test(await toast()) && !(await db('today/tourneys/' + tid)).teams[teamIds[0]].mem.p9, await toast());
   await drag('p9', teamIds[0], 'sub'); await drag('p10', teamIds[0], 'sub'); check('후보 2명 넘으면 거절', /후보는 2명까지/.test(await toast()), await toast());
   for (const p of ['p6', 'p7', 'p8', 'p9']) await drag(p, null, 'pool');
@@ -101,6 +102,9 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('검색', await js(`const q = document.getElementById('tn-q'); q.value = '하늘'; q.dispatchEvent(new Event('input')); return document.querySelectorAll('#tn-plist [data-drag]').length === 1`));
   await js(`const q = document.getElementById('tn-q'); q.value = ''; q.dispatchEvent(new Event('input'))`);
   // 🎨 팀 색 · 로고(캔버스로 만든 PNG를 파일 칸에 넣음 → 128px webp로 줄여 tlogos에)
+  check('꾸미기 칸은 평소엔 닫힘', !(await js(`return !!document.querySelector('.tn-look')`)));
+  await js(`document.querySelector('[data-ta="look"][data-k="${teamIds[0]}"]').click()`); await sleep(200);
+  check('팀 문장을 누르면 꾸미기 칸', await js(`return document.querySelectorAll('.tn-look').length === 1`));
   await js(`document.querySelector('[data-ta="thue"][data-k="${teamIds[0]}"][data-v="48"]').click()`); await sleep(450);
   check('팀 색 = teams/{팀}/hue', (await db('today/tourneys/' + tid + '/teams/' + teamIds[0] + '/hue')) === 48);
   check('고른 색 표시', await js(`return !!document.querySelector('[data-ta="thue"][data-k="${teamIds[0]}"][data-v="48"].on')`));
@@ -145,6 +149,8 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
     const want = await js(`return new Date('2026-12-24T20:00').getTime()`);
     check('경기 시간 = matches/{경기}/when', (await db('today/tourneys/' + tid + '/matches/' + wm + '/when')) === want, await db('today/tourneys/' + tid + '/matches/' + wm));
     check('경기 시간 다시 보임', (await js(`const i = document.querySelector('input[data-when="${wm}"]'); return i && i.value`)) === '2026-12-24T20:00');
+    await js(`document.querySelector('[data-ta="whenq"][data-k="${wm}"][data-v="60"]').click()`); await sleep(450);
+    { const w2 = await db('today/tourneys/' + tid + '/matches/' + wm + '/when'), d = w2 - Date.now(); check('빠른 선택 「1시간 뒤」(5분 단위)', d > 55 * 60000 && d < 66 * 60000 && w2 % 300000 === 0, d); }
     await js(`document.querySelector('[data-ta="whenclr"][data-k="${wm}"]').click()`); await sleep(450);
     check('경기 시간 지우기', (await db('today/tourneys/' + tid + '/matches/' + wm + '/when')) == null);
   } else check('경기 시간 칸이 있음', false);

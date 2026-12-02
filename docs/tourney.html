@@ -23,7 +23,7 @@
    자료 = 그 서버 today/c/{서버}/tourneys(익명 로그인 REST · SSE 안 씀) · 대진 계산 = admin/tourney.js · 강조색 = servers.js */
 :root {
   --bg:#0a0e12; --bg-2:#10161c; --bg-3:#151d25; --rule:#1f2830; --rule-2:#2c3843;
-  --ink:#ece6da; --ink-2:#a9a396; --ink-3:#6c6a63;
+  --ink:#ece6da; --ink-2:#a9a396; --ink-3:#8b877d;
   --gold:#d6b36a; --gold-rgb:214,179,106; --live:#e8545a;
   --ac:#d6b36a; --ac-rgb:214,179,106;
   --sans:'Pretendard Variable','Pretendard','Malgun Gothic',system-ui,sans-serif;
@@ -523,7 +523,62 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .pv-ro li span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pv-ro li i { font:700 10px var(--en); font-style:normal; color:#0a0e12; background:var(--gold); padding:1px 4px; margin-left:4px; }
 .pv-ro .pc { display:flex; gap:3px; flex:none; }
+/* ── 🔎 2026-12-02 시인성 다듬기(사장님: 직관적·시인성·게임처럼 쉬운 접근) — 숫자는 크게 · 누가/어느 경기는 칩으로 · 정렬한 열 강조 ── */
+.pg { height:164px; }
+.pg-bg { transition:transform .5s; }
+.pg[data-clip]:hover .pg-bg { transform:scale(1.04); }
+.pg[data-clip]:hover .pg-play { background:#f0cf85; }
+.pg-in small { letter-spacing:0.2em; }
+.pg-in .pg-who { display:flex; align-items:center; gap:7px; margin-top:9px; font-size:14px; color:var(--ink-2); min-width:0; }
+.pg-who .em { width:20px; height:23px; font-size:8.5px; }
+.pg-who strong { font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 4px #000; }
+.pg-who i { font-style:normal; flex:none; text-shadow:0 1px 4px #000; }
+.pg-in .pg-tags { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; overflow:visible; }
+.pg-tags em { font-style:normal; font-size:11.5px; font-weight:700; line-height:1; padding:4px 7px; color:var(--ink); background:rgba(6,9,12,0.72); border:1px solid rgba(255,255,255,0.16); white-space:nowrap; }
+.pg-tags em.mt { color:var(--gold); border-color:rgba(var(--gold-rgb),0.45); }
+.pg.big { height:320px; }
+.pg.big .pg-who { font-size:17px; margin-top:12px; } .pg.big .pg-who .ci { width:28px; height:28px; } .pg.big .pg-who .em { width:26px; height:30px; font-size:10.5px; }
+.pg.big .pg-tags em { font-size:13px; padding:5px 9px; }
+/* 시상 = 위 제목 · 아래 큰 숫자 */
+.aw { height:188px; }
+.aw-hd { position:absolute; z-index:1; left:16px; right:16px; top:14px; }
+.aw-hd small { display:block; font:italic 700 10.5px/1 var(--en); letter-spacing:0.24em; color:hsl(var(--h,210) 70% 74%); }
+.aw-hd .aw-t { display:block; margin-top:5px; font-size:17px; font-weight:800; letter-spacing:-0.02em; text-shadow:0 1px 6px #000; }
+.aw-v { display:block; margin:0; font:600 12.5px/1.2 var(--sans); font-style:normal; letter-spacing:0; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.aw-v b { font:700 38px/1 var(--en); letter-spacing:0; color:var(--gold); margin-right:6px; text-shadow:0 2px 10px #000; }
+.aw-who { margin-top:9px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.1); }
+.aw-who span { font-size:14.5px; }
+.aw-who i { margin-left:auto; flex:none; font-style:normal; font-size:11.5px; color:var(--ink-3); }
+.aw.gold .aw-hd small { color:var(--gold); } .aw.gold .aw-hd .aw-t { font-size:19px; color:#f3d48c; }
+/* 선수 표 = 순위 · 정렬한 열 */
+.pt td.pn .rk { flex:none; width:20px; font:700 12.5px/1 var(--en); font-style:normal; color:var(--ink-3); text-align:center; }
+.pt tr.top td.pn .rk { color:#0a0e12; background:var(--gold); padding:3px 0; }
+.pt td.on { color:var(--gold); font-weight:700; background:rgba(var(--gold-rgb),0.05); }
+.pt td b { font-weight:800; color:var(--ink); }
+.pt td.on b { color:var(--gold); }
+.pt td u { text-decoration:none; color:var(--ink-3); }
+.pt td { font-size:13.5px; }
+.pt td.pn div { max-width:210px; }
+/* 대결 화면 가운데 = 시작 시간 */
+.vs-when { display:block; text-align:center; }
+.vs-when b { display:block; font:700 15px/1 var(--en); letter-spacing:0.04em; color:var(--ink); text-shadow:0 1px 4px #000; }
+.vs-when .cd { display:inline-block; margin-top:6px; font:700 12.5px/1 var(--sans); font-style:normal; color:#0a0e12; background:var(--ac); padding:4px 8px; }
+/* 미리보기 = 숫자 크게 · 막대 굵게 · 앞서는 쪽 밝게 */
+.cmp { padding:9px 0; }
+.cmp .va, .cmp .vb { font-size:21px; color:var(--ink-3); }
+.cmp .hi { color:var(--ink); }
+.cb small { font-size:12px; color:var(--ink-2); margin-bottom:6px; }
+.cbar { height:10px; }
+.up .ut b { font-size:15px; }
+.rgrid > * { min-width:0; }
+.vs-when .cd { letter-spacing:0; }
 @media (max-width:899px) {
+  .pg { height:156px; } .pg.big { height:230px; } .pg.big .pg-who { font-size:14.5px; }
+  .aw { height:172px; } .aw-v b { font-size:30px; } .aw-who i { display:none; }
+  .pt td.pn, .pt th:first-child { position:sticky; left:0; z-index:1; background:#10161c; }
+  .cmp .va, .cmp .vb { font-size:17px; }
+  .pg.big .pg-play { width:54px; height:54px; right:18px; } .pg.big .pg-play svg { width:22px; height:22px; }
+
   .pg.big { height:220px; } .pg.big .pg-in b { font-size:34px; }
   .rgrid { grid-template-columns:1fr; }
   .aws { grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; }
@@ -642,7 +697,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 </div>
 <template id="legaltpl"><p><a href="./">투데이 내전 홈페이지</a> · <a href="terms.html">이용 약관</a> · <a href="privacy.html">개인정보 처리방침</a></p><p>이 대회는 커뮤니티가 운영하는 대회이며 라이엇 게임즈의 공식 대회가 아니고, 라이엇 게임즈가 후원하거나 보증하지 않습니다.</p><p>Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></template>
 <script src="servers.js"></script>
-<script src="admin/tourney.js?v=202612021700"></script>
-<script src="tourney.js?v=202612021700"></script>
+<script src="admin/tourney.js?v=202612021900"></script>
+<script src="tourney.js?v=202612021900"></script>
 </body>
 </html>
