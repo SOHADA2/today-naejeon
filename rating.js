@@ -8,7 +8,7 @@
 //  ⚠️ 실기(2026-11-04 집 PC): 롤 전적 목록은 begIndex/endIndex를 **무시하고 늘 최근 20판**만 줌(current-summoner·puuid 주소 둘 다 · 0~199도 20판)
 //    → 첫 쪽에서 새 판이 없으면 그만 읽음 + 받은 판 요약을 이 PC에 **모아 둠**(큐마다 최근 40판 · 예전엔 이번 목록에 없는 판을 지워 20판을 못 넘었음)
 //  ⚙️ v0.1.114(사장님): **아수라장 일반**(매칭 큐 2400)과 **아수라장 내전**(사용자 설정 게임 · 실측 큐 3270 · gameType CUSTOM_GAME · 모드 KIWI)을 따로 ·
-//    솔로 랭크·칼바람은 뺌(안 읽고 안 올림 · 서버 규칙은 옛 앱 때문에 그 칸들을 그대로 허용)
+//    솔로 랭크·칼바람은 뺌(안 읽고 안 올림 · 서버 규칙은 옛 앱 때문에 그 칸들을 그대로 허용) → 🏆 2026-12-02 솔로 랭크는 다시 올림(대회 점수용 · 최고 티어 ht·hd 더함 · 화면엔 안 띄움)
 //    → v0.1.115: 내전은 롤 전적이 아니라 우리 서버 경기 기록으로(아래 inhouseScore · 프로필에서 계산) · 롤 전적에선 아수라장 일반만 모음(내전 판별은 일반에서 빼려고만)
 //  🗓️ 2026-11-06(사장님: 20판밖에 안 들어감 → 투데이 내전으로 한 판은 전부 · 아수라장 **큰 업데이트마다 기준점**이 바뀌니 그때부터 계속 누적)
 //    → SEASON(아래) 시작 뒤 판만 · 판 수 상한 없음(예전 40판) · 아수라장 일반 = 롤 전적(이 PC에 계속 모아 둠) + 투데이 내전이 서버에 기록한 「같이 한 일반 판」(main이 extra로 넘김)
@@ -62,6 +62,20 @@ function scoreQueue(games) {
   const bayes = (sWin + 3 * 0.5) / (sw + 3), perf = sPerf / sw;
   const s = Math.round(100 * (0.55 * bayes + 0.45 * perf));
   return { s, gr: gradeOf(s), n, w: wins, wr: r3(wins / n), kda: Math.round((k + a) / Math.max(1, d) * 100) / 100 };
+}
+// 🏆 2026-12-02(사장님: 대회 2단계 · 최고 티어도) — 최고 = 솔로·자유의 이번 시즌 최고·지난 시즌 최고 중 가장 높은 것 → soloOf 결과에 ht·hd(지금보다 높을 때만)
+const RK_T = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'], RK_D = { IV: 0, III: 1, II: 2, I: 3 };
+const rkVal = (t, d) => { const i = RK_T.indexOf(String(t || '').toUpperCase()); return i < 0 ? -1 : i * 4 + (i >= 7 ? 3 : (RK_D[String(d || '').toUpperCase()] || 0)); };
+function highOf(rk) {
+  if (!rk) return null; const list = Array.isArray(rk.queues) ? rk.queues : Object.values(rk.queueMap || {}); let hi = null;
+  for (const x of list) { if (!x || !['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'].includes(x.queueType)) continue;
+    for (const [tk, dk] of [['highestTier', 'highestDivision'], ['previousSeasonHighestTier', 'previousSeasonHighestDivision']]) { const v = rkVal(x[tk], x[dk]); if (v >= 0 && (!hi || v > hi.v)) hi = { v, t: String(x[tk]).toUpperCase().slice(0, 20), d: x[dk] && x[dk] !== 'NA' && v < 28 ? String(x[dk]).slice(0, 4) : null }; } }
+  return hi;
+}
+function rankOf(rk) {   // 대회 점수용 = 현재(soloOf) + 최고(ht·hd · 지금보다 높을 때만) · 지금 랭크가 없어도 최고가 있으면 {ht, hd}만
+  const cur = soloOf(rk), hi = highOf(rk), out = cur ? Object.assign({}, cur) : {};
+  if (hi && hi.v > (cur ? rkVal(cur.tier, cur.div) : -1)) { out.ht = hi.t; if (hi.d) out.hd = hi.d; }
+  return Object.keys(out).length ? out : null;
 }
 function soloOf(rk) {   // 공식 랭크 → {tier, div, lp, w, l, q}(솔로 우선 · 없으면 자유)
   if (!rk) return null;
@@ -257,9 +271,11 @@ function makeRating(d) {   // d = { lcuGet(path) → data|null, userData, log }
     const add = (extra || []).filter(c => c && c.q === 'mayhem' && !have.has(String(c.id)) && c.t >= SEASON.since);
     const games = [...lcu.map(([, c]) => c), ...add].sort((x, y) => y.t - x.t);
     const out = { at: Date.now(), v: 3, mayhem: scoreQueue(games), src: { list: list.length, mayhem: games.length } };
+    // 🏆 2026-12-02 공식 랭크 다시 올림(대회 점수 · 운영 보드가 참가자 티어를 자동으로 채움 · 프로필·화면엔 안 띄움) — v0.1.114에 뺐던 것
+    try { const rk = rankOf(await d.lcuGet('/lol-ranked/v1/current-ranked-stats').catch(() => null)); if (rk) out.solo = rk; } catch (_) {}
     const lab = x => x ? (x.gr ? `${x.s}점(${x.n}판)` : '배치 ' + x.pl) : '-';
     d.log(`🏅 점수(아수라장 ${SEASON.name} · ${SEASON.patch}~) — 전적 목록 ${list.length}판(이번에 아수라장 일반 ${want.mayhem.length} · 새로 받은 상세 ${fetched}) · 모아 둔 롤 전적 ${lcu.length} + 투데이 내전 기록 ${add.length} · 아수라장 일반 ${lab(out.mayhem)}`);
     return out;
   }
-  return { collect, _compactGame: compactGame, _scoreQueue: scoreQueue, _soloOf: soloOf, _gradeOf: gradeOf };
+  return { collect, _compactGame: compactGame, _scoreQueue: scoreQueue, _soloOf: soloOf, _rankOf: rankOf, _gradeOf: gradeOf };
 }

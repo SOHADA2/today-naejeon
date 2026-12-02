@@ -4410,7 +4410,7 @@ async function ratingUpdate(force) {
     _ratingAt = Date.now();   // 아수라장 일반 판이 없어도 10분 안엔 다시 안 함
     // 🏠 v0.1.115: 아수라장 내전 = 서버 경기 기록(이 앱으로 진행한 판 전부 · 시즌 시작 뒤) → 공개만 여기서(올리지 않음 · 프로필도 기록에서 바로 계산)
     if (idx) { tierReveal(me, inhouseOf(idx, 'p:' + me), 'custom'); tierReveal(me, inhouseOf(idx, 'p:' + me, 'sr'), 'sr'); }   // 🗺️ v0.1.317 협곡 내전 등급도(둘 다 새로 정해지면 카드가 차례로)
-    if (out.mayhem) {   // 아수라장 일반 = 롤 전적(매칭 큐 2400)
+    if (out.mayhem || out.solo) {   // 아수라장 일반 = 롤 전적(매칭 큐 2400) · 🏆 2026-12-02 공식 랭크(solo · 대회 점수용)만 있어도 올림
       const w = await fbSet(`${T}/ratings/${me}`, out); if (!w.ok) console.log('[rating] 올리기 실패 ' + w.err);
       _ratings[me] = { v: out, at: Date.now() };   // 🔤 v0.1.255 아수라장 일반 점수 = 팀 밸런스에만(공개 카드 안 띄움 · 화면에 안 보임)
     }

@@ -23,7 +23,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
 ` + ajs;
   const acc = {}; const NM = ['가람', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함'];
   NM.forEach((n, i) => { acc['p' + i] = Object.assign({ name: n, tag: 'KR1', lastSeen: Date.now() - i * 60000 }, n === '동의안함' ? {} : { pub: 1 }); });
-  const boot = `window.__db = ${JSON.stringify({ today: { admins: { adm1: { name: '시험', owner: true } }, accounts: acc } })}; window.__prompts = []; window.__toasts = [];
+  const boot = `window.__db = ${JSON.stringify({ today: { admins: { adm1: { name: '시험', owner: true } }, accounts: acc, ratings: { p1: { at: Date.now() - 3600e3, solo: { tier: 'PLATINUM', div: 'II', lp: 50, q: 'solo', ht: 'EMERALD', hd: 'IV' } }, p10: { at: Date.now(), solo: { tier: 'EMERALD', div: 'I', lp: 10, q: 'flex' } } } } })}; window.__prompts = []; window.__toasts = [];
     window.confirm = () => true; window.prompt = () => window.__prompts.length ? window.__prompts.shift() : null;
     (function () { const seg = u => decodeURIComponent(new URL(u).pathname).replace(/\\.json$/, '').split('/').filter(Boolean);
       const at = (p, mk) => { let o = window.__db; for (const k of p) { if (o[k] == null || typeof o[k] !== 'object') { if (!mk) return undefined; o[k] = {}; } o = o[k]; } return o; };
@@ -115,6 +115,8 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await js(`document.querySelector('[data-ta="pteams"]').click()`); await sleep(450);
   { const P = (await db('today/tourneys/' + tid + '/pts')) || {}, T2 = await db('today/tourneys/' + tid), inT = Object.values(T2.teams).reduce((s, tm) => s + Object.keys(tm.mem || {}).length, 0);
     check('팀에 넣은 사람 모두 참가자로', Object.keys(P).length === inT && inT > 0, [Object.keys(P).length, inT]); }
+  { const q = await db('today/tourneys/' + tid + '/pts/p1'); check('🏆 참가자로 더하면 앱 랭크(현재·최고)로 채움', q && q.t === 'PLATINUM' && q.d === 2 && q.lp === 50 && q.ht === 'EMERALD' && q.hd === 4 && q.src === 'app' && q.sa > 0, q); }
+  check('🏆 출처 표시(앱 확인 · 랭크 미확인)', await js(`return !!document.querySelector('.tn-pt small.src.app') && !!document.querySelector('.tn-pt small.src.no')`));
   const setF = async (k, f, v) => { await js(`const e = document.querySelector('[data-pf="${f}"][data-k="${k}"]'); e.value = ${JSON.stringify(String(v))}; e.dispatchEvent(new Event('change'));`); await sleep(400); };
   await setF('p0', 't', 'GOLD'); await setF('p0', 'd', '2'); await setF('p0', 'p1', 'MIDDLE');
   { const p = await db('today/tourneys/' + tid + '/pts/p0'); check('티어·포지션 저장', p && p.t === 'GOLD' && p.d === 2 && p.p1 === 'MIDDLE', p); }
@@ -124,9 +126,15 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await js(`const e = document.querySelector('[data-pw="JUNGLE"]'); e.value = '1.1'; e.dispatchEvent(new Event('change'))`); await sleep(400);
   check('포지션 가중치 저장', (await db('today/tourneys/' + tid + '/pcfg/w/JUNGLE')) === 1.1);
   for (const [k, t2, pos] of [['p1', 'PLATINUM', 'TOP'], ['p2', 'SILVER', 'JUNGLE'], ['p4', 'EMERALD', 'BOTTOM'], ['p6', 'GOLD', 'UTILITY'], ['p7', 'DIAMOND', 'MIDDLE']]) { if (await js(`return !!document.querySelector('[data-pf="t"][data-k="${k}"]')`)) { await setF(k, 't', t2); await setF(k, 'p1', pos); } }
+  { const q = await db('today/tourneys/' + tid + '/pts/p1'); check('🏆 직접 고치면 src admin', q && q.src === 'admin', q); }
   await js(`const q = document.getElementById('tn-pq'); q.value = '카이'; q.dispatchEvent(new Event('input'))`); await sleep(250);
   await js(`document.querySelector('[data-ta="padd"]').click()`); await sleep(450);
   const kai = 'p10'; check('검색해서 참가자 더하기', !!(await db('today/tourneys/' + tid + '/pts/' + kai)));
+  { const q = await db('today/tourneys/' + tid + '/pts/' + kai); check('🏆 검색해서 더해도 앱 랭크(자유 에메1)', q && q.t === 'EMERALD' && q.d === 1 && !q.ht && q.src === 'app', q); }
+  await js(`window.__db.today.ratings.p10.solo = { tier: 'DIAMOND', div: 'III', lp: 0, q: 'solo', ht: 'DIAMOND', hd: 'I' }; window.__db.today.ratings.p1.solo.tier = 'DIAMOND'`);
+  await js(`document.querySelector('[data-tv="pts"]').click()`); await sleep(300); await js(`document.querySelector('[data-pw="TOP"]').dispatchEvent(new Event('change'))`); await sleep(500);
+  await js(`const b = document.querySelector('[data-ta="pfill"]'); if (b) b.click()`); await sleep(600);
+  { const q = await db('today/tourneys/' + tid + '/pts/' + kai), q1 = await db('today/tourneys/' + tid + '/pts/p1'); check('🏆 앱 랭크로 채우기 = 바뀐 사람만 · 직접 입력은 그대로', q && q.t === 'DIAMOND' && q.d === 3 && q.ht === 'DIAMOND' && q.hd === 1 && q1.t === 'PLATINUM' && q1.src === 'admin', [q, q1]); }
   await setF(kai, 't', 'DIAMOND'); await setF(kai, 'p1', 'JUNGLE');
   await view('teams');
   check('팀 카드에 대회 점수·포지션 줄', await js(`return document.querySelectorAll('.tn-ptl').length === 4 && document.querySelectorAll('.tn-pp').length === 4`));

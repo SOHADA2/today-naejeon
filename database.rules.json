@@ -428,6 +428,12 @@
             "q": {
               ".validate": "newData.isString() && newData.val().length <= 5"
             },
+            "ht": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "hd": {
+              ".validate": "newData.isString() && newData.val().length <= 4"
+            },
             "$other": {
               ".validate": false
             }

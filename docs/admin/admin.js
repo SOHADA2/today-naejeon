@@ -725,6 +725,10 @@ function tnPtsHtml(t, PC, EV) {
   const hiT = x => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x);
   const rows = Object.entries(PP).map(([k, p]) => ({ k, p: p || {}, v: TNC.playerPts(p || {}, sr ? (p || {}).p1 : null, PC, EV[k]) })).sort((a, b) => (a.v == null ? -1 : 0) - (b.v == null ? -1 : 0) || (b.v || 0) - (a.v || 0));
   const nm = k => esc(((S.accounts || {})[k] || {}).name || (PP[k] || {}).n || '?');
+  const RK = tnRatings(), fillN = RK ? tnFillable(t).length : 0;   // 🏆 앱이 올린 공식 랭크
+  const srcTx = (k, p) => { const a = RK ? tnAppRank(k) : null; if (p.src === 'app') return `<small class="src app" title="앱이 롤 클라이언트에서 읽어 올린 공식 랭크">앱 확인 ${p.sa ? esc(fmt(p.sa).split(' ')[0]) : ''}</small>`;
+    if (p.src === 'admin') return `<small class="src" title="운영진이 고친 값 · 「앱 랭크로 채우기」에서 빠짐${a ? ' · 앱 랭크: ' + esc(TNC.TIER_KO[a.t || a.ht] || '') : ''}">직접 입력</small>`;
+    return a ? '<small class="src">앱 랭크 있음</small>' : (p.t ? '' : `<small class="src no" title="이 사람 앱이 아직 랭크를 올리지 않았습니다(앱 v0.1.338부터 롤 로그인 때 올림) · 직접 넣어 주세요">랭크 미확인</small>`); };
   const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
     + `<p class="tn-help">대회 점수 = 공식 랭크(현재와 최고를 섞음)${sr ? ' + 포지션(주 0 · 부 · 그 밖 감점)' : ''} + 평가전(이 서버 내전 최근 ${PC.evDays}일 승패 · 최대 ±${PC.evMax}) + 운영진 조정${sr ? ' → × 포지션 가중치' : ''} · 브론즈 30 · 실버 38 · 골드 46 · 플래티넘 54 · 에메랄드 62 · 다이아 70 · 마스터 78(한 단계 2점)</p>`
     + (sr ? `<div class="tn-pw"><span class="lb">포지션 가중치</span>${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div>`
@@ -737,7 +741,7 @@ function tnPtsHtml(t, PC, EV) {
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="참가자 더하기 · 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length ? '<span class="mute">찾는 사람이 없습니다(기록 공개 동의한 계정만)</span>' : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`;
   const known = rows.filter(r => r.v != null).length;
   const table = rows.length ? `<div class="tw tn-ptw"><table class="tn-pt"><thead><tr><th>선수</th><th>대회 점수</th><th>현재 티어</th><th>최고 티어</th>${sr ? '<th>주</th><th>부</th>' : ''}<th>평가전</th><th>조정 · 사유</th><th></th></tr></thead><tbody>${rows.map(({ k, p, v }) => { const ev = EV[k], ea = TNC.evAdj(ev, PC), top = tnTopPos(ev);
-      return `<tr class="${v == null ? 'need' : ''}"><td class="nm"><b>${nm(k)}</b>${teamOf[k] ? `<small>${esc(teamOf[k])}</small>` : ''}</td>`
+      return `<tr class="${v == null ? 'need' : ''}"><td class="nm"><b>${nm(k)}</b>${teamOf[k] ? `<small>${esc(teamOf[k])}</small>` : ''}${srcTx(k, p)}</td>`
         + `<td class="pv">${v == null ? '<span class="need">티어 입력</span>' : `<b>${v}</b>${sr ? `<small title="${TNC.POS.map(x => TNC.POS_KO[x] + ' ' + TNC.playerPts(p, x, PC, ev)).join(' · ')}">${p.p1 ? TNC.POS_KO[p.p1] : '포지션 모름'}</small>` : ''}`}</td>`
         + `<td><div class="tn-tier"><select class="in" data-pf="t" data-k="${esc(k)}"${dis}>${tierOpt(p.t, '티어')}</select>${hiT(p.t) ? `<input class="in lp" type="number" min="0" step="1" placeholder="LP" value="${p.lp != null ? esc(p.lp) : ''}" data-pf="lp" data-k="${esc(k)}"${dis}>` : `<select class="in dv" data-pf="d" data-k="${esc(k)}"${dis || (p.t ? '' : ' disabled')}>${divOpt(p.d)}</select>`}</div></td>`
         + `<td><div class="tn-tier"><select class="in" data-pf="ht" data-k="${esc(k)}"${dis}>${tierOpt(p.ht, '모름')}</select>${hiT(p.ht) ? '' : `<select class="in dv" data-pf="hd" data-k="${esc(k)}"${dis || (p.ht ? '' : ' disabled')}>${divOpt(p.hd)}</select>`}</div></td>`
@@ -745,8 +749,33 @@ function tnPtsHtml(t, PC, EV) {
         + `<td class="ev">${ev && ev.w + ev.l ? `${ev.w}승 ${ev.l}패 <b class="${ea > 0 ? 'up' : ea < 0 ? 'dn' : ''}">${ea > 0 ? '+' : ''}${ea}</b>` : '<span class="mute">기록 없음</span>'}</td>`
         + `<td><div class="tn-adj"><input class="in" type="number" step="0.5" min="-30" max="30" value="${p.adj ? esc(p.adj) : ''}" placeholder="±" data-pf="adj" data-k="${esc(k)}"${dis}><input class="in" maxlength="40" placeholder="사유" value="${esc(p.why || '')}" data-pf="why" data-k="${esc(k)}"${dis}></div></td>`
         + `<td><button class="tn-ib" title="참가자에서 빼기" data-ta="pdel" data-k="${esc(k)}"${dis}>✕</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">참가자를 더하면 여기에서 티어·포지션을 넣고 대회 점수를 봅니다</div>';
-  return cfgRow + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 평가전 기록 불러오는 중'}</span></div>${add}${table}</div>`;
+  return cfgRow + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 평가전 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span><span class="sp"></span>${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}</div>`
+    + `<p class="tn-help">티어는 참가자 앱이 롤 로그인 때 올린 공식 랭크(현재 · 이번·지난 시즌 최고)로 자동으로 채워집니다(앱 v0.1.338부터) · 앱을 아직 안 쓴 사람은 「랭크 미확인」 = 직접 넣어 주세요 · 직접 고치면 「직접 입력」으로 남습니다</p>${add}${table}</div>`;
 }
+// 🏆 2026-12-02 2단계 = 공식 랭크 자동 채우기(사장님: 대회는 참가자가 정해진 뒤에 열림 → 신청 단계 없이 · 최고 티어도) — 앱 v0.1.338부터 롤 로그인 때 today/ratings/{계정}/solo = {tier, div, lp, q, ht, hd}
+//   참가자를 더할 때 그 값으로 티어를 채움(src 'app' · sa = 앱이 올린 시각) · 운영진이 티어를 고치면 src 'admin'(다시 채우기에서 빠짐) · 「앱 랭크로 채우기」 = 앱 값이 있고 직접 고치지 않은 사람 전부
+let _tnRk = { at: 0, busy: false };
+function tnRatings(force) {   // today/ratings 통째(작음 · 사람마다 요약 한 줄) · 30초 안엔 다시 안 받음
+  if (_tnRk.busy) return null;
+  if (!force && S.ratings && Date.now() - _tnRk.at < 30000) return S.ratings;
+  _tnRk.busy = true;
+  const p = get('today/ratings').then(v => { S.ratings = v || {}; _tnRk.at = Date.now(); }).catch(() => { S.ratings = S.ratings || {}; }).finally(() => { _tnRk.busy = false; });
+  if (!force && !S.ratings) p.then(() => renderTourDetail());
+  return force ? p.then(() => S.ratings) : (S.ratings || null);
+}
+const TN_DIVN = { I: 1, II: 2, III: 3, IV: 4 };
+function tnAppRank(k) {   // 앱이 올린 공식 랭크 → 대회 점수 칸 모양 {t, d, lp, ht, hd, sa} · 없으면 null
+  const r = ((S.ratings || {})[k] || {}), so = r.solo; if (!so || (!so.tier && !so.ht)) return null;
+  const ok = x => TNC.TIERS.includes(String(x || '').toUpperCase()), hi = x => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x), o = { sa: Number(r.at) || 0 };
+  if (ok(so.tier)) { o.t = String(so.tier).toUpperCase(); o.d = hi(o.t) ? null : (TN_DIVN[String(so.div || '').toUpperCase()] || 4); o.lp = Number(so.lp) || 0; }
+  if (ok(so.ht)) { o.ht = String(so.ht).toUpperCase(); o.hd = hi(o.ht) ? null : (TN_DIVN[String(so.hd || '').toUpperCase()] || 4); }
+  return o.t || o.ht ? o : null;
+}
+function tnRankUp(k, a) {   // 앱 랭크 → pts 칸 PATCH 조각
+  return { [`pts/${k}/t`]: a.t || null, [`pts/${k}/d`]: a.t ? a.d : null, [`pts/${k}/lp`]: a.t ? a.lp : null, [`pts/${k}/ht`]: a.ht || null, [`pts/${k}/hd`]: a.ht ? a.hd : null, [`pts/${k}/src`]: 'app', [`pts/${k}/sa`]: a.sa || Date.now() };
+}
+const tnRkSame = (p, a) => (p.t || null) === (a.t || null) && (p.t ? Number(p.d || 0) === Number(a.d || 0) : true) && (p.ht || null) === (a.ht || null) && (p.ht ? Number(p.hd || 0) === Number(a.hd || 0) : true);
+function tnFillable(t) { const PP = t.pts || {}; return Object.keys(PP).filter(k => { const p = PP[k] || {}, a = tnAppRank(k); return a && p.src !== 'admin' && !tnRkSame(p, a); }); }
 function tnPtsInit(box, t) {
   const q = $('tn-pq'); if (q) { q.oninput = () => { TPQ = q.value; const pos = q.selectionStart; renderTourDetail(); const q2 = $('tn-pq'); if (q2) { q2.focus(); q2.setSelectionRange(pos, pos); } }; }
   const lock = !!(t.pcfg && t.pcfg.lock);
@@ -756,6 +785,7 @@ function tnPtsInit(box, t) {
     else if (f === 'why') v = v.slice(0, 40) || null;
     else v = v || null;
     const up = { [`pts/${k}/${f}`]: v };
+    if (['t', 'd', 'lp', 'ht', 'hd'].includes(f)) up[`pts/${k}/src`] = 'admin';   // 🏆 직접 고침 = 앱 랭크로 다시 채우기에서 빠짐
     if (f === 't' && v && !(t.pts[k] || {}).d) up[`pts/${k}/d`] = 4;
     if (f === 'ht' && v && !(t.pts[k] || {}).hd) up[`pts/${k}/hd`] = 4;
     tnDo(() => api('PATCH', tnP(TSEL), up)); });
@@ -766,11 +796,15 @@ function tnPtsInit(box, t) {
 }
 function tnPtAct(b, t, a, k, teams) {
   const PP = t.pts || {}, PC = TNC.ptCfg(t), lock = !!(t.pcfg && t.pcfg.lock);
-  if (lock && /^(padd|pdel|pteams|pgame|pdef|pcap)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
+  if (lock && /^(padd|pdel|pteams|pgame|pdef|pcap|pfill)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
   if (a === 'padd') { const acc = (S.accounts || {})[k] || {}, top = tnTopPos((tnEvs(t) || {})[k]); TPQ = '';
-    return tnDo(() => api('PUT', tnP(TSEL, `pts/${k}`), Object.assign({ n: acc.name || '?' }, top && PC.game === 'sr' ? { p1: top } : {})), `${acc.name || '?'}님을 참가자로 더했습니다`); }
-  if (a === 'pteams') { const up = {}, EV = tnEvs(t) || {}; for (const tm of teams) for (const [k2, m] of Object.entries(tm.mem || {})) if (!PP[k2]) { const top = tnTopPos(EV[k2]); up[`pts/${k2}`] = Object.assign({ n: (m && m.n) || '?' }, top && PC.game === 'sr' ? { p1: top } : {}); }
-    return tnDo(() => api('PATCH', tnP(TSEL), up), `${Object.keys(up).length}명을 참가자로 더했습니다`); }
+    return tnDo(async () => { await tnRatings(true); const ar = tnAppRank(k), up = { [`pts/${k}/n`]: acc.name || '?' }; if (top && PC.game === 'sr') up[`pts/${k}/p1`] = top; if (ar) Object.assign(up, tnRankUp(k, ar)); await api('PATCH', tnP(TSEL), up); }, `${acc.name || '?'}님을 참가자로 더했습니다`); }
+  if (a === 'pteams') { const EV = tnEvs(t) || {}; let n = 0;
+    return tnDo(async () => { await tnRatings(true); const up = {};
+      for (const tm of teams) for (const [k2, m] of Object.entries(tm.mem || {})) if (!PP[k2]) { n++; const top = tnTopPos(EV[k2]), ar = tnAppRank(k2); up[`pts/${k2}/n`] = (m && m.n) || '?'; if (top && PC.game === 'sr') up[`pts/${k2}/p1`] = top; if (ar) Object.assign(up, tnRankUp(k2, ar)); }
+      await api('PATCH', tnP(TSEL), up); }, '팀에 넣은 사람을 참가자로 더했습니다'); }
+  if (a === 'pfill') { if (lock) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 채워 주세요', true);
+    return tnDo(async () => { await tnRatings(true); const ks = tnFillable(t), up = {}; for (const k2 of ks) Object.assign(up, tnRankUp(k2, tnAppRank(k2))); if (ks.length) await api('PATCH', tnP(TSEL), up); toast(ks.length ? `${ks.length}명 티어를 앱 랭크로 채웠습니다` : '새로 채울 사람이 없습니다'); }); }
   if (a === 'pdel') { const p = PP[k] || {}; if (!confirm(`${p.n || '?'}님을 참가자에서 뺄까요? 넣은 티어·조정도 지워집니다(팀 명단은 그대로).`)) return; return tnDo(() => api('DELETE', tnP(TSEL, `pts/${k}`)), '참가자에서 뺐습니다'); }
   if (a === 'pgame') return tnDo(() => api('PUT', tnP(TSEL, 'pcfg/game'), b.dataset.v === 'aram' ? 'aram' : 'sr'));
   if (a === 'pdef') { if (!confirm('포지션 가중치·감점·최고 티어 반영·평가전 기간을 가정값으로 되돌릴까요? (상한·게임은 그대로)')) return; const up = { 'pcfg/w': null, 'pcfg/sub': null, 'pcfg/off': null, 'pcfg/hi': null, 'pcfg/evDays': null }; return tnDo(() => api('PATCH', tnP(TSEL), up), '가정값으로 되돌렸습니다'); }
