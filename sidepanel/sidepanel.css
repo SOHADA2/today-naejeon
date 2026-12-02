@@ -296,7 +296,6 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tf-vs { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:start; gap:8px; }
 .tf-side { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-width:0; min-height:45px; }
 .tf-n { max-width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; padding:0 3px; font-size:21px; font-weight:900; font-style:italic; line-height:1.15; letter-spacing:-0.045em; text-align:center; word-break:break-all; text-wrap:balance; color:hsl(var(--h,40) 85% 86%); }
-.tf-side:has(.te) .tf-n { font-size:16px; }   /* 로고가 있으면 이름은 조금 작게 */
 .tf-side.tbd .tf-n { font-size:13.5px; font-weight:700; font-style:normal; letter-spacing:-0.01em; color:var(--dim); }
 .tf-side.win .tf-n { color:var(--gold-hi); } .tf-side.lose { opacity:0.45; }
 .tf-mid { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:56px; min-height:45px; justify-content:center; }

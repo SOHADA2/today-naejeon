@@ -27,19 +27,11 @@
   const ST = m => m.how === 'bye' ? '부전승' : m.how === 'admin' ? '운영자 판정' : m.cur ? '대기실에 올라감' : { wait: '앞 경기 대기', ready: '대기', live: '진행 중', done: '끝' }[m.state] || '';
   const all = t => t.rounds.flatMap(r => r.matches.map(m => Object.assign({ rn: r.name, multi: r.matches.length > 1 }, m)));
   const title = m => m.multi ? `${m.rn} ${m.no}경기` : m.rn;
-  // 🎨 팀 표시 = 로고가 있으면 육각 로고(.te) · 없으면 팀 색 막대(.tb · 큰 것 lg = 이름 위 가로 막대) · 미정 = 없음
-  let TM = {}, _lgSig = '';
-  const LG_RE = /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/;
+  // 🎨 팀 표시 = 팀 색 막대(.tb · 큰 것 lg = 이름 위 가로 막대) · 미정 = 없음
+  let TM = {};
   const hueOf = id => { const x = TM[id]; return x && isFinite(x.hue) ? Math.round(x.hue) : 210; };
-  function setTeams(t) {
-    TM = {}; t.teams.forEach((x, i) => { TM[x.id] = Object.assign({ i, lgOk: typeof x.logo === 'string' && x.logo.length <= 60000 && LG_RE.test(x.logo) }, x); });
-    const sig = t.id + '|' + t.teams.map((x, i) => TM[x.id].lgOk ? i + ':' + x.logo.length + ':' + x.logo.slice(-16) : '').join(',');
-    if (sig === _lgSig) return; _lgSig = sig;
-    let st = document.getElementById('tr-lg-css'); if (!st) { st = document.createElement('style'); st.id = 'tr-lg-css'; document.head.appendChild(st); }
-    st.textContent = t.teams.map((x, i) => TM[x.id].lgOk ? `.te[data-lg="${i}"]{--lg:url("${x.logo}")}` : '').join('');
-  }
-  const em = (id, size) => { const x = id && TM[id]; if (!x) return '';
-    return x.lgOk ? `<i class="te img${size ? ' ' + size : ''}" style="--h:${hueOf(id)}" data-lg="${x.i}"></i>` : `<i class="tb${size ? ' ' + size : ''}" style="--h:${hueOf(id)}"></i>`; };
+  function setTeams(t) { TM = {}; t.teams.forEach(x => { TM[x.id] = x; }); }
+  const em = (id, size) => id && TM[id] ? `<i class="tb${size ? ' ' + size : ''}" style="--h:${hueOf(id)}"></i>` : '';   // 🗑️ v0.1.337 로고 뺌 = 팀 색 막대만
   // 🗓️ 경기 시간 — 「12/5(토) 20:00」 + 남은 시간
   const z2 = n => String(n).padStart(2, '0');
   const whenTx = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]}) ${z2(d.getHours())}:${z2(d.getMinutes())}`; };

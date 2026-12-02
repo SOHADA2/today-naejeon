@@ -479,7 +479,7 @@ const TN_ST = { draft: '준비 중', live: '진행 중', done: '끝남' }, TN_FM
 const tnP = (id, rest) => `${CT}/tourneys${id ? '/' + id : ''}${rest ? '/' + rest : ''}`;
 const rid = pre => pre + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const tnErr = e => /permission/i.test(e.message || '') ? '서버가 거절했습니다 · 대회 규칙이 아직 서버에 적용되지 않았을 수 있습니다' : (e.message || '실패');
-async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) { S.tn = {}; } try { S.tlogos = (await get(`${CT}/tlogos`)) || {}; } catch (e) { S.tlogos = {}; } renderTour(); }
+async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) { S.tn = {}; } renderTour(); }
 async function tnDo(fn, okMsg) { try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(tnErr(e), true); } await loadTour(); }
 let TVIEW = null, TMSEL = null, TNEW = false;   // v0.1.292 화면 = 'teams' | 'matches'(안 고르면 대진이 있으면 대진) · 고른 경기 · 새 대회 칸 열림
 function renderTour() {
@@ -540,10 +540,10 @@ function renderTourDetail() {
     h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? '이 서버에 가입한 사람' : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
       + `<div><div class="tn-sum">준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}<span>선수 ${TNC.MAIN_MAX}명이 차면 준비 완료 · 팀 문장을 누르면 색·로고</span></div><div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
-        const hue = tnHue(t, tm.id), lg = tnLogo(tm.id);
+        const hue = tnHue(t, tm.id);   // 🗑️ 2026-12-02 팀 로고 뺌(사장님) = 꾸미기 = 팀 색만
         const stx = `<div class="tn-st"><span class="tn-pips" title="선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}">${Array.from({ length: TNC.MAIN_MAX }, (_, j) => `<i class="${j < c.main ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.SUB_MAX }, (_, j) => `<i class="s${j < c.sub ? ' on' : ''}"></i>`).join('')}</span><span class="cnt">선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}</span>${c.main >= TNC.MAIN_MAX ? '<span class="tag ok">준비 완료</span>' : `<span class="need">선수 ${TNC.MAIN_MAX - c.main}명 더</span>`}</div>`;
-        return `<div class="tn-team${c.main >= TNC.MAIN_MAX ? ' ready' : ''}"><div class="top"><span class="sd">${i + 1}</span><button class="tn-emb${lg ? ' lg' : ''}${TLOOK === tm.id ? ' open' : ''}" style="--h:${hue}" title="팀 색·로고 꾸미기" data-ta="look" data-k="${esc(tm.id)}">${lg ? `<img src="${esc(lg)}" alt="">` : esc(String(tm.tag || tm.name || '?').slice(0, tm.tag ? 3 : 1))}</button><b title="${esc(tm.name)}${tm.tag ? ' · ' + esc(tm.tag) : ''}">${esc(tm.name)}</b><button class="tn-ib" title="이름·태그 바꾸기" data-ta="trename" data-k="${esc(tm.id)}">✎</button><button class="tn-ib" title="${hasM ? '대진이 있으면 팀을 지울 수 없습니다 · 먼저 대진을 지우세요' : '팀 지우기'}" data-ta="tdel" data-k="${esc(tm.id)}"${hasM ? ' disabled' : ''}>🗑</button></div>`
-          + stx + (TLOOK === tm.id ? `<div class="tn-look"><div class="lr"><span class="lb">팀 색</span>${TN_HUES.map(h2 => `<button class="sw${h2 === hue ? ' on' : ''}" style="--h:${h2}" title="이 색으로" data-ta="thue" data-k="${esc(tm.id)}" data-v="${h2}"></button>`).join('')}</div><div class="lr"><span class="lb">로고</span><label class="btn sm" title="정사각형 그림이 좋습니다 · 128px로 줄여 올립니다">${lg ? '그림 바꾸기' : '그림 올리기'}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-logo="${esc(tm.id)}" hidden></label>${lg ? `<button class="btn sm" data-ta="tlogodel" data-k="${esc(tm.id)}">빼기</button>` : ''}<span class="sp"></span><button class="btn sm" data-ta="look" data-k="${esc(tm.id)}">닫기</button></div></div>` : '')
+        return `<div class="tn-team${c.main >= TNC.MAIN_MAX ? ' ready' : ''}"><div class="top"><span class="sd">${i + 1}</span><button class="tn-emb${TLOOK === tm.id ? ' open' : ''}" style="--h:${hue}" title="팀 색 고르기" data-ta="look" data-k="${esc(tm.id)}">${esc(String(tm.tag || tm.name || '?').slice(0, tm.tag ? 3 : 1))}</button><b title="${esc(tm.name)}${tm.tag ? ' · ' + esc(tm.tag) : ''}">${esc(tm.name)}</b><button class="tn-ib" title="이름·태그 바꾸기" data-ta="trename" data-k="${esc(tm.id)}">✎</button><button class="tn-ib" title="${hasM ? '대진이 있으면 팀을 지울 수 없습니다 · 먼저 대진을 지우세요' : '팀 지우기'}" data-ta="tdel" data-k="${esc(tm.id)}"${hasM ? ' disabled' : ''}>🗑</button></div>`
+          + stx + (TLOOK === tm.id ? `<div class="tn-look"><div class="lr"><span class="lb">팀 색</span>${TN_HUES.map(h2 => `<button class="sw${h2 === hue ? ' on' : ''}" style="--h:${h2}" title="이 색으로" data-ta="thue" data-k="${esc(tm.id)}" data-v="${h2}"></button>`).join('')}<span class="sp"></span><button class="btn sm" data-ta="look" data-k="${esc(tm.id)}">닫기</button></div></div>` : '')
           + zone(tm, 'cap', cap, 1, '팀장') + zone(tm, 'main', main, TNC.MAIN_MAX - Math.max(1, cap.length), '선수') + zone(tm, 'sub', sub, TNC.SUB_MAX, '후보') + `</div>`; }).join('')
       + `<div class="tn-team new"><div class="row"><input id="tn-tname" class="in" maxlength="12" placeholder="새 팀 이름(12자)" style="flex:1"><input id="tn-ttag" class="in" maxlength="4" placeholder="태그" style="width:70px"><button class="btn gold" data-ta="tadd"${hasM ? ' disabled' : ''}>팀 추가</button></div><span class="mute" style="font-size:12.5px">${hasM ? '대진이 있으면 팀을 더하거나 지울 수 없습니다(선수 바꾸기는 언제든) · 대진을 지우면 다시 됩니다' : '선수 5명(팀장 포함) + 후보 2명까지 · 기록 공개에 동의한 계정만 · 대회 경기에는 등록 선수만 나갑니다'}</span></div>`
       + `</div></div></div></div>`;
@@ -570,7 +570,6 @@ function renderTourDetail() {
     if (!confirm(`이 경기 승자를 「${nm}」(으)로 정할까요?`)) { renderTourDetail(); return; }
     tnDo(async () => { await api('PUT', tnP(TSEL, `matches/${mid}/win`), v); await logIt({ act: 'twin', target: TSEL, name: t.name, reason: `${mid} → ${nm}`.slice(0, 200) }); }, '승자를 정했습니다'); });
   if (view === 'teams') tnRegInit(box, t);
-  box.querySelectorAll('input[data-logo]').forEach(inp => inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) tnLogoUp(inp.dataset.logo, f); inp.value = ''; });
   box.querySelectorAll('.tn-add').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { const b = box.querySelector(`[data-ta="madd"][data-k="${CSS.escape(i.dataset.k)}"]`); if (b) b.click(); } });
 }
 // 🧲 2026-12-02 팀 등록 끌어 놓기 — 명단 = 커뮤니티 서버면 그 서버 가입자(승인·기간 안) / 기본 서버면 최근 30일 앱을 켠 계정 · 검색하면 (기본 서버는) 모든 계정
@@ -655,27 +654,11 @@ function tnMove(p, to, zone) {
   _tnJust = p;
   return tnDo(() => api('PATCH', tnP(TSEL), up), msg);
 }
-// 🎨 2026-12-02 팀 색 = 대회 칸 teams/{팀}/hue(색상 각도 · 대회 페이지·대결 화면 색) · 팀 로고 = ${CT}/tlogos/{대회}/{팀}(128px 그림 글 · 대회 칸 밖 = 앱이 10분마다 받는 대회 자료에 안 섞임)
+// 🎨 2026-12-02 팀 색 = 대회 칸 teams/{팀}/hue(색상 각도 · 대회 페이지·대결 화면 색) · 🗑️ 팀 로고(tlogos)는 같은 날 뺌(사장님) — 서버 규칙·옛 데이터는 남아 있음(안 씀)
 //   🗓️ 경기 시간 = 대회 칸 matches/{경기}/when(밀리초) · 대회 페이지가 「12/5 20:00 · 2시간 뒤」로 보여 줌 · 대진을 지우면 같이 지워짐
 const TN_HUES = [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140];
 function tnHue(t, id) { const tm = t.teams && t.teams[id]; if (!tm) return 210; if (tm.hue != null && isFinite(tm.hue)) return ((Math.round(Number(tm.hue)) % 360) + 360) % 360; const seed = Number(tm.seed) || (Object.keys(t.teams).indexOf(id) + 1); return [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140, 290, 172, 22, 250][(seed - 1) % 16]; }
-function tnLogo(id) { const v = ((S.tlogos || {})[TSEL] || {})[id]; return typeof v === 'string' && /^data:image\/(png|webp|jpeg|gif|svg\+xml);base64,/.test(v) ? v : null; }
 function tnLocal(ms) { if (!ms) return ''; const d = new Date(Number(ms)); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; }
-async function tnLogoUp(k, file) {
-  if (!/^image\//.test(file.type)) return toast('그림 파일만 올릴 수 있습니다', true);
-  if (file.size > 8 * 1024 * 1024) return toast('8MB 넘는 그림은 올릴 수 없습니다', true);
-  let url;
-  try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
-    const make = (n, q) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), sz = Math.min(img.naturalWidth, img.naturalHeight); x.drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, n, n); return c.toDataURL('image/webp', q); };
-    url = make(128, 0.88); if (url.length > 58000) url = make(128, 0.7); if (url.length > 58000) url = make(96, 0.7);
-    URL.revokeObjectURL(img.src);
-  } catch (e) { return toast('그림을 읽지 못했습니다', true); }
-  if (!/^data:image\/webp;base64,/.test(url) || url.length > 60000) return toast('그림이 너무 큽니다 · 더 단순한 그림으로 올려 주세요', true);
-  const tm = (S.tn[TSEL] && S.tn[TSEL].teams || {})[k];
-  // 🎨 v0.1.335 도장(teams/{팀}/lg = 올린 때) — 앱이 「로고가 바뀌었다」를 이걸로 알고 그 팀 로고만 다시 받음(로고 그림은 대회 칸 밖이라 앱이 매번 안 받음)
-  return tnDo(async () => { await api('PUT', `${CT}/tlogos/${TSEL}/${k}`, url); if (tm) await api('PUT', tnP(TSEL, `teams/${k}/lg`), Date.now()); }, `「${tm ? tm.name : '팀'}」 로고를 올렸습니다`);
-}
 function tnAct(b) {
   const t = S.tn[TSEL], a = b.dataset.ta, k = b.dataset.k, teams = tnTeams(t); if (!t) return;
   if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남습니다.')) return;
@@ -697,7 +680,6 @@ function tnAct(b) {
     return tnDo(() => api('PUT', tnP(TSEL, `matches/${k}/when`), ms), ms ? '경기 시간을 정했습니다' : '경기 시간을 지웠습니다'); }
   const tm = t.teams && t.teams[k];
   if (a === 'thue' && tm) { const v = Number(b.dataset.v); if (!TN_HUES.includes(v)) return; return tnDo(() => api('PUT', tnP(TSEL, `teams/${k}/hue`), v), `「${tm.name}」 팀 색을 바꿨습니다`); }
-  if (a === 'tlogodel' && tm) { if (!confirm(`「${tm.name}」 로고를 뺄까요?`)) return; return tnDo(async () => { await api('DELETE', `${CT}/tlogos/${TSEL}/${k}`); await api('DELETE', tnP(TSEL, `teams/${k}/lg`)); }, '로고를 뺐습니다'); }
   if (a === 'trename' && tm) { const n = (prompt('팀 이름(12자)', tm.name) || '').trim().slice(0, 12); if (!n) return; const g = (prompt('태그(4자 · 비우면 없음)', tm.tag || '') || '').trim().toUpperCase().slice(0, 4);
     return tnDo(() => api('PATCH', tnP(TSEL, 'teams/' + k), { name: n, tag: g || null }), '바꿨습니다'); }
   if (a === 'tdel' && tm) { if (!confirm(`「${tm.name}」 팀을 지울까요?`)) return; return tnDo(() => api('DELETE', tnP(TSEL, 'teams/' + k)), '팀을 지웠습니다'); }

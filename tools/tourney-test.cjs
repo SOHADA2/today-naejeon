@@ -62,26 +62,11 @@ eq('인원', T.rosterCount({ mem: { a: { r: 'cap' }, b: { r: '' }, c: { r: 'sub'
 { const a = fs.readFileSync(path.join(__dirname, '..', 'tourney.js'), 'utf8').replace(/\r\n/g, '\n'), p = path.join(__dirname, '..', 'docs', 'admin', 'tourney.js');
   const b = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null;
   eq('docs/admin/tourney.js = tourney.js', a === b, true); }
-// 🎨 v0.1.335 팀 로고 받기(main.js tnLogos · 함수 글을 그대로 떼어 가짜 서버로) = 처음 보는 팀·도장(lg)이 바뀐 팀만 받음 · 빠진 로고는 지움 · 그림 글이 아니면 버림 · 팀 색(tnHue)
+// 🎨 팀 색(main.js tnHue · 함수 글을 그대로 떼어) = 고른 색 → 시드 → 순서 · v0.1.337 팀 로고는 뺌
 (async () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
   const cut = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i); if (i < 0 || j < 0) throw new Error('main.js에서 못 찾음: ' + from); return src.slice(i, j); };
-  const body = cut('const TN_LOGO_RE', 'function tnFetch(force)');
-  const PNG = 'data:image/png;base64,AAAA', WEBP = 'data:image/webp;base64,BBBB', got = [];
-  let DB = { t1: PNG, t2: WEBP, t3: 'data:image/svg+xml;base64,PHN2Zz4=', gone: PNG };
-  const getJson = async url => { const p = url.split('/tlogos/x')[1]; if (p.startsWith('.json')) return Object.keys(DB).length ? Object.fromEntries(Object.keys(DB).map(k => [k, true])) : null; const k = decodeURIComponent(p.slice(1).replace('.json', '')); got.push(k); return DB[k] == null ? null : DB[k]; };
-  const { tnLogos, tnHue } = new Function('getJson', 'FIREBASE_DB', 'CT', 'tnBad', body + '; return { tnLogos, tnHue };')(getJson, 'https://db', 'today', v => !!(v && typeof v === 'object' && v.error));
-  const t = { teams: { t1: { name: 'a' }, t2: { name: 'b', lg: 5 }, t3: { name: 'c' } } }, L = {};
-  await tnLogos('x', t, L);
-  eq('로고 처음 = 팀에 있는 것만 받음 · svg 버림', [got.sort(), Object.keys(L).sort(), L.t2 && L.t2.v], [['t1', 't2', 't3'], ['t1', 't2'], 5]);
-  got.length = 0; await tnLogos('x', t, L);
-  eq('로고 그대로 = t1·t2 다시 안 받음', got, ['t3']);
-  got.length = 0; t.teams.t2.lg = 9; DB.t2 = PNG; await tnLogos('x', t, L);
-  eq('도장이 바뀐 팀만 다시', [got.sort(), L.t2.u, L.t2.v], [['t2', 't3'], PNG, 9]);
-  delete DB.t1; await tnLogos('x', t, L);
-  eq('뺀 로고 = 지움', Object.keys(L), ['t2']);
-  DB = {}; await tnLogos('x', t, L);
-  eq('로고 없는 대회', Object.keys(L), []);
+  const { tnHue } = new Function(cut('const TN_HUES', 'function tnFetch(force)') + '; return { tnHue };')();
   const th = { teams: { a: { hue: 48 }, b: { seed: 2 }, c: {}, d: { hue: -30 }, e: { hue: 'x' } } };
   eq('팀 색 = 고른 색 → 시드 → 순서', [tnHue(th, 'a', 0), tnHue(th, 'b', 1), tnHue(th, 'c', 2), tnHue(th, 'd', 3), tnHue(th, 'e', 4)], [48, 352, 158, 330, 268]);
   console.log(`대회 계산 시험 ${ok + bad}건 · 통과 ${ok} · 실패 ${bad}`); process.exit(bad ? 1 : 0);

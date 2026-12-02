@@ -49,7 +49,8 @@
   }
   const ch = id => (S.champ && S.champ.m[String(id)]) || null;
   const chIcon = id => { const c = ch(id); return c && S.champ.v ? `https://ddragon.leagueoflegends.com/cdn/${S.champ.v}/img/champion/${c.id}.png` : ''; };
-  const chSplash = id => { const c = ch(id); return c ? `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${c.id}_0.jpg` : ''; };
+  // 🖼️ 2026-12-02(사장님: 챔피언 그림 위치가 안 맞음) = 원본 일러스트(splash · 챔피언이 한쪽에 치우침) → **가운데 맞춘 일러스트(centered · 1280×720 · 챔피언이 가운데)** · 팟지 카드의 스킨 그림(potg.splashFor = CDragon splashPath)도 원래 가운데 맞춘 것
+  const chSplash = id => { const c = ch(id); return c ? `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${c.id}_0.jpg` : ''; };
   const chName = (id, fb) => (ch(id) || {}).name || fb || '';
   const cimg = (id, cls) => { const u = chIcon(id); return u ? `<img class="ci${cls ? ' ' + cls : ''}" src="${esc(u)}" alt="" loading="lazy">` : `<span class="ci${cls ? ' ' + cls : ''} none"></span>`; };
 
@@ -68,7 +69,7 @@
       const st = await get(`${base}/${tid}/st`).catch(() => null);
       const c = S.list[tid];
       if (st !== 'live' && st !== 'done') { delete S.list[tid]; return; }
-      if (!c || c.st !== st || force) { const t = await get(`${base}/${tid}`).catch(() => null); if (t && t.name && t.matches) { S.list[tid] = t; S.logos[tid] = (await get(`today/c/${SID}/tlogos/${tid}`).catch(() => null)) || {}; } else delete S.list[tid]; }
+      if (!c || c.st !== st || force) { const t = await get(`${base}/${tid}`).catch(() => null); if (t && t.name && t.matches) { S.list[tid] = t; } else delete S.list[tid]; }
     }));
     S.listAt = Date.now();
   }
@@ -112,13 +113,12 @@
   const HUES = [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140, 290, 172, 22, 250];
   const hueOf = id => { const tm = S.T && S.T.teams && S.T.teams[id]; if (!tm) return 210; if (tm.hue != null && tm.hue !== '' && isFinite(tm.hue)) return ((Math.round(Number(tm.hue)) % 360) + 360) % 360; /* 🎨 운영 보드에서 고른 팀 색 */ const seed = Number(tm.seed) || (Object.keys(S.T.teams).indexOf(id) + 1); return HUES[(seed - 1) % HUES.length]; };
   function em(id) {
-    // 🔤 2026-12-02(사장님: 팀 문장보다 팀 이름을 타이포 느낌으로) = 글자 넣은 육각 문장을 없앰 → 로고를 올린 팀만 로고 · 나머지는 팀 색 막대(.em.bar) + 이름을 굵게 기울인 글자로(.wm · 스타일은 tourney.html)
+    // 🔤 2026-12-02(사장님: 팀 문장보다 팀 이름을 타이포 느낌으로) = 글자 넣은 육각 문장을 없앰 → 팀 색 막대(.em.bar) + 이름을 굵게 기울인 글자로(스타일은 tourney.html)
+    //   🗑️ 같은 날 팀 로고도 뺌(사장님: 로고는 따로 빼도 될 듯) = tlogos를 안 받음 · 팀 표시는 색 막대 하나
     const T = S.T, tm = id && T.teams && T.teams[id]; if (!tm) return `<span class="em bar tbd"></span>`;
-    const champ = S.R && S.R.champ && S.R.champ.id === id, lg = logoOf(id);
-    return lg ? `<span class="em lg${champ ? ' gold' : ''}" style="--h:${hueOf(id)}"><img src="${esc(lg)}" alt=""></span>` : `<span class="em bar${champ ? ' gold' : ''}" style="--h:${hueOf(id)}"></span>`;
+    const champ = S.R && S.R.champ && S.R.champ.id === id;
+    return `<span class="em bar${champ ? ' gold' : ''}" style="--h:${hueOf(id)}"></span>`;
   }
-  // 🎨 팀 로고 = today/c/{서버}/tlogos/{대회}/{팀}(그림 글) · 모양 확인 = data:image/… base64만
-  const logoOf = id => { const v = (S.logos[S.sel] || {})[id]; return typeof v === 'string' && v.length < 60001 && /^data:image\/(png|webp|jpeg|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null; };
   // 🗓️ 경기 시작 시간 = 대회 칸 matches/{경기}/when(운영 보드에서 정함) · 남은 시간은 30초마다 글자만 바꿈
   const whenOf = m => Number(((S.T && S.T.matches) || {})[m.id] && S.T.matches[m.id].when) || 0;
   const cdTx = at => { const mn = Math.round((at - Date.now()) / 60000); if (mn <= 0) return mn > -180 ? '곧 시작' : '시작 시간 지남'; if (mn < 60) return `${mn}분 뒤`; const h = Math.floor(mn / 60); return h < 24 ? `${h}시간 ${mn % 60}분 뒤` : `${Math.floor(h / 24)}일 뒤`; };
@@ -163,7 +163,7 @@
     const bg = (id, sig, side) => `<div class="vs-${side}" style="--h:${hueOf(id)}">${sig ? `<img src="${esc(chSplash(sig))}" alt="" loading="lazy">` : ''}</div>`;
     const flash = S.prevSc[m.id] && S.prevSc[m.id] !== `${m.sa}:${m.sb}` ? ' flash' : '';
     S.prevSc[m.id] = `${m.sa}:${m.sb}`;
-    const team = (id, tm, side) => `<div class="vs-t ${side}${m.win && m.win !== id ? ' lose' : ''}${tm ? '' : ' tbd'}"${tm ? ` data-team="${esc(id)}" style="--h:${hueOf(id)}"` : ''}>${em(id)}<b>${tm ? esc(tm.name) : esc(feeder(m, side))}</b><small>${tm ? `SEED ${esc(S.T.teams[id].seed || '-')}` : ''}${m.win === id ? ' · <em>WIN</em>' : ''}</small></div>`;
+    const team = (id, tm, side) => `<div class="vs-t ${side}${m.win && m.win !== id ? ' lose' : ''}${tm ? '' : ' tbd'}"${tm ? ` data-team="${esc(id)}" style="--h:${hueOf(id)}"` : ''}>${em(id)}<b>${tm ? esc(tm.name) : esc(feeder(m, side))}</b><small>${tm ? `SEED ${esc(S.T.teams[id].seed || '-')}` : ''}${tm && m.win === id ? ' · <em>WIN</em>' : ''}</small></div>`;
     const pips = Array.from({ length: m.bo }, (_, i) => { const g = m.games[i]; if (g) return `<i class="w" style="--h:${hueOf(g.w)}" title="${i + 1}판 ${esc((S.T.teams[g.w] || {}).name || '')}">${i + 1}</i>`; if (lv && i === m.games.length) return `<i class="now">${i + 1}</i>`; return `<i>${i + 1}</i>`; }).join('');
     const mid = (m.ta && m.tb && (m.games.length || done)) ? `<div class="vs-sc${flash}"><span class="${m.sa > m.sb ? 'w' : ''}">${m.sa}</span><i>:</i><span class="${m.sb > m.sa ? 'w' : ''}">${m.sb}</span></div>` : `<div class="vs-x">VS</div>`;
     const wn = !lv && !done ? whenOf(m) : 0;
@@ -644,8 +644,6 @@
     const R0 = TT.resolve(T);   // 판마다 기록(진 팀 = 그 경기 상대)
     for (const m of Object.values(R0.matches)) for (const g of m.games) mkRec(m.id, g.w, g.w === m.a ? m.b : m.a, g.gid);
     { const nx = Object.values(TT.resolve(T).matches).filter(m => m.state !== 'done' && m.state !== 'live' && m.how !== 'bye'); nx.forEach((m, i) => { T.matches[m.id].when = now + (i + 1) * 75 * 60e3 + 20 * 60e3; }); }
-    const lg = (bg, fg, t) => 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><path d="M32 8 52 20v24L32 56 12 44V20z" fill="none" stroke="${fg}" stroke-width="4"/><text x="32" y="41" font-family="Arial" font-weight="900" font-size="22" fill="${fg}" text-anchor="middle">${t}</text></svg>`);
-    S.logos.demo1 = { t1: lg('#3a2a06', '#f0c75e', 'BLT'), t2: lg('#06283a', '#7fe3ff', 'ICE') };
     const D = { demo1: T };
     if (kind !== 'rr') {
       const P = Object.assign(JSON.parse(JSON.stringify(T)), { name: '여름 멸망전', st: 'done', at: now - 90 * 86400e3 }); P.matches = TT.makeSE(ids.slice(0, 4), 1, 3); P.res = {};

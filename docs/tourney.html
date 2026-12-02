@@ -297,9 +297,10 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .vs-l, .vs-r { position:absolute; inset:0; overflow:hidden; background:hsl(var(--h) 40% 14%); }
 .vs-l { clip-path:polygon(0 0, 56% 0, 44% 100%, 0 100%); }
 .vs-r { clip-path:polygon(56% 0, 100% 0, 100% 100%, 44% 100%); }
-.vs-l img, .vs-r img { position:absolute; top:0; height:100%; width:64%; object-fit:cover; object-position:center 22%; opacity:0.78; }
-.vs-l img { left:0; }
-.vs-r img { right:0; transform:scaleX(-1); }
+/* 🖼️ 2026-12-02 가운데 맞춘 일러스트 = 챔피언이 그림 가운데 → 그림을 바깥쪽으로 밀어 챔피언이 카드 바깥 끝(약 12%)에 · 팀 이름(약 25%)과 안 겹치게 */
+.vs-l img, .vs-r img { position:absolute; top:0; height:100%; width:56%; object-fit:cover; object-position:50% 24%; opacity:0.8; -webkit-mask-image:linear-gradient(90deg, #000 50%, transparent 97%); mask-image:linear-gradient(90deg, #000 50%, transparent 97%); }   /* 안쪽 끝은 흐리게(그림 끝 경계선 안 보이게 · 오른쪽은 뒤집혀서 같은 마스크로 안쪽이 흐려짐) */
+.vs-l img { left:-16%; }
+.vs-r img { right:-16%; transform:scaleX(-1); }
 .vs-l::after, .vs-r::after { content:''; position:absolute; inset:0; }
 .vs-l::after { background:linear-gradient(90deg, hsla(var(--h),70%,16%,0.55), hsla(var(--h),80%,30%,0.32) 40%, rgba(8,11,15,0.88) 62%); }
 .vs-r::after { background:linear-gradient(270deg, hsla(var(--h),70%,16%,0.55), hsla(var(--h),80%,30%,0.32) 40%, rgba(8,11,15,0.88) 62%); }
@@ -347,7 +348,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .pg { position:relative; height:150px; overflow:hidden; background:#0b0f13; border:1px solid rgba(var(--gold-rgb),0.4); clip-path:var(--cut); display:flex; align-items:center; }
 .pg[data-clip] { cursor:pointer; }
 .pg[data-clip]:hover { border-color:rgba(var(--gold-rgb),0.8); }
-.pg-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 22%; opacity:0.85; }
+.pg-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:62% 26%; opacity:0.85; }
 .pg::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg, rgba(6,9,12,0.92) 10%, rgba(6,9,12,0.55) 55%, rgba(6,9,12,0.15)); }
 .pg-in { position:relative; z-index:1; padding:0 20px; min-width:0; }
 .pg-in small { display:block; font:italic 700 11.5px/1 var(--en); letter-spacing:0.26em; color:var(--gold); }
@@ -406,11 +407,12 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .mc[data-match]:hover { border-color:rgba(var(--ac-rgb),0.55); }
 .mr[data-match]:hover, .pr[data-match]:hover { background:rgba(255,255,255,0.025); }
 .td { position:relative; overflow:hidden; }
-.td-bg { position:absolute; right:0; top:0; width:62%; height:240px; object-fit:cover; object-position:center 20%; opacity:0.3; -webkit-mask-image:linear-gradient(90deg, transparent, #000 55%); mask-image:linear-gradient(90deg, transparent, #000 55%); pointer-events:none; }
+/* 🖼️ 2026-12-02 대표 챔피언 그림 = 가운데 맞춘 일러스트 · 팀 이름 오른쪽 윗부분만(얼굴이 이름 옆) · 왼쪽·아래로 흐려짐(예전 = 높이 240px에서 딱 잘려 기록 칸 뒤에 경계선이 보였음) */
+.td-bg { position:absolute; right:0; top:0; width:58%; height:300px; object-fit:cover; object-position:50% 22%; opacity:0.34; pointer-events:none; -webkit-mask-image:linear-gradient(90deg, transparent, #000 45%), linear-gradient(180deg, #000 40%, transparent 92%); -webkit-mask-composite:source-in; mask-image:linear-gradient(90deg, transparent, #000 45%), linear-gradient(180deg, #000 40%, transparent 92%); mask-composite:intersect; }
 .td > :not(.td-bg) { position:relative; }
 .roster .pc { flex:none; display:flex; gap:3px; margin-right:8px; }
 .champ { overflow:hidden; }
-.champ-bg { position:absolute; right:0; top:0; width:60%; height:100%; object-fit:cover; object-position:center 20%; opacity:0.4; -webkit-mask-image:linear-gradient(90deg, transparent, #000 60%); mask-image:linear-gradient(90deg, transparent, #000 60%); }
+.champ-bg { position:absolute; right:0; top:0; width:60%; height:100%; object-fit:cover; object-position:50% 24%; opacity:0.4; -webkit-mask-image:linear-gradient(90deg, transparent, #000 60%); mask-image:linear-gradient(90deg, transparent, #000 60%); }
 .champ > :not(.champ-bg) { position:relative; }
 
 /* ── 좁은 화면 = 앱 모양(위 머리줄 + 아래 탭 바) ── */
@@ -451,7 +453,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .aw { position:relative; height:168px; overflow:hidden; border:1px solid var(--rule-2); clip-path:var(--cut); background:hsl(var(--h,210) 35% 10%); cursor:pointer; }
 .aw::before { content:''; position:absolute; z-index:6; inset:-1px; pointer-events:none; background:linear-gradient(to bottom right, transparent 50%, var(--rule-2) 50%, var(--rule-2) calc(50% + 1px), transparent calc(50% + 1px)) left top / 14px 14px no-repeat, linear-gradient(to bottom right, transparent calc(50% - 1px), var(--rule-2) calc(50% - 1px), var(--rule-2) 50%, transparent 50%) right bottom / 14px 14px no-repeat; }
 .aw:hover { border-color:rgba(var(--gold-rgb),0.6); }
-.aw-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 18%; opacity:0.55; transition:transform .5s; }
+.aw-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 24%; opacity:0.55; transition:transform .5s; }
 .aw:hover .aw-bg { transform:scale(1.04); }
 .aw::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg, hsla(var(--h,210),50%,8%,0.15), hsla(var(--h,210),55%,6%,0.92) 72%); }
 .aw-in { position:absolute; z-index:1; left:16px; right:16px; bottom:14px; }
@@ -487,7 +489,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .pt td.pn { text-align:left; }
 .pt td.pn div { display:flex; align-items:center; gap:7px; max-width:180px; }
 .pt td.pn span { overflow:hidden; text-overflow:ellipsis; font-weight:700; }
-.pt td.pn .em { width:20px; height:23px; font-size:8.5px; }
+.pt td.pn .em { width:4px; height:15px; }
 .pt td.pcs { text-align:left; }
 .pt td.pcs .ci { display:inline-block; vertical-align:middle; margin-right:2px; }
 .tw { overflow-x:auto; max-width:100%; }
@@ -537,7 +539,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .pg-tags em { font-style:normal; font-size:11.5px; font-weight:700; line-height:1; padding:4px 7px; color:var(--ink); background:rgba(6,9,12,0.72); border:1px solid rgba(255,255,255,0.16); white-space:nowrap; }
 .pg-tags em.mt { color:var(--gold); border-color:rgba(var(--gold-rgb),0.45); }
 .pg.big { height:320px; }
-.pg.big .pg-who { font-size:17px; margin-top:12px; } .pg.big .pg-who .ci { width:28px; height:28px; } .pg.big .pg-who .em { width:26px; height:30px; font-size:10.5px; }
+.pg.big .pg-who { font-size:17px; margin-top:12px; } .pg.big .pg-who .ci { width:28px; height:28px; } .pg.big .pg-who .em { width:5px; height:20px; }
 .pg.big .pg-tags em { font-size:13px; padding:5px 9px; }
 /* 시상 = 위 제목 · 아래 큰 숫자 */
 .aw { height:188px; }
@@ -662,7 +664,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
   .vs.big .vs-t b { font-size:17px; }
   .vs.big .vs-sc { font-size:60px; }
   .vs.big .vs-x { font-size:54px; }
-  .vs-l img, .vs-r img { width:78%; }
+  .vs-l img, .vs-r img { width:66%; } .vs-l img { left:-24%; } .vs-r img { right:-24%; }
   .pg { height:128px; }
   .pg-in b { font-size:23px; }
   .pg-play { width:44px; height:44px; right:14px; }
@@ -684,8 +686,8 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .vs.big .vs-t .em.bar { width:56px; height:6px; }
 .vs-t b { font-size:27px; font-weight:900; font-style:italic; letter-spacing:-0.045em; line-height:1.12; color:#fff; text-shadow:0 2px 12px #000, 0 0 3px rgba(0,0,0,0.9); white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; padding:0 4px; }
 .vs-t.tbd b { font-size:15px; font-weight:700; font-style:normal; letter-spacing:-0.02em; color:rgba(236,230,218,0.7); }
-.vs-t:not(:has(.em.lg)) b { font-size:34px; }   /* 로고 없는 팀 = 이름이 곧 얼굴 → 더 크게 */
-.vs.big .vs-t b { font-size:38px; } .vs.big .vs-t:not(:has(.em.lg)) b { font-size:48px; }
+.vs-t b { font-size:34px; } .vs.big .vs-t b { font-size:48px; }
+.vs .vs-t.tbd b { font-size:15px; }   /* 아직 안 정해진 팀(「4강 2경기 승자」) = 작게 */
 .sb-t b { font-size:16px; font-weight:900; font-style:italic; letter-spacing:-0.035em; }
 .ti { padding-left:14px; }
 .ti .em.bar { width:5px; }
@@ -720,7 +722,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 .pf-tags span { display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:5px 10px 5px 8px; font-size:12px; color:var(--ink-2); background:hsl(var(--h,40) 45% 30% / 0.28); border-left:3px solid hsl(var(--h,40) 72% 60%); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .pf-tags b { flex:none; font-size:14px; font-weight:900; font-style:italic; letter-spacing:-0.03em; color:hsl(var(--h,40) 85% 86%); }
 @media (max-width:899px) {
-  .vs-t b, .vs-t:not(:has(.em.lg)) b { font-size:19px; } .vs.big .vs-t b { font-size:23px; } .vs.big .vs-t:not(:has(.em.lg)) b { font-size:26px; }
+  .vs-t b { font-size:19px; } .vs.big .vs-t b { font-size:26px; } .vs .vs-t.tbd b { font-size:13px; }
   .pf-ts { grid-template-columns:1fr 1fr; }
   .vs-t .em.bar { width:30px; height:4px; } .vs.big .vs-t .em.bar { width:36px; height:5px; }
   .td-h h2 { font-size:32px; } .td-wm { font-size:96px; top:-8px; }
@@ -751,7 +753,7 @@ button { font:inherit; color:inherit; background:none; border:0; cursor:pointer;
 </div>
 <template id="legaltpl"><p><a href="./">투데이 내전 홈페이지</a> · <a href="terms.html">이용 약관</a> · <a href="privacy.html">개인정보 처리방침</a></p><p>이 대회는 커뮤니티가 운영하는 대회이며 라이엇 게임즈의 공식 대회가 아니고, 라이엇 게임즈가 후원하거나 보증하지 않습니다.</p><p>Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></template>
 <script src="servers.js"></script>
-<script src="admin/tourney.js?v=202612022300"></script>
-<script src="tourney.js?v=202612022300"></script>
+<script src="admin/tourney.js?v=202612030100"></script>
+<script src="tourney.js?v=202612030100"></script>
 </body>
 </html>
