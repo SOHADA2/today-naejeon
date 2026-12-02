@@ -118,7 +118,12 @@ function burst() {
   go(core, [{ opacity: 0.9, transform: C + 'scale(.4)' }, { opacity: 0, transform: C + 'scale(1.8)' }], { duration: 520, easing: 'ease-out' });
 }
 // 🎬 팟지 한 편(소개 → 장면 → 숨은 영웅) — 화면에 띄울 때와 영상 파일로 저장할 때가 **같은 함수**(v0.1.251 · 사장님: 저장본과 방장 화면이 달랐음)
+// 📐 한타 화면 배율(2026-12-02 사장님: 결과 카드 크기가 롤 클라이언트 크기와 달라 보임) — 고정 px라 저장 영상(960폭)과 실제 클라(1280~1920)에서 크기가 달랐음
+//   → 960×540(지금 시안 저장 영상 크기 = 사장님이 본 크기)을 기준으로 창 크기에 비례(--pk) · CSS zoom으로 한타 화면만(칼바람·아수라장 팟지 글자는 원래 vw 기준)
+const fitK = () => { try { document.documentElement.style.setProperty('--pk', String(Math.max(0.5, Math.min(innerWidth / 960, innerHeight / 540)))); } catch (_) {} };
+fitK(); addEventListener('resize', fitK);
 async function runShow(my, c) {
+  fitK();
   el('pg-end').style.display = 'none';
   el('pg-stage').style.display = 'none'; el('pg-card').style.display = 'none'; el('pg-wait').style.display = 'none';
   const v = el('pg-video'); v.pause(); v.removeAttribute('src'); v.load(); resetFx();
@@ -244,7 +249,7 @@ async function showFightResult(my, c) {
   const mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const winA = F.win === 'teamA', aft = [];
   for (const x of (F.after || []).filter(x => x.t >= c.t1 - 1).sort((x, y) => x.t - y.t)) { const g = aft.find(y => y.what === x.what); if (g) { g.n++; g.t = x.t; } else aft.push(Object.assign({ n: 1 }, x)); }   // 같은 것끼리 묶음(포탑 3)
-  box.innerHTML = `<div class="fr-in">
+  box.innerHTML = `<div class="fr-in"><i class="fr-ln t"></i><i class="fr-ln b"></i>
     <div class="fr-eb"><i></i>TEAMFIGHT RESULT<span>${esc(mmss(c.t0))} · ${Math.max(1, Math.round(c.t1 - c.t0))}초</span></div>
     <div class="fr-sc"><span class="tn t1${winA ? ' w' : ''}">1팀</span><b class="num t1${winA ? ' w' : ''}">${F.sa}</b><i>:</i><b class="num t2${!winA ? ' w' : ''}">${F.sb}</b><span class="tn t2${!winA ? ' w' : ''}">2팀</span></div>
     <div class="fr-lab">${esc(c.label)}${F.alt >= 2 ? ' · 주고받은 한타' : ''}${F.ace ? ' · 에이스' : ''}</div>
@@ -254,8 +259,11 @@ async function showFightResult(my, c) {
   el('pg').appendChild(box);
   const rows = [...box.querySelectorAll('.fr-r')];
   go(box, [{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
-  go(box.querySelector('.fr-sc'), [{ opacity: 0, transform: 'scale(1.5)', filter: 'blur(6px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 420, delay: 120, easing: 'cubic-bezier(.2,1.3,.4,1)' });
-  rows.forEach((r, i) => go(r, [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 320, delay: 420 + i * 110, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+  { const EO = 'cubic-bezier(.2,.8,.2,1)', inn = box.querySelector('.fr-in');   // 판이 가운데에서 열리고 금색 선이 그어짐 → 스코어 · 줄 차례로(시안 6 끝 띠와 같은 결)
+    go(inn, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }], { duration: 460, easing: EO });
+    box.querySelectorAll('.fr-ln').forEach((n, i) => go(n, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 720, delay: i * 60, easing: EO, fill: 'backwards' }));
+    go(box.querySelector('.fr-sc'), [{ opacity: 0, letterSpacing: '0.3em' }, { opacity: 1, letterSpacing: '0' }], { duration: 560, delay: 140, easing: EO, fill: 'backwards' }); }
+  rows.forEach((r, i) => go(r, [{ opacity: 0, transform: 'translateX(-12px)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: 360, delay: 380 + i * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
   const af = box.querySelector('.fr-aft'); if (af) go(af, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 420 + rows.length * 110 + 150, fill: 'backwards' });
   playSfx('hit');
   await sleep(3400);
