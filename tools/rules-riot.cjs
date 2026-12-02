@@ -35,7 +35,8 @@ t.conns['.read'] = AUTH;
 t.bridge = { '.read': false, '.write': false };   // 🛡️ v0.1.293 방 밖 브릿지 칸 닫음(앱이 안 씀 · 방 안 = rooms/{방}/bridge)
 // 방 목록 = 누구나 읽기(게스트도 홈 화면에서 봄) · 만들기 = 롤 로그인 · 고치기 = 그 방 사람 · 지우기 = 그 방 사람 또는 90초 넘게 소식 없는 방
 t.roomList['.read'] = AUTH;
-t.roomList.$rid['.write'] = `${ADMIN} || ${RIOT} && (!data.exists() || ${MEM} || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000)))`;
+t.roomList.$rid['.write'] = `${ADMIN} || ${RIOT} && (!data.exists() || ${MEM} || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000))) && (newData.exists() || !data.child('tm').exists())`;   // 🏟️ 2026-12-03 대회 경기 방(tm) = 운영자만 지움(비어 있어도 경기가 끝날 때까지)
+t.roomList.$rid.tm = { '.validate': `newData.isString() && newData.val().length <= 70 && (${ADMIN} || (data.exists() && newData.val() === data.val()))` };   // 🏟️ 대회 경기 표시 = 운영자만 붙임(방 사람의 고치기는 그대로 둘 때만)
 // 방 안
 const R = t.rooms.$rid;
 t.rooms['.read'] = RIOT;

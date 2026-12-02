@@ -41,7 +41,7 @@
       },
       "roomList": {
         "$rid": {
-          ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists()) || auth != null && auth.token.riot === true && (!root.child('today/bans/' + auth.uid).exists() || root.child('today/bans/' + auth.uid + '/until').val() < now) && (!data.exists() || root.child('today/rooms/' + $rid + '/uids/' + auth.uid).exists() || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000)))",
+          ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists()) || auth != null && auth.token.riot === true && (!root.child('today/bans/' + auth.uid).exists() || root.child('today/bans/' + auth.uid + '/until').val() < now) && (!data.exists() || root.child('today/rooms/' + $rid + '/uids/' + auth.uid).exists() || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000))) && (newData.exists() || !data.child('tm').exists())",
           ".validate": "$rid.length <= 40 && newData.hasChild('name')",
           "name": {
             ".validate": "newData.isString() && newData.val().length <= 40"
@@ -72,6 +72,9 @@
           },
           "$other": {
             ".validate": false
+          },
+          "tm": {
+            ".validate": "newData.isString() && newData.val().length <= 70 && ((auth != null && root.child('today/admins/' + auth.uid).exists()) || (data.exists() && newData.val() === data.val()))"
           }
         },
         ".read": "auth != null"
@@ -1008,7 +1011,7 @@
           },
           "roomList": {
             "$rid": {
-              ".write": "((auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists())) || auth != null && auth.token.riot === true && ((!root.child('today/bans/' + auth.uid).exists() || root.child('today/bans/' + auth.uid + '/until').val() < now) && (!root.child('today/c/' + $cid + '/bans/' + auth.uid).exists() || root.child('today/c/' + $cid + '/bans/' + auth.uid + '/until').val() < now)) && (!data.exists() || root.child('today/c/' + $cid + '/rooms/' + $rid + '/uids/' + auth.uid).exists() || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000)))) && ((auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists())) || !newData.exists() || data.exists() || (root.child('today/c/' + $cid + '/gate/on').val() !== true || (root.child('today/c/' + $cid + '/members/' + auth.uid + '/st').val() === 'ok' && (!root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').exists() || root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').val() > now))))",
+              ".write": "((auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists())) || auth != null && auth.token.riot === true && ((!root.child('today/bans/' + auth.uid).exists() || root.child('today/bans/' + auth.uid + '/until').val() < now) && (!root.child('today/c/' + $cid + '/bans/' + auth.uid).exists() || root.child('today/c/' + $cid + '/bans/' + auth.uid + '/until').val() < now)) && (!data.exists() || root.child('today/c/' + $cid + '/rooms/' + $rid + '/uids/' + auth.uid).exists() || (!newData.exists() && (!data.child('seen').exists() || data.child('seen').val() < now - 90000) && (!data.child('at').exists() || data.child('at').val() < now - 90000))) && (newData.exists() || !data.child('tm').exists())) && ((auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists())) || !newData.exists() || data.exists() || (root.child('today/c/' + $cid + '/gate/on').val() !== true || (root.child('today/c/' + $cid + '/members/' + auth.uid + '/st').val() === 'ok' && (!root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').exists() || root.child('today/c/' + $cid + '/members/' + auth.uid + '/exp').val() > now))))",
               ".validate": "$rid.length <= 40 && newData.hasChild('name')",
               "name": {
                 ".validate": "newData.isString() && newData.val().length <= 40"
@@ -1039,6 +1042,9 @@
               },
               "$other": {
                 ".validate": false
+              },
+              "tm": {
+                ".validate": "newData.isString() && newData.val().length <= 70 && ((auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists())) || (data.exists() && newData.val() === data.val()))"
               }
             },
             ".read": "auth != null"

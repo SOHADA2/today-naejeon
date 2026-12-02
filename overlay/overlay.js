@@ -172,7 +172,7 @@ function renderRooms() {
   }
   list.innerHTML = R.map(r => `<div class="rm-card${r.mine ? ' mine' : ''}"><div class="rm-row" data-rid="${esc(r.id)}">`
     + `<span class="rm-main"><b class="rm-nm" title="${esc(r.name)}">${esc(r.name)}</b><small class="rm-sub">${r.host ? `방장 <b>${esc(r.host)}</b>` : '방장 없음'}${r.members.length ? ' · ' + esc(r.members.join(', ')) : ''}</small></span>`
-    + (r.priv ? '<span class="rm-tag">비공개</span>' : '')
+    + (r.tm ? '<span class="rm-tag tm">대회</span>' : '') + (r.priv ? '<span class="rm-tag">비공개</span>' : '')
     + `<span class="rm-n"><b>${r.n}</b>명</span><button class="rm-join" data-room="${esc(r.id)}">들어가기</button></div>`
     + (_pwFor === r.id ? `<div class="rm-pwrow"><input id="rm-pw-in" class="rm-in" type="password" maxlength="20" placeholder="비밀번호"><button class="rm-join" data-pwgo="${esc(r.id)}">확인</button></div>` : '')
     + '</div>').join('');
@@ -409,6 +409,36 @@ let _fpShown = null;
 //   재료 = 팟지 타격음(사장님 Suno) + 거꾸로 튼 심벌 + ding · 섞는 법 = assets/sfx/CREDITS.txt · tools/firstpick-sfx.py · 크기 = ⚙ 효과음 설정
 const _fpSfx = (() => { try { const a = new Audio('../assets/sfx/firstpick.ogg'); a.preload = 'auto'; return a; } catch (_) { return null; } })();
 function firstPickSound() { try { if (!_fpSfx) return; _fpSfx.pause(); _fpSfx.currentTime = 0; _fpSfx.volume = 0.3 * VOL(); if (!_fpSfx.volume) return; _fpSfx.play().catch(() => {}); } catch (_) {} }
+// 🏟️ 2026-12-03 대회 경기 방 줄 — 입장 「불꽃 4/5 · 번개 5/5 · 기다리는 사람」 / 「모두 모였습니다 · n초 뒤 시작」 / 멈춤 · 진영 줄다리기(lobby.tm.side · 선픽 줄다리기 그대로 · 이긴 쪽 = 블루 1팀)
+let _tmTimer = null, _tmSideShown = null;
+function tmLine(box, T, on) {
+  let n = box.querySelector('.vs-tm');
+  if (!T || !on) { if (n) n.remove(); if (_tmTimer) { clearInterval(_tmTimer); _tmTimer = null; } return; }
+  if (!n) { n = document.createElement('div'); n.className = 'vs-tm'; box.appendChild(n); }
+  const draw = () => {
+    const left = T.ready ? Math.max(0, Math.ceil((T.ready.until - Date.now()) / 1000)) : 0;
+    const team = (x, c) => `<span class="tm-t ${c}"><b>${esc(x.name)}</b> <i class="num">${x.have}/${x.need}</i></span>`;
+    const miss = [...T.a.miss, ...T.b.miss];
+    const h = T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
+      : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
+      : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
+    if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); }
+  };
+  draw();
+  if (T.ready && !T.hold) { if (!_tmTimer) _tmTimer = setInterval(() => { const L = lobbyData && lobbyData.tm; if (!L || !L.ready || L.hold) { clearInterval(_tmTimer); _tmTimer = null; return; } T = L; draw(); }, 500); }
+  else if (_tmTimer) { clearInterval(_tmTimer); _tmTimer = null; }
+  if (T.side && T.side.at !== _tmSideShown) {
+    _tmSideShown = T.side.at;
+    const age = Date.now() - T.side.at;
+    if (age >= -3000 && age < 1800) playFirstPick({ captains: { teamA: T.side.a, teamB: T.side.b }, firstPick: T.side.w === 2 ? 'teamB' : 'teamA', draftStartedAt: T.side.at, side: { ta: T.side.ta, tb: T.side.tb } });
+  }
+}
+if (window.api.onTmNote) window.api.onTmNote(d => {   // 🏟️ 대회 경기 방 자동 입장 안내(6초)
+  let b = document.getElementById('tm-note'); if (!b) { b = document.createElement('div'); b.id = 'tm-note'; document.body.appendChild(b); }
+  b.textContent = (d && d.text) || ''; b.style.display = '';
+  b.getAnimations().forEach(a => a.cancel());
+  b.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none', offset: 0.06 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }], { duration: 6000, fill: 'forwards' });
+});
 function maybeFirstPick(s) {
   if (!s || s.phase !== 'draft' || !s.draftStartedAt || !s.firstPick || s.pickIdx) return;
   const key = s.draftStartedAt; if (_fpShown === key) return;
@@ -421,6 +451,7 @@ function playFirstPick(s) {
   const layer = el('fp'), box = el('fp-box'), anims = [];
   layer.style.setProperty('--bar-h', (el('bar') ? el('bar').offsetHeight : 80) + 'px');
   layer.style.display = 'block';
+  { const h = layer.querySelector('.fp-head'); if (h) h.innerHTML = s.side ? '<span class="fp-en">SIDE SELECT</span><span class="fp-ttl">진영 정하기</span>' : '<span class="fp-en">FIRST PICK</span><span class="fp-ttl">선픽 정하기</span>'; }   // 🏟️ 대회 진영 줄다리기
   const go = (kf, opt) => { const a = layer.animate(kf, Object.assign({ fill: 'forwards' }, opt)); anims.push(a); };
   go([{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
   go([{ opacity: 1 }, { opacity: 0 }], { duration: 350, delay: FP_MS - 350 });
@@ -440,7 +471,8 @@ function playTug(layer, box, s, W) {   // → 멈추는 함수
   const caps = s.captains || {}, names = [caps.teamA || '', caps.teamB || ''];
   const seed = Number(window.__fpSeed != null ? window.__fpSeed : s.draftStartedAt || 0);
   const mem = n => ((lobbyData && lobbyData.members) || []).find(x => nn(x.name) === nn(n)) || { name: n };
-  const blk = t => `<div class="tw-in t${t}"><span class="tw-en">TEAM ${t} · ${t === 1 ? 'BLUE' : 'RED'}</span>${avatar(mem(names[t - 1]), 'tw-av')}<b class="tw-nm" title="${esc(names[t - 1])}">${esc(names[t - 1])}</b><i class="tw-ul"></i><small class="tw-ko">${t}팀 팀장</small></div>`;
+  const SD = s.side, tnm = t => SD ? (t === 1 ? SD.ta : SD.tb) || '' : '';   // 🏟️ 대회 진영 줄다리기 = 두 팀 이름 · 이긴 쪽 = 블루(1팀)
+  const blk = t => `<div class="tw-in t${t}"><span class="tw-en">${SD ? esc(tnm(t)) : `TEAM ${t} · ${t === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[t - 1]), 'tw-av')}<b class="tw-nm" title="${esc(names[t - 1])}">${esc(names[t - 1])}</b><i class="tw-ul"></i><small class="tw-ko">${SD ? '팀장' : t + '팀 팀장'}</small></div>`;
   const slab = t => `<div class="tw-s t${t}"><i class="tw-stk"></i><i class="tw-stk"></i><i class="tw-stk"></i></div>`;   // 큰 팀 숫자 = CSS(::before)
   const pulls = TW_PULLS[seed % 2 ? 'hold' : 'flip'].map(([t, d]) => [t, d * (W === 1 ? 1 : -1)]);   // + = 1팀 쪽(경계가 오른쪽으로)
   const surges = [];   // 당길 때마다 = 미는 쪽 빛이 번지고 빛줄기가 경계로 몰림
@@ -450,7 +482,7 @@ function playTug(layer, box, s, W) {   // → 멈추는 함수
     + `${blk(1)}${blk(2)}<span class="tw-vs"><b>VS</b></span></div>`
     + `<i class="tw-vig"></i><i class="tw-top"></i>`
     + `<div class="tw-meter"><span class="tw-pc t1">50%</span><span class="tw-bar"><i class="t1"></i><i class="t2"></i><b></b></span><span class="tw-pc t2">50%</span></div>`
-    + `<div class="tw-res t${W}" data-n="${W}"><i class="tw-rl"></i><span class="tw-ren">TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">FIRST PICK</b><small class="tw-sub">${W}팀 선픽 · 팀장이 먼저 고릅니다</small><i class="tw-rl"></i></div></div>`;
+    + `<div class="tw-res t${SD ? 1 : W}" data-n="${SD ? 1 : W}"><i class="tw-rl"></i><span class="tw-ren">${SD ? esc(tnm(W)) : `TEAM ${W} · ${W === 1 ? 'BLUE' : 'RED'}`}</span>${avatar(mem(names[W - 1]), 'tw-av')}<b class="tw-nm">${esc(names[W - 1])}</b><b class="tw-fp">${SD ? 'BLUE SIDE' : 'FIRST PICK'}</b><small class="tw-sub">${SD ? `${esc(tnm(W))} = 블루 진영(1팀 · 왼쪽 자리)` : `${W}팀 선픽 · 팀장이 먼저 고릅니다`}</small><i class="tw-rl"></i></div></div>`;
   const tw = box.firstChild, $ = c => tw.querySelector(c), $$ = c => [...tw.querySelectorAll(c)];
   const cam = $('.tw-cam'), S = [$('.tw-s.t1'), $('.tw-s.t2')], STK = S.map(e => [...e.querySelectorAll('.tw-stk')]), IN = [$('.tw-in.t1'), $('.tw-in.t2')], GL = [$('.tw-glow.t1'), $('.tw-glow.t2')];
   const line = $('.tw-line'), flash = $('.tw-flash'), vs = $('.tw-vs'), vig = $('.tw-vig'), meter = $('.tw-meter'), PC = $$('.tw-pc'), BF = $$('.tw-bar i'), BK = $('.tw-bar b'), res = $('.tw-res'), head = layer.querySelector('.fp-head');
@@ -1009,6 +1041,7 @@ function renderLobby() {
         const x = el('lb-vs-x'); if (x) x.onclick = () => lbAct(() => window.api.tourneyCancel());
       }
     }
+    tmLine(box, L.tm, on);   // 🏟️ 대회 경기 방
   }
   const lolIdle = !G.phase || G.phase === 'None' || G.phase === 'Lobby';
   const roomStep = !!(myIsHost && !normal && L.room && G.phase && lolIdle && !G.inCustom && _roomStepSkip !== L.room.id);   // 🪜 v0.1.216 ① 롤 로비 만들기 단계(롤이 켜져 있고 롤 로비에 없음)
@@ -1160,7 +1193,7 @@ function renderHostNote() {
   box.dataset.sig = sig;
   const who = n.from ? `<b>${esc(n.from)}</b>님` : '방장';
   box.innerHTML = `<span class="hn-crown" aria-hidden="true">👑</span><div class="hn-tx"><b class="hn-h">이제 내가 방장입니다</b>`
-    + `<small>${n.why === 'hand' ? `${who}이 방장을 넘겨줬습니다` : `${who}이 방을 나가서 자동으로 넘어왔습니다`}${n.from && n.why !== 'hand' && !back ? ' · 다시 들어오면 돌려줄 수 있습니다' : ''}</small></div>`
+    + `<small>${n.why === 'tm' ? '대회 경기 방장 · 다 모이면 앱이 롤 로비를 만들고 결과를 기록합니다' : n.why === 'hand' ? `${who}이 방장을 넘겨줬습니다` : `${who}이 방을 나가서 자동으로 넘어왔습니다`}${n.from && n.why !== 'hand' && !back ? ' · 다시 들어오면 돌려줄 수 있습니다' : ''}</small></div>`
     + '<span class="hn-btns">' + (back ? `<button class="lb-mini hn-back" id="hn-back" title="${esc(back.name)}님에게 방장 넘기기">돌려주기</button>` : '')
     + '<button class="lb-mini hn-ok" id="hn-ok">확인</button></span>';
   el('hn-ok').onclick = () => { _hostNote = null; renderHostNote(); window.api.hostNoticeOk(); };

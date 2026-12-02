@@ -484,7 +484,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -535,7 +535,57 @@ function tnMatchDetail(t, R) {
     + (m.games.length ? `<ul class="gms">${m.games.map((g, i) => `<li>${i + 1}판 · ${esc((t.teams[g.w] || {}).name || '?')} 승${g.day ? ' · ' + esc(g.day.slice(5)) : ''}</li>`).join('')}</ul>` : `<p class="mute" style="margin:0 0 12px;font-size:12.5px">${A && B ? '아직 기록된 판이 없습니다 · 방장이 앱 「대회」 탭에서 이 경기를 시작하면 자동으로 들어옵니다' : '앞 경기가 끝나면 두 팀이 정해집니다'}</p>`)
     + (m.how !== 'bye' && m.state !== 'done' ? `<label>경기 시간(대회 페이지에 「남은 시간」으로 보임)</label><div class="row tn-when"><input type="datetime-local" class="in" data-when="${esc(m.id)}" value="${esc(tnLocal((t.matches[m.id] || {}).when))}"><button class="btn sm gold" data-ta="when" data-k="${esc(m.id)}">저장</button>${(t.matches[m.id] || {}).when ? `<button class="btn sm" data-ta="whenclr" data-k="${esc(m.id)}">지우기</button>` : ''}</div><div class="tn-whenq">${[['30', '30분 뒤'], ['60', '1시간 뒤'], ['t20', '오늘 20시'], ['t21', '오늘 21시'], ['n20', '내일 20시']].map(([v, n]) => `<button class="btn sm" data-ta="whenq" data-k="${esc(m.id)}" data-v="${v}">${n}</button>`).join('')}</div>` : '')
     + (A && B && m.how !== 'bye' ? `<label>승자 정하기(기권·몰수일 때 · 「자동」 = 기록된 판으로)</label><select data-tw="${esc(m.id)}"><option value="">자동</option><option value="${esc(A.id)}"${t.matches[m.id].win === A.id ? ' selected' : ''}>${esc(A.name)} 승</option><option value="${esc(B.id)}"${t.matches[m.id].win === B.id ? ' selected' : ''}>${esc(B.name)} 승</option></select>` : '')
+    + tmRoomHtml(t, m)
     + (m.games.length ? `<div class="row"><button class="btn sm red" data-ta="rclr" data-k="${esc(m.id)}">기록된 판 지우기</button></div>` : '') + '</div>';
+}
+// 🏟️ 2026-12-03 대회 경기 방(사장님: 대회 시작 → 경기마다 방 자동 · 선수는 앱이 알아서 그 방으로 · 다 모이면 자동 시작 · 운영 페이지에서도 조정)
+//   방 = roomList/{tm_대회_경기} {name, tm '대회|경기', by, at, seen, n, mem} + rooms/{…}/lobby {series(대회 경기), mode manual, game}
+//   앱 쪽(main.js 🏟️) = 등록 선수 자동 입장 → 방장(지정 → 1팀 팀장) → 두 팀 5명씩 모이면 30초 → 진영 줄다리기 → 팀 확정 → 롤 로비·초대·자리 이동
+//   조정 = lobby/tgo(지금 시작 · 모자라도) · thold(멈춤) · thost(방장 지정) · 방 닫기(방 사람은 「운영자가 방을 닫았습니다」)
+const tmRid = (tid, mid) => 'tm_' + tid + '_' + mid;
+S.tmr = {}; S.tml = {};
+let _tmLoadAt = 0, _tmTimer = null;
+async function tmLoad(force) {
+  const t = TSEL && S.tn[TSEL]; if (!t || t.st !== 'live') return;
+  if (!force && Date.now() - _tmLoadAt < 8000) return; _tmLoadAt = Date.now();
+  let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
+  const mine = {}; for (const [id, r] of Object.entries(rl)) if (r && r.tm && String(r.tm).startsWith(TSEL + '|')) mine[id] = r;
+  const lob = {};
+  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, phase: ph, host: h }; } catch (_) {} }));
+  S.tmr = mine; S.tml = lob;
+  if ($('tn-detail') && TVIEW !== 'teams' && TVIEW !== 'pts') renderTourDetail();
+  tmAutoOpen().catch(() => {});
+}
+function tmAutoOn() { try { return localStorage.getItem('tn-tmauto') === '1'; } catch (_) { return false; } }
+async function tmOpen(t, m, quiet) {   // 경기 방 하나 열기
+  const R = TNC.resolve(t), M = R.matches[m.id] || m; if (!M.a || !M.b || M.state === 'done') return false;
+  const multi = R.byRound[M.r - 1].matches.length > 1, rn = M.rn + (multi ? ` ${M.no}경기` : ''), id = tmRid(TSEL, M.id), now = Date.now();
+  const name = `${rn} · ${M.ta.name} vs ${M.tb.name}`.slice(0, 40), PC = TNC.ptCfg(t), gm = t.pcfg && t.pcfg.game === 'sr' ? { game: 'sr', srPick: 3130 } : t.pcfg && t.pcfg.game === 'aram' ? { game: null, srPick: null } : {};
+  await api('PUT', `${CT}/roomList/${id}`, { name, priv: false, host: '', by: String(ME.name || '운영진').slice(0, 40), at: now, seen: now, n: 0, mem: '', tm: `${TSEL}|${M.id}` });
+  await api('PATCH', `${CT}/rooms/${id}/lobby`, Object.assign({ series: { bo: [3, 5].includes(Number(M.bo)) ? Number(M.bo) : 1, a: M.ta.name, b: M.tb.name, tid: TSEL, mid: M.id, ta: M.a, tb: M.b, tn: String(t.name).slice(0, 30), rn: rn.slice(0, 20) }, mode: 'manual', thold: null, tready: null, tside: null }, gm));
+  if (!quiet) await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: name });
+  void PC; return true;
+}
+async function tmAutoOpen() {   // 「자동으로 열기」 = 이 화면이 열려 있는 동안 두 팀이 정해진 경기 방을 엶
+  const t = TSEL && S.tn[TSEL]; if (!t || t.st !== 'live' || !tmAutoOn()) return;
+  const R = TNC.resolve(t); let n = 0;
+  for (const m of Object.values(R.matches)) if (m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]) { try { if (await tmOpen(t, m, true)) n++; } catch (_) {} }
+  if (n) { toast(`경기 방 ${n}개를 자동으로 열었습니다`); await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: `자동 ${n}개` }); _tmLoadAt = 0; tmLoad(true); }
+}
+function tmRoomHtml(t, m) {
+  if (t.st !== 'live' || !m.ta || !m.tb || m.how === 'bye') return '';
+  const id = tmRid(TSEL, m.id), r = S.tmr[id], L = S.tml[id] || {};
+  if (!r) return m.state === 'done' ? '' : `<label>경기 방</label><div class="tn-room"><span class="mute">아직 안 열림 · 열면 두 팀 선수 앱이 이 방으로 자동으로 들어갑니다</span><button class="btn sm gold" data-ta="rmopen" data-k="${esc(m.id)}">경기 방 열기</button></div>`;
+  const mem = String(r.mem || '').split('\n').filter(Boolean), now = Date.now();
+  const st = L.phase === 'teams' || L.phase === 'draft' ? '<span class="tag gold">게임 중</span>' : L.phase === 'vote' ? '<span class="tag">투표 중</span>' : L.thold ? '<span class="tag">멈춤</span>' : L.tready && L.tready.until > now - 15000 ? '<span class="tag gold">곧 시작</span>' : '<span class="tag">모이는 중</span>';
+  const regs = [];
+  for (const side of ['a', 'b']) { const tm = t.teams[m[side]]; for (const [k, v] of Object.entries((tm && tm.mem) || {})) if (v) regs.push([k, `${tm.name} · ${v.n || k.slice(0, 6)}${v.r === 'cap' ? ' (팀장)' : v.r === 'sub' ? ' (후보)' : ''}`]); }
+  const hostNm = L.host && L.host.name ? L.host.name : '없음';
+  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}<b>${esc(r.name)}</b><span class="mute">${Number(r.n) || mem.length}명${mem.length ? ' · ' + esc(mem.slice(0, 10).join(', ')) : ''}</span></div>`
+    + `<div class="tr-a"><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}" title="두 팀이 다 안 모여도 5초 뒤 진영 줄다리기 → 시작(방에 있는 등록 선수로)">지금 시작</button>`
+    + (L.thold ? `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="0">다시(자동 시작)</button>` : `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="1" title="다 모여도 자동으로 시작하지 않음">멈춤</button>`)
+    + `<select data-tmhost="${esc(m.id)}" title="롤 로비를 만들고 결과를 기록하는 방장 · 비우면 1팀(대진표 왼쪽) 팀장"><option value="">방장: 자동(${esc(hostNm)})</option>${regs.map(([k, n]) => `<option value="${esc(k)}"${L.thost === k ? ' selected' : ''}>방장: ${esc(n)}</option>`).join('')}</select>`
+    + `<button class="btn sm red" data-ta="rmclose" data-k="${esc(m.id)}">방 닫기</button></div></div>`;
 }
 function renderTourDetail() {
   const box = $('tn-detail'), t = TSEL && S.tn[TSEL]; if (!t) { box.innerHTML = ''; return; }
@@ -547,6 +597,7 @@ function renderTourDetail() {
   // ① 머리 = 이름·상태·할 일 버튼 + 단계(누르면 그 화면)
   let h = `<div class="sec card tn-hd"><div><h2><b>${esc(t.name)}</b><span class="tag${t.st === 'live' ? ' gold' : ''}">${TN_ST[t.st] || esc(t.st)}</span></h2><div class="meta">${TN_FMT[t.fmt]} · ${boTx}${R && R.champ ? ` · <b>🏆 우승 ${esc(R.champ.name)}</b>` : ''}</div></div><div class="acts">`
     + (t.st === 'draft' ? `<button class="btn gold" data-ta="st" data-v="live"${hasM ? '' : ' disabled title="먼저 대진을 짜 주세요"'}>대회 시작</button>` : '')
+    + (t.st === 'live' && hasM ? `<button class="btn" data-ta="rmall" title="두 팀이 정해진 경기마다 방을 엶 · 선수 앱이 자기 경기 방으로 자동 입장">경기 방 모두 열기</button><label class="tn-auto-tg" title="이 화면이 열려 있는 동안 앞 경기가 끝나 두 팀이 정해지면 다음 경기 방을 자동으로 엶"><input type="checkbox" id="tm-auto"${tmAutoOn() ? ' checked' : ''}> 자동으로 열기</label>${Object.keys(S.tmr).some(id => { const m2 = R && R.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; }) ? '<button class="btn" data-ta="rmdone">끝난 경기 방 닫기</button>' : ''}` : '')
     + (t.st === 'live' ? `<button class="btn gold" data-ta="st" data-v="done">대회 끝내기</button><button class="btn" data-ta="st" data-v="draft" title="앱에서 숨기고 다시 준비">준비 중으로</button>` : '')
     + (t.st === 'done' ? `<button class="btn" data-ta="st" data-v="live">다시 진행 중으로</button>` : '')
     + `<button class="btn" data-ta="rename">이름</button><button class="btn red" data-ta="del">지우기</button></div>`
@@ -593,6 +644,10 @@ function renderTourDetail() {
   box.querySelectorAll('select[data-tw]').forEach(sel => sel.onchange = () => { const mid = sel.dataset.tw, v = sel.value || null, nm = v ? (t.teams[v] || {}).name : '자동';
     if (!confirm(`이 경기 승자를 「${nm}」(으)로 정할까요?`)) { renderTourDetail(); return; }
     tnDo(async () => { await api('PUT', tnP(TSEL, `matches/${mid}/win`), v); await logIt({ act: 'twin', target: TSEL, name: t.name, reason: `${mid} → ${nm}`.slice(0, 200) }); }, '승자를 정했습니다'); });
+  box.querySelectorAll('select[data-tmhost]').forEach(sel => sel.onchange = () => { const mid = sel.dataset.tmhost, v = sel.value || null;
+    tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, mid)}/lobby`, { thost: v }); _tmLoadAt = 0; }, v ? '방장을 정했습니다 · 그 사람이 방에 있으면 바로 넘어갑니다' : '방장 = 자동(1팀 팀장)'); });
+  { const au = $('tm-auto'); if (au) au.onchange = () => { try { localStorage.setItem('tn-tmauto', au.checked ? '1' : '0'); } catch (_) {} if (au.checked) { toast('이 화면이 열려 있는 동안 두 팀이 정해진 경기 방을 자동으로 엽니다'); _tmLoadAt = 0; tmLoad(true); } }; }
+  if (t.st === 'live' && hasM && view === 'matches') { if (!_tmTimer) _tmTimer = setInterval(() => { if (document.hidden) return; if (!$('tn-detail') || !TSEL || !S.tn[TSEL] || S.tn[TSEL].st !== 'live') { clearInterval(_tmTimer); _tmTimer = null; return; } tmLoad(false); }, 10000); tmLoad(false); }
   if (view === 'teams') tnRegInit(box, t);
   if (view === 'pts') tnPtsInit(box, t);
   box.querySelectorAll('.tn-add').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { const b = box.querySelector(`[data-ta="madd"][data-k="${CSS.escape(i.dataset.k)}"]`); if (b) b.click(); } });
@@ -878,6 +933,18 @@ function tnAct(b) {
     if (teams.some(x => x.name === name)) return toast('같은 이름의 팀이 있습니다', true);
     return tnDo(() => api('PUT', tnP(TSEL, 'teams/' + rid('m')), Object.assign({ name, seed: teams.length + 1 }, tag ? { tag } : {})), `「${name}」 팀을 추가했습니다`); }
   if (a === 'look') { TLOOK = TLOOK === k ? null : k; return renderTourDetail(); }
+  if (a === 'rmopen') { const m = TNC.resolve(t).matches[k]; return tnDo(async () => { await tmOpen(t, m); _tmLoadAt = 0; tmLoad(true); }, '경기 방을 열었습니다 · 두 팀 선수 앱이 자동으로 들어갑니다'); }
+  if (a === 'rmall') { const R2 = TNC.resolve(t), L2 = Object.values(R2.matches).filter(m => m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]);
+    if (!L2.length) return toast('새로 열 경기 방이 없습니다(두 팀이 정해진 경기는 이미 열려 있음)');
+    if (!confirm(`경기 방 ${L2.length}개를 엽니다.\n${L2.map(m => '· ' + m.rn + ' ' + m.ta.name + ' vs ' + m.tb.name).join('\n')}\n\n두 팀 선수 앱(롤·앱이 켜져 있으면)이 자기 경기 방으로 자동으로 들어가고, 다 모이면 30초 뒤 진영을 정해 시작합니다.`)) return;
+    return tnDo(async () => { for (const m of L2) await tmOpen(t, m, true); await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: `모두 ${L2.length}개` }); _tmLoadAt = 0; tmLoad(true); }, `경기 방 ${L2.length}개를 열었습니다`); }
+  if (a === 'rmclose' || a === 'rmdone') { const R2 = TNC.resolve(t), ids = a === 'rmclose' ? [tmRid(TSEL, k)] : Object.keys(S.tmr).filter(id => { const m2 = R2.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
+    if (!ids.length) return; if (!confirm(a === 'rmclose' ? '이 경기 방을 닫을까요?\n방에 있는 사람은 「운영자가 방을 닫았습니다」 안내와 함께 나갑니다(진행 중인 판이면 기록이 안 남을 수 있음).' : `끝난 경기 방 ${ids.length}개를 닫을까요?`)) return;
+    return tnDo(async () => { for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); } await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); _tmLoadAt = 0; tmLoad(true); }, '경기 방을 닫았습니다'); }
+  if (a === 'rmgo') { if (!confirm('이 경기를 지금 시작할까요?\n방에 있는 등록 선수로 5초 뒤 진영을 정하고 팀을 확정합니다(방장 앱이 방에 있어야 함).')) return;
+    return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, { tgo: Date.now(), thold: null }); _tmLoadAt = 0; }, '시작 신호를 보냈습니다 · 방장 앱이 받으면 5초 뒤 시작'); }
+  if (a === 'rmhold') { const on = b.dataset.v === '1';
+    return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, on ? { thold: true, tready: null, tside: null } : { thold: null }); _tmLoadAt = 0; }, on ? '자동 시작을 멈췄습니다' : '자동 시작을 다시 켰습니다'); }
   if (a === 'whenq') { const v = b.dataset.v, d = new Date(); let ms;
     if (v === '30' || v === '60') ms = Math.ceil((Date.now() + Number(v) * 60000) / 300000) * 300000;   // 5분 단위로 올림
     else { d.setHours(v.endsWith('21') ? 21 : 20, 0, 0, 0); if (v[0] === 'n') d.setDate(d.getDate() + 1); ms = d.getTime(); if (ms < Date.now()) return toast('이미 지난 시간입니다 · 「내일 20시」나 직접 골라 주세요', true); }
