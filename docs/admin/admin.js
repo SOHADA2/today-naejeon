@@ -524,6 +524,7 @@ function renderTourDetail() {
   const box = $('tn-detail'), t = TSEL && S.tn[TSEL]; if (!t) { box.innerHTML = ''; return; }
   const teams = tnTeams(t), hasM = !!t.matches && Object.keys(t.matches).length > 0, resN = tnResN(t), R = hasM ? TNC.resolve(t) : null;
   const view = TVIEW || (hasM ? 'matches' : 'teams'), nM = R ? Object.values(R.matches).filter(m => m.how !== 'bye' && m.state !== 'void').length : 0, nDone = R ? Object.values(R.matches).filter(m => m.how !== 'bye' && m.state === 'done').length : 0;
+  const nPts = Object.keys(t.pts || {}).length, PC = TNC.ptCfg(t), EV = nPts ? (tnEvs(t) || {}) : {};   // ⚖️ 2026-12-02 대회 점수
   const boTx = TNC.BO_KO(t.bo || 1) + (t.fmt === 'se' && t.boF && t.boF !== t.bo ? ` · 결승 ${TNC.BO_KO(t.boF)}` : '');
   if (R && (!TMSEL || !R.matches[TMSEL])) { const L = Object.values(R.matches).filter(m => m.how !== 'bye' && m.state !== 'void'); TMSEL = (L.find(m => m.state === 'live') || L.find(m => m.state === 'ready') || L[L.length - 1] || {}).id || null; }
   // ① 머리 = 이름·상태·할 일 버튼 + 단계(누르면 그 화면)
@@ -532,21 +533,27 @@ function renderTourDetail() {
     + (t.st === 'live' ? `<button class="btn gold" data-ta="st" data-v="done">대회 끝내기</button><button class="btn" data-ta="st" data-v="draft" title="앱에서 숨기고 다시 준비">준비 중으로</button>` : '')
     + (t.st === 'done' ? `<button class="btn" data-ta="st" data-v="live">다시 진행 중으로</button>` : '')
     + `<button class="btn" data-ta="rename">이름</button><button class="btn red" data-ta="del">지우기</button></div>`
-    + `<div class="tn-steps"><button class="tn-step${view === 'teams' ? ' on' : ''}${teams.length >= 2 ? ' ok' : ''}" data-tv="teams"><i>1</i><b>팀 등록</b><small>${teams.length}팀</small></button>`
-    + `<button class="tn-step${view === 'matches' ? ' on' : ''}${hasM ? ' ok' : ''}" data-tv="matches"><i>2</i><b>${t.fmt === 'rr' ? '경기' : '대진'}</b><small>${hasM ? `${nDone}/${nM}경기 끝` : '아직 안 짬'}</small></button>`
-    + `<div class="tn-step info${t.st !== 'draft' ? ' ok' : ''}"><i>3</i><b>${t.st === 'draft' ? '대회 시작 전' : t.st === 'live' ? '앱에 보이는 중' : '끝난 대회'}</b></div></div></div>`;
+    + `<div class="tn-steps"><button class="tn-step${view === 'pts' ? ' on' : ''}${nPts ? ' ok' : ''}" data-tv="pts"><i>1</i><b>참가자·점수</b><small>${nPts ? nPts + '명' + (t.pcfg && t.pcfg.lock ? ' · 확정' : '') : '선택'}</small></button>`
+    + `<button class="tn-step${view === 'teams' ? ' on' : ''}${teams.length >= 2 ? ' ok' : ''}" data-tv="teams"><i>2</i><b>팀 등록</b><small>${teams.length}팀</small></button>`
+    + `<button class="tn-step${view === 'matches' ? ' on' : ''}${hasM ? ' ok' : ''}" data-tv="matches"><i>3</i><b>${t.fmt === 'rr' ? '경기' : '대진'}</b><small>${hasM ? `${nDone}/${nM}경기 끝` : '아직 안 짬'}</small></button>`
+    + `<div class="tn-step info${t.st !== 'draft' ? ' ok' : ''}"><i>4</i><b>${t.st === 'draft' ? '대회 시작 전' : t.st === 'live' ? '앱에 보이는 중' : '끝난 대회'}</b></div></div></div>`;
   if (view === 'teams') {   // ② 팀 = 🧲 2026-12-02 끌어 놓기(사장님: 이름을 써넣는 게 직관적이지 않음) — 왼쪽 선수 명단 → 오른쪽 팀 칸(팀장·선수·후보)
-    const zone = (tm, z, list, slots, lab) => `<div class="tn-zone ${z}" data-zone="${z}" data-k="${esc(tm.id)}"><em>${lab}</em>${list.map(m => `<span class="tn-chip in ${m.r === 'cap' || m.r === 'sub' ? m.r : ''}" data-drag="${esc(m.k)}" title="끌어서 다른 칸·팀으로 옮기거나 명단으로 빼기">${esc(m.n || '?')}<button class="tn-ib" title="빼기" data-ta="mdel" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">✕</button></span>`).join('')}${'<i class="tn-slot">＋</i>'.repeat(Math.max(0, slots - list.length))}</div>`;
+    const PP = t.pts || {}, ptOn = nPts > 0, posOf = m => PC.game === 'sr' ? (m.pos || (PP[m.k] || {}).p1 || null) : null;
+    const ptTag = (tm, m) => { if (!ptOn || m.r === 'sub') return ''; const pos = posOf(m), v = PP[m.k] ? TNC.playerPts(PP[m.k], pos, PC, EV[m.k]) : null;
+      return (PC.game === 'sr' ? `<button class="tn-pos${pos ? '' : ' no'}${pos && PP[m.k] && PP[m.k].p1 && pos !== PP[m.k].p1 ? ' off' : ''}" title="이 팀에서 뛸 포지션 · 누르면 바뀜" data-ta="mpos" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">${pos ? TNC.POS_KO[pos] : '포지션'}</button>` : '') + `<i class="tn-pv${v == null ? ' no' : ''}" title="${v == null ? '참가자·점수 단계에서 티어를 넣어 주세요' : '대회 점수'}">${v == null ? '?' : v}</i>`; };
+    const zone = (tm, z, list, slots, lab) => `<div class="tn-zone ${z}" data-zone="${z}" data-k="${esc(tm.id)}"><em>${lab}</em>${list.map(m => `<span class="tn-chip in ${m.r === 'cap' || m.r === 'sub' ? m.r : ''}" data-drag="${esc(m.k)}" title="끌어서 다른 칸·팀으로 옮기거나 명단으로 빼기">${esc(m.n || '?')}${ptTag(tm, m)}<button class="tn-ib" title="빼기" data-ta="mdel" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">✕</button></span>`).join('')}${'<i class="tn-slot">＋</i>'.repeat(Math.max(0, slots - list.length))}</div>`;
     h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? '이 서버에 가입한 사람' : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
-      + `<div><div class="tn-sum">준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}<span>선수 ${TNC.MAIN_MAX}명이 차면 준비 완료 · 팀 문장을 누르면 색·로고</span></div><div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
+      + `<div><div class="tn-sum">준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}${ptOn && teams.length > 1 ? (() => { const full = teams.every(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX); if (!full) return '<em class="tn-gap">팀 간 점수 차이는 모든 팀이 5명이 차면 나옵니다</em>'; const S2 = teams.map(x => TNC.teamPts(x, t, EV).sum); const d = Math.round((Math.max(...S2) - Math.min(...S2)) * 10) / 10; return `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`; })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}</div>${tnAutoHtml(t)}<div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
         const hue = tnHue(t, tm.id);   // 🗑️ 2026-12-02 팀 로고 뺌(사장님) = 꾸미기 = 팀 색만
         const stx = `<div class="tn-st"><span class="tn-pips" title="선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}">${Array.from({ length: TNC.MAIN_MAX }, (_, j) => `<i class="${j < c.main ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.SUB_MAX }, (_, j) => `<i class="s${j < c.sub ? ' on' : ''}"></i>`).join('')}</span><span class="cnt">선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}</span>${c.main >= TNC.MAIN_MAX ? '<span class="tag ok">준비 완료</span>' : `<span class="need">선수 ${TNC.MAIN_MAX - c.main}명 더</span>`}</div>`;
         return `<div class="tn-team${c.main >= TNC.MAIN_MAX ? ' ready' : ''}"><div class="top"><span class="sd">${i + 1}</span><button class="tn-emb${TLOOK === tm.id ? ' open' : ''}" style="--h:${hue}" title="팀 색 고르기" data-ta="look" data-k="${esc(tm.id)}">${esc(String(tm.tag || tm.name || '?').slice(0, tm.tag ? 3 : 1))}</button><b title="${esc(tm.name)}${tm.tag ? ' · ' + esc(tm.tag) : ''}">${esc(tm.name)}</b><button class="tn-ib" title="이름·태그 바꾸기" data-ta="trename" data-k="${esc(tm.id)}">✎</button><button class="tn-ib" title="${hasM ? '대진이 있으면 팀을 지울 수 없습니다 · 먼저 대진을 지우세요' : '팀 지우기'}" data-ta="tdel" data-k="${esc(tm.id)}"${hasM ? ' disabled' : ''}>🗑</button></div>`
-          + stx + (TLOOK === tm.id ? `<div class="tn-look"><div class="lr"><span class="lb">팀 색</span>${TN_HUES.map(h2 => `<button class="sw${h2 === hue ? ' on' : ''}" style="--h:${h2}" title="이 색으로" data-ta="thue" data-k="${esc(tm.id)}" data-v="${h2}"></button>`).join('')}<span class="sp"></span><button class="btn sm" data-ta="look" data-k="${esc(tm.id)}">닫기</button></div></div>` : '')
+          + stx + (ptOn ? tnTeamPtsHtml(tm, t, EV, PC) : '') + (TLOOK === tm.id ? `<div class="tn-look"><div class="lr"><span class="lb">팀 색</span>${TN_HUES.map(h2 => `<button class="sw${h2 === hue ? ' on' : ''}" style="--h:${h2}" title="이 색으로" data-ta="thue" data-k="${esc(tm.id)}" data-v="${h2}"></button>`).join('')}<span class="sp"></span><button class="btn sm" data-ta="look" data-k="${esc(tm.id)}">닫기</button></div></div>` : '')
           + zone(tm, 'cap', cap, 1, '팀장') + zone(tm, 'main', main, TNC.MAIN_MAX - Math.max(1, cap.length), '선수') + zone(tm, 'sub', sub, TNC.SUB_MAX, '후보') + `</div>`; }).join('')
       + `<div class="tn-team new"><div class="row"><input id="tn-tname" class="in" maxlength="12" placeholder="새 팀 이름(12자)" style="flex:1"><input id="tn-ttag" class="in" maxlength="4" placeholder="태그" style="width:70px"><button class="btn gold" data-ta="tadd"${hasM ? ' disabled' : ''}>팀 추가</button></div><span class="mute" style="font-size:12.5px">${hasM ? '대진이 있으면 팀을 더하거나 지울 수 없습니다(선수 바꾸기는 언제든) · 대진을 지우면 다시 됩니다' : '선수 5명(팀장 포함) + 후보 2명까지 · 기록 공개에 동의한 계정만 · 대회 경기에는 등록 선수만 나갑니다'}</span></div>`
       + `</div></div></div></div>`;
+  } else if (view === 'pts') {   // ⚖️ 2026-12-02 참가자·점수
+    h += tnPtsHtml(t, PC, EV);
   } else if (!hasM) {   // ③-가 대진 짜기 = 왼쪽 시드 순서 · 오른쪽 미리 보기
     if (teams.length < 2) h += '<div class="sec card"><div class="empty">팀을 2개 이상 등록하면 대진을 짤 수 있습니다</div></div>';
     else { const ids = teams.map(x => x.id), PM = t.fmt === 'rr' ? TNC.makeRR(ids, t.bo || 1) : TNC.makeSE(ids, t.bo || 1, t.boF || 0), PR = TNC.resolve(Object.assign({}, t, { matches: PM, res: {} }));
@@ -570,6 +577,7 @@ function renderTourDetail() {
     if (!confirm(`이 경기 승자를 「${nm}」(으)로 정할까요?`)) { renderTourDetail(); return; }
     tnDo(async () => { await api('PUT', tnP(TSEL, `matches/${mid}/win`), v); await logIt({ act: 'twin', target: TSEL, name: t.name, reason: `${mid} → ${nm}`.slice(0, 200) }); }, '승자를 정했습니다'); });
   if (view === 'teams') tnRegInit(box, t);
+  if (view === 'pts') tnPtsInit(box, t);
   box.querySelectorAll('.tn-add').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { const b = box.querySelector(`[data-ta="madd"][data-k="${CSS.escape(i.dataset.k)}"]`); if (b) b.click(); } });
 }
 // 🧲 2026-12-02 팀 등록 끌어 놓기 — 명단 = 커뮤니티 서버면 그 서버 가입자(승인·기간 안) / 기본 서버면 최근 30일 앱을 켠 계정 · 검색하면 (기본 서버는) 모든 계정
@@ -589,7 +597,9 @@ function tnPoolRender(t) {
   const el = $('tn-plist'); if (!el) return;
   const L = tnPoolList(t), on = L.filter(x => x.pub), off = L.filter(x => !x.pub);
   $('tn-pn').textContent = `${on.length}명${off.length ? ` · 동의 전 ${off.length}` : ''}`;
-  el.innerHTML = (on.map(x => `<span class="tn-chip" data-drag="${esc(x.key)}">${esc(x.name)}<small>#${esc(x.tag)}</small></span>`).join('')
+  const PP = t.pts || {}, PC = TNC.ptCfg(t), EV = Object.keys(PP).length ? (tnEvs(t) || {}) : {}, pv = k => { const p = PP[k]; if (!p) return ''; const v = TNC.playerPts(p, PC.game === 'sr' ? p.p1 : null, PC, EV[k]); return `<i class="tn-pv${v == null ? ' no' : ''}">${PC.game === 'sr' && p.p1 ? TNC.POS_KO[p.p1] + ' ' : ''}${v == null ? '?' : v}</i>`; };
+  on.sort((a, b) => (PP[b.key] ? 1 : 0) - (PP[a.key] ? 1 : 0));
+  el.innerHTML = (on.map(x => `<span class="tn-chip${PP[x.key] ? ' pt' : ''}" data-drag="${esc(x.key)}">${esc(x.name)}${PP[x.key] ? pv(x.key) : `<small>#${esc(x.tag)}</small>`}</span>`).join('')
     + off.map(x => `<span class="tn-chip off" title="아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의하면 넣을 수 있습니다">${esc(x.name)}<small>동의 전</small></span>`).join(''))
     || `<span class="mute" style="font-size:12.5px">${TNQ ? '찾는 사람이 없습니다' : COMM ? '팀이 없는 가입자가 없습니다' : '최근 30일 앱을 켠 사람이 모두 팀에 있습니다 · 이름으로 찾아보세요'}</span>`;
   el.querySelectorAll('[data-drag]').forEach(c => c.addEventListener('pointerdown', tnDown));
@@ -659,8 +669,135 @@ function tnMove(p, to, zone) {
 const TN_HUES = [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140];
 function tnHue(t, id) { const tm = t.teams && t.teams[id]; if (!tm) return 210; if (tm.hue != null && isFinite(tm.hue)) return ((Math.round(Number(tm.hue)) % 360) + 360) % 360; const seed = Number(tm.seed) || (Object.keys(t.teams).indexOf(id) + 1); return [205, 352, 158, 32, 268, 188, 118, 312, 8, 48, 232, 140, 290, 172, 22, 250][(seed - 1) % 16]; }
 function tnLocal(ms) { if (!ms) return ''; const d = new Date(Number(ms)); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; }
+// ⚖️ 2026-12-02 대회 점수 · 자동 배치(사장님: 운영진이 팀을 짤 때 실력·공정하게 → 공식 랭크로 시작 → 사전 구간에서 대회 점수 → 팀장이 고르게 고르는 형태(멸망전) · 포지션 중요 · 가중치는 가정값으로)
+//   계산 = tourney.js(TNC.ptCfg·playerPts·teamPts·autoAssign·suggestCap · 앱과 같은 파일) · 자료 = 대회 칸 pts/{계정}·pcfg · 규칙 변경 없음(대회 칸 = 운영자 쓰기)
+//   평가전 = 이 서버 내전 기록(S.allDays · 최근 evDays일 · 협곡 대회면 협곡 판만)의 승패 + 협곡 포지션 판 수(주 포지션 추천)
+//   ⚠️ 공식 랭크는 지금 운영진이 입력(앱이 v0.1.114부터 안 올림) → 2단계 = 앱 「참가 신청」이 자기 랭크·포지션을 자동으로
+let TAUTO = null, TAUTO_ALL = false, TPQ = '';
+function tnEvs(t) {
+  const all = S.allDays; if (!all) { if (!tnEvs._busy) { tnEvs._busy = true; loadAllDays().then(() => { tnEvs._busy = false; renderTourDetail(); }).catch(() => { tnEvs._busy = false; }); } return null; }
+  const c = TNC.ptCfg(t), from = erDay(c.evDays), out = {}, key = TSEL + '|' + c.evDays + '|' + c.game + '|' + Object.keys(all).length;
+  if (tnEvs._k === key) return tnEvs._v;
+  for (const [day, kinds] of Object.entries(all)) { if (day < from) continue;
+    for (const g of Object.values((kinds || {}).matches || {})) {
+      if (!g || !g.winner || (g.game === 'sr') !== (c.game === 'sr')) continue;
+      const ids = g.ids || {}, rows = Array.isArray(g.stats) ? g.stats : Object.values(g.stats || {});
+      for (const side of ['teamA', 'teamB']) for (const nm of g[side] || []) { const k = ids[nm]; if (!k) continue;
+        const o = out[k] = out[k] || { w: 0, l: 0, pos: {} }; if (g.winner === side) o.w++; else o.l++;
+        const row = rows.find(r => r && r.puuid === k); if (row && row.pos) o.pos[row.pos] = (o.pos[row.pos] || 0) + 1; }
+    } }
+  tnEvs._k = key; tnEvs._v = out; return out;
+}
+const tnTopPos = ev => { const e = Object.entries((ev && ev.pos) || {}).sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : null; };
+function tnTeamPtsHtml(tm, t, EV, PC) {
+  const r = TNC.teamPts(tm, t, EV), cap = Number(PC.cap) || 0, over = cap && r.sum > cap;
+  const pos = PC.game === 'sr' ? `<span class="tn-pp">${TNC.POS.map(x => `<i class="${r.dup.includes(x) ? 'dup' : r.missing.includes(x) ? '' : 'on'}" title="${TNC.POS_KO[x]}${r.dup.includes(x) ? ' · 겹침' : r.missing.includes(x) ? ' · 비어 있음' : ''}">${TNC.POS_KO[x]}</i>`).join('')}</span>` : '';
+  return `<div class="tn-ptl${over ? ' over' : ''}"><span>대회 점수 <b>${r.sum}</b>${cap ? `<small> / 상한 ${cap}</small>` : ''}${r.unknown.length ? `<small class="no"> · 점수 모름 ${r.unknown.length}</small>` : ''}</span>${pos}</div>`
+    + (cap ? `<div class="tn-capbar${over ? ' over' : ''}"><i style="width:${Math.min(100, r.sum / cap * 100)}%"></i></div>` : '');
+}
+function tnAutoRun(t) {
+  const PC = TNC.ptCfg(t), PP = t.pts || {}, EV = tnEvs(t) || {}, teams = tnTeams(t), inTeam = {};
+  const T = teams.map(tm => { const fixed = [];
+    for (const [k, m] of Object.entries(tm.mem || {})) { if (!m) continue; inTeam[k] = m.r === 'sub' ? 'sub' : 'main';
+      if (m.r === 'sub') continue; if (TAUTO_ALL && m.r !== 'cap') { inTeam[k] = 'free'; continue; }
+      fixed.push({ k, pos: PC.game === 'sr' ? (m.pos || (PP[k] || {}).p1 || null) : null }); }
+    return { id: tm.id, fixed }; });
+  const free = Object.keys(PP).filter(k => !inTeam[k] || inTeam[k] === 'free');
+  if (!free.length) return { err: TAUTO_ALL ? '다시 배치할 참가자가 없습니다' : '팀이 없는 참가자가 없습니다 · 참가자·점수 단계에서 참가자를 더하거나 「이미 넣은 선수도 다시」를 켜 주세요' };
+  return TNC.autoAssign({ teams: T, free, pts: PP, evs: EV, cfg: PC, cap: PC.cap });
+}
+function tnAutoHtml(t) {
+  if (!TAUTO) return '';
+  const teams = tnTeams(t), PP = t.pts || {}, PC = TNC.ptCfg(t), A = TAUTO;
+  if (A.err) return `<div class="tn-auto"><p class="tn-help">${esc(A.err)}</p><div class="row"><button class="btn sm" data-ta="autoclose">닫기</button></div></div>`;
+  const nm = k => esc(((S.accounts || {})[k] || {}).name || ((PP[k] || {}).n) || '?');
+  return `<div class="tn-auto"><div class="tn-auto-h"><b>자동 배치 미리 보기</b><span>팀 간 차이 <b>${A.spread}</b>점${PC.game !== 'sr' ? '' : A.off ? ` · <em class="bad">주·부 포지션이 아닌 자리 ${A.off}명</em>` : A.sub ? ` · 부 포지션 ${A.sub}명 · 나머지 주 포지션` : ' · 모두 주 포지션'}${A.over ? ` · <em class="bad">상한 넘김 ${A.over}점</em>` : ''}${A.left.length ? ` · 자리가 없어 남은 참가자 ${A.left.length}명` : ''}</span>`
+    + `<label class="tn-ck"><input type="checkbox" data-ta="autoall"${TAUTO_ALL ? ' checked' : ''}> 이미 넣은 선수도 다시(팀장만 고정)</label></div>`
+    + `<div class="tn-auto-g">${teams.map(tm => `<div><b>${esc(tm.name)}</b><em>${A.sums[tm.id] != null ? A.sums[tm.id] : ''}</em><p>${(A.assign[tm.id] || []).map(x => `<span>${PC.game === 'sr' && x.pos ? `<i>${TNC.POS_KO[x.pos]}</i>` : ''}${nm(x.k)}</span>`).join('') || '<span class="mute">더할 사람 없음</span>'}</p></div>`).join('')}</div>`
+    + `<div class="row"><button class="btn sm" data-ta="auto">다시 섞기</button><button class="btn sm gold" data-ta="autoapply">적용</button><button class="btn sm" data-ta="autoclose">닫기</button><span class="tn-help" style="margin:0">적용한 뒤에도 끌어 놓기로 고칠 수 있습니다 · 팀장·이미 넣은 선수는 그대로${TAUTO_ALL ? '(팀장만)' : ''}</span></div></div>`;
+}
+function tnPtsHtml(t, PC, EV) {
+  const PP = t.pts || {}, lock = !!(t.pcfg && t.pcfg.lock), dis = lock ? ' disabled' : '', sr = PC.game === 'sr', teamOf = {};
+  for (const tm of tnTeams(t)) for (const k of Object.keys(tm.mem || {})) teamOf[k] = tm.name;
+  const tierOpt = (v, lab) => `<option value="">${lab}</option>` + TNC.TIERS.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${TNC.TIER_KO[x]}</option>`).join('');
+  const divOpt = v => [1, 2, 3, 4].map(d => `<option value="${d}"${Number(v || 4) === d ? ' selected' : ''}>${['I', 'II', 'III', 'IV'][d - 1]}</option>`).join('');
+  const posOpt = (v, lab) => `<option value="">${lab}</option>` + TNC.POS.map(x => `<option value="${x}"${x === v ? ' selected' : ''}>${TNC.POS_KO[x]}</option>`).join('');
+  const hiT = x => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x);
+  const rows = Object.entries(PP).map(([k, p]) => ({ k, p: p || {}, v: TNC.playerPts(p || {}, sr ? (p || {}).p1 : null, PC, EV[k]) })).sort((a, b) => (a.v == null ? -1 : 0) - (b.v == null ? -1 : 0) || (b.v || 0) - (a.v || 0));
+  const nm = k => esc(((S.accounts || {})[k] || {}).name || (PP[k] || {}).n || '?');
+  const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
+    + `<p class="tn-help">대회 점수 = 공식 랭크(현재와 최고를 섞음)${sr ? ' + 포지션(주 0 · 부 · 그 밖 감점)' : ''} + 평가전(이 서버 내전 최근 ${PC.evDays}일 승패 · 최대 ±${PC.evMax}) + 운영진 조정${sr ? ' → × 포지션 가중치' : ''} · 브론즈 30 · 실버 38 · 골드 46 · 플래티넘 54 · 에메랄드 62 · 다이아 70 · 마스터 78(한 단계 2점)</p>`
+    + (sr ? `<div class="tn-pw"><span class="lb">포지션 가중치</span>${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div>`
+      + `<div class="tn-pw"><span class="lb">포지션 감점</span><label>부 포지션<input class="in" type="number" step="1" max="0" min="-30" value="${PC.sub}" data-pc="sub"${dis}></label><label>그 밖<input class="in" type="number" step="1" max="0" min="-30" value="${PC.off}" data-pc="off"${dis}></label>`
+      : `<div class="tn-pw">`) + `<label>최고 티어 반영 %<input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.hi * 100)}" data-pc="hi"${dis}></label><label>평가전 기간(일)<input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}></label><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button></div>`
+    + `<p class="tn-help warn">가중치·감점은 아직 실제 대회 기록이 없어 가정값입니다(멸망전처럼 정글·미드 조금 높게 · 서포터 조금 낮게) · 대회를 치르며 고쳐 주세요</p>`
+    + `<div class="tn-pw"><span class="lb">팀 점수 상한</span><label>상한<input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button><span class="tn-help" style="margin:0">팀장이 고를 때 넘으면 안 되는 5명 합 · 팀 카드에 막대로 보입니다</span></div></div>`;
+  const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people().filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
+  const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
+  const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="참가자 더하기 · 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length ? '<span class="mute">찾는 사람이 없습니다(기록 공개 동의한 계정만)</span>' : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`;
+  const known = rows.filter(r => r.v != null).length;
+  const table = rows.length ? `<div class="tw tn-ptw"><table class="tn-pt"><thead><tr><th>선수</th><th>대회 점수</th><th>현재 티어</th><th>최고 티어</th>${sr ? '<th>주</th><th>부</th>' : ''}<th>평가전</th><th>조정 · 사유</th><th></th></tr></thead><tbody>${rows.map(({ k, p, v }) => { const ev = EV[k], ea = TNC.evAdj(ev, PC), top = tnTopPos(ev);
+      return `<tr class="${v == null ? 'need' : ''}"><td class="nm"><b>${nm(k)}</b>${teamOf[k] ? `<small>${esc(teamOf[k])}</small>` : ''}</td>`
+        + `<td class="pv">${v == null ? '<span class="need">티어 입력</span>' : `<b>${v}</b>${sr ? `<small title="${TNC.POS.map(x => TNC.POS_KO[x] + ' ' + TNC.playerPts(p, x, PC, ev)).join(' · ')}">${p.p1 ? TNC.POS_KO[p.p1] : '포지션 모름'}</small>` : ''}`}</td>`
+        + `<td><div class="tn-tier"><select class="in" data-pf="t" data-k="${esc(k)}"${dis}>${tierOpt(p.t, '티어')}</select>${hiT(p.t) ? `<input class="in lp" type="number" min="0" step="1" placeholder="LP" value="${p.lp != null ? esc(p.lp) : ''}" data-pf="lp" data-k="${esc(k)}"${dis}>` : `<select class="in dv" data-pf="d" data-k="${esc(k)}"${dis || (p.t ? '' : ' disabled')}>${divOpt(p.d)}</select>`}</div></td>`
+        + `<td><div class="tn-tier"><select class="in" data-pf="ht" data-k="${esc(k)}"${dis}>${tierOpt(p.ht, '모름')}</select>${hiT(p.ht) ? '' : `<select class="in dv" data-pf="hd" data-k="${esc(k)}"${dis || (p.ht ? '' : ' disabled')}>${divOpt(p.hd)}</select>`}</div></td>`
+        + (sr ? `<td><select class="in" data-pf="p1" data-k="${esc(k)}"${dis}>${posOpt(p.p1, top ? '기록상 ' + TNC.POS_KO[top] : '주')}</select></td><td><select class="in" data-pf="p2" data-k="${esc(k)}"${dis}>${posOpt(p.p2, '부')}</select></td>` : '')
+        + `<td class="ev">${ev && ev.w + ev.l ? `${ev.w}승 ${ev.l}패 <b class="${ea > 0 ? 'up' : ea < 0 ? 'dn' : ''}">${ea > 0 ? '+' : ''}${ea}</b>` : '<span class="mute">기록 없음</span>'}</td>`
+        + `<td><div class="tn-adj"><input class="in" type="number" step="0.5" min="-30" max="30" value="${p.adj ? esc(p.adj) : ''}" placeholder="±" data-pf="adj" data-k="${esc(k)}"${dis}><input class="in" maxlength="40" placeholder="사유" value="${esc(p.why || '')}" data-pf="why" data-k="${esc(k)}"${dis}></div></td>`
+        + `<td><button class="tn-ib" title="참가자에서 빼기" data-ta="pdel" data-k="${esc(k)}"${dis}>✕</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">참가자를 더하면 여기에서 티어·포지션을 넣고 대회 점수를 봅니다</div>';
+  return cfgRow + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 평가전 기록 불러오는 중'}</span></div>${add}${table}</div>`;
+}
+function tnPtsInit(box, t) {
+  const q = $('tn-pq'); if (q) { q.oninput = () => { TPQ = q.value; const pos = q.selectionStart; renderTourDetail(); const q2 = $('tn-pq'); if (q2) { q2.focus(); q2.setSelectionRange(pos, pos); } }; }
+  const lock = !!(t.pcfg && t.pcfg.lock);
+  box.querySelectorAll('[data-pf]').forEach(el => el.onchange = () => { if (lock) return; const k = el.dataset.k, f = el.dataset.pf; let v = el.value.trim();
+    if (['d', 'hd', 'lp'].includes(f)) v = v === '' ? null : Math.max(0, Math.round(Number(v)) || 0);
+    else if (f === 'adj') v = v === '' || !Number(v) ? null : Math.max(-30, Math.min(30, Math.round(Number(v) * 2) / 2));
+    else if (f === 'why') v = v.slice(0, 40) || null;
+    else v = v || null;
+    const up = { [`pts/${k}/${f}`]: v };
+    if (f === 't' && v && !(t.pts[k] || {}).d) up[`pts/${k}/d`] = 4;
+    if (f === 'ht' && v && !(t.pts[k] || {}).hd) up[`pts/${k}/hd`] = 4;
+    tnDo(() => api('PATCH', tnP(TSEL), up)); });
+  box.querySelectorAll('[data-pw]').forEach(el => el.onchange = () => { if (lock) return; const v = Math.round(Number(el.value) * 100) / 100; if (!(v >= 0.6 && v <= 1.4)) return toast('가중치는 0.6~1.4 사이로 적어 주세요', true); tnDo(() => api('PUT', tnP(TSEL, `pcfg/w/${el.dataset.pw}`), v)); });
+  box.querySelectorAll('[data-pc]').forEach(el => el.onchange = () => { if (lock) return; const f = el.dataset.pc; let v = el.value.trim() === '' ? null : Number(el.value);
+    if (v != null && !isFinite(v)) return; if (f === 'hi' && v != null) v = Math.max(0, Math.min(100, v)) / 100; if (f === 'cap' && v != null) v = v > 0 ? Math.round(v) : null; if ((f === 'sub' || f === 'off') && v != null) v = Math.max(-30, Math.min(0, Math.round(v))); if (f === 'evDays' && v != null) v = Math.max(1, Math.min(365, Math.round(v)));
+    tnDo(() => api('PUT', tnP(TSEL, `pcfg/${f}`), v)); });
+}
+function tnPtAct(b, t, a, k, teams) {
+  const PP = t.pts || {}, PC = TNC.ptCfg(t), lock = !!(t.pcfg && t.pcfg.lock);
+  if (lock && /^(padd|pdel|pteams|pgame|pdef|pcap)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
+  if (a === 'padd') { const acc = (S.accounts || {})[k] || {}, top = tnTopPos((tnEvs(t) || {})[k]); TPQ = '';
+    return tnDo(() => api('PUT', tnP(TSEL, `pts/${k}`), Object.assign({ n: acc.name || '?' }, top && PC.game === 'sr' ? { p1: top } : {})), `${acc.name || '?'}님을 참가자로 더했습니다`); }
+  if (a === 'pteams') { const up = {}, EV = tnEvs(t) || {}; for (const tm of teams) for (const [k2, m] of Object.entries(tm.mem || {})) if (!PP[k2]) { const top = tnTopPos(EV[k2]); up[`pts/${k2}`] = Object.assign({ n: (m && m.n) || '?' }, top && PC.game === 'sr' ? { p1: top } : {}); }
+    return tnDo(() => api('PATCH', tnP(TSEL), up), `${Object.keys(up).length}명을 참가자로 더했습니다`); }
+  if (a === 'pdel') { const p = PP[k] || {}; if (!confirm(`${p.n || '?'}님을 참가자에서 뺄까요? 넣은 티어·조정도 지워집니다(팀 명단은 그대로).`)) return; return tnDo(() => api('DELETE', tnP(TSEL, `pts/${k}`)), '참가자에서 뺐습니다'); }
+  if (a === 'pgame') return tnDo(() => api('PUT', tnP(TSEL, 'pcfg/game'), b.dataset.v === 'aram' ? 'aram' : 'sr'));
+  if (a === 'pdef') { if (!confirm('포지션 가중치·감점·최고 티어 반영·평가전 기간을 가정값으로 되돌릴까요? (상한·게임은 그대로)')) return; const up = { 'pcfg/w': null, 'pcfg/sub': null, 'pcfg/off': null, 'pcfg/hi': null, 'pcfg/evDays': null }; return tnDo(() => api('PATCH', tnP(TSEL), up), '가정값으로 되돌렸습니다'); }
+  if (a === 'plock') { const on = !lock; if (on && Object.values(PP).some(p => TNC.basePts(p || {}, PC) == null) && !confirm('티어를 넣지 않은 참가자가 있습니다. 그래도 확정할까요?')) return;
+    return tnDo(async () => { await api('PUT', tnP(TSEL, 'pcfg/lock'), on ? Date.now() : null); await logIt({ act: 'tpts', target: TSEL, name: t.name, reason: on ? `점수 확정 · ${Object.keys(PP).length}명` : '점수 확정 풀기' }); }, on ? '점수를 확정했습니다 · 이제 이 점수로 팀을 짭니다' : '확정을 풀었습니다'); }
+  if (a === 'pcap') { const EV = tnEvs(t) || {}, inTeam = {}; const T = teams.map(tm => ({ id: tm.id, fixed: Object.entries(tm.mem || {}).filter(([, m]) => m && m.r !== 'sub').map(([k2, m]) => { inTeam[k2] = 1; return { k: k2, pos: PC.game === 'sr' ? (m.pos || (PP[k2] || {}).p1 || null) : null }; }) }));
+    for (const tm of teams) for (const [k2, m] of Object.entries(tm.mem || {})) if (m && m.r === 'sub') inTeam[k2] = 1;
+    if (teams.length < 2) return toast('팀을 2개 이상 만든 뒤 제안할 수 있습니다(팀장만 먼저 넣어도 됩니다)', true);
+    const free = Object.keys(PP).filter(k2 => !inTeam[k2]), r = TNC.suggestCap({ teams: T, free, pts: PP, evs: EV, cfg: PC });
+    if (!confirm(`상한 ${r.cap}점을 제안합니다.\n자동으로 가장 고르게 짜면 팀 합이 ${Math.min(...Object.values(r.r.sums))}~${Math.max(...Object.values(r.r.sums))}점이 됩니다(차이 ${r.r.spread}점).\n이 상한이면 모든 팀을 포지션마다 1명씩 짤 수 있습니다. 적용할까요?`)) return;
+    return tnDo(() => api('PUT', tnP(TSEL, 'pcfg/cap'), r.cap), `상한 ${r.cap}점`); }
+  if (a === 'mpos') { const tm = t.teams && t.teams[k], m = tm && tm.mem && tm.mem[b.dataset.p]; if (!m) return; const cur = m.pos || (PP[b.dataset.p] || {}).p1 || null, nx = TNC.POS[(TNC.POS.indexOf(cur) + 1) % TNC.POS.length];
+    return tnDo(() => api('PUT', tnP(TSEL, `teams/${k}/mem/${b.dataset.p}/pos`), nx)); }
+  if (a === 'auto') { TAUTO = tnAutoRun(t); return renderTourDetail(); }
+  if (a === 'autoall') { TAUTO_ALL = !TAUTO_ALL; TAUTO = tnAutoRun(t); return renderTourDetail(); }
+  if (a === 'autoclose') { TAUTO = null; return renderTourDetail(); }
+  if (a === 'autoapply') { const A = TAUTO; if (!A || A.err) return; const up = {};
+    if (TAUTO_ALL) for (const tm of teams) for (const [k2, m] of Object.entries(tm.mem || {})) if (m && m.r !== 'sub' && m.r !== 'cap') up[`teams/${tm.id}/mem/${k2}`] = null;
+    let n = 0; for (const [tid, L] of Object.entries(A.assign)) for (const x of L) { for (const tm of teams) if (tm.id !== tid && tm.mem && tm.mem[x.k]) up[`teams/${tm.id}/mem/${x.k}`] = null;
+      up[`teams/${tid}/mem/${x.k}`] = Object.assign({ n: ((S.accounts || {})[x.k] || {}).name || (PP[x.k] || {}).n || '?', r: '' }, x.pos ? { pos: x.pos } : {}); n++; }
+    TAUTO = null;
+    return tnDo(async () => { await api('PATCH', tnP(TSEL), up); await logIt({ act: 'tauto', target: TSEL, name: t.name, reason: `자동 배치 ${n}명 · 차이 ${A.spread}점` }); }, `${n}명을 배치했습니다 · 팀 간 차이 ${A.spread}점`); }
+  return false;
+}
 function tnAct(b) {
   const t = S.tn[TSEL], a = b.dataset.ta, k = b.dataset.k, teams = tnTeams(t); if (!t) return;
+  if (/^(p|auto|mpos)/.test(a) && tnPtAct(b, t, a, k, teams) !== false) return;
   if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남습니다.')) return;
     return tnDo(async () => { await api('PUT', tnP(TSEL, 'st'), v); await logIt({ act: 'tst', target: TSEL, name: t.name, reason: TN_ST[v] }); }, `「${TN_ST[v]}」(으)로 바꿨습니다`); }
   if (a === 'rename') { const n = (prompt('대회 이름', t.name) || '').trim().slice(0, 30); if (!n || n === t.name) return; if (TN_BAN.test(n)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 쓸 수 없습니다', true);

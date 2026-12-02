@@ -294,6 +294,64 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tn-look label.btn{cursor:pointer}
 .tn-when{gap:6px;margin-bottom:12px}
 .tn-when input{flex:1;min-width:0;padding:6px 8px;color-scheme:dark}
+/* ⚖️ 2026-12-02 대회 점수 · 자동 배치 */
+.tn-pcfg{display:flex;flex-direction:column;gap:10px}
+.tn-pc-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tn-pc-h b{font-size:15px}
+.tn-pc-h .sp{flex:1}
+.tn-seg{display:inline-flex;border:1px solid var(--rule-2)}
+.tn-seg button{padding:5px 12px;font-size:13px;background:none;border:0;color:var(--ink-2);cursor:pointer}
+.tn-seg button.on{background:var(--gold);color:#1a1206;font-weight:700}
+.tn-pw{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tn-pw .lb{width:92px;flex:none;font-size:12.5px;color:var(--ink-3)}
+.tn-pw label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.tn-pw input.in{width:72px;padding:5px 7px}
+.tn-help.warn{color:#e7c07a}
+.tn-padd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 10px}
+.tn-padd input.in{width:220px}
+.tn-padd .btn small{margin-left:3px;color:var(--ink-3)}
+.tn-ptw{overflow-x:auto}
+.tn-pt{width:100%;border-collapse:collapse;font-size:13px}
+.tn-pt th{font-size:11.5px;font-weight:600;color:var(--ink-3);text-align:left;padding:6px 6px;border-bottom:1px solid var(--rule-2);white-space:nowrap}
+.tn-pt td{padding:6px 6px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.tn-pt td.nm b{display:block;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.tn-pt td.nm small{color:var(--ink-3);font-size:11.5px}
+.tn-pt select.in,.tn-pt input.in{padding:4px 6px;font-size:12.5px;width:auto}
+.tn-pt select.in{width:100px;min-width:0} .tn-pt .tn-tier .dv{width:58px} .tn-pt td select[data-pf="p1"],.tn-pt td select[data-pf="p2"]{width:84px}
+.tn-pt td.pv{min-width:64px}
+.tn-tier{display:flex;gap:4px}
+.tn-tier select.in{min-width:0}
+.tn-tier .dv{min-width:0;width:54px}
+.tn-tier .lp{width:64px}
+.tn-adj{display:flex;gap:4px}
+.tn-adj input.in:first-child{width:58px}
+.tn-adj input.in:last-child{width:120px}
+.tn-pt td.ev{white-space:nowrap;font-size:12.5px;color:var(--ink-2)}
+.tn-pt td.ev b{margin-left:4px} .tn-pt td.ev b.up{color:var(--ok)} .tn-pt td.ev b.dn{color:#ff8a7a}
+.tn-pt td.pv{white-space:nowrap} .tn-pt td.pv b{font-size:17px;color:var(--gold)} .tn-pt td.pv small{display:block;font-size:11px;color:var(--ink-3);cursor:help}
+.tn-pt tr.need td{background:rgba(255,138,122,.05)} .tn-pt .need{color:#ff8a7a;font-size:12px;font-weight:700}
+.tn-pos{flex:none;margin-left:4px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.4;border:1px solid var(--rule-2);background:var(--bg-2);color:var(--ink-2);cursor:pointer}
+.tn-pos:hover{border-color:var(--gold)} .tn-pos.off{border-color:#e7a35a;color:#e7a35a} .tn-pos.no{color:var(--ink-3);border-style:dashed}
+.tn-pv{flex:none;font-style:normal;font-size:11.5px;font-weight:700;color:var(--gold);margin-left:4px} .tn-pv.no{color:#ff8a7a}
+.tn-chip.pt .tn-pv{color:var(--ink-2);font-weight:600}
+.tn-ptl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 6px;font-size:12.5px;color:var(--ink-2)}
+.tn-ptl b{font-size:16px;color:var(--gold)} .tn-ptl small{color:var(--ink-3)} .tn-ptl small.no{color:#ff8a7a}
+.tn-ptl.over b{color:#ff8a7a}
+.tn-pp{display:inline-flex;gap:3px;margin-left:auto}
+.tn-pp i{font-style:normal;font-size:10.5px;padding:1px 4px;border:1px dashed var(--rule-2);color:var(--ink-3)}
+.tn-pp i.on{border-style:solid;border-color:rgba(108,208,150,.55);color:var(--ok)}
+.tn-pp i.dup{border-style:solid;border-color:#e7a35a;color:#e7a35a}
+.tn-capbar{height:4px;margin:0 6px;background:var(--rule)} .tn-capbar i{display:block;height:100%;background:var(--gold)} .tn-capbar.over i{background:#ff8a7a}
+.tn-gap{font-style:normal;margin-left:14px;font-size:13px;color:var(--ink-2)} .tn-gap b{font-size:16px} .tn-gap.warn b{color:#ff8a7a}
+.tn-sum .btn{margin-left:8px}
+.tn-auto{margin:0 0 12px;padding:12px 14px;border:1px solid var(--gold);background:rgba(214,179,106,.06);clip-path:var(--cut-sm);display:flex;flex-direction:column;gap:10px}
+.tn-auto-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--ink-2)} .tn-auto-h > b{font-size:14.5px;color:var(--gold)} .tn-auto-h span b{font-size:16px;color:var(--ink)} .tn-auto-h .bad{font-style:normal;color:#ff8a7a}
+.tn-ck{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer}
+.tn-auto-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.tn-auto-g > div{padding:8px 10px;background:var(--bg-2);border:1px solid var(--rule-2);min-width:0}
+.tn-auto-g > div > b{font-size:13.5px} .tn-auto-g > div > em{float:right;font-style:normal;font-weight:700;color:var(--gold)}
+.tn-auto-g p{display:flex;flex-direction:column;gap:2px;margin-top:5px;font-size:12.5px}
+.tn-auto-g p span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tn-auto-g p i{font-style:normal;display:inline-block;width:30px;color:var(--ink-3);font-size:11.5px}
 /* 🧲 2026-12-02 팀 등록 끌어 놓기 — 왼쪽 명단 · 오른쪽 팀 칸(팀장·선수·후보) */
 .tn-reg{display:grid;grid-template-columns:270px minmax(0,1fr);gap:12px;align-items:start}
 .tn-pool{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--rule-2);background:var(--bg-2);padding:11px 12px 12px;clip-path:var(--cut-sm);max-height:calc(100vh - 40px);min-width:0}
@@ -558,7 +616,7 @@ body.tn-dragging .tn-slot,body.tn-picking .tn-slot{opacity:1;border-color:rgba(2
 <div class="toast" id="toast"></div>
 
 <script src="../servers.js?v=202612021400"></script>
-<script src="tourney.js?v=202612021400"></script>
-<script type="module" src="admin.js?v=202612030100"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="tourney.js?v=202612031200"></script>
+<script type="module" src="admin.js?v=202612031200"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

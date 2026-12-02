@@ -109,6 +109,42 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('팀 색 = teams/{팀}/hue', (await db('today/tourneys/' + tid + '/teams/' + teamIds[0] + '/hue')) === 48);
   check('고른 색 표시', await js(`return !!document.querySelector('[data-ta="thue"][data-k="${teamIds[0]}"][data-v="48"].on')`));
   check('로고 칸 없음(뺌)', !(await js(`return !!document.querySelector('input[data-logo]')`)));
+  // ⚖️ 2026-12-02 참가자·점수 → 팀 카드 점수 → 자동 배치 → 확정
+  await view('pts');
+  check('참가자·점수 화면', await js(`return !!document.querySelector('.tn-pcfg') && /참가자를 더하면/.test(document.getElementById('tn-detail').textContent)`));
+  await js(`document.querySelector('[data-ta="pteams"]').click()`); await sleep(450);
+  { const P = (await db('today/tourneys/' + tid + '/pts')) || {}, T2 = await db('today/tourneys/' + tid), inT = Object.values(T2.teams).reduce((s, tm) => s + Object.keys(tm.mem || {}).length, 0);
+    check('팀에 넣은 사람 모두 참가자로', Object.keys(P).length === inT && inT > 0, [Object.keys(P).length, inT]); }
+  const setF = async (k, f, v) => { await js(`const e = document.querySelector('[data-pf="${f}"][data-k="${k}"]'); e.value = ${JSON.stringify(String(v))}; e.dispatchEvent(new Event('change'));`); await sleep(400); };
+  await setF('p0', 't', 'GOLD'); await setF('p0', 'd', '2'); await setF('p0', 'p1', 'MIDDLE');
+  { const p = await db('today/tourneys/' + tid + '/pts/p0'); check('티어·포지션 저장', p && p.t === 'GOLD' && p.d === 2 && p.p1 === 'MIDDLE', p); }
+  check('대회 점수 표시(골드2 미드 = 50 × 1.06 = 53)', /53/.test(await js(`return [...document.querySelectorAll('.tn-pt tr')].find(r => /가람/.test(r.textContent)).querySelector('td.pv').textContent`)));
+  await setF('p0', 'ht', 'PLATINUM');
+  check('최고 티어 반영(현재 50 · 최고 플래4 54 → 52 × 1.06 = 55.1)', /55\.1/.test(await js(`return [...document.querySelectorAll('.tn-pt tr')].find(r => /가람/.test(r.textContent)).querySelector('td.pv').textContent`)));
+  await js(`const e = document.querySelector('[data-pw="JUNGLE"]'); e.value = '1.1'; e.dispatchEvent(new Event('change'))`); await sleep(400);
+  check('포지션 가중치 저장', (await db('today/tourneys/' + tid + '/pcfg/w/JUNGLE')) === 1.1);
+  for (const [k, t2, pos] of [['p1', 'PLATINUM', 'TOP'], ['p2', 'SILVER', 'JUNGLE'], ['p4', 'EMERALD', 'BOTTOM'], ['p6', 'GOLD', 'UTILITY'], ['p7', 'DIAMOND', 'MIDDLE']]) { if (await js(`return !!document.querySelector('[data-pf="t"][data-k="${k}"]')`)) { await setF(k, 't', t2); await setF(k, 'p1', pos); } }
+  await js(`const q = document.getElementById('tn-pq'); q.value = '카이'; q.dispatchEvent(new Event('input'))`); await sleep(250);
+  await js(`document.querySelector('[data-ta="padd"]').click()`); await sleep(450);
+  const kai = 'p10'; check('검색해서 참가자 더하기', !!(await db('today/tourneys/' + tid + '/pts/' + kai)));
+  await setF(kai, 't', 'DIAMOND'); await setF(kai, 'p1', 'JUNGLE');
+  await view('teams');
+  check('팀 카드에 대회 점수·포지션 줄', await js(`return document.querySelectorAll('.tn-ptl').length === 4 && document.querySelectorAll('.tn-pp').length === 4`));
+  check('명단 칩에 참가자 점수', await js(`return !!document.querySelector('#tn-plist .tn-chip.pt .tn-pv')`));
+  { const pb = await js(`const b = document.querySelector('.tn-zone [data-ta="mpos"]'); if (!b) return null; const r = [b.dataset.k, b.dataset.p]; b.click(); return r;`); await sleep(450);
+    check('포지션 버튼 = mem/pos', pb && !!(await db('today/tourneys/' + tid + '/teams/' + pb[0] + '/mem/' + pb[1] + '/pos')), pb); }
+  await js(`document.querySelector('[data-ta="auto"]').click()`); await sleep(400);
+  check('자동 배치 미리 보기', await js(`return !!document.querySelector('.tn-auto .tn-auto-g') && /팀 간 차이/.test(document.querySelector('.tn-auto').textContent)`), await js(`return (document.querySelector('.tn-auto')||{}).textContent`));
+  await js(`document.querySelector('[data-ta="autoapply"]').click()`); await sleep(500);
+  { const T2 = await db('today/tourneys/' + tid); check('자동 배치 적용 = 카이가 팀에', Object.values(T2.teams).some(tm => tm.mem && tm.mem[kai]), Object.values(T2.teams).map(tm => Object.keys(tm.mem || {}))); }
+  check('팀이 덜 찼으면 차이 대신 안내', await js(`return /모든 팀이 5명이 차면/.test(document.querySelector('.tn-sum').textContent)`));
+  await view('pts'); await js(`document.querySelector('[data-ta="pcap"]').click()`); await sleep(500);
+  check('상한 자동 제안', (await db('today/tourneys/' + tid + '/pcfg/cap')) > 0, await db('today/tourneys/' + tid + '/pcfg'));
+  await js(`document.querySelector('[data-ta="plock"]').click()`); await sleep(450);
+  check('점수 확정 = 입력 잠김', (await db('today/tourneys/' + tid + '/pcfg/lock')) > 0 && await js(`return document.querySelector('[data-pf="t"]').disabled`));
+  await js(`document.querySelector('[data-ta="plock"]').click()`); await sleep(450);
+  check('확정 풀기', !(await db('today/tourneys/' + tid + '/pcfg/lock')));
+  await shot('2b-pts'); await view('teams'); await shot('2c-teams-pts');
   // 시드: 2번을 위로 → 대진 만들기
   await shot('2-teams'); await view('matches');
   check('대진 짜기 화면 = 미리 보기 대진표', await js(`return !!document.querySelector('.tn-bk .m.pre')`));

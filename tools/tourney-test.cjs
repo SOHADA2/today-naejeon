@@ -58,6 +58,34 @@ eq('seedOrder 8', T.seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
   eq('rr 3팀 물고 물림 = 이름순', T.resolve(tn).standings.map(p => p.id), ['t1', 't2', 't3']); }
 // 팀 인원
 eq('인원', T.rosterCount({ mem: { a: { r: 'cap' }, b: { r: '' }, c: { r: 'sub' } } }), { main: 2, sub: 1, cap: 1 });
+// ⚖️ 2026-12-02 대회 점수 · 자동 배치
+{ const c = T.ptCfg({});
+  eq('티어 눈금', [T.tierPts('GOLD', 4), T.tierPts('GOLD', 1), T.tierPts('DIAMOND', 2), T.tierPts('MASTER', 0, 450), T.tierPts('CHALLENGER', 0, 9999), T.tierPts('NONE')], [46, 52, 74, 80, 95, null]);
+  eq('기본 점수 = 현재·최고 반반 · 최고만 = 반 티어 낮게 · 최고가 더 낮으면 현재', [T.basePts({ t: 'GOLD', d: 2, ht: 'PLATINUM', hd: 4 }, c), T.basePts({ ht: 'GOLD', hd: 4 }, c), T.basePts({ t: 'GOLD', d: 1, ht: 'SILVER' }, c), T.basePts({}, c)], [52, 42, 52, null]);
+  const p = { t: 'GOLD', d: 4, p1: 'MIDDLE', p2: 'TOP' };
+  eq('포지션 = 주 × 가중치 · 부 −4 · 그 밖 −10', [T.playerPts(p, 'MIDDLE', c), T.playerPts(p, 'TOP', c), T.playerPts(p, 'UTILITY', c)], [48.8, 42, 33.1]);
+  eq('평가전 보정', [T.evAdj({ w: 7, l: 3 }, c), T.evAdj({ w: 0, l: 4 }, c), T.evAdj({ w: 40, l: 0 }, c), T.evAdj(null, c)], [2, -3.2, 7, 0]);
+  eq('운영진 조정 · 아수라장 = 포지션 없음', [T.playerPts(Object.assign({ adj: 3 }, p), 'MIDDLE', c), T.playerPts(p, 'UTILITY', T.ptCfg({ pcfg: { game: 'aram' } }))], [51.9, 46]);
+  eq('설정 이상값 = 기본값', T.ptCfg({ pcfg: { w: { TOP: 9 }, sub: 'x' } }).w.TOP === 1 && T.ptCfg({ pcfg: { sub: 'x' } }).sub === -4, true);
+  const tn = { pts: { a: { t: 'GOLD', p1: 'TOP' }, b: { t: 'GOLD', p1: 'TOP' }, c: { p1: 'MIDDLE' } }, teams: { x: { mem: { a: { r: 'cap' }, b: { r: '' }, c: { r: '' }, d: { r: 'sub' } } } } };
+  const r = T.teamPts(tn.teams.x, tn);
+  eq('팀 합계 = 후보 빼고 · 점수 모름 · 포지션 겹침·빈칸', [r.sum, r.n, r.unknown, r.dup, r.missing], [92, 3, ['c'], ['TOP'], ['JUNGLE', 'BOTTOM', 'UTILITY']]); }
+{ let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const TI = ['SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'], pts = {}, ks = [];
+  for (let i = 0; i < 40; i++) { const k = 'p' + i; ks.push(k); pts[k] = { t: TI[Math.floor(rnd() * 5)], d: 1 + Math.floor(rnd() * 4), p1: T.POS[i % 5], p2: T.POS[(i + 1 + Math.floor(rnd() * 4)) % 5] }; }
+  const caps = ks.filter((_, i) => i % 5 === 0), teams = caps.map((k, i) => ({ id: 't' + i, fixed: [{ k, pos: pts[k].p1 }] })), free = ks.filter(k => !caps.includes(k)), c = T.ptCfg({});
+  const R = T.autoAssign({ teams, free, pts, cfg: c, rnd });
+  const posOk = teams.every(tm => new Set([tm.fixed[0].pos, ...R.assign[tm.id].map(x => x.pos)]).size === 5 && R.assign[tm.id].length === 4);
+  eq('자동 배치 8팀 40명 = 팀마다 4명 · 포지션 안 겹침 · 남는 사람 없음', [posOk, R.left.length], [true, 0]);
+  eq('자동 배치 = 팀 차이 작음(4점 안 · 그 밖 포지션 없음)', R.spread <= 4 && R.off === 0, true);
+  // 무작위로 나눈 것과 비교
+  const naive = teams.map(tm => tm.fixed[0].k); let sh = free.slice().sort(() => rnd() - 0.5), sums = teams.map((tm, i) => T.playerPts(pts[naive[i]], pts[naive[i]].p1, c));
+  sh.forEach((k, i) => { sums[i % teams.length] += T.playerPts(pts[k], pts[k].p1, c); });
+  eq('무작위보다 고름', R.spread < Math.max(...sums) - Math.min(...sums), true, [R.spread, Math.max(...sums) - Math.min(...sums)]);
+  const sc = T.suggestCap({ teams, free, pts, cfg: c, rnd }), R2 = T.autoAssign({ teams, free, pts, cfg: c, rnd, cap: sc.cap });
+  eq('상한 제안 = 그 상한으로 짤 수 있음', R2.over === 0 && Object.values(R2.sums).every(v => v <= sc.cap), true, [sc.cap, R2.sums]);
+  const R3 = T.autoAssign({ teams: teams.slice(0, 2), free: free.slice(0, 5), pts, cfg: c, rnd });
+  eq('참가자가 모자라면 빈자리', Object.values(R3.assign).reduce((s, L) => s + L.length, 0), 5); }
 // 운영 보드 사본
 { const a = fs.readFileSync(path.join(__dirname, '..', 'tourney.js'), 'utf8').replace(/\r\n/g, '\n'), p = path.join(__dirname, '..', 'docs', 'admin', 'tourney.js');
   const b = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null;

@@ -78,6 +78,115 @@
   }
   // 팀 인원 검사 — 선수 5명(팀장 포함) + 후보 2명까지
   const MAIN_MAX = 5, SUB_MAX = 2;
+  // ⚖️ 대회 점수(2026-12-02 · 사장님: 운영진이 팀을 짤 때 실력·공정하게 → 「공식 랭크로 시작 → 사전 구간에서 대회 점수를 새로 정하기 · 팀장이 고르게 고르는 형태(멸망전처럼) · 포지션 중요」)
+  //   대회 칸 pts/{계정} = { t, d(1~4), lp, ht, hd(최고 티어), p1·p2(주·부 포지션), adj(운영진 ±), why(사유) } · pcfg = { game: 'sr'|'aram', w: {포지션: 가중치}, sub, off, hi, cap, lock }
+  //   점수 = (공식 랭크 → 0~100 눈금 · 현재와 최고를 hi 비율로) + 포지션(주 0 · 부 sub · 그 밖 off) + 평가전 보정(그 서버 내전 승패 · 판이 쌓일수록 커짐 · ±evMax) + 운영진 adj → × 포지션 가중치
+  //   ⚠️ 포지션 가중치·부/그 밖 감점은 실제 대회 전이라 **가정값**(멸망전처럼 정글·미드를 조금 높게 · 서포터를 조금 낮게) → 운영 보드에서 바꿀 수 있음
+  //   ⚖️ 라이엇 「공식 랭크 대체 금지」 → 이 점수는 대회 안(운영 보드)에서만 · 일반 등급처럼 보이지 않게
+  const POS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+  const POS_KO = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿' };
+  const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
+  const TIER_LO = { IRON: 22, BRONZE: 30, SILVER: 38, GOLD: 46, PLATINUM: 54, EMERALD: 62, DIAMOND: 70, MASTER: 78, GRANDMASTER: 84, CHALLENGER: 90 };   // 앱 협곡 밸런스(main srRankScore)와 같은 눈금 · 한 티어 8점 · 단계마다 2점
+  const TIER_KO = { IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘', EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저' };
+  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, off: -10, hi: 0.5, evMax: 8, evK: 6, evDays: 30, cap: 0 };
+  function ptCfg(t) {
+    const c = Object.assign({}, PT_DEF, (t && t.pcfg) || {}); c.w = Object.assign({}, PT_DEF.w, ((t && t.pcfg) || {}).w || {});
+    for (const k of POS) { const v = Number(c.w[k]); c.w[k] = v > 0.5 && v < 1.5 ? v : PT_DEF.w[k]; }
+    for (const k of ['sub', 'off', 'hi', 'evMax', 'evK', 'evDays', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
+    c.game = c.game === 'aram' ? 'aram' : 'sr'; return c;
+  }
+  const hiTier = t => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(t);
+  function tierPts(t, d, lp) {   // 공식 랭크 → 0~100 · d = 1(I)~4(IV) · 마스터부터 = LP 200마다 +1(최대 +5)
+    t = String(t || '').toUpperCase(); if (!(t in TIER_LO)) return null;
+    if (hiTier(t)) return TIER_LO[t] + Math.min(5, Math.floor((Number(lp) || 0) / 200));
+    const dv = Math.min(4, Math.max(1, Number(d) || 4)); return TIER_LO[t] + (4 - dv) * 2;
+  }
+  const r1 = v => Math.round(v * 10) / 10;
+  function basePts(p, c) {   // 현재·최고 → 기본 점수 · 최고만 알면 반 티어 낮게 · 아수라장 대회는 아수라장 점수(ms)가 있으면 그것
+    if (!p) return null;
+    if (c && c.game === 'aram' && isFinite(p.ms) && p.ms != null) return r1(Number(p.ms));
+    const cur = tierPts(p.t, p.d, p.lp), hi = tierPts(p.ht, p.hd);
+    if (cur == null && hi == null) return null;
+    if (cur == null) return r1(hi - 4);
+    if (hi == null || hi <= cur) return cur;
+    return r1(cur + (hi - cur) * ((c && c.hi != null) ? c.hi : PT_DEF.hi));
+  }
+  function evAdj(ev, c) {   // 평가전(그 서버 내전) 승패 → 보정 = evMax × (승 − 패) ÷ (판 + evK) · 7승 3패 ≈ +2 · 15승 5패 ≈ +3 · 끝까지 ±evMax 안
+    c = c || PT_DEF; if (!ev || !(ev.w + ev.l)) return 0;
+    const v = c.evMax * (ev.w - ev.l) / (ev.w + ev.l + c.evK); return r1(Math.max(-c.evMax, Math.min(c.evMax, v)));
+  }
+  function playerPts(p, pos, c, ev) {   // 그 포지션으로 뛸 때 대회 점수 · 티어 모르면 null
+    c = c || PT_DEF; const b = basePts(p, c); if (b == null) return null;
+    let v = b + evAdj(ev, c) + (Number(p.adj) || 0);
+    if (c.game === 'sr' && pos) { if (p.p1 && pos !== p.p1) v += pos === p.p2 ? c.sub : c.off; v *= c.w[pos] || 1; }
+    return r1(v);
+  }
+  // 팀 합계 — mem = { 계정: { r, pos } } · 후보 빼고 · 포지션 = mem.pos → 주 포지션 · 점수 모르는 선수·포지션 빈칸·겹침
+  function teamPts(team, t, evs) {
+    const c = ptCfg(t), P = (t && t.pts) || {}, out = { sum: 0, n: 0, unknown: [], pos: {}, missing: [], dup: [], rows: [] };
+    for (const [k, m] of Object.entries((team && team.mem) || {})) {
+      if (!m || m.r === 'sub') continue;
+      const p = P[k] || {}, pos = c.game === 'sr' ? (m.pos || p.p1 || null) : null, v = playerPts(p, pos, c, evs && evs[k]);
+      out.rows.push({ k, n: m.n, pos, v }); out.n++;
+      if (v == null) out.unknown.push(k); else out.sum += v;
+      if (pos) (out.pos[pos] = out.pos[pos] || []).push(k);
+    }
+    out.sum = r1(out.sum);
+    if (c.game === 'sr') for (const x of POS) { const L = out.pos[x] || []; if (!L.length) out.missing.push(x); else if (L.length > 1) out.dup.push(x); }
+    return out;
+  }
+  // 🤖 자동 배치 — teams = [{ id, fixed: [{ k, pos }] }] · free = 아직 팀 없는 참가자 · 남은 자리를 「팀 합 차이 최소 · 주 포지션 우선 · 상한 안」으로
+  //   방법 = 욕심(점수 높은 사람부터 합이 가장 낮은 팀의 빈 포지션) → 맞바꾸기 탐색 · 여러 번 다시 시작해서 가장 좋은 것들 중 무작위(다시 섞기 = 다른 답)
+  function autoAssign(o) {
+    const c = o.cfg || PT_DEF, P = o.pts || {}, evs = o.evs || {}, rnd = o.rnd || Math.random, SIZE = o.size || MAIN_MAX, cap = Number(o.cap) || 0;
+    const pv = (k, pos) => { const v = playerPts(P[k] || {}, pos, c, evs[k]); return v == null ? 50 : v; };
+    const offN = (k, pos) => c.game === 'sr' && P[k] && P[k].p1 && pos !== P[k].p1 ? (pos === P[k].p2 ? 1 : 2) : 0;   // 0 주 · 1 부 · 2 그 밖
+    const OFF_COST = [0, 8, 25];   // 포지션 중요(사장님) → 부 포지션 = 팀 차이 8점 · 그 밖 = 25점만큼 나쁘게 침(주 포지션으로 다 채울 수 있으면 거의 늘 주 포지션)
+    const T = o.teams.map(tm => { const used = new Set(tm.fixed.map(x => x.pos).filter(Boolean)); const fsum = tm.fixed.reduce((s, x) => s + pv(x.k, x.pos), 0);
+      const open = c.game === 'sr' ? POS.filter(x => !used.has(x)).slice(0, Math.max(0, SIZE - tm.fixed.length)) : Array.from({ length: Math.max(0, SIZE - tm.fixed.length) }, () => null);
+      return { id: tm.id, fsum, open }; });
+    const slots = []; T.forEach((tm, ti) => tm.open.forEach(pos => slots.push({ ti, pos })));
+    const free = o.free.slice();
+    const score = A => { const sums = T.map(tm => tm.fsum); let off = 0, over = 0, empty = 0, nSub = 0, nOff = 0;
+      A.forEach((k, si) => { const sl = slots[si]; if (k == null) { empty++; return; } sums[sl.ti] += pv(k, sl.pos); const o2 = offN(k, sl.pos); off += OFF_COST[o2]; if (o2 === 1) nSub++; if (o2 === 2) nOff++; });
+      if (cap) for (const x of sums) if (x > cap) over += x - cap;
+      const mean = sums.reduce((x, y) => x + y, 0) / sums.length, sd = Math.sqrt(sums.reduce((x, y) => x + (y - mean) * (y - mean), 0) / sums.length), spread = Math.max(...sums) - Math.min(...sums);
+      return { v: spread * 0.5 + sd * 1.5 + off + over * 30 + empty * 40, sums, nSub, nOff, over, spread }; };   // 차이만 보면 가운데 팀을 바꿔도 값이 안 변해 탐색이 막힘 → 표준편차를 같이(매끄럽게)
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const greedy = () => {
+      const A = new Array(slots.length).fill(null), sums = T.map(tm => tm.fsum);
+      const order = shuffle(free.slice()).sort((a, b) => (pv(b, (P[b] || {}).p1) - pv(a, (P[a] || {}).p1)) + (rnd() - 0.5) * 3);
+      for (const k of order) { let best = -1, bv = Infinity;
+        slots.forEach((sl, si) => { if (A[si] != null) return; const v = sums[sl.ti] + OFF_COST[offN(k, sl.pos)] * 3; if (v < bv) { bv = v; best = si; } });
+        if (best < 0) break; A[best] = k; sums[slots[best].ti] += pv(k, slots[best].pos); }
+      return A; };
+    const bench = A => free.filter(k => !A.includes(k));
+    // 담금질(조금 나빠지는 것도 처음엔 받아들여 막힌 곳을 빠져나감) · 같은 포지션 자리끼리 맞바꾸기를 더 자주 · 가장 좋았던 배치를 남김
+    const all = [], RUNS = o.runs || 6, IT = o.iters || Math.max(3000, slots.length * 400), samePos = {};
+    slots.forEach((sl, si) => { (samePos[sl.pos] = samePos[sl.pos] || []).push(si); });
+    for (let run = 0; run < RUNS && slots.length; run++) {
+      let A = greedy(), cur = score(A), best = { A: A.slice(), sc: cur }, temp = 4;
+      const cool = Math.pow(0.02 / temp, 1 / IT);
+      for (let it = 0; it < IT; it++, temp *= cool) {
+        const i = Math.floor(rnd() * slots.length), B = A.slice(), out = bench(A);
+        if (out.length && rnd() < 0.15) B[i] = out[Math.floor(rnd() * out.length)];
+        else { const same = samePos[slots[i].pos], j = same && same.length > 1 && rnd() < 0.75 ? same[Math.floor(rnd() * same.length)] : Math.floor(rnd() * slots.length); if (i === j || slots[i].ti === slots[j].ti) continue; [B[i], B[j]] = [B[j], B[i]]; }
+        const nx = score(B), d = nx.v - cur.v;
+        if (d <= 0 || rnd() < Math.exp(-d / temp)) { A = B; cur = nx; if (cur.v < best.sc.v) best = { A: A.slice(), sc: cur }; }
+      }
+      all.push(best);
+    }
+    if (!all.length) all.push({ A: [], sc: score([]) });
+    all.sort((a, b) => a.sc.v - b.sc.v);
+    const bestV = all[0].sc.v, pick = all.filter(x => x.sc.v <= bestV + 1.5), ch = pick[Math.floor(rnd() * pick.length)];
+    const assign = {}; T.forEach(tm => { assign[tm.id] = []; });
+    ch.A.forEach((k, si) => { if (k != null) assign[T[slots[si].ti].id].push({ k, pos: slots[si].pos }); });
+    return { assign, sums: Object.fromEntries(T.map((tm, i) => [tm.id, r1(ch.sc.sums[i])])), spread: r1(ch.sc.spread), sub: ch.sc.nSub, off: ch.sc.nOff, over: r1(ch.sc.over), left: bench(ch.A), slots: slots.length };
+  }
+  // 상한 제안 = 자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합(올림) → 「이 상한이면 모든 팀을 포지션마다 1명씩 짤 수 있음」이 보장됨
+  function suggestCap(o) { const r = autoAssign(Object.assign({}, o, { cap: 0 })); return { cap: Math.ceil(Math.max(...Object.values(r.sums))), r }; }
+
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
-  return { need, BO_KO, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX };
+  return { need, BO_KO, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, evAdj, playerPts, teamPts, autoAssign, suggestCap };
 });
