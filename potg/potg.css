@@ -726,10 +726,10 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .wr-body { scrollbar-gutter:stable; }
 
 /* ⚔️ 한타 팟지(2026-12-02) — 위 가운데 스코어 · 양 팀 킬 피드 색 · 결과 카드 */
-.pg-score { position:absolute; top:calc(7% + 10px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:5px 16px; background:linear-gradient(90deg, rgba(1,10,19,0), rgba(1,10,19,0.88) 18%, rgba(1,10,19,0.88) 82%, rgba(1,10,19,0)); font-weight:800; }
+.pg-score { position:absolute; top:calc(7% + 10px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; padding:5px 22px 6px; background:rgba(3,9,16,0.86); box-shadow:inset 0 -1px 0 rgba(200,170,110,0.6), inset 0 1px 0 rgba(200,170,110,0.18); clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%); font-weight:800; }
 .pg-score .tn { font-size:13px; letter-spacing:0.04em; }
 .pg-score .tn.t1 { color:var(--t1); } .pg-score .tn.t2 { color:var(--t2); }
-.pg-score b { display:inline-block; min-width:22px; text-align:center; font-size:30px; line-height:1; color:var(--ink); }
+.pg-score b { display:inline-block; min-width:22px; text-align:center; font-family:var(--f-num); font-weight:700; font-size:32px; line-height:1; color:var(--ink); }
 .pg-score .sa { color:var(--t1); } .pg-score .sb { color:var(--t2); }
 .pg-score i { font-style:normal; font-size:20px; color:var(--ink-soft); }
 .pg-fk.ka { --tc:var(--t1); --vc:var(--t2); } .pg-fk.kb { --tc:var(--t2); --vc:var(--t1); }
@@ -803,3 +803,23 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .pg-fint .fi-lab .ko span { font-size:13px; font-weight:700; color:var(--ink); }
 /* ⚔️ 영상 중 이름표 = 이긴 팀 */
 .pg-tag .pg-tteam { flex:none; display:flex; align-items:center; justify-content:center; width:44px; height:44px; font-size:14px; font-weight:900; font-style:italic; color:#fff; background:var(--tc); clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+/* ⚔️ 한타 킬 = 킬 낸 팀 색이 가장자리에서 은은하게(흰 섬광·번짐 대신) */
+.pg-kglow { position:absolute; inset:0; opacity:0; pointer-events:none; }
+.pg-kglow.ka { box-shadow:inset 0 0 160px 10px rgba(70,140,255,0.42); } .pg-kglow.kb { box-shadow:inset 0 0 160px 10px rgba(255,70,95,0.42); }
+/* ⚔️ 한타 정지 화면 = 가운데 띠(짙은 남색 · 위아래 금색 가는 선 · 스코어 | 이름표) */
+.pg-kb.fend { top:50%; transform:translateY(-50%); }
+.pg-fend { --glow:rgba(255,90,110,0.85); position:relative; width:100%; display:flex; justify-content:center; padding:22px 0 20px; background:linear-gradient(90deg, rgba(3,9,16,0) 0%, rgba(3,9,16,0.84) 20%, rgba(3,9,16,0.84) 80%, rgba(3,9,16,0) 100%); }
+.pg-fend.wa { --glow:rgba(90,150,255,0.85); }
+.pg-fend .ln { position:absolute; left:10%; right:10%; height:1px; background:linear-gradient(90deg, transparent, rgba(200,170,110,0.85) 28%, rgba(246,226,176,1) 50%, rgba(200,170,110,0.85) 72%, transparent); }
+.pg-fend .ln.t { top:0; } .pg-fend .ln.b { bottom:0; }
+.pg-fend .in { display:flex; align-items:center; gap:30px; }
+.pg-fend .sc { display:flex; align-items:center; gap:12px; padding-right:30px; border-right:1px solid rgba(200,170,110,0.45); }
+.pg-fend .sc b { font-family:var(--f-num); font-size:66px; font-weight:700; line-height:0.9; }
+.pg-fend .sc .a { color:var(--t1); } .pg-fend .sc .b { color:var(--t2); }
+.pg-fend .sc i { width:10px; height:2px; background:var(--ink-soft); }
+.pg-fend .tx { display:flex; flex-direction:column; align-items:flex-start; gap:7px; }
+.pg-fend small { font-family:var(--f-num); font-size:12px; font-weight:700; letter-spacing:0.32em; color:var(--gold); }
+.pg-fend .en { font-family:var(--f-num); font-style:normal; font-weight:700; font-size:52px; line-height:0.95; letter-spacing:0.08em; white-space:nowrap; background:linear-gradient(180deg, #fff8e8 0%, #f0d9a2 55%, #c49c55 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 2px 10px rgba(0,0,0,0.55)); }
+.pg-fend .ko { display:flex; align-items:center; gap:10px; }
+.pg-fend .ko b { padding:2px 12px; font-size:13px; font-weight:800; letter-spacing:0.04em; color:#fff; background:var(--tc); clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%); }
+.pg-fend .ko span { font-size:13px; font-weight:700; color:var(--ink); }

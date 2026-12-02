@@ -575,7 +575,7 @@ function playVideo(my) {
       const t = gOf(v.currentTime);   // 🐢 게임 상대 초(미리 느리게 찍은 구간이 있으면 표로 바꿈)
       if (!frozen) { rate = rateAt(t); const pr = playRate(rate / spdAt(c.spd, t + c.clipFrom)); if (Math.abs(pr - v.playbackRate) > 0.005) v.playbackRate = pr; }
       { const gv = frozen === 1 ? 0 : rate < 1 ? 0.03 : 0.6; v.volume += (gv - v.volume) * 0.25; }   // 🎵 슬로모션 땐 게임 소리를 확 줄임(느리고 낮아진 게임 소리가 이상한 음악처럼 들렸음) — BGM·효과음이 이끔 · v0.1.61: 0.15도 웅웅거려서(사장님 「후반 소리가 왜 이래」) 거의 끔(0.03)
-      fxPaint(v, { zoom: c.directed ? 1 : zoomAt(t), punch: frozen ? 0 : punchAt(ms, t), frozen });   // 🎨 연출 카메라로 찍은 영상은 확대 안 함(상대가 화면 밖으로 잘리지 않게)
+      fxPaint(v, { zoom: c.directed ? 1 : zoomAt(t), punch: frozen || c.fight ? 0 : punchAt(ms, t), frozen });   // 🎨 연출 카메라로 찍은 영상은 확대 안 함(상대가 화면 밖으로 잘리지 않게) · ⚔️ 한타는 킬 펀치(번짐·색 갈라짐) 없음
       ms.forEach((m, i) => { if (!fired.has(i) && t >= m) { fired.add(i); onKill(i); } });
       if (!frozen) {   // 🎵 BGM 「터짐」을 정지 화면에 맞추고, 「느려지는 떨림」의 타격을 마지막 킬에 맞춤
         bgmRetarget(realBetween(rateAt, t, last + FREEZE_AFTER), rate === 1);
@@ -583,6 +583,7 @@ function playVideo(my) {
       }
       if (!frozen && t >= last + FREEZE_AFTER) {   // 마지막 킬 = 정지 화면
         frozen = 1; v.pause();
+        if (c.fight) fightEnd(); else {
         playSfx('slam'); bgmDropNow(); burst();
         go(el('pg-flash'), [{ opacity: 0.32 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' });
         v.animate([{ filter: 'none' }, { filter: 'saturate(1.5) contrast(1.15) brightness(1.08)' }], { duration: 200, fill: 'forwards' });
@@ -591,6 +592,7 @@ function playVideo(my) {
         el('pg-kb').innerHTML = `<div class="pg-kbt final"><i class="en">${esc(enLabel(lab))}</i><div class="ko"><b>${esc(lab)}</b>${(c.tags || []).map(t => `<span>${esc(t)}</span>`).join('')}</div></div>`;
         go(el('pg-kb').firstChild, [{ opacity: 0, transform: 'scale(1.6)', filter: 'blur(8px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], { duration: 320, easing: 'cubic-bezier(.2,1.3,.4,1)' });
         go(el('pg-kb').querySelector('.en'), rgbIn('none'), { duration: 420 });
+        }
         setTimeout(() => {
           if (my !== run) return;
           frozen = 2; rate = 0.5; v.playbackRate = 0.5;
@@ -602,10 +604,31 @@ function playVideo(my) {
       }
       raf = requestAnimationFrame(tick);
     };
+    // ⚔️ 한타 정지 화면(2026-12-02 사장님: 끝 효과가 고급스럽지 못함 · 톤앤매너) — 앱 디자인(짙은 남색 · 금색 가는 선)에 맞춘 가운데 띠
+    //   띠가 가운데에서 양옆으로 열림 + 위아래 금색 선이 그어짐 → 왼쪽 큰 스코어(이긴 팀 숫자가 은은히 빛남) | 오른쪽 TEAMFIGHT·시각 / 금빛 영문 이름표(자간이 모이며) / 한글 띠·「n팀 승리」
+    //   영상은 조금 어둡고 차분하게(채도 올림·빛살·고리·흰 섬광 없음)
+    function fightEnd() {
+      playSfx('slam'); bgmDropNow();
+      v.animate([{ filter: 'none' }, { filter: 'brightness(0.6) saturate(0.85)' }], { duration: 380, fill: 'forwards' });
+      const F = c.fight, lab = c.label || '한타', wt = F.win === 'teamA' ? '1팀' : F.win === 'teamB' ? '2팀' : '';
+      el('pg-kb').className = 'pg-kb fend';
+      el('pg-kb').innerHTML = `<div class="pg-fend ${F.win === 'teamA' ? 'wa' : 'wb'}"><i class="ln t"></i><i class="ln b"></i><div class="in"><div class="sc num"><b class="a">${F.sa || 0}</b><i></i><b class="b">${F.sb || 0}</b></div><div class="tx"><small>TEAMFIGHT · ${esc(mmss(c.t0))}</small><i class="en">${esc(enLabel(lab))}</i><div class="ko"><b>${esc(lab)}</b>${wt ? `<span>${wt} 승리</span>` : ''}</div></div></div></div>`;
+      const E = el('pg-kb').firstChild, q = x => E.querySelector(x), EO = 'cubic-bezier(.2,.8,.2,1)';
+      go(E, [{ clipPath: 'inset(0 50% 0 50%)' }, { clipPath: 'inset(0 0% 0 0%)' }], { duration: 480, easing: EO });
+      go(q('.ln.t'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 760, easing: EO });
+      go(q('.ln.b'), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 760, delay: 60, easing: EO, fill: 'backwards' });
+      go(q('.sc'), [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 140, easing: EO, fill: 'backwards' });
+      go(q('small'), [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 200, fill: 'backwards' });
+      go(q('.en'), [{ opacity: 0, letterSpacing: '0.4em' }, { opacity: 1, letterSpacing: '0.08em' }], { duration: 760, delay: 120, easing: EO, fill: 'backwards' });
+      go(q('.ko'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 420, easing: EO, fill: 'backwards' });
+      go(q('.sc .' + (F.win === 'teamA' ? 'a' : 'b')), [{ textShadow: '0 0 0 rgba(0,0,0,0)' }, { textShadow: '0 0 26px var(--glow)' }, { textShadow: '0 0 12px var(--glow)' }], { duration: 900, delay: 320, fill: 'forwards' });
+    }
     function onKill(i) {
       const k = (c.kills || [])[i];
-      go(el('pg-flash'), [{ opacity: 0.16 }, { opacity: 0 }], { duration: 220, easing: 'ease-out' });   // 2026-11-01: 0.55 섬광 + 6px 흔들림은 과했음(사장님) → 은은한 빛만
-      if (k && c.fight) {   // ⚔️ 한타 = 누가 누구를(양 팀) · 스코어 올림
+      if (!c.fight) go(el('pg-flash'), [{ opacity: 0.16 }, { opacity: 0 }], { duration: 220, easing: 'ease-out' });   // 2026-11-01: 0.55 섬광 + 6px 흔들림은 과했음(사장님) → 은은한 빛만
+      if (k && c.fight) {   // ⚔️ 한타 = 누가 누구를(양 팀) · 스코어 올림 · 흰 섬광 대신 킬 낸 팀 색이 가장자리에서 은은하게(2026-12-02 사장님: 킬 효과가 톤앤매너와 안 맞음)
+        let kg = el('pg-kglow'); if (!kg) { kg = document.createElement('i'); kg.id = 'pg-kglow'; fx.insertBefore(kg, fx.firstChild); }
+        kg.className = 'pg-kglow ' + (k.side === 'teamA' ? 'ka' : 'kb'); go(kg, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
         const row = document.createElement('div'); row.className = 'pg-fk ' + (k.side === 'teamA' ? 'ka' : 'kb');
         row.innerHTML = feedRow(k.kchampId, k.championId, '', false, k.kchamp, k.champ);
         el('pg-feed').appendChild(row); while (el('pg-feed').children.length > 5) el('pg-feed').firstChild.remove();
