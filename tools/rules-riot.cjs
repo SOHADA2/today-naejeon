@@ -133,4 +133,8 @@ t.tourneys = { '.read': AUTH, $tid: { '.write': ADMIN, '.validate': "$tid.length
 //   대회 칸(tourneys) 밖에 따로 둠 = 앱이 대회 자료를 10분마다 통째로 받을 때 로고까지 받지 않게(전송량) · 팀 색은 대회 칸 teams/{팀}/hue(숫자)
 t.tlogos = { '.read': AUTH, $tid: { $team: { '.write': ADMIN, '.validate': "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')" } } };
 
+// 🛠️ 2026-12-03 앱 운영 메뉴 = today/staff/{롤 계정 번호} = {n 「이름#태그」, at, by} · 있으면 그 사람 앱 ⚙ 설정에 「운영 보드」·「대회 페이지」 바로 가기
+//   운영 보드 운영자(구글 계정)와 앱 계정(롤)이 이어져 있지 않아서 따로 둠 · 넣기·빼기 = 운영자(운영 보드 설정 탭) · 읽기 = 본인·운영자 · 커뮤니티 칸은 rules-community가 복사(그 서버 운영자)
+t.staff = { '.read': ADMIN, $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': ADMIN, '.validate': "$uid.length <= 100 && newData.hasChildren(['at'])", n: STR(60), at: NUM, by: STR(40), $other: { '.validate': false } } };
+
 process.stdout.write(JSON.stringify(src, null, 2) + '\n');

@@ -79,7 +79,8 @@ contextBridge.exposeInMainWorld('api', {
   openPrivacy: () => ipcRenderer.send('open-privacy'),
   openTerms: () => ipcRenderer.send('open-terms'),
   openServerPage: (id) => ipcRenderer.send('open-server-page', id),
-  openTourneyPage: (tid) => ipcRenderer.send('open-tourney-page', tid),   // 🏆 v0.1.332 대회 페이지(웹)   // 🖧 v0.1.308 서버 소개 페이지
+  openTourneyPage: (tid) => ipcRenderer.send('open-tourney-page', tid),
+  openStaff: (k) => ipcRenderer.send('open-staff', k),   // 🛠️ 2026-12-03 운영 메뉴(운영 보드 · 대회 페이지)   // 🏆 v0.1.332 대회 페이지(웹)   // 🖧 v0.1.308 서버 소개 페이지
   inquirySend: (o) => ipcRenderer.invoke('inquiry-send', o),   // 💬 v0.1.306 문의하기
   inquiryList: () => ipcRenderer.invoke('inquiry-list'),
   openLogDir: () => ipcRenderer.send('open-log-dir'),   // 📝 v0.1.330 앱 기록 폴더

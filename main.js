@@ -4892,9 +4892,9 @@ ipcMain.handle('discord-unlink', () => { config.discordGuild = null; saveConfig(
 const dcRoomView = () => { if (!room) return null; try { const i = dcRoomInfo(lobbyView().members); return i ? { gid: i.id, name: i.name, code: i.inv || null, ch: (_dcMember && _dcMember.g === i.id && _dcMember.lobby) || null } : null; } catch (_) { return null; } };   // ⚙ 「이 방 디스코드」(v0.1.157 · 칩을 ✕로 닫아도 여기서)
 const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, connecting: !!_dcConn });
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
-const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew });
+const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew, staff: _staff });   // 🛠️ staff = 운영 메뉴(운영진만)
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }
-ipcMain.handle('settings-get', () => settingsView());
+ipcMain.handle('settings-get', () => { staffCheck(false).catch(() => {}); return settingsView(); });   // 🛠️ 설정을 열 때 운영 메뉴도 확인(10분 안에 본 건 그대로)
 // 🧭 v0.1.228 홈 화면(롤 없이 켬)에서도 사용법을 볼 수 있게 — 홈 「사용법 둘러보기」 = 숨겨 둔 왼쪽 창만 홈 가운데 위에 띄움(_tutHome) · 닫으면(tutorial-done · 창 ✕/–) 다시 숨기고 합친 자리로
 //   그사이 롤 클라가 켜지면 평소대로 좌우로 붙음(홈이 사라지므로 _tutHome만 지움)
 let _tutHome = false;
@@ -5089,6 +5089,34 @@ ipcMain.handle('inquiry-list', async () => {
   return r;
 });
 setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInterval(() => { if (_live) inquiryCheck().catch(() => {}); }, 30 * 60e3);
+// 🛠️ 2026-12-03 앱 운영 메뉴(사장님: 프로그램 설정에서 운영 사이트·대회 사이트로 · 권한 없는 사람은 안 보여도 됨)
+//   그 서버의 staff/{내 롤 계정}이 있으면(운영 보드 설정 탭 「앱 운영 메뉴」에서 운영자가 넣음) ⚙ 설정 「계정」 탭에 「운영 보드」·「대회 페이지」(커뮤니티 서버만 · 웹 대회 페이지가 그 서버 것만 있음)
+//   읽기 = 본인만(서버 규칙) · 10분마다·계정·서버가 바뀔 때 · 못 읽으면(규칙에 막힘·네트워크) 안 보임 · 주소는 앱이 정함(화면에서 주소를 받지 않음)
+const ADMIN_URL = 'https://sohada2.github.io/today-naejeon/admin/';
+let _staff = null, _staffAt = 0, _staffKey = '', _staffBusy = false;
+async function staffCheck(force) {
+  if (_staffBusy) return;
+  if (!account || !_live) { if (_staff) { _staff = null; _staffKey = ''; try { broadcastSettings(); } catch (_) {} } return; }
+  const key = account.puuid + '|' + CT;
+  if (!force && key === _staffKey && Date.now() - _staffAt < 10 * 60e3) return;
+  _staffBusy = true;
+  try {
+    const a = account, path = `${CT}/staff/${a.puuid}`;
+    await tokFor(path).catch(() => null);
+    if (a !== account || uidFor(path) !== a.puuid) return;   // 롤 로그인 확인 전
+    const v = await getJson(`${FIREBASE_DB}/${path}.json`).catch(() => undefined);
+    if (v === undefined || a !== account) return;
+    const nv = v && typeof v === 'object' && v.at ? { admin: true, tourney: !!community } : null;
+    _staffKey = key; _staffAt = Date.now();
+    if (JSON.stringify(nv) !== JSON.stringify(_staff)) { _staff = nv; console.log('[staff] 운영 메뉴', nv ? '보임' : '숨김'); try { broadcastSettings(); } catch (_) {} }
+  } finally { _staffBusy = false; }
+}
+setTimeout(() => staffCheck(true).catch(() => {}), 25000); setInterval(() => staffCheck(false).catch(() => {}), 60e3);
+ipcMain.on('open-staff', (_e, k) => {
+  if (!_staff) return;
+  if (k === 'admin') shell.openExternal(ADMIN_URL + (community ? '?c=' + encodeURIComponent(community.id) : '')).catch(() => {});
+  else if (k === 'tourney' && community) shell.openExternal(`https://todaynaejeon.pages.dev/t/${community.id}`).catch(() => {});
+});
 ipcMain.on('open-tourney-page', (_e, tid) => { if (!community) return; const t = String(tid || ''); shell.openExternal(`https://todaynaejeon.pages.dev/t/${community.id}${/^[\w-]{1,40}$/.test(t) ? '?t=' + encodeURIComponent(t) : ''}`).catch(() => {}); });   // 🏆 v0.1.332 대회 페이지(웹)
 ipcMain.on('open-server-page', (_e, id) => { const s = String(id || ''); if (/^[a-z0-9_-]{2,24}$/.test(s)) shell.openExternal(`https://todaynaejeon.pages.dev/s/${s}`).catch(() => {}); });   // 🖧 v0.1.308 서버 소개 페이지(커뮤니티 서버만)
 ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303

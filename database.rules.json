@@ -951,6 +951,26 @@
           }
         }
       },
+      "staff": {
+        ".read": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
+          ".validate": "$uid.length <= 100 && newData.hasChildren(['at'])",
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
       "c": {
         "$cid": {
           ".read": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
@@ -1423,6 +1443,26 @@
               "$team": {
                 ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
                 ".validate": "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
+              }
+            }
+          },
+          "staff": {
+            ".read": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
+            "$uid": {
+              ".read": "auth != null && auth.uid === $uid",
+              ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
+              ".validate": "$uid.length <= 100 && newData.hasChildren(['at'])",
+              "n": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "by": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
               }
             }
           },

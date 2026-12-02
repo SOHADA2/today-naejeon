@@ -1138,8 +1138,28 @@ function renderAdmin() {
   $('adm-add').innerHTML = ME.owner ? `<div class="row" style="margin-top:12px"><input class="in" id="op-uid" placeholder="운영자 번호(그 사람이 보드에 로그인하면 보임)" style="flex:1;min-width:0"><input class="in" id="op-nm" maxlength="40" placeholder="이름" style="width:130px"><button class="btn" id="op-go">운영자 추가</button></div>` : '';
   const og = $('op-go'); if (og) og.onclick = async () => { const uid = $('op-uid').value.trim(), nm = $('op-nm').value.trim(); if (!/^[A-Za-z0-9]{20,40}$/.test(uid) || !nm) { toast('번호와 이름을 확인해 주세요', true); return; } if (!confirm(`${nm}님을 운영자로 추가할까요?\n정지·경고·기록 고치기를 할 수 있게 됩니다.`)) return;
     try { await api('PUT', `${ADM()}/${uid}`, { name: nm, at: Date.now() }); await logIt({ act: 'opadd', target: uid, name: nm }); toast('추가했습니다'); load(); } catch (e) { toast('추가하지 못했습니다 · ' + e.message, true); } };
+  renderStaff();
   $('adms').onclick = async e => { const b = e.target.closest('[data-opdel]'); if (!b) return; const a = S.admins[b.dataset.opdel] || {}; if (!confirm(`${a.name || '이 운영자'}를 운영자에서 뺄까요?`)) return;
     try { await api('DELETE', `${ADM()}/${b.dataset.opdel}`); await logIt({ act: 'opdel', target: b.dataset.opdel, name: String(a.name || '').slice(0, 60) }); toast('뺐습니다'); load(); } catch (er) { toast('빼지 못했습니다 · ' + er.message, true); } };
+}
+// 🛠️ 2026-12-03 앱 운영 메뉴 = ${CT}/staff/{롤 계정} = {n 「이름#태그」, at, by} — 운영 보드 운영자(구글)와 앱 계정(롤)이 이어져 있지 않아 따로 넣음
+//   넣은 롤 계정의 앱 ⚙ 설정 「계정」 탭에 「운영 보드」(이 서버) · 「대회 페이지」(커뮤니티 서버만) 바로 가기 · 앱은 10분마다·설정을 열 때 확인
+async function renderStaff() {
+  const box = $('staffs'); if (!box) return;
+  let L = {}; try { L = (await api('GET', `${CT}/staff`)) || {}; } catch (_) { box.innerHTML = '<tr><td class="mute">읽지 못했습니다(서버 규칙 적용 전일 수 있음)</td></tr>'; }
+  const rows = Object.entries(L).filter(([, v]) => v && v.at).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  box.innerHTML = rows.length ? rows.map(([k, v]) => `<tr><td><b>${esc(v.n || '?')}</b></td><td class="mute">${v.by ? esc(v.by) + ' · ' : ''}${fmt(v.at)}</td><td><button class="btn sm red" data-stdel="${esc(k)}">빼기</button></td></tr>`).join('') : '<tr><td class="mute">아직 없음</td></tr>';
+  $('staff-add').innerHTML = `<div class="row" style="margin-top:12px"><input class="in" id="st-q" list="st-dl" placeholder="롤 이름#태그(앱을 켠 적 있는 계정)" style="flex:1;min-width:0"><datalist id="st-dl">${people(true).slice().sort((a, b) => (b.last || 0) - (a.last || 0)).slice(0, 300).map(p => `<option value="${esc(p.name)}#${esc(p.tag)}">`).join('')}</datalist><button class="btn" id="st-go">넣기</button></div>`;
+  $('st-go').onclick = async () => {
+    const q = $('st-q').value.trim().toLowerCase(), [qn, qt] = q.split('#');
+    const hit = people(true).filter(p => String(p.name || '').toLowerCase() === qn && (qt === undefined || String(p.tag || '').toLowerCase() === qt));
+    if (hit.length !== 1) { toast(hit.length ? '같은 이름이 여럿입니다 · #태그까지 적어 주세요' : '그 롤 계정을 못 찾았습니다(앱을 한 번 켠 계정만)', true); return; }
+    const p = hit[0], nm = `${p.name}#${p.tag || ''}`.slice(0, 60);
+    if (!confirm(`${nm} 계정의 앱에 운영 메뉴(운영 보드·대회 페이지 바로 가기)를 보이게 할까요?\n운영 보드는 따로 구글 계정 운영자 등록이 있어야 들어갈 수 있습니다.`)) return;
+    try { await api('PUT', `${CT}/staff/${p.key}`, { n: nm, at: Date.now(), by: String(ME.name || '운영자').slice(0, 40) }); toast('넣었습니다 · 그 사람 앱은 10분 안에(또는 설정을 열 때) 보입니다'); renderStaff(); } catch (e) { toast('넣지 못했습니다 · ' + e.message, true); }
+  };
+  box.onclick = async e => { const b = e.target.closest('[data-stdel]'); if (!b) return; const v = L[b.dataset.stdel] || {}; if (!confirm(`${v.n || '이 계정'}의 앱 운영 메뉴를 뺄까요?`)) return;
+    try { await api('DELETE', `${CT}/staff/${b.dataset.stdel}`); toast('뺐습니다'); renderStaff(); } catch (er) { toast('빼지 못했습니다 · ' + er.message, true); } };
 }
 // 🏘️ 커뮤니티 목록·만들기(주인만) — today/communities/{id} = {name, at, by} · today/communityCodes/{코드} = id
 async function renderComms() {

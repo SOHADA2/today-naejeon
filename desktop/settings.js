@@ -139,8 +139,10 @@
     load(); setTimeout(() => ta.focus(), 0);
   };
   function tabAcct() {
-    const P = S.pub, C = S.comm;
-    return grp('서버 · 기록', (C ? row(`서버 · ${esc(C.name || C.base || '투데이 내전')}`, '바꾸면 앱이 다시 켜집니다', (C.id ? '<button class="tn-btn" data-act="spage">소개</button> ' : '') + '<button class="tn-btn" data-act="comm">바꾸기</button>', '', '방·기록·순위가 이 서버 것만 보입니다') : '')
+    const P = S.pub, C = S.comm, ST = S.staff;
+    const staff = ST ? grp('운영', row('운영 보드', `${C && C.id ? esc(C.name || '') + ' 서버 · ' : ''}신고·정지·대회 만들기·회원 · 구글 계정 로그인`, '<button class="tn-btn" data-act="staffadm">열기</button>')
+      + (ST.tourney ? row('대회 페이지', '대진표·경기 결과·하이라이트 · 웹(누구나 볼 수 있는 주소)', '<button class="tn-btn" data-act="stafftour">열기</button>') : '')) : '';   // 🛠️ 2026-12-03 운영진만(운영 보드 「앱 운영 메뉴」에 넣은 롤 계정)
+    return staff + grp('서버 · 기록', (C ? row(`서버 · ${esc(C.name || C.base || '투데이 내전')}`, '바꾸면 앱이 다시 켜집니다', (C.id ? '<button class="tn-btn" data-act="spage">소개</button> ' : '') + '<button class="tn-btn" data-act="comm">바꾸기</button>', '', '방·기록·순위가 이 서버 것만 보입니다') : '')
         + (P ? row(`기록 공개 · ${P.need ? '동의 안 함' : '동의함'}`, P.need ? '동의해야 내전에 참가할 수 있습니다' : `${pubDay(P.at)} 동의`, P.need ? '<button class="ui-btn-gold tn-ver-go" data-act="pubon">동의하기</button>' : '<button class="tn-btn" data-act="puboff">철회</button>', P.need ? 'tn-need' : '', P.need ? '지금은 보기만 할 수 있습니다' : '내 전적이 앱을 쓰는 다른 사람에게 보입니다') : ''))
       + grp('개인정보', row('이용 약관', '앱을 쓰는 조건 · 처음 켤 때 동의함', '<button class="tn-btn" data-act="terms">보기</button>') + row('개인정보 처리방침', '저장하는 것·보관 기간·지우는 방법', '<button class="tn-btn" data-act="privacy">보기</button>')
         + row('내 정보 지우기', '서버의 내 계정·디스코드·전적 점수', '<button class="tn-btn tn-danger" data-act="wipe">지우기</button>'))
@@ -176,6 +178,7 @@
       else if (b.dataset.act === 'pubon' && api.pubSet) tnPubAsk().then(y => { if (y) api.pubSet(true).catch(() => {}); });
       else if (b.dataset.act === 'puboff' && api.pubSet) tnConfirm('내전 기록 공개 동의를 철회할까요?\n\n철회하면 내 프로필·순위가 다른 사람에게 안 보이고, 내전에는 참가할 수 없습니다(보기만).\n지금 방에 있으면 방에서 나갑니다. 언제든 다시 동의할 수 있습니다.', { ok: '철회', danger: true }).then(y => { if (y) api.pubSet(false).catch(() => {}); });
       else if (b.dataset.act === 'privacy' && api.openPrivacy) api.openPrivacy();
+      else if ((b.dataset.act === 'staffadm' || b.dataset.act === 'stafftour') && api.openStaff) api.openStaff(b.dataset.act === 'staffadm' ? 'admin' : 'tourney');   // 🛠️ 운영 메뉴
       else if (b.dataset.act === 'terms' && api.openTerms) api.openTerms();   // 📜 v0.1.303
       else if (b.dataset.act === 'inq') window.tnInquiryOpen();   // 💬 v0.1.306
       else if (b.dataset.act === 'logs') { if (api.openLogDir) api.openLogDir(); }   // 📝 v0.1.330
