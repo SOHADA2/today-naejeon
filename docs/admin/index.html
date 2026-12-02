@@ -160,6 +160,8 @@ nav.tabs .nb:empty{display:none}
 .bar .t{height:10px;background:var(--bg);position:relative}
 .bar .t i{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
 .bar .t i.old{background:var(--t2)}
+.bar .t i.unk{background:var(--ink-3)}
+.vers-note{font-size:11px;line-height:1.5;margin-top:4px}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .days{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:6px}
 .days .d{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
@@ -364,7 +366,7 @@ textarea{width:100%;min-height:62px;resize:vertical}
       <div class="kpis" id="kpis"></div>
       <div class="grid2">
         <div class="sec card"><div class="sec-h"><span class="en">ROOMS</span><h2>열린 방</h2><span class="sp" id="rooms-n"></span></div><div id="rooms"></div></div>
-        <div class="sec card"><div class="sec-h"><span class="en">VERSIONS</span><h2>앱 버전</h2><span class="sp">최근 14일 접속한 계정</span></div><div class="bars" id="vers"></div></div>
+        <div class="sec card"><div class="sec-h"><span class="en">VERSIONS</span><h2>앱 버전</h2><span class="sp" id="vers-n">최근 14일 앱을 켠 계정</span></div><div class="bars" id="vers"></div></div>
       </div>
       <div class="sec card"><div class="sec-h"><span class="en">GAMES</span><h2>날짜별 판 수</h2><span class="sp">최근 14일 · 새벽 6시 기준</span></div><div class="days" id="days"></div>
         <div class="legend"><span><i style="background:var(--gold)"></i>내전</span><span><i style="background:var(--t1)"></i>같이 한 일반 판</span></div></div>
@@ -471,8 +473,8 @@ textarea{width:100%;min-height:62px;resize:vertical}
 <div class="drawer" id="dr"><div class="bk" data-close></div><div class="pn" id="pn"></div></div>
 <div class="toast" id="toast"></div>
 
-<script src="../servers.js?v=202612012046"></script>
-<script src="tourney.js?v=202612012046"></script>
-<script type="module" src="admin.js?v=202612012046"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="../servers.js?v=202612021300"></script>
+<script src="tourney.js?v=202612021300"></script>
+<script type="module" src="admin.js?v=202612021300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
