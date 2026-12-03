@@ -2731,7 +2731,7 @@ async function tourneyView(force) {
 // 🗑️ v0.1.352 「이 방에서 시작」(방장이 아무 방에서 대회 경기를 올리던 v0.1.291 방식) 뺌 = 경기 방은 운영 보드가 열고 선수는 자동 입장(v0.1.344) · 같은 경기가 두 방으로 갈라질 수 있었음
 // 🗺️ 대회 게임 = 운영 보드 「참가자·점수」의 계산 방법(pcfg.game sr|aram) · 정해 둔 대회만(옛 대회 = 대기실 그대로) · 협곡 픽 방식 = 지금 고른 것 · 없으면 토너먼트 교차 선택
 function tnGameUp(t) {
-  const g = t && t.pcfg && (t.pcfg.game === 'sr' || t.pcfg.game === 'aram') ? t.pcfg.game : null;
+  const g = t && t.pcfg && (t.pcfg.game === 'sr' || t.pcfg.game === 'aram') ? t.pcfg.game : t ? 'sr' : null;   // 🗺️ 2026-12-04 안 정한 대회 = 협곡 토너먼트 교차 선택(사장님 시험: 게임을 안 정해 아수라장 로비가 만들어졌음)
   if (!g) return {};
   return g === 'sr' ? { game: 'sr', srPick: srPickOf(lobbyRaw && lobbyRaw.game === 'sr' ? lobbyRaw.srPick : SR_PICK_DEF) } : { game: null, srPick: null };
 }
@@ -2823,6 +2823,7 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
   const up = o => { lobbyLocal(Lx => Object.assign(Lx, o)); return fbUpdate(`${RP()}/lobby`, o).catch(() => null); };
   if (L.thold) { if (L.tready || L.tside) await up({ tready: null, tside: null }); return; }
   const R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m), full = R.a.play.length >= need && R.b.play.length >= need;
+  { const gu = tnGameUp(x.t); if (gu.game === 'sr' ? L.game !== 'sr' : (gu.hasOwnProperty('game') && L.game)) { console.log('[tm] 대기실 게임을 대회 게임으로', gu.game || '아수라장'); await up(gu); } }   // 🗺️ 대회 게임과 다르면 맞춤(「롤 로비 만들기」도 대회 게임으로)
   if (!L.tside) {   // 🏟️ 기다리는 동안 = 등록 선수를 자기 팀 자리에(대기실 series 진영대로 · 줄다리기 뒤 다시 정함) · 바뀔 때만 씀
     const flip = L.series && L.series.ta === x.m.b, want = {}; R.a.play.forEach(p => { want[fbKeyOf(p.name)] = flip ? 'teamB' : 'teamA'; }); R.b.play.forEach(p => { want[fbKeyOf(p.name)] = flip ? 'teamA' : 'teamB'; });
     const cur = L.sides || {}; if (Object.keys(want).length && (Object.keys(cur).length !== Object.keys(want).length || Object.keys(want).some(k => cur[k] !== want[k]))) await up({ sides: want, mode: 'manual' });
