@@ -999,4 +999,4 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .fl-box.bad { border-color:var(--t2); }
 .fl-box .fl-h { display:flex; align-items:baseline; gap:8px; font-size:11.5px; color:var(--ink-soft); } .fl-box .fl-h b { color:var(--gold); font-size:12px; }
 .fl-box .fl-list { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; } .fl-box .fl-ic { width:22px; height:22px; filter:grayscale(0.85) brightness(0.75); border:1px solid var(--line-2); }
-.fl-box .fl-warn { margin-bottom:5px; padding:4px 8px; font-size:12px; font-weight:700; color:#fff; background:rgba(200,50,70,0.85); }
+.fl-box .fl-warn { word-break:keep-all; margin-bottom:5px; padding:4px 8px; font-size:12px; font-weight:700; color:#fff; background:rgba(200,50,70,0.85); }

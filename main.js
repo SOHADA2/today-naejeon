@@ -84,7 +84,7 @@ app.on('web-contents-created', (_e, wc) => {
 async function smokeRun() {   // 🧪 시험 모드: 창이 다 뜬 뒤 화면 11개를 진짜 preload로 하나씩 열어 봄 → 결과 파일 → 끔
   await new Promise(r => setTimeout(r, 12000));
   const wins = BrowserWindow.getAllWindows().map(w => { try { return { page: errPage(w.webContents), crashed: w.webContents.isCrashed(), loading: w.webContents.isLoading() }; } catch (e) { return { err: e.message }; } });
-  const PAGES = ['overlay/overlay.html', 'sidepanel/sidepanel.html', 'home/home.html', 'potg/potg.html', 'desktop/foldtab.html', 'desktop/quit-confirm.html', 'desktop/rec.html', 'potg/shrink.html', 'slot/slot.html', 'slot/cping.html', 'desktop/terms.html'];
+  const PAGES = ['overlay/overlay.html', 'sidepanel/sidepanel.html', 'home/home.html', 'potg/potg.html', 'desktop/foldtab.html', 'desktop/quit-confirm.html', 'desktop/rec.html', 'potg/shrink.html', 'slot/slot.html', 'slot/cping.html', 'slot/flbar.html', 'desktop/terms.html'];
   const pages = [];
   for (const p of PAGES) {
     const w = new BrowserWindow({ width: 900, height: 700, show: false, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
@@ -563,7 +563,7 @@ function createSlotWin() {
   slotWin.on('closed', () => { slotWin = null; _slotReady = false; });
 }
 function _hideSlotOnly() { if (slotWin && !slotWin.isDestroyed() && slotWin.isVisible()) slotWin.hide(); _slotSig = ''; _slotMsg = ''; }
-function hideSlotMarker() { _hideSlotOnly(); try { cpingSync(null); } catch (_) {} }   // 📍 v0.1.221 롤 클라 핑 창도 같이(조건은 cpingSync가 봄)
+function hideSlotMarker() { _hideSlotOnly(); try { cpingSync(null); } catch (_) {} hideFlBar(true); }   // 📍 v0.1.221 롤 클라 핑 창도 같이(조건은 cpingSync가 봄)
 function _repaintSlot() {   // 투명창이 흰 박스로 안 그려지는 Win 버그 → 1px 넛지로 강제 리페인트
   if (!slotWin || slotWin.isDestroyed()) return;
   try { const b = slotWin.getBounds(); slotWin.setBounds({ x: b.x, y: b.y, width: b.width + 1, height: b.height }); slotWin.setBounds(b); } catch (_) {}
@@ -1001,6 +1001,54 @@ function updateSlotMarker(p) {   // p=[L,T,R,B] 원시 px(클라 감지됨)
   }
   if (appear) { slotWin.showInactive(); try { slotWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {} _repaintSlot(); }
 }
+// 🏟️ v0.1.360 피어리스 가로줄(사장님: 피어리스 표시를 롤 클라 위쪽 가로줄로 · 피어리스 판일 때만 숨어 있다 위로 튀어나오게)
+//   창 = 클라 폭 × 58(1280 기준 · zoom) 투명·클릭 통과 · 클라 위쪽 가장자리 바로 위(화면 위에 자리가 없으면 클라 안쪽 맨 위)
+//   조건 = 대회 시리즈 + 피어리스(앞 판에 쓴 챔피언 있음) + 방 안 + 롤 사용자 설정 대기방 또는 챔피언 선택 + 게임 중 아님 + 클라 창에 붙어 있고 클라(또는 우리 창)가 맨 앞
+//   왼쪽 창 팀 화면의 피어리스 칸(flBox)은 이 줄이 보이는 동안 숨김(lobbyView fl.bar)
+let flWin = null, _flReady = false, _flSig = '', _flMsg = '', _flOn = false, _flHideT = null;
+function createFlWin() {
+  flWin = new BrowserWindow({ width: 1280, height: 58, show: false, frame: false, transparent: true, hasShadow: false, backgroundColor: '#00000000',
+    resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: false, roundedCorners: false, paintWhenInitiallyHidden: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false } });
+  flWin.setIgnoreMouseEvents(true, { forward: true });
+  flWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  _flReady = false;
+  flWin.webContents.on('did-finish-load', () => { _flReady = true; _flMsg = ''; _flSig = ''; });
+  flWin.loadFile('slot/flbar.html');
+  flWin.on('closed', () => { flWin = null; _flReady = false; _flOn = false; });
+}
+function flBarData() {
+  const f = flView(), s = sessionData, S = s && s.series, v = _fl.val; if (!f || !S || !v) return null;
+  const groups = [['B', S.ta, 'teamA'], ['R', S.tb, 'teamB']].map(([side, tid, tk]) => ({ side, name: String(((S.names || {})[tk]) || (side === 'B' ? '1팀' : '2팀')).slice(0, 20), list: (v.byTeam[tid] || []).slice(0, 30), mine: f.mySide === side })).filter(g => g.list.length);
+  return groups.length ? { mode: f.mode, rn: String(S.rn || '').slice(0, 12), n: (Number(f.games) || 0) + 1, groups, mine: f.mySide, warn: Number(f.warn) || 0, viol: (f.viol || []).slice(0, 4) } : null;
+}
+function flBarSet(on) { if (_flOn === on) return; _flOn = on; try { broadcast('lobby', lobbyView()); } catch (_) {} }
+function hideFlBar(now) {
+  flBarSet(false); _flSig = ''; _flMsg = '';
+  if (!flWin || flWin.isDestroyed() || !flWin.isVisible()) return;
+  if (now) { clearTimeout(_flHideT); flWin.hide(); return; }
+  try { flWin.webContents.send('fl-bar', { show: false }); } catch (_) {}
+  clearTimeout(_flHideT); _flHideT = setTimeout(() => { if (!_flOn && flWin && !flWin.isDestroyed()) flWin.hide(); }, 420);   // 다시 들어가는 움직임 뒤에 숨김
+}
+function updateFlBar(p) {
+  const okPh = (lobbyPhase === 'Lobby' && lobbyCustom === true) || lobbyPhase === 'ChampSelect';
+  const d = config.flbar !== false && p && !_floating && clientFg && room && !inGame && !replayBusy && okPh ? flBarData() : null;
+  if (!d) { hideFlBar(); return; }
+  if (!flWin || flWin.isDestroyed()) createFlWin();
+  const sf = (screen.getPrimaryDisplay().scaleFactor) || 1, cx = p[0] / sf, cy = p[1] / sf, cw = (p[2] - p[0]) / sf;
+  const k = Math.max(0.6, Math.min(2.4, cw / 1280)), h = Math.round(58 * k);
+  let top = -Infinity; try { top = screen.getDisplayNearestPoint({ x: Math.round(cx + cw / 2), y: Math.round(cy + 10) }).workArea.y; } catch (_) {}
+  const inside = Math.round(cy) - h < top, x = Math.round(cx), y = inside ? Math.round(cy) : Math.round(cy) - h, w = Math.round(cw);
+  const sig = `${x},${y},${w},${h}`;
+  if (sig !== _flSig) { _flSig = sig; flWin.setBounds({ x, y, width: w, height: h }); try { flWin.webContents.setZoomFactor(k); } catch (_) {} }
+  if (!_flReady) return;
+  clearTimeout(_flHideT);
+  const show = !flWin.isVisible(), m = JSON.stringify(Object.assign({ inside }, d));
+  if (show || m !== _flMsg) { _flMsg = m; try { flWin.webContents.send('fl-bar', Object.assign({ show: true, inside }, d)); } catch (_) {} }
+  if (show) { flWin.showInactive(); try { flWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {} try { const b = flWin.getBounds(); flWin.setBounds({ x: b.x, y: b.y, width: b.width + 1, height: b.height }); flWin.setBounds(b); } catch (_) {} }
+  flBarSet(true);
+}
+setInterval(() => { try { if (_lastRect) updateFlBar(_lastRect); else hideFlBar(); } catch (_) {} }, 1000);
 // 🪟 클라와 같은 층위 — 롤 클라(또는 우리 패널)가 활성일 때만 패널을 위로, 아니면 뒤로(다른 앱에 안 가림)
 let clientFg = false, panelFg = false, _lastRaise = null, _dropTimer = null;
 let _ovFocus = false, _lfFocus = false;
@@ -4444,7 +4492,7 @@ function flView() {   // 대기실·팀 화면용
   const ban = mySide ? flBan(mySide) : v.all, d = lobbyPhase === 'ChampSelect' && _csDraft ? _csDraft : null;
   const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c)) || 0;
   const viol = d ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
-  return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide };
+  return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide, bar: _flOn };   // 🏟️ v0.1.360 bar = 클라 위 가로줄이 보이는 중(왼쪽 창 칸은 숨김)
 }
 function draftClean(d) {   // 기록에 넣을 모양(작게)
   if (!d || !Array.isArray(d.seq)) return null;

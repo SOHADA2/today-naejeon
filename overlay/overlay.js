@@ -203,7 +203,7 @@ function serBoard(s, mt) {   // 팀 화면 점수판 = 「3판 2선승 · 2번�
 function flBox(s) {
   const F = lobbyData && lobbyData.fl, band = el('tv-band');
   let b = document.getElementById('tv-fl');
-  if (!F || !F.ban || !F.ban.length) { if (b) b.remove(); return; }
+  if (!F || !F.ban || !F.ban.length || F.bar) { if (b) b.remove(); return; }   // 🏟️ v0.1.360 클라 위 가로줄이 떠 있으면 거기서 보여 줌
   if (!b) { b = document.createElement('div'); b.id = 'tv-fl'; band.insertAdjacentElement('afterend', b); }
   const ic = c => `<img class="fl-ic" src="${champUrl(c)}" alt="" loading="lazy">`;
   const h = (F.warn ? `<div class="fl-warn">🚫 지금 올린 챔피언은 피어리스로 <b>이 시리즈에서 못 씁니다</b> · 다른 챔피언을 골라 주세요</div>` : '')
