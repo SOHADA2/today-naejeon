@@ -429,9 +429,38 @@ const _fpSfx = (() => { try { const a = new Audio('../assets/sfx/firstpick.ogg')
 function firstPickSound() { try { if (!_fpSfx) return; _fpSfx.pause(); _fpSfx.currentTime = 0; _fpSfx.volume = 0.3 * VOL(); if (!_fpSfx.volume) return; _fpSfx.play().catch(() => {}); } catch (_) {} }
 // 🏟️ 2026-12-03 대회 경기 방 줄 — 입장 「불꽃 4/5 · 번개 5/5 · 기다리는 사람」 / 「모두 모였습니다 · n초 뒤 시작」 / 멈춤 · 진영 줄다리기(lobby.tm.side · 선픽 줄다리기 그대로 · 이긴 쪽 = 블루 1팀)
 let _tmTimer = null, _tmSideShown = null;
+// 🏟️ v0.1.350 대회 경기 안내창(사장님: 30초 동안 이동된다는 안내창은 떠야 함) — ① 모두 모임 = 큰 카운트다운 + 「n초 뒤 진영을 정하고 롤 로비로 이동」 ② 진영 정해짐 = 「곧 롤 초대 → 자동으로 내 자리·라인」(6초 뒤 닫힘)
+//   「확인」 = 그 단계만 닫음 · 줄다리기 연출·진영 고르는 동안은 숨김(연출 층이 보임) · 멈춤이면 숨김
+let _tmPopOff = null, _tmPickSeen = {};
+const TM_PICK_POP = 6000;
+function tmPop(T) {
+  let p = document.getElementById('tm-pop');
+  const SDx = T && T.side;
+  let key = null, h = '';
+  if (T && T.ready && !T.hold && !SDx) {
+    key = 'r' + T.ready.until;
+    const left = Math.max(0, Math.ceil((T.ready.until - Date.now()) / 1000));
+    h = `<div class="tp-k">모두 모였습니다</div><div class="tp-n num">${left}</div><div class="tp-t">초 뒤 진영을 정하고 <b>롤 로비로 이동합니다</b></div>`
+      + '<ul><li>두 팀장이 줄다리기로 진영(블루·레드)을 정합니다</li><li>롤 초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>롤 클라이언트를 켜 둔 채 기다려 주세요</li></ul>';
+  } else if (SDx && SDx.pick) {
+    const pk = 'p' + SDx.at;
+    if (!_tmPickSeen[pk]) { _tmPickSeen[pk] = Date.now(); setTimeout(() => tmPop(lobbyData && lobbyData.tm), TM_PICK_POP + 100); }
+    if (Date.now() - _tmPickSeen[pk] < TM_PICK_POP) {
+      key = pk;
+      const wnm = SDx.w === 2 ? SDx.tb : SDx.ta, blue = SDx.pick === 'blue';
+      h = `<div class="tp-k">진영이 정해졌습니다</div><div class="tp-t"><b>${esc(wnm)}</b> 팀장의 선택</div><div class="tp-side ${blue ? 'tp-b' : 'tp-r'}">${blue ? '블루 · 1팀 · 선픽' : '레드 · 2팀 · 마지막 픽'}</div>`
+        + '<ul><li>곧 롤 로비가 만들어지고 초대가 옵니다</li><li>초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>모두 들어오면 방장이 롤에서 「게임 시작」을 누릅니다</li></ul>';
+    }
+  }
+  if (!key || key === _tmPopOff) { if (p) p.style.display = 'none'; return; }
+  if (!p) { p = document.createElement('div'); p.id = 'tm-pop'; document.body.appendChild(p); }
+  const full = `<div class="tp">${h}<button class="tp-ok" type="button">확인</button></div>`;
+  if (p.dataset.h !== full) { p.dataset.h = full; p.innerHTML = full; p.querySelector('.tp-ok').onclick = () => { _tmPopOff = key; p.style.display = 'none'; }; }
+  if (p.style.display === 'none' || p.dataset.k !== key) { p.dataset.k = key; p.style.display = ''; p.querySelector('.tp').animate([{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+}
 function tmLine(box, T, on) {
   let n = box.querySelector('.vs-tm');
-  if (!T || !on) { if (n) n.remove(); if (_tmTimer) { clearInterval(_tmTimer); _tmTimer = null; } return; }
+  if (!T || !on) { if (n) n.remove(); if (_tmTimer) { clearInterval(_tmTimer); _tmTimer = null; } tmPop(null); return; }
   if (!n) { n = document.createElement('div'); n.className = 'vs-tm'; box.appendChild(n); }
   const draw = () => {
     const left = T.ready ? Math.max(0, Math.ceil((T.ready.until - Date.now()) / 1000)) : 0;
@@ -445,6 +474,7 @@ function tmLine(box, T, on) {
       : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
       : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
+    tmPop(T);
     if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }
   };
   draw();
