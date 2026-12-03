@@ -2778,7 +2778,8 @@ function tmView() {   // 대기실 화면용(대회 경기 방만)
   const x = tmMatch(); if (!x) return null;
   const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tourney.MAIN_MAX;
   return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'red' || L.tpick.side === 'blue') ? L.tpick.side : null, auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold,
-    a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) } };
+    a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) },
+    dc: dcSlot() && _dcMember && _dcMember.cat && _dcMember.slot === dcSlot() ? _dcMember.cat : null };   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
 }
 async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운트다운 → 진영 줄다리기 → 팀 확정
   if (!config.isHost || !tmRoomOn() || _tmStartBusy) return;
@@ -4847,7 +4848,24 @@ async function dcAppId() {
   const v = await getJson(`${FIREBASE_DB}/${T}/config/discordApp.json`).catch(() => undefined);
   if (v === null) discord.setApp(null); else if (typeof v === 'string' || typeof v === 'number') discord.setApp(String(v));
 }
-const dcGuildOf = () => config.discordGuild && /^\d{15,21}$/.test(config.discordGuild.id || '') ? config.discordGuild : null;
+// 🏘️ v0.1.349 커뮤니티 디스코드 서버(사장님: 대회는 경기마다 방장(1팀 팀장)이 바뀜 → 방장 PC마다 서버를 맞추지 말고 운영자가 커뮤니티마다 정함 · 옛 시안 v0.1.270)
+//   today/communities/{커뮤니티 id · 기본 커뮤니티 = _base}/discord = {g 서버 번호, n 이름, inv? 초대 코드, at, by} · 운영 보드 설정 탭 「커뮤니티」에서 주인 운영자가 정함
+//   정해져 있으면 그 서버만 씀(음성 채널 나누기·「들어가기」 초대) · ⚙ 「서버 연결」·초대 링크 칸은 안 보임 · 10분마다 다시 읽음 · 안 정해진 커뮤니티 = 예전처럼 방장 PC의 서버
+let _commDc = null, _commDcAt = 0;
+const commDcId = () => community ? community.id : '_base';
+async function commDcLoad(force) {
+  if (!force && Date.now() - _commDcAt < 600000) return; _commDcAt = Date.now();
+  const v = await getJson(`${FIREBASE_DB}/${T}/communities/${commDcId()}/discord.json`).catch(() => undefined);
+  if (v === undefined || (v && typeof v === 'object' && v.error)) { _commDcAt = Date.now() - 540000; return; }   // 못 읽음 = 1분 뒤 다시
+  const ID = /^\d{15,21}$/, next = v && ID.test(String(v.g || '')) ? { g: String(v.g), n: String(v.n || '').slice(0, 60) || '서버', inv: /^[A-Za-z0-9-]{2,32}$/.test(String(v.inv || '')) ? String(v.inv) : null } : null;
+  if (JSON.stringify(next) === JSON.stringify(_commDc)) return;
+  _commDc = next; _dcLinked = null; _dcMember = null;
+  console.log('[discord] 커뮤니티 서버', next ? `${next.n}(${next.g})` : '없음');
+  try { dcLink(); broadcastSettings(); broadcast('lobby', lobbyView()); } catch (_) {}
+}
+const dcGuildOf = () => _commDc ? { id: _commDc.g, name: _commDc.n } : (config.discordGuild && /^\d{15,21}$/.test(config.discordGuild.id || '') ? config.discordGuild : null);
+// 🏟️ v0.1.349 대회 경기 방 = 디스코드 경기 칸 번호(운영 보드가 방을 열 때 lobby/ds = 1, 2, 3 …) → 그 번호 카테고리의 「대기」 채널로 안내(중계 /discord/member slot)
+const dcSlot = () => { const L = room && lobbyRaw, n = L && L.series && L.series.tid ? Number(L.ds) : 0; return n >= 1 && n <= 64 ? Math.floor(n) : 0; };
 function dcLink() {   // 내 디스코드 번호·켜짐·연결한 서버 → today/discord/{puuid}(바뀔 때 · 하루 한 번)
   if (!account || !discord) return;
   const u = discord.user, G = dcGuildOf();
@@ -4892,26 +4910,27 @@ function dcJoinView(members) {
   const i = dcRoomInfo(members); if (!i || !room) return null;
   const M = _dcMember && _dcMember.g === i.id ? _dcMember : null;
   if (discord && discord.user && !M) { dcMemberCheck(i.id).catch(() => {}); return null; }   // 아직 확인 전 = 잠깐 숨김
-  if (M && M.in) return !M.vc && M.lobby && !_dcVoiceOff[i.id] ? { kind: 'voice', gid: i.id, name: i.name, ch: M.lobby } : null;
+  if (M && M.in) return !M.vc && M.lobby && !_dcVoiceOff[i.id] ? { kind: 'voice', gid: i.id, name: i.name, ch: M.lobby, cat: M.cat || null } : null;
   if (!i.inv || (config.dcJoinOff && config.dcJoinOff[i.id])) return null;
   return { kind: 'join', gid: i.id, name: i.name, code: i.inv };
 }
 let _dcMember = null, _dcMemBusy = false;   // {g, id, in, vc, lobby, at}
 async function dcMemberCheck(gid, force) {   // 내가 그 서버에 있는지·음성 채널에 있는지(중계 → 봇) · 서버에 없음/음성 채널에 있음 = 1분 · 음성 채널 밖 = 20초 보관(들어가면 칩이 금방 사라지게)
   const u = discord && discord.user; if (!u || !gid || _dcMemBusy || !potg) return;
-  const M = _dcMember; if (!force && M && M.g === gid && M.id === u.id && Date.now() - M.at < (M.in && !M.vc ? 20000 : 60000)) return;
+  const M = _dcMember, slot = dcSlot(); if (!force && M && M.g === gid && M.id === u.id && (M.slot || 0) === slot && Date.now() - M.at < (M.in && !M.vc ? 20000 : 60000)) return;
   _dcMemBusy = true;
   try {
-    const { status, j } = await potg.pxJson('/discord/member', { guild: gid, id: u.id }).catch(() => ({ status: 0 }));
+    const { status, j } = await potg.pxJson('/discord/member', Object.assign({ guild: gid, id: u.id }, slot ? { slot } : {})).catch(() => ({ status: 0 }));
     if (status === 200 && j && typeof j.in === 'boolean') {
-      const n = { g: gid, id: u.id, in: j.in, vc: j.vc || null, lobby: j.lobby || null, at: Date.now() };
-      const ch = !M || M.in !== n.in || M.g !== gid || !!M.vc !== !!n.vc || M.lobby !== n.lobby; _dcMember = n; if (ch) broadcast('lobby', lobbyView());
+      const n = { g: gid, id: u.id, in: j.in, vc: j.vc || null, lobby: j.lobby || null, cat: j.cat ? String(j.cat).slice(0, 40) : null, slot, at: Date.now() };
+      const ch = !M || M.in !== n.in || M.g !== gid || !!M.vc !== !!n.vc || M.lobby !== n.lobby || M.cat !== n.cat; _dcMember = n; if (ch) broadcast('lobby', lobbyView());
     }
   } finally { _dcMemBusy = false; }
 }
 const DC_INV = /^(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([A-Za-z0-9-]{2,32})\/?$/;
-const dcInvOf = () => config.discordInvite && /^[A-Za-z0-9-]{2,32}$/.test(config.discordInvite) ? config.discordInvite : null;
+const dcInvOf = () => _commDc ? _commDc.inv : (config.discordInvite && /^[A-Za-z0-9-]{2,32}$/.test(config.discordInvite) ? config.discordInvite : null);   // 🏘️ v0.1.349 커뮤니티 서버가 정해져 있으면 그 초대 코드만
 ipcMain.handle('discord-invite', (_e, link) => {   // ⚙ 「초대 링크」 저장(비우면 지움)
+  if (_commDc) return { ok: false, err: '초대 링크는 운영자가 정합니다' };
   link = String(link || '').trim();
   if (!link) config.discordInvite = null;
   else { const m = DC_INV.exec(link) || (/^[A-Za-z0-9-]{2,32}$/.test(link) ? [0, link] : null); if (!m) return { ok: false, err: 'discord.gg/… 모양의 초대 링크를 넣어 주세요' }; config.discordInvite = m[1]; }
@@ -4995,7 +5014,7 @@ const dcOn = puuid => { const v = _dcMap && _dcMap[puuid]; return !!(v && v.id &
 const dcClip = (s, n) => { s = String(s || '').trim(); return s.length >= 2 ? s.slice(0, n || 128) : null; };
 function dcPresence() {   // 3초마다 · 같은 내용은 discord.js가 안 보냄
   if (!discord) return;
-  dcAppId().catch(() => {}); dcLink();
+  dcAppId().catch(() => {}); commDcLoad().catch(() => {}); dcLink();
   if (room && discord.appId) { dcMapGet().catch(() => {}); const i = dcRoomInfo(lobbyView().members); if (i) dcMemberCheck(i.id).catch(() => {}); }   // v0.1.157: 초대 링크가 없어도(음성 채널 칩)
   if (config.discordRpc === false || !discord.ready) return discord.setActivity(null);
   const s = sessionData, me = config.myName, rn = room ? (room.priv ? '비공개 방' : room.name) : null;
@@ -5079,6 +5098,7 @@ async function dcVoiceTick() {   // 방장 앱만 · pollSession마다
 // 🔗 디스코드 서버 연결(v0.1.131) — 봇 초대 화면을 브라우저로 열고, 디스코드가 돌려보내는 주소(이 PC 127.0.0.1:47823)에서 고른 서버 번호를 받음
 const dcPage = (title, sub, ok) => `<!doctype html><meta charset="utf-8"><title>투데이 내전</title><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1018;color:#e8e2d0;font-family:'Malgun Gothic',sans-serif"><div style="text-align:center;padding:36px 44px;border:1px solid rgba(200,170,110,.45);background:#0f1822;box-shadow:inset 0 2px 0 #c8aa6e"><div style="font-size:12px;letter-spacing:.2em;color:#c8aa6e">TODAY IN-HOUSE</div><h1 style="margin:10px 0 8px;font-size:22px;color:${ok ? '#f0e6d2' : '#e38c8c'}">${title}</h1><p style="margin:0;color:#a09b8c;font-size:14px">${sub}</p></div></body>`;
 function dcConnect() {
+  if (_commDc) return Promise.resolve({ ok: false, err: `운영자가 정한 커뮤니티 서버(${_commDc.n})를 씁니다` });   // 🏘️ v0.1.349
   if (!discord || !discord.appId) return Promise.resolve({ ok: false, err: '디스코드 연동 준비 중입니다' });
   if (_dcConn) { shell.openExternal(_dcConn.url); return Promise.resolve({ ok: true, waiting: true }); }
   const state = require('crypto').randomBytes(12).toString('hex');
@@ -5110,7 +5130,7 @@ function dcConnect() {
 ipcMain.handle('discord-connect', () => dcConnect());
 ipcMain.handle('discord-unlink', () => { config.discordGuild = null; saveConfig(); _dcLinked = null; dcLink(); broadcastSettings(); return true; });
 const dcRoomView = () => { if (!room) return null; try { const i = dcRoomInfo(lobbyView().members); return i ? { gid: i.id, name: i.name, code: i.inv || null, ch: (_dcMember && _dcMember.g === i.id && _dcMember.lobby) || null } : null; } catch (_) { return null; } };   // ⚙ 「이 방 디스코드」(v0.1.157 · 칩을 ✕로 닫아도 여기서)
-const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, connecting: !!_dcConn });
+const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, fixed: !!_commDc, connecting: !!_dcConn });   // 🏘️ v0.1.349 fixed = 운영자가 정한 커뮤니티 서버
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
 const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew, staff: _staff });   // 🛠️ staff = 운영 메뉴(운영진만)
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }

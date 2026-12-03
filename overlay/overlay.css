@@ -970,6 +970,7 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .rm-tag.tm { color:var(--gold); border-color:rgba(200,170,110,0.55); }
 .lb-vs .vs-tm { display:flex; align-items:center; gap:8px; margin-top:6px; padding-top:6px; border-top:1px solid var(--line-2); min-width:0; }
 .lb-vs .vs-tm .tm-st { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:12px; color:var(--ink-soft); }
+.lb-vs .vs-tm .tm-dc { flex-basis:100%; font-size:11.5px; color:#9aa6ff; }   /* 🏟️ v0.1.349 디스코드 경기 카테고리 */
 .lb-vs .vs-tm .tm-st.go { color:var(--gold); font-weight:700; } .lb-vs .vs-tm .tm-st.hold { color:var(--ink-soft); }
 .lb-vs .vs-tm .tm-t b { color:var(--ink); font-weight:700; } .lb-vs .vs-tm .tm-t i { font-style:normal; font-weight:700; }
 .lb-vs .vs-tm .tm-t.t1 i { color:var(--t1); } .lb-vs .vs-tm .tm-t.t2 i { color:var(--t2); }

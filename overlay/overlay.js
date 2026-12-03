@@ -444,7 +444,7 @@ function tmLine(box, T, on) {
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
       : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
-      : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
+      : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
     if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }
   };
   draw();
@@ -900,12 +900,12 @@ function renderLobby() {
   const S = _set || {}, J = L.dcJoin;
   let dcKind = '', dcTip = '', dcGo = null;
   if (L.room && J && J.kind === 'voice') {
-    dcKind = 'act'; dcTip = `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;
+    dcKind = 'act'; dcTip = J.cat ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 「${J.cat}」 대기 채널이 열립니다` : `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;   // 🏟️ v0.1.349 대회 경기 = 그 경기 카테고리
     dcGo = () => { window.api.discordJoin({ gid: J.gid, ch: J.ch }); _dcHintUntil = Date.now() + 9000; setTimeout(() => { if (lobbyData) render(); }, 9100); if (lobbyData) render(); };
   } else if (L.room && J) {
     dcKind = 'act'; dcTip = `디스코드 「${J.name}」 서버 들어가기`;
     dcGo = () => window.api.discordJoin({ code: J.code, gid: J.gid });
-  } else if (myIsHost && L.room && S.discord && S.discord.app && !S.dcNudgeOff && (!L.dcGuild || !L.dcInv)) {
+  } else if (myIsHost && L.room && S.discord && S.discord.app && !S.discord.fixed && !S.dcNudgeOff && (!L.dcGuild || !L.dcInv)) {   // 🏘️ v0.1.349 운영자가 커뮤니티 서버를 정했으면 방장 권유 아이콘 없음
     const inv = !!L.dcGuild;
     dcKind = 'dim'; dcTip = inv ? '디스코드 초대 링크 넣기 · 서버에 없는 친구에게 「들어가기」가 떠요' : '디스코드 서버 연결 · 팀이 정해지면 1팀·2팀 음성 채널로 나눠요';
     dcGo = inv ? () => { if (window.tnSettingsOpen) window.tnSettingsOpen('dc'); setTimeout(() => { const ib = document.querySelector('.tn-set [data-act=dcinv]'); if (ib) ib.click(); }, 80); }

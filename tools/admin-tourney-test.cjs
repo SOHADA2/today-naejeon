@@ -173,6 +173,12 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await view('teams'); check('대진이 있으면 팀 추가 막힘', await js(`return document.querySelector('[data-ta="tadd"]').disabled`)); await view('matches');
   await js(`document.querySelector('[data-ta="st"][data-v="live"]').click()`); await sleep(500);
   check('대회 시작', (await db('today/tourneys/' + tid + '/st')) === 'live');
+  // 🏟️ v0.1.349 경기 방 = 디스코드 경기 칸 번호(lobby/ds) · 모두 열기 = 1, 2 · 화면에 「디스코드 경기 n」
+  await js(`const b = document.querySelector('[data-ta="rmall"]'); b && b.click()`); await sleep(900);
+  { const RL = (await db('today/roomList')) || {}, ids = Object.keys(RL).filter(k => k.startsWith('tm_' + tid + '_')), ds = await Promise.all(ids.map(k => db('today/rooms/' + k + '/lobby/ds')));
+    check('🏟️ 경기 방 모두 열기 = 디스코드 칸 번호 1·2(겹치지 않음)', ids.length === 2 && ds.slice().sort().join() === '1,2', [ids, ds]); }
+  await js(`const b = [...document.querySelectorAll('[data-bm]')][0]; b && b.click()`); await sleep(500);
+  check('🏟️ 경기 상세에 「디스코드 경기 n」', /디스코드 경기 [12]/.test(await js(`return document.getElementById('tn-detail').textContent`)));
   // 방장 앱이 넣는 결과 흉내: 1경기 2:0
   await js(`window.__db.today.tourneys[${JSON.stringify(tid)}].res = { r1m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 1 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 2 } } }; document.getElementById('reload2').click()`); await sleep(900);
   await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);

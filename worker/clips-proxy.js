@@ -118,7 +118,15 @@ async function customToken(env, uid, p) {   // Firebase 커스텀 로그인 증�
   return `${head}.${pay}.${b64uStr(String.fromCharCode(...sig))}`;
 }
 
+// 🏘️ 2026-12-03(앱 v0.1.349 · 옛 시안 v0.1.270) 운영 보드(sohada2.github.io)에서 부르는 경로만 브라우저 허용(CORS) — /discord/invite 하나
+const BOARD = 'https://sohada2.github.io', BOARD_PATHS = ['/discord/invite'];
 async function route(req, env) {
+  const u0 = new URL(req.url), cors = req.headers.get('origin') === BOARD && BOARD_PATHS.includes(u0.pathname);
+  if (cors && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': BOARD, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type, x-tn-app', 'access-control-max-age': '600' } });
+  if (cors) { const r = await route2(req, env); const h = new Headers(r.headers); h.set('access-control-allow-origin', BOARD); return new Response(r.body, { status: r.status, headers: h }); }
+  return route2(req, env);
+}
+async function route2(req, env) {
   const u = new URL(req.url);
   const webClip = req.method === 'GET' && /^\/clip\/\d{1,12}$/.test(u.pathname) && u.searchParams.has('auth');   // 🏆 대회 페이지 <video src>(앱 머리말을 못 붙임 · 표식은 아래에서 확인)
   if (!webClip && req.headers.get('x-tn-app') !== 'today-naejeon') return json({ err: 'forbidden' }, 403);
@@ -184,6 +192,24 @@ async function route(req, env) {
     const g = await dcGuild(env, gid, true); if (!g) return json({ err: 'bot not in guild' }, 404);
     return json({ id: g.id, name: g.name, t1: g.chans.some(c => T1.test(c.name)), t2: g.chans.some(c => T2.test(c.name)), lobby: g.chans.some(c => LOBBY.test(c.name) && !isTeam(c)) });
   }
+  if (req.method === 'POST' && u.pathname === '/discord/invite') {   // 🏘️ 운영 보드 「디스코드 정하기」 — 초대 링크(또는 서버 번호) → 서버 번호·이름 · 봇이 들어가 있는지 · 1팀/2팀/대기 채널 · 경기 카테고리 수
+    if (!uid) return json({ err: 'login required' }, 401);
+    if (!env.DISCORD_BOT_TOKEN) return json({ err: 'no bot' }, 501);
+    const b = await req.json().catch(() => null), s = String((b && b.code) || '').trim();
+    let gid = /^\d{15,21}$/.test(s) ? s : null, name = '', code = null;
+    if (!gid) {
+      const m = /^(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([A-Za-z0-9-]{2,32})\/?$/.exec(s) || (/^[A-Za-z0-9-]{2,32}$/.test(s) ? [0, s] : null);
+      if (!m) return json({ err: 'bad request' }, 400);
+      const r = await dc(env, 'GET', `/invites/${m[1]}`);
+      if (!r.ok) return json({ err: 'bad invite' }, 404);
+      const j = await r.json().catch(() => ({})); if (!j.guild || !/^\d{15,21}$/.test(String(j.guild.id || ''))) return json({ err: 'bad invite' }, 404);
+      gid = String(j.guild.id); name = String(j.guild.name || '').slice(0, 60); code = m[1];
+    }
+    const g = await dcGuild(env, gid, true);
+    if (!g) return json({ id: gid, name, code, bot: false });
+    const slots = [...new Set(g.cats.map(c => slotOf(c.name)).filter(n => n && g.chans.some(v => v.parent === g.cats.find(x => slotOf(x.name) === n).id && LOBBY.test(v.name) && !isTeam(v))))].sort((x, y) => x - y);
+    return json({ id: g.id, name: g.name || name, code, bot: true, t1: g.chans.some(c => T1.test(c.name)), t2: g.chans.some(c => T2.test(c.name)), lobby: g.chans.some(c => LOBBY.test(c.name) && !isTeam(c)), slots });
+  }
   if (req.method === 'POST' && u.pathname === '/discord/member') {   // 🎧 v0.1.138 이 사람이 그 서버에 들어와 있는지(대기실 「디스코드 서버 들어가기」를 띄울지)
     if (!riot) return json({ err: 'riot login required' }, 401);
     if (!env.DISCORD_BOT_TOKEN) return json({ err: 'no bot' }, 501);
@@ -195,8 +221,10 @@ async function route(req, env) {
     if (r.ok) {   // v0.1.157: 들어와 있으면 지금 음성 채널(vc · 없으면 null)과 대기 채널(lobby)도 → 앱이 「음성 채널 들어가기」를 띄울지
       const [vr, g] = await Promise.all([dc(env, 'GET', `/guilds/${gid}/voice-states/${id}`), dcGuild(env, gid)]);
       const vc = vr.ok ? ((await vr.json()).channel_id || null) : null;
-      const lb = g && g.chans.find(c => LOBBY.test(c.name) && !isTeam(c));
-      return json({ in: true, vc, lobby: lb ? lb.id : null });
+      // 🏟️ 2026-12-03 대회 경기 방 = 칸 번호(slot · 운영 보드가 경기 방마다 1, 2, 3 …) → 이름에 그 번호가 든 카테고리의 「대기」 채널(없으면 예전처럼 서버의 첫 대기 채널)
+      const slot = Number(b.slot) >= 1 && Number(b.slot) <= 64 ? Math.floor(Number(b.slot)) : 0, cat = slot && g ? g.cats.find(c => slotOf(c.name) === slot) : null;
+      const lb = g && ((cat && g.chans.find(c => c.parent === cat.id && LOBBY.test(c.name) && !isTeam(c))) || g.chans.find(c => LOBBY.test(c.name) && !isTeam(c)));
+      return json({ in: true, vc, lobby: lb ? lb.id : null, cat: cat && lb && lb.parent === cat.id ? cat.name.slice(0, 40) : null });
     }
     if (r.status === 404) { const j = await r.json().catch(() => ({})); if (j.code !== 10004) return json({ in: false }); }   // 10007 서버에 없음 · 10013 그런 계정 없음 → 없음(10004 = 봇이 그 서버에 없음 → 오류)
     return json({ err: `member ${r.status}` }, 502);
@@ -232,12 +260,14 @@ function dc(env, method, p, body) {
 }
 let _dg = null, _dgErr = null;
 const _gc = {};   // 서버 번호 → {at, g}(1분)
+// 🏟️ 2026-12-03 경기 카테고리 번호 = 카테고리 이름 속 숫자 하나(「경기 3」「3경기」「MATCH 3」「⚔ 3」 · 숫자가 여럿이면 첫 숫자)
+const slotOf = name => { const m = /(\d{1,2})/.exec(String(name || '')); return m ? Number(m[1]) : 0; };
 const voiceChans = list => list.filter(x => x.type === 2).map(x => ({ id: x.id, name: x.name || '', parent: x.parent_id || null, pos: x.position || 0 })).sort((a, b) => a.pos - b.pos);
 async function dcGuild(env, gid, fresh) {   // 그 서버 하나(봇이 없으면 null)
   const c = _gc[gid]; if (!fresh && c && Date.now() - c.at < 60e3) return c.g;
   const [gr, cr] = await Promise.all([dc(env, 'GET', `/guilds/${gid}`), dc(env, 'GET', `/guilds/${gid}/channels`)]);
   if (!gr.ok || !cr.ok) { delete _gc[gid]; _dgErr = `guild ${gr.status}`; return null; }
-  const g = { id: gid, name: String((await gr.json()).name || '').slice(0, 60), chans: voiceChans(await cr.json()) };
+  const cl = await cr.json(), g = { id: gid, name: String((await gr.json()).name || '').slice(0, 60), chans: voiceChans(cl), cats: (Array.isArray(cl) ? cl : []).filter(x => x.type === 4).map(x => ({ id: x.id, name: x.name || '' })) };
   _gc[gid] = { at: Date.now(), g }; return g;
 }
 async function dcGuilds(env) {   // 봇이 들어가 있는 서버마다 음성 채널(1분 보관)

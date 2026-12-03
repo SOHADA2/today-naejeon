@@ -13,7 +13,7 @@ const PERM = 9e15, ONLINE_MS = 60000, DAY_START_HOUR = 6;
 let ME = null, S = {};   // S = 받은 자료
 // 🏘️ v0.1.258 커뮤니티 공간 — CT = 고른 커뮤니티 칸(기본 = today · 다른 커뮤니티 = today/c/{id}) · 같이 쓰는 칸(계정·점수·디스코드·자리·설정·전체 운영자)은 today 그대로
 //   주인·전체 운영자 = 모든 커뮤니티 · 커뮤니티 운영자 = 주인이 준 링크(…/admin/?c={id})로만 들어옴(자기 커뮤니티만)
-let CT = 'today', COMM = null, COMMS = {};
+let CT = 'today', COMM = null, COMMS = {}, BASEC = null;   // 🏘️ v0.1.349 BASEC = today/communities/_base(기본 커뮤니티 설정 칸 · 디스코드) · 목록엔 안 보임
 const CQ = (new URLSearchParams(location.search).get('c') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || null;
 const ADM = () => COMM ? `${CT}/admins` : 'today/admins';
 // 🏘️ v0.1.259 커뮤니티 전용 서버 — today/communities/{id}.db = {url, key, proj}면 그 커뮤니티 칸(CT 아래)·자리(today/conns·config/connCap)는 그 서버
@@ -330,6 +330,7 @@ async function onAuthUser(u) {
   }
   ME = { uid: u.uid, name: (a || ca).name || u.displayName || '운영자', owner: !!(a && a.owner === true), global: !!a };
   COMMS = {}; if (ME.global) { try { COMMS = (await get('today/communities')) || {}; } catch (_) {} } else COMMS = { [CQ]: (await get(`today/communities/${CQ}`).catch(() => null)) || { name: CQ } };
+  BASEC = COMMS._base || null; for (const k of Object.keys(COMMS)) if (k.startsWith('_')) delete COMMS[k];
   $('comm').innerHTML = (ME.global ? '<option value="">기본 커뮤니티</option>' : '') + Object.entries(COMMS).map(([id, c]) => `<option value="${esc(id)}">${esc((c && c.name) || id)}</option>`).join('');
   $('comm').classList.toggle('hide', Object.keys(COMMS).length === 0);
   setComm(ME.global ? (CQ && COMMS[CQ] ? CQ : null) : CQ);
@@ -484,7 +485,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { tfl: '피어리스 바꿈', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -543,6 +544,7 @@ function tnMatchDetail(t, R) {
 //   앱 쪽(main.js 🏟️) = 등록 선수 자동 입장 → 방장(지정 → 1팀 팀장) → 두 팀 5명씩 모이면 30초 → 진영 줄다리기 → 팀 확정 → 롤 로비·초대·자리 이동
 //   조정 = lobby/tgo(지금 시작 · 모자라도) · thold(멈춤) · thost(방장 지정) · 방 닫기(방 사람은 「운영자가 방을 닫았습니다」)
 const tmRid = (tid, mid) => 'tm_' + tid + '_' + mid;
+const _tmDsNew = {};   // 🏟️ v0.1.349 이번에 연 방의 디스코드 칸 번호(목록을 다시 읽기 전 겹침 막기)
 S.tmr = {}; S.tml = {};
 let _tmLoadAt = 0, _tmTimer = null;
 async function tmLoad(force) {
@@ -551,7 +553,7 @@ async function tmLoad(force) {
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   const mine = {}; for (const [id, r] of Object.entries(rl)) if (r && r.tm && String(r.tm).startsWith(TSEL + '|')) mine[id] = r;
   const lob = {};
-  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, phase: ph, host: h }; } catch (_) {} }));
+  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, phase: ph, host: h }; } catch (_) {} }));
   S.tmr = mine; S.tml = lob;
   if ($('tn-detail') && TVIEW !== 'teams' && TVIEW !== 'pts') renderTourDetail();
   tmAutoOpen().catch(() => {});
@@ -561,8 +563,11 @@ async function tmOpen(t, m, quiet) {   // 경기 방 하나 열기
   const R = TNC.resolve(t), M = R.matches[m.id] || m; if (!M.a || !M.b || M.state === 'done') return false;
   const multi = R.byRound[M.r - 1].matches.length > 1, rn = M.rn + (multi ? ` ${M.no}경기` : ''), id = tmRid(TSEL, M.id), now = Date.now();
   const name = `${rn} · ${M.ta.name} vs ${M.tb.name}`.slice(0, 40), PC = TNC.ptCfg(t), gm = t.pcfg && t.pcfg.game === 'sr' ? { game: 'sr', srPick: 3130 } : t.pcfg && t.pcfg.game === 'aram' ? { game: null, srPick: null } : {};
+  // 🏟️ v0.1.349 디스코드 경기 칸 번호(ds) = 지금 열린 이 대회 경기 방들이 안 쓰는 가장 작은 번호 · 다시 열면 원래 번호 · 앱이 그 번호 카테고리의 「대기」 채널로 안내
+  const used = new Set(Object.entries(S.tml || {}).filter(([k]) => k !== id && S.tmr[k]).map(([, x]) => x && x.ds).filter(Boolean)); for (const x of Object.values(_tmDsNew)) used.add(x);
+  let ds = (S.tml[id] && S.tml[id].ds) || _tmDsNew[id] || 0; if (!ds) { ds = 1; while (used.has(ds)) ds++; } _tmDsNew[id] = ds;
   await api('PUT', `${CT}/roomList/${id}`, { name, priv: false, host: '', by: String(ME.name || '운영진').slice(0, 40), at: now, seen: now, n: 0, mem: '', tm: `${TSEL}|${M.id}` });
-  await api('PATCH', `${CT}/rooms/${id}/lobby`, Object.assign({ series: { bo: [3, 5].includes(Number(M.bo)) ? Number(M.bo) : 1, a: M.ta.name, b: M.tb.name, tid: TSEL, mid: M.id, ta: M.a, tb: M.b, tn: String(t.name).slice(0, 30), rn: rn.slice(0, 20) }, mode: 'manual', thold: null, tready: null, tside: null }, gm));
+  await api('PATCH', `${CT}/rooms/${id}/lobby`, Object.assign({ series: { bo: [3, 5].includes(Number(M.bo)) ? Number(M.bo) : 1, a: M.ta.name, b: M.tb.name, tid: TSEL, mid: M.id, ta: M.a, tb: M.b, tn: String(t.name).slice(0, 30), rn: rn.slice(0, 20) }, mode: 'manual', thold: null, tready: null, tside: null, ds }, gm));
   if (!quiet) await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: name });
   void PC; return true;
 }
@@ -581,7 +586,8 @@ function tmRoomHtml(t, m) {
   const regs = [];
   for (const side of ['a', 'b']) { const tm = t.teams[m[side]]; for (const [k, v] of Object.entries((tm && tm.mem) || {})) if (v) regs.push([k, `${tm.name} · ${v.n || k.slice(0, 6)}${v.r === 'cap' ? ' (팀장)' : v.r === 'sub' ? ' (후보)' : ''}`]); }
   const hostNm = L.host && L.host.name ? L.host.name : '없음';
-  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}<b>${esc(r.name)}</b><span class="mute">${Number(r.n) || mem.length}명${mem.length ? ' · ' + esc(mem.slice(0, 10).join(', ')) : ''}</span></div>`
+  const dsTx = L.ds || _tmDsNew[id] ? `<span class="tag" title="디스코드 서버에서 이름에 이 번호가 든 카테고리(예: 「경기 ${L.ds || _tmDsNew[id]}」)의 「대기」 채널로 선수를 안내합니다">디스코드 경기 ${L.ds || _tmDsNew[id]}</span>` : '';
+  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${dsTx}<b>${esc(r.name)}</b><span class="mute">${Number(r.n) || mem.length}명${mem.length ? ' · ' + esc(mem.slice(0, 10).join(', ')) : ''}</span></div>`
     + `<div class="tr-a"><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}" title="두 팀이 다 안 모여도 5초 뒤 진영 줄다리기 → 시작(방에 있는 등록 선수로)">지금 시작</button>`
     + (L.thold ? `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="0">다시(자동 시작)</button>` : `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="1" title="다 모여도 자동으로 시작하지 않음">멈춤</button>`)
     + `<select data-tmhost="${esc(m.id)}" title="롤 로비를 만들고 결과를 기록하는 방장 · 비우면 1팀(대진표 왼쪽) 팀장"><option value="">방장: 자동(${esc(hostNm)})</option>${regs.map(([k, n]) => `<option value="${esc(k)}"${L.thost === k ? ' selected' : ''}>방장: ${esc(n)}</option>`).join('')}</select>`
@@ -1235,7 +1241,10 @@ async function renderComms() {
   let codes = {}; try { codes = (await get('today/communityCodes')) || {}; } catch (_) {}
   const byId = {}; for (const [c, id] of Object.entries(codes)) (byId[id] = byId[id] || []).push(c);
   const link = id => `${location.origin}${location.pathname}?c=${encodeURIComponent(id)}`;
-  $('cms').innerHTML = Object.entries(COMMS).map(([id, c]) => `<tr><td><b>${esc((c && c.name) || id)}</b> <span class="mute">${esc(id)}</span>${c && c.db ? ` <span class="tag">전용 서버 ${esc(c.db.proj)}</span>` : ''}</td><td>${(byId[id] || []).map(x => `<span class="tag gold">${esc(x)}</span>`).join(' ') || '<span class="mute">코드 없음</span>'}</td><td><button class="btn sm" data-cmlink="${esc(id)}">운영자 링크 복사</button> <button class="btn sm" data-cmcode="${esc(id)}">코드 새로</button></td></tr>`).join('') || '<tr><td class="mute">아직 없음 · 기본 커뮤니티만 있음</td></tr>';
+  // 🎧 v0.1.349 디스코드 = 커뮤니티마다 주인 운영자가 정함(today/communities/{id}/discord · 기본 커뮤니티 = _base) · 앱은 10분 안에 따라감
+  const dcCell = (id, c) => { const d = c && c.discord; return `<td>${d && d.g ? `<span class="tag">${esc(d.n || d.g)}</span>${d.inv ? ` <span class="mute">discord.gg/${esc(d.inv)}</span>` : ' <span class="mute">초대 링크 없음</span>'}${d.slots ? ` <span class="mute">· 경기 카테고리 ${esc(d.slots)}개</span>` : ''}` : '<span class="mute">디스코드 없음</span>'}</td>`
+    + `<td><button class="btn sm" data-cmdc="${esc(id)}">디스코드 ${d && d.g ? '다시 확인·바꾸기' : '정하기'}</button>${d && d.g ? ` <button class="btn sm" data-cmdcdel="${esc(id)}">빼기</button>` : ''}</td>`; };
+  $('cms').innerHTML = `<tr><td><b>기본 커뮤니티</b> <span class="mute">초대 코드 없이 시작한 사람</span></td><td></td><td></td>${dcCell('_base', BASEC)}</tr>` + Object.entries(COMMS).map(([id, c]) => `<tr><td><b>${esc((c && c.name) || id)}</b> <span class="mute">${esc(id)}</span>${c && c.db ? ` <span class="tag">전용 서버 ${esc(c.db.proj)}</span>` : ''}</td><td>${(byId[id] || []).map(x => `<span class="tag gold">${esc(x)}</span>`).join(' ') || '<span class="mute">코드 없음</span>'}</td><td><button class="btn sm" data-cmlink="${esc(id)}">운영자 링크 복사</button> <button class="btn sm" data-cmcode="${esc(id)}">코드 새로</button></td>${dcCell(id, c)}</tr>`).join('') || '<tr><td class="mute">아직 없음 · 기본 커뮤니티만 있음</td></tr>';
   $('cm-add').innerHTML = `<div class="row" style="margin-top:12px"><input class="in" id="cm-nm" maxlength="20" placeholder="커뮤니티 이름(앱에 보임 · 예: 큐)" style="flex:1;min-width:0"><input class="in" id="cm-id" maxlength="24" placeholder="영문 이름표(예: que)" style="width:150px"><button class="btn gold" id="cm-go">만들기</button></div>`;
   const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const v of r) x += A[v % A.length]; return x; };
   const addCode = async id => { const code = newCode(); await api('PUT', `today/communityCodes/${code}`, id); await logIt({ act: 'commcode', target: id, reason: code }); return code; };
@@ -1249,10 +1258,40 @@ async function renderComms() {
       toast(`만들었습니다 · 초대 코드 ${code}`); renderComms(); } catch (e) { toast('만들지 못했습니다 · ' + e.message, true); }
   };
   $('cms').onclick = async e => {
-    const l = e.target.closest('[data-cmlink]'), c = e.target.closest('[data-cmcode]');
+    const l = e.target.closest('[data-cmlink]'), c = e.target.closest('[data-cmcode]'), d = e.target.closest('[data-cmdc]'), dd = e.target.closest('[data-cmdcdel]');
+    if (d) dcPick(d.dataset.cmdc);
+    if (dd) { const id = dd.dataset.cmdcdel, nm = id === '_base' ? '기본 커뮤니티' : ((COMMS[id] || {}).name || id);
+      if (!confirm(`「${nm}」의 디스코드 서버를 뺄까요?\n앱이 10분 안에 따라가며, 음성 채널 나누기는 다시 방장 PC 설정을 씁니다`)) return;
+      try { await api('DELETE', `today/communities/${id}/discord`); await logIt({ act: 'commdc', target: id, name: '(뺌)' }); commSet(id, null); toast('뺐습니다'); renderComms(); } catch (er) { toast('빼지 못했습니다 · ' + er.message, true); } }
     if (l) navigator.clipboard.writeText(link(l.dataset.cmlink)).then(() => toast('복사했습니다 · 그 커뮤니티 운영자에게 전달(운영자 번호는 아래 「운영자」에 추가)'));
     if (c) { if (!confirm('초대 코드를 하나 더 만들까요? (예전 코드도 그대로 쓸 수 있음)')) return; try { toast('새 코드 ' + await addCode(c.dataset.cmcode)); renderComms(); } catch (er) { toast('만들지 못했습니다 · ' + er.message, true); } }
   };
+}
+// 🎧 v0.1.349 커뮤니티 디스코드 정하기 — 초대 링크(또는 서버 번호) → 중계 /discord/invite가 서버를 찾아 봇이 있는지·채널·경기 카테고리 확인 → today/communities/{id}/discord
+function commSet(id, dc) { const o = id === '_base' ? (BASEC = BASEC || { name: '기본 커뮤니티' }) : COMMS[id]; if (!o) return; if (dc) o.discord = dc; else delete o.discord; }
+async function dcPick(id) {
+  const nm = id === '_base' ? '기본 커뮤니티' : ((COMMS[id] || {}).name || id), cur = (id === '_base' ? BASEC : COMMS[id]) || {};
+  const s = prompt(`「${nm}」에서 쓸 디스코드 서버의 초대 링크를 넣어 주세요\n(예: https://discord.gg/abcd · 만료 없는 링크 권장 · 서버에 없는 회원에게 「들어가기」로 쓰임)`, cur.discord && cur.discord.inv ? 'https://discord.gg/' + cur.discord.inv : (cur.discord && cur.discord.g) || '');
+  if (!s || !s.trim()) return;
+  let px = null, appId = null; try { [px, appId] = await Promise.all([get('today/config/clipProxy'), get('today/config/discordApp')]); } catch (_) {}
+  if (!px) { toast('중계 주소를 못 읽었습니다', true); return; }
+  let j = null, st = 0;
+  try { const r = await fetch(String(px).replace(/\/$/, '') + '/discord/invite', { method: 'POST', headers: { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() }, body: JSON.stringify({ code: s.trim() }) }); st = r.status; j = await r.json().catch(() => null); }
+  catch (e) { toast('중계에 연결하지 못했습니다 · ' + e.message, true); return; }
+  if (st !== 200 || !j || !j.id) { toast(st === 404 ? '없는 초대 링크이거나 만료된 링크입니다' : st === 400 ? '초대 링크 모양을 확인해 주세요' : `확인하지 못했습니다(${st})`, true); return; }
+  if (!j.bot) {
+    if (!appId) { toast('봇 번호(today/config/discordApp)를 못 읽었습니다', true); return; }
+    if (confirm(`「${j.name || j.id}」 서버에 아직 투데이 내전 봇이 없습니다.\n봇 초대 화면을 열까요? (그 서버의 「서버 관리」 권한이 있는 계정으로)\n\n봇을 넣은 뒤 「디스코드 정하기」를 다시 눌러 주세요.`))
+      window.open(`https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(appId)}&scope=bot&permissions=17826816&guild_id=${encodeURIComponent(j.id)}&disable_guild_select=true`, '_blank', 'noopener');
+    return;
+  }
+  const slots = Array.isArray(j.slots) ? j.slots : [], lack = [!j.t1 && '「1팀」', !j.t2 && '「2팀」', !j.lobby && '이름에 「대기」가 들어간'].filter(Boolean);
+  if (!confirm(`「${nm}」 디스코드 = 「${j.name}」\n${j.code ? '초대 링크 discord.gg/' + j.code : '초대 링크 없음(서버 번호로 넣음)'}\n${lack.length ? `⚠️ 음성 채널 ${lack.join('·')} 채널이 없습니다 · 만들어야 팀별로 옮겨집니다\n` : '음성 채널 1팀·2팀·대기 확인됨\n'}${slots.length ? `대회 경기 카테고리(대기 채널 있음) ${slots.length}개 = ${slots.slice(0, 12).join(', ')}${slots.length > 12 ? ' …' : ''}\n` : '⚠️ 번호가 붙은 경기 카테고리(예: 「경기 1」 안에 대기·1팀·2팀)가 없습니다 · 대회 경기를 동시에 여러 개 하려면 만들어 주세요\n'}\n이 서버로 정할까요? 앱이 10분 안에 따라갑니다`)) return;
+  const dc = Object.assign({ g: j.id, n: String(j.name || '').slice(0, 60), at: Date.now(), by: ME.name.slice(0, 40) }, j.code ? { inv: j.code } : {}, slots.length ? { slots: slots.length } : {});
+  try {
+    await api('PATCH', `today/communities/${id}`, Object.assign({ discord: dc }, id === '_base' && !(BASEC && BASEC.name) ? { name: '기본 커뮤니티' } : {}));
+    await logIt({ act: 'commdc', target: id, name: dc.n }); commSet(id, dc); toast(`정했습니다 · ${dc.n}`); renderComms();
+  } catch (e) { toast('저장하지 못했습니다 · ' + e.message, true); }
 }
 async function unban(key, quiet) {
   const b = S.bans[key] || {}, name = b.name || key.slice(0, 8);
