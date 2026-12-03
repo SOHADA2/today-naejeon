@@ -945,15 +945,6 @@
           }
         }
       },
-      "tlogos": {
-        ".read": "auth != null",
-        "$tid": {
-          "$team": {
-            ".write": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
-            ".validate": "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
-          }
-        }
-      },
       "staff": {
         ".read": "(auth != null && root.child('today/admins/' + auth.uid).exists())",
         "$uid": {
@@ -1443,15 +1434,6 @@
               }
             }
           },
-          "tlogos": {
-            ".read": "auth != null",
-            "$tid": {
-              "$team": {
-                ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
-                ".validate": "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')"
-              }
-            }
-          },
           "staff": {
             ".read": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
             "$uid": {
@@ -1571,40 +1553,6 @@
                 ".validate": false
               }
             }
-          },
-          "page": {
-            ".read": "auth != null",
-            ".write": "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))",
-            ".validate": "newData.hasChildren(['at'])",
-            "tag": {
-              ".validate": "newData.isString() && newData.val().length <= 60"
-            },
-            "intro": {
-              ".validate": "newData.isString() && newData.val().length <= 600"
-            },
-            "at": {
-              ".validate": "newData.isNumber()"
-            },
-            "by": {
-              ".validate": "newData.isString() && newData.val().length <= 40"
-            },
-            "links": {
-              "$i": {
-                ".validate": "$i.matches(/^[0-2]$/) && newData.hasChildren(['t', 'u'])",
-                "t": {
-                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
-                },
-                "u": {
-                  ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"
-                },
-                "$other": {
-                  ".validate": false
-                }
-              }
-            },
-            "$other": {
-              ".validate": false
-            }
           }
         }
       },
@@ -1620,13 +1568,6 @@
           ".read": "auth != null",
           ".write": "auth != null && ((!data.exists() && newData.isString() && newData.val().matches(/^[a-z0-9_-]{2,24}$/) && root.child('today/communities/' + newData.val() + '/name').exists()) || (!newData.exists() && root.child('today/admins/' + auth.uid + '/owner').val() === true))",
           ".validate": "$code.matches(/^[A-Z0-9]{8}$/) && newData.isString()"
-        }
-      },
-      "communityCodes": {
-        "$code": {
-          ".read": "auth != null",
-          ".write": "auth != null && root.child('today/admins/' + auth.uid + '/owner').val() === true",
-          ".validate": "$code.matches(/^[A-Z0-9]{4,12}$/) && newData.isString() && newData.val().matches(/^[a-z0-9_-]{2,24}$/)"
         }
       }
     }

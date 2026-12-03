@@ -5205,9 +5205,9 @@ async function communityJoin(code) {
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   let next = null, pass = null;   // 🩹 v0.1.307 pass를 블록 밖에(v0.1.300~306 = 입장 코드로 들어갈 때 「pass is not defined」 오류)
   if (c) {
-    if (c.length < 4 || c.length > 12) return { ok: false, err: '입장 코드를 확인해 주세요' };
-    let id = await getJson(`${FIREBASE_DB}/${T}/communityCodes/${c}.json`).catch(() => null);
-    if ((!id || typeof id !== 'string') && c.length === 8) {   // 🎟️ v0.1.300 입장 코드 하나로 그 서버를 찾음(초대 코드 없이)
+    if (c.length !== 8) return { ok: false, err: '입장 코드는 영문·숫자 8자리입니다' };
+    let id = null;   // 🗑️ v0.1.351 6자리 커뮤니티 초대 코드(today/communityCodes) 뺌 = 8자리 입장 코드만
+    {   // 🎟️ v0.1.300 입장 코드 하나로 그 서버를 찾음
       const pid = await getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => null);
       if (typeof pid === 'string' && /^[a-z0-9_-]{2,24}$/.test(pid)) { id = pid; pass = c; }
     }
@@ -5358,7 +5358,6 @@ ipcMain.on('open-staff', (_e, k) => {
   else if (k === 'tourney' && community) shell.openExternal(`https://todaynaejeon.pages.dev/t/${community.id}`).catch(() => {});
 });
 ipcMain.on('open-tourney-page', (_e, tid) => { if (!community) return; const t = String(tid || ''); shell.openExternal(`https://todaynaejeon.pages.dev/t/${community.id}${/^[\w-]{1,40}$/.test(t) ? '?t=' + encodeURIComponent(t) : ''}`).catch(() => {}); });   // 🏆 v0.1.332 대회 페이지(웹)
-ipcMain.on('open-server-page', (_e, id) => { const s = String(id || ''); if (/^[a-z0-9_-]{2,24}$/.test(s)) shell.openExternal(`https://todaynaejeon.pages.dev/s/${s}`).catch(() => {}); });   // 🖧 v0.1.308 서버 소개 페이지(커뮤니티 서버만)
 ipcMain.on('open-terms', () => { shell.openExternal('https://sohada2.github.io/today-naejeon/terms.html').catch(() => {}); });   // 📜 v0.1.303
 // 📜 v0.1.303 이용 약관(사장님: 처음 받을 때 약관에 동의하게 · 설치가 어려우면 처음 켰을 때) — 글 = desktop/terms-text.js(ver = TERMS_VER · tools/terms-build.cjs가 맞춤)
 //   v0.1.305 사장님: 설치할 때는 안 나와도 됨 · 실제로 쓸 때 뜨는 것만 → 설치 프로그램 약관 화면 뺌

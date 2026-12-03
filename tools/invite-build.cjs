@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..'), D = path.join(R, '.invite-dist'), SITE = 'https://sohada2.github.io/today-naejeon/';
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(path.join(D, 'img', 'server'), { recursive: true });
 const REL = 'https://github.com/SOHADA2/today-naejeon/releases/latest', OGI = 'https://sohada2.github.io/today-naejeon/img/';
-for (const page of ['join', 'server', 'tourney', 'queue']) {   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308) · 🏆 대회 /t/서버(2026-12-01 시안) · 🟦 큐 홈페이지 /queue
+for (const page of ['join', 'tourney']) {   // 🗑️ 2026-12-03 서버 소개(/s/)·큐 홈페이지(/queue) 뺌 ·   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308) · 🏆 대회 /t/서버(2026-12-01 시안) · 🟦 큐 홈페이지 /queue
   let h = fs.readFileSync(path.join(R, 'docs', page + '.html'), 'utf8');
   h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">')
     .replace(/<a href="\.\/">투데이 내전 홈페이지<\/a>\s*·\s*/, '')   // 🟦 이 주소 안에서는 GitHub 홈페이지 링크 안 보임
@@ -31,6 +31,6 @@ fs.mkdirSync(path.join(D, 'admin'), { recursive: true }); fs.copyFileSync(path.j
 for (const f of ['icon.png', 'brand-title.png', 'mark.png']) fs.copyFileSync(path.join(R, 'docs', 'img', f), path.join(D, 'img', f));   // 🎟️ 초대장 글자 로고·마크
 for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'server'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'server', f), path.join(D, 'img', 'server', f));
 fs.mkdirSync(path.join(D, 'img', 'og'), { recursive: true }); for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'og'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'og', f), path.join(D, 'img', 'og', f));   // 🎟️ 초대장 링크 미리보기 그림(pages/functions/j/[code].js)
-fs.writeFileSync(path.join(D, '_redirects'), `/j/*  /join  200\n/s/*  /server  200\n/t/*  /tourney  200\n/  ${SITE}  302\n`);
+fs.writeFileSync(path.join(D, '_redirects'), `/j/*  /join  200\n/t/*  /tourney  200\n/  ${SITE}  302\n`);
 fs.writeFileSync(path.join(D, '_headers'), `/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n`);
 console.log('만듦', fs.readdirSync(D).join(' '));

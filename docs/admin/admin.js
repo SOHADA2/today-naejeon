@@ -70,7 +70,6 @@ function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.classNam
 //   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
 const PASS_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const codeFmt = c => String(c).slice(0, 4) + '-' + String(c).slice(4);
-const pageUrl = id => `https://todaynaejeon.pages.dev/s/${encodeURIComponent(id)}`;   // 🖧 v0.1.308 서버 페이지
 const inviteUrl = c => `https://todaynaejeon.pages.dev/j/${codeFmt(c)}`;   // 🎟️ v0.1.307 초대장 · 전용 주소(Cloudflare Pages · tools/invite-build.cjs · 사장님: 아이디가 보이는 긴 링크 싫음) · 예전 join.html?c= 링크도 그대로 열림
 const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
 const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
@@ -93,14 +92,13 @@ $('ps-unused').onchange = () => renderPasses();
 const MST = { wait: '기다림', ok: '승인', no: '거절' };
 const memName = (k, m) => (m && m.n) || ((S.accounts && S.accounts[k] && S.accounts[k].name) ? `${S.accounts[k].name}#${S.accounts[k].tag || ''}` : k.slice(0, 8));
 function renderMembers() {
-  const tab = $('tab-mem'); tab.classList.toggle('hide', !COMM); $('tab-page').classList.toggle('hide', !COMM);   // 🖧 서버 페이지 = 따로 탭
+  const tab = $('tab-mem'); tab.classList.toggle('hide', !COMM);
   if (!COMM) return;
   const G = S.gate || {}, on = G.on === true, M = S.members || {};
   const all = Object.entries(M).filter(([k, m]) => m && PKEY.test(k));
   const wait = all.filter(([, m]) => m.st === 'wait').sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
   const rest = all.filter(([, m]) => m.st !== 'wait');
   $('mem-n').textContent = on && wait.length ? wait.length : '';
-  renderPage();
   $('gate-sp').textContent = G.at ? `${G.on ? '켬' : '끔'} · ${G.by || ''} · ${fmt(G.at)}` : '';
   $('gate-box').innerHTML = `<div class="gt${on ? ' on' : ''}"><span class="st"><i></i>${on ? '입장 코드 필요 · 켜짐' : '입장 코드 필요 · 꺼짐'}</span>`
     + `<p>${on ? '입장 코드를 쓴 사람만 방에 들어갑니다 · 코드의 기간이 끝나면 저절로 보기만' : '켜면 입장 코드를 쓴 사람만 방에 들어갑니다 · 지금은 초대 코드만 있으면 누구나'}</p>`
@@ -130,29 +128,7 @@ async function memSet(k, st, quiet) {
   return true;
 }
 $('mq').oninput = () => renderMembers();
-// 🖧 v0.1.308 서버 페이지 글(today/c/{서버}/page · docs/server.html) — 한 줄 소개·소개 글·링크 3개
-let PG_SIG = '';
-function renderPage() {
-  const P = S.page || {}, sig = COMM + '|' + JSON.stringify(P); if (sig === PG_SIG) return; PG_SIG = sig;   // 고치는 중인 글을 다시 그리기로 안 지움(자료가 바뀔 때만)
-  $('pg-url').textContent = pageUrl(COMM); $('pg-open').href = pageUrl(COMM);
-  $('pg-tag').value = P.tag || ''; $('pg-intro').value = P.intro || '';
-  const L = Array.isArray(P.links) ? P.links : Object.values(P.links || {});
-  for (let i = 0; i < 3; i++) { $('pg-t' + i).value = (L[i] && L[i].t) || ''; $('pg-u' + i).value = (L[i] && L[i].u) || ''; }
-}
-$('pg-copy').onclick = () => copyText(pageUrl(COMM));
-$('pg-save').onclick = async () => {
-  const links = [];
-  for (let i = 0; i < 3; i++) {
-    const t = $('pg-t' + i).value.trim().slice(0, 16), u = $('pg-u' + i).value.trim().slice(0, 300);
-    if (!t && !u) continue;
-    if (!t || !/^https:\/\/[^\s]+$/i.test(u)) { toast(`링크 ${i + 1} · 이름과 https:// 로 시작하는 주소를 같이 넣어 주세요`, true); return; }
-    links.push({ t, u });
-  }
-  const v = { at: Date.now(), by: ME.name.slice(0, 40) }, tag = $('pg-tag').value.trim().slice(0, 60), intro = $('pg-intro').value.trim().slice(0, 600);
-  if (tag) v.tag = tag; if (intro) v.intro = intro; if (links.length) v.links = links;
-  try { await api('PUT', `${CT}/page`, v); S.page = v; PG_SIG = ''; renderPage(); await logIt({ act: 'pageedit', target: COMM }); toast('저장했습니다 · 서버 페이지에 바로 보입니다'); }
-  catch (er) { toast('저장하지 못했습니다 · ' + er.message, true); }
-};
+// 🗑️ 2026-12-03 서버 소개 페이지(/s/서버 · today/c/{서버}/page) 편집 뺌(사장님: 필요 없는 것 정리 · 초대장이 설치 안내를 맡음)
 $('sec-mem').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   try {
@@ -369,7 +345,7 @@ async function load() {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
     Object.assign(S, { presence: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
-    if (COMM) { const [gt, mb, ps, pg] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`, `${CT}/page`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; S.page = pg || null; } else { S.gate = null; S.members = {}; S.passes = {}; S.page = null; }   // 🛂🎟️ v0.1.298·299
+    if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
     PS_NEW = [];
     S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
     S.errs = ME && ME.global ? await loadErrs() : {};   // 🩺 v0.1.329
@@ -1235,36 +1211,31 @@ async function renderStaff() {
   box.onclick = async e => { const b = e.target.closest('[data-stdel]'); if (!b) return; const v = L[b.dataset.stdel] || {}; if (!confirm(`${v.n || '이 계정'}의 앱 운영 메뉴를 뺄까요?`)) return;
     try { await api('DELETE', `${CT}/staff/${b.dataset.stdel}`); toast('뺐습니다'); renderStaff(); } catch (er) { toast('빼지 못했습니다 · ' + er.message, true); } };
 }
-// 🏘️ 커뮤니티 목록·만들기(주인만) — today/communities/{id} = {name, at, by} · today/communityCodes/{코드} = id
+// 🏘️ 커뮤니티 목록·만들기(주인만) — today/communities/{id} = {name, at, by} · 🗑️ 2026-12-03 6자리 커뮤니티 초대 코드(today/communityCodes) 뺌 = 들어가기는 8자리 입장 코드(passes · passIdx)
 async function renderComms() {
   const sec = $('cm-sec'); sec.classList.toggle('hide', !ME.owner); if (!ME.owner) return;
-  let codes = {}; try { codes = (await get('today/communityCodes')) || {}; } catch (_) {}
-  const byId = {}; for (const [c, id] of Object.entries(codes)) (byId[id] = byId[id] || []).push(c);
   const link = id => `${location.origin}${location.pathname}?c=${encodeURIComponent(id)}`;
   // 🎧 v0.1.349 디스코드 = 커뮤니티마다 주인 운영자가 정함(today/communities/{id}/discord · 기본 커뮤니티 = _base) · 앱은 10분 안에 따라감
   const dcCell = (id, c) => { const d = c && c.discord; return `<td>${d && d.g ? `<span class="tag">${esc(d.n || d.g)}</span>${d.inv ? ` <span class="mute">discord.gg/${esc(d.inv)}</span>` : ' <span class="mute">초대 링크 없음</span>'}${d.slots ? ` <span class="mute">· 경기 카테고리 ${esc(d.slots)}개</span>` : ''}` : '<span class="mute">디스코드 없음</span>'}</td>`
     + `<td><button class="btn sm" data-cmdc="${esc(id)}">디스코드 ${d && d.g ? '다시 확인·바꾸기' : '정하기'}</button>${d && d.g ? ` <button class="btn sm" data-cmdcdel="${esc(id)}">빼기</button>` : ''}</td>`; };
-  $('cms').innerHTML = `<tr><td><b>기본 커뮤니티</b> <span class="mute">초대 코드 없이 시작한 사람</span></td><td></td><td></td>${dcCell('_base', BASEC)}</tr>` + Object.entries(COMMS).map(([id, c]) => `<tr><td><b>${esc((c && c.name) || id)}</b> <span class="mute">${esc(id)}</span>${c && c.db ? ` <span class="tag">전용 서버 ${esc(c.db.proj)}</span>` : ''}</td><td>${(byId[id] || []).map(x => `<span class="tag gold">${esc(x)}</span>`).join(' ') || '<span class="mute">코드 없음</span>'}</td><td><button class="btn sm" data-cmlink="${esc(id)}">운영자 링크 복사</button> <button class="btn sm" data-cmcode="${esc(id)}">코드 새로</button></td>${dcCell(id, c)}</tr>`).join('') || '<tr><td class="mute">아직 없음 · 기본 커뮤니티만 있음</td></tr>';
+  $('cms').innerHTML = `<tr><td><b>기본 커뮤니티</b> <span class="mute">입장 코드 없이 시작한 사람</span></td><td></td>${dcCell('_base', BASEC)}</tr>` + Object.entries(COMMS).map(([id, c]) => `<tr><td><b>${esc((c && c.name) || id)}</b> <span class="mute">${esc(id)}</span>${c && c.db ? ` <span class="tag">전용 서버 ${esc(c.db.proj)}</span>` : ''}</td><td><button class="btn sm" data-cmlink="${esc(id)}">운영자 링크 복사</button></td>${dcCell(id, c)}</tr>`).join('') || '<tr><td class="mute">아직 없음 · 기본 커뮤니티만 있음</td></tr>';
   $('cm-add').innerHTML = `<div class="row" style="margin-top:12px"><input class="in" id="cm-nm" maxlength="20" placeholder="커뮤니티 이름(앱에 보임 · 예: 큐)" style="flex:1;min-width:0"><input class="in" id="cm-id" maxlength="24" placeholder="영문 이름표(예: que)" style="width:150px"><button class="btn gold" id="cm-go">만들기</button></div>`;
-  const newCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let x = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const v of r) x += A[v % A.length]; return x; };
-  const addCode = async id => { const code = newCode(); await api('PUT', `today/communityCodes/${code}`, id); await logIt({ act: 'commcode', target: id, reason: code }); return code; };
   $('cm-go').onclick = async () => {
     const nm = $('cm-nm').value.trim(), id = $('cm-id').value.trim().toLowerCase();
     if (!nm || !/^[a-z0-9_-]{2,24}$/.test(id)) { toast('이름과 영문 이름표(소문자·숫자 2~24자)를 확인해 주세요', true); return; }
     if (COMMS[id]) { toast('이미 있는 이름표입니다', true); return; }
-    if (!confirm(`「${nm}」 커뮤니티를 만들까요?\n이름표 ${id} · 초대 코드는 자동으로 만들어집니다`)) return;
-    try { await api('PUT', `today/communities/${id}`, { name: nm, at: Date.now(), by: ME.name.slice(0, 40) }); const code = await addCode(id); await logIt({ act: 'commadd', target: id, name: nm });
+    if (!confirm(`「${nm}」 커뮤니티를 만들까요?\n이름표 ${id} · 들어가기는 그 서버 「회원」 탭에서 만드는 입장 코드로 합니다`)) return;
+    try { await api('PUT', `today/communities/${id}`, { name: nm, at: Date.now(), by: ME.name.slice(0, 40) }); await logIt({ act: 'commadd', target: id, name: nm });
       COMMS[id] = { name: nm }; const o = document.createElement('option'); o.value = id; o.textContent = nm; $('comm').appendChild(o); $('comm').classList.remove('hide');
-      toast(`만들었습니다 · 초대 코드 ${code}`); renderComms(); } catch (e) { toast('만들지 못했습니다 · ' + e.message, true); }
+      toast('만들었습니다'); renderComms(); } catch (e) { toast('만들지 못했습니다 · ' + e.message, true); }
   };
   $('cms').onclick = async e => {
-    const l = e.target.closest('[data-cmlink]'), c = e.target.closest('[data-cmcode]'), d = e.target.closest('[data-cmdc]'), dd = e.target.closest('[data-cmdcdel]');
+    const l = e.target.closest('[data-cmlink]'), d = e.target.closest('[data-cmdc]'), dd = e.target.closest('[data-cmdcdel]');
     if (d) dcPick(d.dataset.cmdc);
     if (dd) { const id = dd.dataset.cmdcdel, nm = id === '_base' ? '기본 커뮤니티' : ((COMMS[id] || {}).name || id);
       if (!confirm(`「${nm}」의 디스코드 서버를 뺄까요?\n앱이 10분 안에 따라가며, 음성 채널 나누기는 다시 방장 PC 설정을 씁니다`)) return;
       try { await api('DELETE', `today/communities/${id}/discord`); await logIt({ act: 'commdc', target: id, name: '(뺌)' }); commSet(id, null); toast('뺐습니다'); renderComms(); } catch (er) { toast('빼지 못했습니다 · ' + er.message, true); } }
     if (l) navigator.clipboard.writeText(link(l.dataset.cmlink)).then(() => toast('복사했습니다 · 그 커뮤니티 운영자에게 전달(운영자 번호는 아래 「운영자」에 추가)'));
-    if (c) { if (!confirm('초대 코드를 하나 더 만들까요? (예전 코드도 그대로 쓸 수 있음)')) return; try { toast('새 코드 ' + await addCode(c.dataset.cmcode)); renderComms(); } catch (er) { toast('만들지 못했습니다 · ' + er.message, true); } }
   };
 }
 // 🎧 v0.1.349 커뮤니티 디스코드 정하기 — 초대 링크(또는 서버 번호) → 중계 /discord/invite가 서버를 찾아 봇이 있는지·채널·경기 카테고리 확인 → today/communities/{id}/discord

@@ -130,9 +130,8 @@ t.tourneys = { '.read': AUTH, $tid: { '.write': ADMIN, '.validate': "$tid.length
   res: { $mid: { $gid: { '.write': `${RIOT} && !data.exists() && newData.exists() && ${GREC}.child('tid').val() === $tid && ${GREC}.child('mid').val() === $mid && ${GREC}.child('w').val() === newData.child('w').val() && ${TRES}`,
     '.validate': "$mid.length <= 20 && $gid.length <= 40 && newData.hasChildren(['w', 'day', 'at'])", w: STR(40), day: STR(10), at: NUM, n: NUM, $other: { '.validate': false } } } } } };
 
-// 🎨 2026-12-02 대회 팀 로고 = today/tlogos/{대회}/{팀} = 그림 글(data:image/… · 6만 자 이하) · 읽기 = 로그인 누구나 · 쓰기 = 운영자
-//   대회 칸(tourneys) 밖에 따로 둠 = 앱이 대회 자료를 10분마다 통째로 받을 때 로고까지 받지 않게(전송량) · 팀 색은 대회 칸 teams/{팀}/hue(숫자)
-t.tlogos = { '.read': AUTH, $tid: { $team: { '.write': ADMIN, '.validate': "$tid.length <= 40 && $team.length <= 40 && newData.isString() && newData.val().length <= 60000 && newData.val().beginsWith('data:image/')" } } };
+// 🗑️ 2026-12-03 대회 팀 로고 칸(today/tlogos · 2026-12-02 넣음) 뺌 = v0.1.337에서 로고 기능을 없앰
+delete t.tlogos;
 
 // 🛠️ 2026-12-03 앱 운영 메뉴 = today/staff/{롤 계정 번호} = {n 「이름#태그」, at, by} · 있으면 그 사람 앱 ⚙ 설정에 「운영 보드」·「대회 페이지」 바로 가기
 //   운영 보드 운영자(구글 계정)와 앱 계정(롤)이 이어져 있지 않아서 따로 둠 · 넣기·빼기 = 운영자(운영 보드 설정 탭) · 읽기 = 본인·운영자 · 커뮤니티 칸은 rules-community가 복사(그 서버 운영자)

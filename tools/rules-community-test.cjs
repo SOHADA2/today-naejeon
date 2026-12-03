@@ -32,17 +32,17 @@ async function riot() {   // 롤 계정 로그인 표식(롤이 켜져 있을 �
   };
   const now = Date.now();
   admin('PUT', 'today/communities/rt_c', { name: '시험커뮤', at: now, by: '시험' });
-  admin('PUT', 'today/communityCodes/RTCODE1', 'rt_c');
   admin('PUT', `${C}/roomList/rt_x`, { name: '남의방', priv: false, host: '남', at: now, seen: now, by: '남' });
   admin('PUT', `${C}/rooms/rt_x/uids/${OTHER}`, OTHER);
 
-  console.log('— 커뮤니티 찾기(초대 코드)');
-  await t('N', '코드 한 칸 읽기', 'ok', 'GET', 'today/communityCodes/RTCODE1');
-  await t('N', '코드 목록 읽기', 'deny', 'GET', 'today/communityCodes');
+  console.log('— 커뮤니티 찾기 · 🗑️ 2026-12-03 6자리 초대 코드 칸(today/communityCodes) 없앰 = 읽기·쓰기 막힘');
+  await t('N', '없어진 초대 코드 칸 읽기', 'deny', 'GET', 'today/communityCodes/RTCODE1');
   await t('N', '커뮤니티 한 칸 읽기', 'ok', 'GET', 'today/communities/rt_c');
   await t('N', '커뮤니티 목록 읽기', 'deny', 'GET', 'today/communities');
   await t('N', '커뮤니티 만들기', 'deny', 'PUT', 'today/communities/rt_z', { name: 'x' });
-  await t('N', '초대 코드 만들기', 'deny', 'PUT', 'today/communityCodes/HACK99', 'rt_c');
+  await t('N', '없어진 초대 코드 칸 쓰기', 'deny', 'PUT', 'today/communityCodes/HACK99', 'rt_c');
+  await t('N', '없어진 팀 로고 칸 읽기', 'deny', 'GET', `${C}/tlogos`);
+  await t('N', '없어진 서버 소개 글 읽기', 'deny', 'GET', `${C}/page`);
   await t('R', '롤 계정도 커뮤니티 만들기 못 함', 'deny', 'PUT', 'today/communities/rt_z', { name: 'x' });
   console.log('— 커뮤니티 칸 읽기');
   await t('N', '방 목록', 'ok', 'GET', `${C}/roomList`);

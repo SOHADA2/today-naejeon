@@ -11,7 +11,7 @@
 const fs = require('fs');
 const src = JSON.parse(fs.readFileSync(0, 'utf8'));
 const t = src.rules.today;
-const SCOPED = ['presence', 'roomList', 'rooms', 'days', 'notice', 'reports', 'warns', 'mutes', 'bans', 'modlog', 'tourneys', 'tlogos', 'staff'];   // 🏆 v0.1.291 tourneys · 🎨 2026-12-02 tlogos(대회 팀 로고) · 🛠️ 2026-12-03 staff(앱 운영 메뉴)
+const SCOPED = ['presence', 'roomList', 'rooms', 'days', 'notice', 'reports', 'warns', 'mutes', 'bans', 'modlog', 'tourneys', 'staff'];   // 🏆 v0.1.291 tourneys · 🎨 2026-12-02 tlogos(대회 팀 로고) · 🛠️ 2026-12-03 staff(앱 운영 메뉴)
 const AUTH = 'auth != null';
 const ADMIN = "(auth != null && root.child('today/admins/' + auth.uid).exists())";
 const CADMIN = "(auth != null && (root.child('today/admins/' + auth.uid).exists() || root.child('today/c/' + $cid + '/admins/' + auth.uid).exists()))";
@@ -24,7 +24,7 @@ function tr(x) {
   if (typeof x !== 'string') return x;
   let y = x.split(ADMIN).join('\u0001').split(NOTBAN).join('\u0002');
   for (const k of SCOPED) y = y.split(`'today/${k}/`).join(`'today/c/' + $cid + '/${k}/`).split(`'today/${k}'`).join(`'today/c/' + $cid + '/${k}'`);
-  if (/'today\/(presence|roomList|rooms|days|notice|reports|warns|mutes|bans|modlog|tourneys|tlogos|staff)\b/.test(y)) throw new Error('못 바꾼 경로: ' + y.slice(0, 120));
+  if (/'today\/(presence|roomList|rooms|days|notice|reports|warns|mutes|bans|modlog|tourneys|staff)\b/.test(y)) throw new Error('못 바꾼 경로: ' + y.slice(0, 120));
   return y.split('\u0001').join(CADMIN).split('\u0002').join(NOTBAN_C);
 }
 const copy = o => { if (o === null || typeof o !== 'object') return o; const r = {}; for (const [k, v] of Object.entries(o)) r[k] = k.startsWith('.') ? tr(v) : copy(v); return r; };
@@ -72,18 +72,11 @@ C.passes = { $code: {
   u: { '.write': `${USE} && newData.val() === auth.uid && newData.parent().parent().parent().child('members/' + auth.uid + '/code').val() === $code`, '.validate': 'newData.isString() && newData.val().length <= 100' },
   ua: { '.write': `${USE} && newData.parent().child('u').val() === auth.uid`, '.validate': 'newData.isNumber() && newData.val() <= now + 60000' },
   $other: { '.validate': false } } };
-// 🖧 v0.1.308 서버 페이지 글(docs/server.html · /s/{서버}) — page = {tag ≤60, intro ≤600, links/{0~2} = {t 이름 1~16, u https 주소 ≤300}, at, by}
-//   읽기 = 로그인한 누구나(게스트·웹 익명 포함) · 쓰기 = 그 서버 운영자
-C.page = { '.read': AUTH, '.write': CADMIN, '.validate': "newData.hasChildren(['at'])",
-  tag: { '.validate': 'newData.isString() && newData.val().length <= 60' }, intro: { '.validate': 'newData.isString() && newData.val().length <= 600' },
-  at: { '.validate': 'newData.isNumber()' }, by: { '.validate': 'newData.isString() && newData.val().length <= 40' },
-  links: { $i: { '.validate': "$i.matches(/^[0-2]$/) && newData.hasChildren(['t', 'u'])", t: { '.validate': 'newData.isString() && newData.val().length >= 1 && newData.val().length <= 16' },
-    u: { '.validate': "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/[^ ]+$/)" }, $other: { '.validate': false } } },
-  $other: { '.validate': false } };
+// 🗑️ 2026-12-03 서버 소개 페이지 글(today/c/{서버}/page · v0.1.308) 뺌 = 서버 소개 페이지(/s/) 없앰
 t.c = { $cid: C };
 t.communities = { $cid: { '.read': AUTH, '.write': OWNER, '.validate': `$cid.matches(${ID_RE}) && newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20` } };
 // 🎟️ v0.1.300 today/passIdx/{입장 코드} = 서버 이름표 — 앱이 입장 코드 하나로 그 서버를 찾음(초대 코드 없이) · 기본 서버에만 의미(전용 서버 운영진도 기본 서버 구글 로그인으로 씀)
 //   읽기 = 그 코드를 아는 사람만(목록 못 읽음) · 새로 쓰기만(있는 서버 이름표 · 덮어쓰기 못 함 = 남의 코드를 다른 서버로 못 돌림) · 지우기 = 주인 운영자
 t.passIdx = { $code: { '.read': AUTH, '.write': `auth != null && ((!data.exists() && newData.isString() && newData.val().matches(${ID_RE}) && root.child('today/communities/' + newData.val() + '/name').exists()) || (!newData.exists() && ${OWNER.replace('auth != null && ', '')}))`, '.validate': "$code.matches(/^[A-Z0-9]{8}$/) && newData.isString()" } };
-t.communityCodes = { $code: { '.read': AUTH, '.write': OWNER, '.validate': `$code.matches(${CODE_RE}) && newData.isString() && newData.val().matches(${ID_RE})` } };
+// 🗑️ 2026-12-03 6자리 커뮤니티 초대 코드(today/communityCodes · v0.1.258) 뺌 = 들어가기는 8자리 입장 코드(passIdx)만
 process.stdout.write(JSON.stringify(src, null, 2) + '\n');
