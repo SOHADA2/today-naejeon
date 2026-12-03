@@ -1,20 +1,32 @@
 // 🎟️ 초대장·🖧 서버 페이지 전용 주소(Cloudflare Pages · https://todaynaejeon.pages.dev/j/입장코드 · /s/서버) 만들기 — 원본 = docs/join·server.html·js·servers.js·img(홈페이지와 같은 파일)
-//   사용(리포 루트): node tools/invite-build.cjs → .invite-dist/ → cd worker && npx wrangler@3 pages deploy ../.invite-dist --project-name todaynaejeon --branch main
+//   사용(리포 루트): node tools/invite-build.cjs → .invite-dist/ → cd pages && npx wrangler@3 pages deploy ../.invite-dist --project-name todaynaejeon --branch main --commit-dirty=true
+//     ⚠️ 2026-12-03부터 `cd pages`(설치 파일 받기 함수 pages/functions/dl.js가 같이 올라감 · 예전 `cd worker`로 올리면 /dl이 빠짐)
+//   🟦 2026-12-03 /queue = 큐 전용 홈페이지 · 이 주소 안에서는 GitHub 주소가 안 보이게: 설치 = /dl · 약관·처리방침 = 이 주소에 사본 · 공유 그림 = 이 주소
 //   /j/* = 초대장(join) · / = 홈페이지로 · 상대 주소는 <base href="/"> · 이용 약관·처리방침·홈페이지 링크는 홈페이지(GitHub Pages)로
 const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '..'), D = path.join(R, '.invite-dist'), SITE = 'https://sohada2.github.io/today-naejeon/';
 fs.rmSync(D, { recursive: true, force: true }); fs.mkdirSync(path.join(D, 'img', 'server'), { recursive: true });
-for (const page of ['join', 'server', 'tourney']) {   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308) · 🏆 대회 /t/서버(2026-12-01 시안)
+const REL = 'https://github.com/SOHADA2/today-naejeon/releases/latest', OGI = 'https://sohada2.github.io/today-naejeon/img/';
+for (const page of ['join', 'server', 'tourney', 'queue']) {   // 🎟️ 초대장 /j/코드 · 🖧 서버 페이지 /s/서버(v0.1.308) · 🏆 대회 /t/서버(2026-12-01 시안) · 🟦 큐 홈페이지 /queue
   let h = fs.readFileSync(path.join(R, 'docs', page + '.html'), 'utf8');
   h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">')
-    .replace('<a href="./">투데이 내전 홈페이지</a>', `<a href="${SITE}">투데이 내전 홈페이지</a>`)
-    .replace('<a href="terms.html">이용 약관</a>', `<a href="${SITE}terms.html">이용 약관</a>`)
-    .replace('<a href="privacy.html">개인정보 처리방침</a>', `<a href="${SITE}privacy.html">개인정보 처리방침</a>`);
-  for (const k of ['<base href="/">', `${SITE}terms.html`, `${SITE}privacy.html`]) if (!h.includes(k)) { console.log('⚠️ 못 바꿈', page, k); process.exit(1); }
+    .replace(/<a href="\.\/">투데이 내전 홈페이지<\/a>\s*·\s*/, '')   // 🟦 이 주소 안에서는 GitHub 홈페이지 링크 안 보임
+    .split(REL).join('/dl').split(OGI).join('https://todaynaejeon.pages.dev/img/');   // 약관·처리방침(terms.html·privacy.html) = 상대 주소 그대로 → 아래 사본
+  for (const k of ['<base href="/">']) if (!h.includes(k)) { console.log('⚠️ 못 바꿈', page, k); process.exit(1); }
+  if (/github\.com\/SOHADA2|sohada2\.github\.io\/today-naejeon\/(terms|privacy)/i.test(h)) { console.log('⚠️ GitHub 주소 남음', page); process.exit(1); }
   fs.writeFileSync(path.join(D, page + '.html'), h);
   fs.copyFileSync(path.join(R, 'docs', page + '.js'), path.join(D, page + '.js'));
 }
-fs.copyFileSync(path.join(R, 'docs', 'servers.js'), path.join(D, 'servers.js'));
+// 설치 버튼 = /dl(pages/functions/dl.js) — servers.js의 GitHub 최신 파일 찾기를 덮어씀
+fs.writeFileSync(path.join(D, 'servers.js'), fs.readFileSync(path.join(R, 'docs', 'servers.js'), 'utf8') + "\n// 🟦 todaynaejeon.pages.dev = 설치 파일을 이 주소(/dl)로\nwindow.tnDlLinks = els => els.forEach(el => { if (el) el.href = '/dl'; });\n");
+// 📜 약관·처리방침 사본(이 주소 안에서 열림 · 「홈페이지」 돌아가기 = 뒤로)
+for (const page of ['terms', 'privacy']) {
+  let h = fs.readFileSync(path.join(R, 'docs', page + '.html'), 'utf8');
+  h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<base href="/">')
+    .replace('<a class="back" href="./">← 투데이 내전 홈페이지</a>', '<a class="back" href="/queue" onclick="if (history.length > 1) { history.back(); return false; }">← 돌아가기</a>');
+  if (!h.includes('<base href="/">') || !h.includes('← 돌아가기')) { console.log('⚠️ 못 바꿈', page); process.exit(1); }
+  fs.writeFileSync(path.join(D, page + '.html'), h);
+}
 fs.mkdirSync(path.join(D, 'admin'), { recursive: true }); fs.copyFileSync(path.join(R, 'docs', 'admin', 'tourney.js'), path.join(D, 'admin', 'tourney.js'));   // 대진 계산(tourney.html이 읽음)
 fs.copyFileSync(path.join(R, 'docs', 'img', 'icon.png'), path.join(D, 'img', 'icon.png'));
 for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'server'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'server', f), path.join(D, 'img', 'server', f));
