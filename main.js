@@ -1071,6 +1071,28 @@ function stopDockStream() { if (dockProc) { try { dockProc.kill(); } catch (_) {
 // 🛡️ v0.1.293 보안 점검: 숫자여야 하는 칸(킬·데스·피해량…)은 서버에서 읽는 순간 숫자로 — 남이 그 칸에 글자·태그를 넣어도 화면(innerHTML)·합계에 안 섞이게
 const NUMK = new Set(['kills', 'deaths', 'assists', 'damage', 'gold', 'cs', 'doubleKills', 'tripleKills', 'quadraKills', 'pentaKills', 'taken', 'mitig', 'heal', 'healMates', 'shieldMates', 'cc', 'ccTotal', 'gameTime', 'championId', 'profileIconId']);
 const numRev = (k, v) => (NUMK.has(k) && v != null && typeof v !== 'number') ? (Number(v) || 0) : v;
+// ⏱️ v0.1.356 PC 시계 보정(2026-12-04 사장님 시험: 한 사람 PC 시계가 2분 늦어 접속 신호 시각이 늘 2분 전 → 다른 앱이 「나간 사람」으로 봄 → 대회 자리를 못 받고 자기 화면엔 「후보」)
+//   Firebase 응답 Date 머리(초 단위)로 서버와의 차이를 재서(가운데 값 · 3초 넘게 차이 날 때만) main의 Date.now에 더함 + 화면 창(카운트다운)에도 같은 값
+//   🧪 개발 실행만 TN_CLOCK_SKEW=ms(이 PC 시계를 일부러 틀리게)
+const _realNow = (() => { const r = Date.now.bind(Date), sk = !app.isPackaged ? Number(process.env.TN_CLOCK_SKEW) || 0 : 0; return sk ? () => r() + sk : r; })();
+const _clk = { off: 0, s: [] };
+function clockSample(host, res, t0) {
+  if (!/firebasedatabase\.app$|firebaseio\.com$/.test(String(host || ''))) return;
+  const sv = Date.parse((res && res.headers && res.headers.date) || ''); if (!sv) return;
+  const t1 = _realNow(); if (t1 - t0 > 3000) return;   // 오래 걸린 응답은 버림
+  _clk.s.push(sv + 500 - (t0 + t1) / 2); if (_clk.s.length > 9) _clk.s.shift();   // Date 머리 = 초 내림 → +0.5초 · 요청 가운데 시각
+  if (_clk.s.length < 3) return;
+  const m = [..._clk.s].sort((a, b) => a - b)[_clk.s.length >> 1], off = Math.abs(m) > 3000 ? Math.round(m) : 0;
+  if (Math.abs(off - _clk.off) <= 1500) return;
+  console.log(`[clock] PC 시계 ${off ? Math.round(Math.abs(off) / 1000) + '초 ' + (off > 0 ? '늦음' : '빠름') + ' → 서버 시각에 맞춤' : '정상 → 보정 끔'}`);
+  _clk.off = off; clockPush();
+}
+Date.now = () => _realNow() + _clk.off;
+function clockPush(wc) {   // 화면 창 Date.now도 같은 차이로(대회 카운트다운·핑 등 서버 시각과 견주는 곳)
+  const code = `(()=>{const r=Date.now.__r||Date.now;const f=()=>r.call(Date)+${_clk.off};f.__r=r;Date.now=f;})()`;
+  for (const w of wc ? [wc] : require('electron').webContents.getAllWebContents()) { try { if (!w.isDestroyed()) w.executeJavaScript(code).catch(() => {}); } catch (_) {} }
+}
+app.on('web-contents-created', (_e, wc) => wc.on('dom-ready', () => { if (_clk.off) clockPush(wc); }));
 function getJson(opts) {
   if (typeof opts === 'string' && opts.startsWith(FIREBASE_DB + '/')) { const p = urlPath(opts); if (pathBad(p)) return Promise.resolve(null); if (onC(p)) opts = CDB.url + opts.slice(FIREBASE_DB.length); return tokFor(p).then(tok => getJsonRaw(withAuth(opts, tok), numRev)).then(x => x && typeof x === 'object' && x.error === 'Permission denied' ? null : x); }   // 🔐 v0.1.243 읽기가 막힌 칸 = 없음으로
   return getJsonRaw(opts);
@@ -1078,7 +1100,9 @@ function getJson(opts) {
 const withAuth = (url, tok) => !tok || tok === NOAUTH ? url : `${url}${url.includes('?') ? '&' : '?'}auth=${tok}`;
 function getJsonRaw(opts, rev) {
   return new Promise(resolve => {
+    const t0 = _realNow();
     const req = https.get(opts, res => {
+      clockSample(typeof opts === 'string' ? (() => { try { return new URL(opts).hostname; } catch (_) { return ''; } })() : opts && opts.host, res, t0);
       let d = ''; res.setEncoding('utf8'); res.on('data', c => d += c);
       res.on('end', () => { try { resolve(JSON.parse(d, rev)); } catch (_) { resolve(null); } });
     });
@@ -1163,10 +1187,11 @@ const liveClientPlayerList = () => getJson({ host: '127.0.0.1', port: 2999, path
 // ── HTTPS 요청(JSON body) — 익명 인증·Firebase 쓰기용 ─────────────────────
 function reqJson(method, url, body) {
   return new Promise(resolve => {
-    const u = new URL(url);
+    const u = new URL(url), t0 = _realNow();
     const data = body === undefined ? null : JSON.stringify(body);
     const req = https.request({ hostname: u.hostname, path: u.pathname + u.search, method,
       headers: data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, res => {
+      clockSample(u.hostname, res, t0);
       let d = ''; res.setEncoding('utf8'); res.on('data', c => d += c);
       res.on('end', () => { try { resolve({ status: res.statusCode, json: JSON.parse(d) }); } catch (_) { resolve({ status: res.statusCode, json: null }); } });
     });
