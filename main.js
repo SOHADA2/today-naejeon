@@ -886,6 +886,27 @@ function onLobbySeat(d) {
   // 🚪 문 닫힌 채 게임이 아니게 됨(게임 끝·닷지·클라 종료) → 3초 안에 클라가 돌아오면 거기서 문이 열리고, 안 돌아오면 합친 창으로
   if (_door === 'closed' && !GAME_PH.has(lobbyPhase)) setTimeout(() => { if (_door === 'closed' && _floating && !inGame && !GAME_PH.has(lobbyPhase)) floatPanels(); }, 3000);
 }
+// 🙈 2026-12-04 롤 대기방 가림 감지(사장님: 정보 보기에 들어가면 팀 표시가 그 위에 겹침) — 롤은 지금 어느 화면인지 알려 주는 주소가 없음(LCU /help에 없음)
+//   → 대기방 줄 구분선(1280×720 기준 y 313·361·409·457 · 두 팀 칸 x 120~500 / 620~1000 · 실측 밝기 차 ~53)이 보이는지 화면 캡처로 봄
+//   표시가 떠 있어야 할 때만 2.5초마다(전체 화면 캡처 ~0.47초 · 창 하나만 찍기는 3.3초라 못 씀) · 4줄 중 3줄 이상 두 칸 다 보이면 대기방 · 아니면 가려짐 → 표시 숨김 · 캡처는 메모리에서만(저장 안 함)
+let _lobbyCovered = false, _coverBusy = false, _coverAt = 0;
+function lobbyCoverTick(p) {
+  if (_coverBusy || Date.now() - _coverAt < 2500 || !p) return;
+  _coverBusy = true; _coverAt = Date.now();
+  let dsp; try { const sf0 = screen.getPrimaryDisplay().scaleFactor || 1; dsp = screen.getDisplayNearestPoint({ x: Math.round((p[0] + p[2]) / 2 / sf0), y: Math.round((p[1] + p[3]) / 2 / sf0) }); } catch (_) { _coverBusy = false; return; }
+  const sf = dsp.scaleFactor || 1, W = Math.round(dsp.size.width * sf), H = Math.round(dsp.size.height * sf);
+  require('electron').desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: W, height: H }, fetchWindowIcons: false }).then(src => {
+    const s = (src || []).find(x => String(x.display_id) === String(dsp.id)) || (src || [])[0]; if (!s) return;
+    const img = s.thumbnail, sz = img.getSize(); if (!sz.width) return;
+    const bm = img.toBitmap(), sx = sz.width / W, ox = dsp.bounds.x * sf, oy = dsp.bounds.y * sf, k = (p[2] - p[0]) / 1280;
+    const px = (rx, ry) => [Math.round((p[0] - ox + rx * k) * sx), Math.round((p[1] - oy + ry * k) * sx)];
+    const rowAvg = (x0, x1, y) => { if (y < 0 || y >= sz.height) return 0; let t = 0, n = 0; for (let x = Math.max(0, x0); x < Math.min(sz.width, x1); x += 3) { const i = (y * sz.width + x) * 4; t += 0.114 * bm[i] + 0.587 * bm[i + 1] + 0.299 * bm[i + 2]; n++; } return n ? t / n : 0; };
+    const lineOk = (rx0, rx1, ry) => { const [x0, y] = px(rx0, ry), [x1] = px(rx1, ry), d = Math.max(3, Math.ceil(3 * k * sx));
+      const line = Math.max(rowAvg(x0, x1, y - 1), rowAvg(x0, x1, y), rowAvg(x0, x1, y + 1)), bg = (rowAvg(x0, x1, y - d) + rowAvg(x0, x1, y + d)) / 2; return line - bg > 15; };
+    const n = [313, 361, 409, 457].filter(ry => lineOk(120, 500, ry) && lineOk(620, 1000, ry)).length, cov = n < 3;
+    if (cov !== _lobbyCovered) { _lobbyCovered = cov; console.log('[slot] 롤 대기방', cov ? '가려짐 → 표시 숨김' : '다시 보임', `(구분선 ${n}/4)`); try { if (_lastRect) updateSlotMarker(_lastRect); } catch (_) {} }
+  }).catch(() => {}).finally(() => { _coverBusy = false; });
+}
 function updateSlotMarker(p) {   // p=[L,T,R,B] 원시 px(클라 감지됨)
   // 🎨 v0.1.218(사장님: 자리는 앱이 자동으로 옮겨 주니 「1팀 ✓」 마커는 의미 없음 → 1팀·2팀 칸을 테두리로 잘 보이게 + 투데이 내전 방장을 롤 화면에서도 잘 보이게)
   //   롤 사용자 설정 대기방 + 투데이 방 안 + 클라(또는 우리 창)가 활성일 때만 · 1팀 칸 = 파란 테두리 · 2팀 = 빨간 테두리(내 팀이 정해졌으면 내 팀을 진하게 + 「내 팀」) · 방장 줄 = 금색 띠 + 「투데이 방장」
@@ -893,7 +914,9 @@ function updateSlotMarker(p) {   // p=[L,T,R,B] 원시 px(클라 감지됨)
   //   창 = 기준 좌표 x 30~1034 · y 186~466 을 덮는 투명 창(클릭 통과) · 그 안은 기준 좌표로 그리고 zoom으로 키움
   const inLobby = lobbyPhase === 'Lobby' && lobbyCustom === true;
   try { cpingSync(p); } catch (_) {}   // 📍 v0.1.221 롤 클라 핑(게임 밖 모든 화면)
-  if (config.slot === false || inGame || !room || !clientFg || !inLobby) { _hideSlotOnly(); return; }
+  if (config.slot === false || inGame || !room || !clientFg || !inLobby) { _lobbyCovered = false; _hideSlotOnly(); return; }
+  lobbyCoverTick(p);   // 🙈 2026-12-04 롤 대기방이 다른 화면(정보 보기·설정 등)에 가려지면 표시를 숨김
+  if (_lobbyCovered) { _hideSlotOnly(); return; }
   if (!slotWin || slotWin.isDestroyed()) createSlotWin();
   const sf = (screen.getPrimaryDisplay().scaleFactor) || 1;
   const cx = p[0] / sf, cy = p[1] / sf, cw = (p[2] - p[0]) / sf;
