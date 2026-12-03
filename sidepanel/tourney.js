@@ -45,10 +45,8 @@
     if (!m) return '';
     const nm = (tm, cls) => `<div class="tf-side ${cls}${tm ? '' : ' tbd'}${m.win && tm && m.win === tm.id ? ' win' : ''}${m.win && tm && m.win !== tm.id ? ' lose' : ''}"${tm ? ` style="--h:${hueOf(tm.id)}"` : ''}>${em(tm && tm.id, 'lg')}<b class="tf-n" title="${tm ? escH(tm.name) : ''}">${tm ? escH(tm.name) : '미정'}</b></div>`;
     const wn = m.when && m.state !== 'done' && m.state !== 'live' && !m.cur ? `<span class="tf-when"><b class="num">${escH(whenTx(m.when))}</b><em>${escH(cdTx(m.when))}</em></span>` : '';
-    const can = d.canStart && t.st === 'live' && m.a && m.b && m.state !== 'done';
     const foot = m.cur ? `<div class="tf-foot"><span>대기실에 올라가 있습니다</span>${d.canStart ? '<button class="tr-go plain" data-cancel="1">취소</button>' : ''}</div>`
-      : can ? `<button class="ui-btn-gold tf-go" data-go="${escH(m.id)}">이 방에서 시작</button>`
-      : m.state === 'done' ? '' : m.mine && m.a && m.b ? '<div class="tf-foot"><span>방장이 방에서 이 경기를 시작하면 대기실에 올라옵니다</span></div>'
+      : m.state === 'done' ? '' : m.mine && m.a && m.b ? '<div class="tf-foot"><span>경기 방이 열리면 앱이 자동으로 들어갑니다 · 롤과 앱을 켜 두세요</span></div>'
       : !m.a || !m.b ? '<div class="tf-foot"><span>앞 경기가 끝나면 상대가 정해집니다</span></div>' : '';
     return `<div class="tr-focus${m.mine ? ' mine' : ''}${m.state === 'live' || m.cur ? ' live' : ''}${m.state === 'done' ? ' done' : ''}" style="--ha:${hueOf(m.a && m.a.id)};--hb:${hueOf(m.b && m.b.id)}"><div class="tf-h"><b>${m.mine ? '내 경기 · ' : ''}${escH(title(m))}</b><small>${BO(m.bo)}</small><span class="tr-st${m.state === 'live' || m.cur ? ' live' : ''}">${ST(m)}</span></div>`
       + `<div class="tf-vs">${nm(m.a, 'a')}<div class="tf-mid"><span class="tf-sc num${m.n > 0 ? '' : ' vs'}">${m.n > 0 ? `${m.sa} : ${m.sb}` : 'VS'}</span>${wn}</div>${nm(m.b, 'b')}</div>${foot}</div>`;
@@ -93,7 +91,6 @@
     body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { T.pick = b.dataset.m; draw(); });
     body.querySelectorAll('[data-team]').forEach(b => b.onclick = () => { T.team = T.team === b.dataset.team ? null : b.dataset.team; draw(); });
     body.querySelectorAll('.pf-link').forEach(a => a.onclick = () => openProfile({ name: a.dataset.name }));
-    body.querySelectorAll('[data-go]').forEach(b => b.onclick = () => act(() => window.api.tourneyStart(t.id, b.dataset.go), `「${t.name}」 ${title(fm)} 을(를) 이 방에서 시작할까요?\n대기실에 두 팀 등록 선수가 올라가고, 다른 사람은 관전이 됩니다.`));
     body.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => act(() => window.api.tourneyCancel()));
   }
   async function act(fn, ask) {

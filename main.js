@@ -2681,26 +2681,7 @@ async function tourneyView(force) {
   });
   return { ok: true, list, canStart: !!(config.isHost && room), inRoom: !!room, cur: cur.tid ? { tid: cur.tid, mid: cur.mid } : null, web: community ? community.id : null };   // 🏆 v0.1.332 web = 대회 페이지(todaynaejeon.pages.dev/t/{서버}) · 기본 서버는 없음
 }
-async function tourneyStart(tid, mid) {   // 👑 방장: 이 방에서 이 대회 경기를 함 = 대기실에 두 팀(등록 선수만 · 팀장 → 선수 → 후보 순으로 5명)·이름·판수
-  if (!config.isHost || !room) return { ok: false, err: '방장이 방 안에서 시작할 수 있습니다 · 먼저 방을 만들어 주세요' };
-  if (sessionData && ['draft', 'teams', 'vote'].includes(sessionData.phase)) return { ok: false, err: '진행 중인 판이 끝난 뒤에 고를 수 있습니다' };
-  const raw = await tnFetch(true), t = raw && raw[tid];
-  if (!t || t.st !== 'live') return { ok: false, err: '진행 중인 대회가 아닙니다' };
-  const m = tourney.resolve(t).matches[mid];
-  if (!m || !m.ta || !m.tb) return { ok: false, err: '아직 두 팀이 정해지지 않은 경기입니다' };
-  if (m.state === 'done') return { ok: false, err: '이미 끝난 경기입니다' };
-  const multi = Object.values(t.matches).filter(x => x.r === m.r).length > 1;
-  const c = serCfg({ bo: m.bo, a: m.ta.name, b: m.tb.name, tid, mid, ta: m.a, tb: m.b, tn: t.name, rn: m.rn + (multi ? ` ${m.no}경기` : '') });
-  const [L, P] = await Promise.all([fetchLobby(), fetchPresence()]); lobbyRaw = L || null; presenceRaw = P || null;
-  const v = lobbyView(), sides = {};
-  for (const [team, tmId] of [['teamA', m.a], ['teamB', m.b]]) {
-    const mem = (t.teams[tmId] && t.teams[tmId].mem) || {};
-    v.members.filter(x => x.st === 'in' && mem[x.key]).sort((x, y) => (TN_ROLE[mem[x.key].r || ''] ?? 1) - (TN_ROLE[mem[y.key].r || ''] ?? 1)).slice(0, tourney.MAIN_MAX).forEach(x => { sides[fbKeyOf(x.name)] = team; });
-  }
-  const gu = tnGameUp(t);   // 🗺️ 2026-12-03 대회 게임(협곡/아수라장)도 대기실에 — 안 하면 방장이 직접 안 바꿨을 때 롤 로비가 다른 게임으로 만들어졌음
-  lobbyLocal(L2 => { L2.series = c; L2.sides = sides; L2.mode = 'manual'; L2.captains = null; Object.assign(L2, gu); });
-  return lobbyWrite(fbUpdate(`${RP()}/lobby`, Object.assign({ series: c, sides: Object.keys(sides).length ? sides : null, mode: 'manual', captains: null }, gu)));
-}
+// 🗑️ v0.1.352 「이 방에서 시작」(방장이 아무 방에서 대회 경기를 올리던 v0.1.291 방식) 뺌 = 경기 방은 운영 보드가 열고 선수는 자동 입장(v0.1.344) · 같은 경기가 두 방으로 갈라질 수 있었음
 // 🗺️ 대회 게임 = 운영 보드 「참가자·점수」의 계산 방법(pcfg.game sr|aram) · 정해 둔 대회만(옛 대회 = 대기실 그대로) · 협곡 픽 방식 = 지금 고른 것 · 없으면 토너먼트 교차 선택
 function tnGameUp(t) {
   const g = t && t.pcfg && (t.pcfg.game === 'sr' || t.pcfg.game === 'aram') ? t.pcfg.game : null;
@@ -5413,7 +5394,6 @@ ipcMain.handle('lobby-sides-prev', () => lobbySidesPrev());
 ipcMain.handle('lobby-sides-clear', () => lobbySidesClear());
 ipcMain.handle('lobby-series', (_e, v) => lobbySeries(v));   // 🏆 v0.1.288 시리즈·팀 이름
 ipcMain.handle('tourney-data', (_e, force) => tourneyView(!!force).catch(e => ({ ok: false, err: String(e && e.message || e), list: [] })));   // 🏆 v0.1.291 대회
-ipcMain.handle('tourney-start', (_e, { tid, mid }) => tourneyStart(String(tid), String(mid)));
 ipcMain.handle('tourney-cancel', () => tourneyCancel());
 ipcMain.handle('lobby-reopen', () => lobbyReopen());
 ipcMain.handle('rooms-data', () => roomsView());   // 🚪 방 목록
