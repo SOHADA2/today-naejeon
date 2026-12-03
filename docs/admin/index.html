@@ -250,6 +250,24 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tnb .tag{margin:0}
 .tn-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 .tn-help{margin:8px 0 0;font-size:12.5px;color:var(--ink-3)}
+/* 🎲 v0.1.353 운영 내전 판 짜기 · 📋 신청 명단 붙여넣기 */
+.tn-paste{margin-top:10px} .tn-paste summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--gold)} .tn-paste textarea{width:100%;margin-top:8px;resize:vertical;font:inherit;font-size:13px} .tn-paste .row{margin-top:6px}
+.ih-set .ih-h,.ih-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px} .ih-h b{font-size:15px}
+.ih-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center} .ih-row label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)} .ih-row select{padding:5px 6px} .ih-ck{cursor:pointer}
+.ih-pool{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ih-p{display:flex;align-items:center;gap:6px;padding:6px 9px;font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg);border:1px solid var(--rule-2);cursor:pointer;clip-path:var(--cut-sm);max-width:240px}
+.ih-p b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0} .ih-p small{flex:none;color:var(--ink-3)} .ih-p em{flex:none;font-style:normal;font-size:11px;font-weight:800;padding:0 4px}
+.ih-p .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--rule-2)} .ih-p .dot.on{background:var(--ok)}
+.ih-p.pin{border-color:var(--gold)} .ih-p.pin em{color:#1a1206;background:var(--gold)} .ih-p.out{opacity:.45} .ih-p.out em{color:var(--ink);background:var(--rule-2)}
+.ih-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.ih-mt{border:1px solid var(--rule-2);background:var(--bg);clip-path:var(--cut-sm);padding:9px 10px 10px;min-width:0}
+.ih-mh{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;margin-bottom:7px} .ih-mh span{color:var(--ink-3);font-weight:600}
+.ih-two{display:grid;grid-template-columns:1fr 1fr;gap:8px} .ih-t{min-width:0;display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--t1);padding-left:7px} .ih-t.b{border-left-color:var(--t2)}
+.ih-tt{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:var(--ink-2)} .ih-tt .num{color:var(--gold)}
+.ih-m{display:flex;align-items:center;gap:6px;padding:4px 6px;font:inherit;font-size:12.5px;color:var(--ink);background:var(--bg-2);border:1px solid transparent;cursor:pointer;text-align:left;min-width:0}
+.ih-m i{flex:none;font-style:normal;font-size:11px;color:var(--ink-3);width:26px} .ih-m b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ih-m small{flex:none;color:var(--ink-3)}
+.ih-m.sw{border-color:var(--gold);background:rgba(214,179,106,.12)}
+.tn-rows .tn-row small{margin-left:auto;font-size:11.5px;color:var(--ink-3)}
 .tn-hd{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}
 .tn-hd h2{margin:0;font-size:20px;display:flex;align-items:center;gap:8px;min-width:0} .tn-hd h2 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tn-hd .meta{margin-top:3px;font-size:13px;color:var(--ink-2)} .tn-hd .meta b{color:var(--gold)}
@@ -575,7 +593,7 @@ body.tn-dragging .tn-slot,body.tn-picking .tn-slot{opacity:1;border-color:rgba(2
         <div class="tn-bar"><span class="en">TOURNAMENTS</span><div class="tn-list" id="tn-list"></div><button class="btn sm" id="tn-new-btn">＋ 새 대회</button></div>
         <div id="tn-form" class="tn-form hide">
           <div class="row"><input id="tn-name" class="in" maxlength="30" placeholder="대회 이름 (예: 가을 멸망전)" style="flex:1;min-width:180px">
-            <select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option></select>
+            <select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option><option value="ih">운영 내전(판마다 운영진이 팀을 짬)</option></select>
             <select id="tn-bo"><option value="1">단판</option><option value="3" selected>3판 2선승</option><option value="5">5판 3선승</option></select>
             <select id="tn-bof" title="싱글 토너먼트 결승 판수"><option value="0">결승도 같게</option><option value="3">결승 3판 2선승</option><option value="5">결승 5판 3선승</option></select>
             <button class="btn gold" id="tn-go">만들기</button></div>
@@ -612,7 +630,7 @@ body.tn-dragging .tn-slot,body.tn-picking .tn-slot{opacity:1;border-color:rgba(2
 <div class="toast" id="toast"></div>
 
 <script src="../servers.js?v=202612021400"></script>
-<script src="tourney.js?v=202612031200"></script>
-<script type="module" src="admin.js?v=202612031800"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="tourney.js?v=202612041000"></script>
+<script type="module" src="admin.js?v=202612041000"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

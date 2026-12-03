@@ -1,15 +1,20 @@
 // 🏆 대회 핵심 계산(v0.1.291) — 대진 만들기(싱글 토너먼트·풀리그) · 점수·진출·순위 계산 · 순수 함수(서버·화면 없음)
 //   쓰는 곳 = 앱 main.js(require) · 운영 보드 docs/admin/tourney.js(같은 파일의 사본 · <script> → window.tnTourney)
 //   ⚠️ 이 파일을 고치면 docs/admin/tourney.js에도 그대로 복사(tools/tourney-test.cjs가 두 파일이 같은지 검사)
-//   대회 = { name, fmt: 'se'|'rr', bo, boF(결승 판수 · se만), st: 'draft'|'live'|'done', at, by,
+//   🎲 v0.1.353 운영 내전(fmt 'ih' · 사장님: 일반 대회 말고 운영진이 짜 주는 내전 · 판마다 팀을 새로 · 최대한 자유롭게 직접 설정)
+//     = 참가자(pts) → 판(r)마다 운영 보드가 그 판의 팀 teams/{r{판}m{경기}a|b}(mem = 그 판 선수 · cap = 진영 고르는 사람)과 경기 matches/{r{판}m{경기}} = { r, i, a, b, bo | fix } 를 새로 넣음
+//     · bo = 선승(먼저 need판) · fix = 고정 N판(승패 상관없이 N판 · 같으면 무승부) · 대진(fa·fb) 없음 = 경기마다 따로 · 순위 = 개인(판·승·패) · 우승 없음
+//     · 경기 방·자동 입장·진영·롤 로비·결과(res)는 대회와 같은 길(팀이 판마다 새로 생길 뿐)
+//   대회 = { name, fmt: 'se'|'rr'|'ih', bo, boF(결승 판수 · se만), st: 'draft'|'live'|'done', at, by,
 //            teams: { 팀id: { name, tag, seed, mem: { puuid: { n: 이름, r: 'cap'|'sub'|'' } } } },
 //            matches: { 경기id: { r: 라운드(1~), i: 그 라운드 안 순서(0~), a, b(팀id · se 2라운드부터는 없음), fa, fb(앞 경기 id = 그 승자가 올라옴), bo, win(운영자가 정한 승자 팀id · 기권·부전승) } },
 //            res: { 경기id: { 게임번호: { w: 이긴 팀id, day, at, n } } } }   ← res만 선수(방장 앱)가 씀 · 나머지는 운영자
 //   ⚖️ 라이엇 규정(2025-05-29 General Policies): 시드는 무작위·운영자 손으로만(MMR·ELO 같은 점수로 시드 금지)
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.tnTourney = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   const need = bo => Math.ceil((Number(bo) || 1) / 2);
-  const BO_KO = bo => bo === 5 ? '5판 3선승' : bo === 3 ? '3판 2선승' : '단판';
-  const roundName = (fmt, r, rounds) => { if (fmt === 'rr') return r + '라운드'; const left = rounds - r; return left === 0 ? '결승' : left === 1 ? '4강' : left === 2 ? '8강' : left === 3 ? '16강' : Math.pow(2, left + 1) + '강'; };
+  const BO_KO = bo => { bo = Number(bo) || 1; return bo <= 1 ? '단판' : `${bo}판 ${need(bo)}선승`; };
+  const MODE_KO = m => m && m.fix ? `고정 ${m.fix}판` : BO_KO(m && m.bo);   // 🎲 운영 내전 판 수 방식
+  const roundName = (fmt, r, rounds) => { if (fmt === 'ih') return r + '판째'; if (fmt === 'rr') return r + '라운드'; const left = rounds - r; return left === 0 ? '결승' : left === 1 ? '4강' : left === 2 ? '8강' : left === 3 ? '16강' : Math.pow(2, left + 1) + '강'; };
   // 시드 자리(1 vs 꼴찌 · 2 vs 그다음…) — 크기 n(2의 거듭제곱)의 표준 대진 순서
   function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1, x = []; for (const s of o) x.push(s, m - s); o = x; } return o; }
   // 싱글 토너먼트 — ids = 시드 순서(1번 시드부터) · 팀 수가 2의 거듭제곱이 아니면 높은 시드가 부전승(1라운드 경기에 bye)
@@ -40,12 +45,12 @@
   }
   // 계산 — 경기마다 두 팀·점수·승자·상태 · 라운드 묶음 · (풀리그) 순위 · 우승
   function resolve(T) {
-    const teams = (T && T.teams) || {}, MS = (T && T.matches) || {}, RES = (T && T.res) || {}, out = {}, fmt = T && T.fmt === 'rr' ? 'rr' : 'se';
+    const teams = (T && T.teams) || {}, MS = (T && T.matches) || {}, RES = (T && T.res) || {}, out = {}, fmt = T && (T.fmt === 'rr' || T.fmt === 'ih') ? T.fmt : 'se';
     const ids = Object.keys(MS).sort((x, y) => (MS[x].r - MS[y].r) || (MS[x].i - MS[y].i));
     const rounds = ids.reduce((mx, k) => Math.max(mx, MS[k].r || 1), 0);
     const tm = id => (id && teams[id]) ? { id, name: teams[id].name || '?', tag: teams[id].tag || '' } : null;
     for (const id of ids) {   // 라운드 순서라 앞 경기가 먼저 계산돼 있음
-      const m = MS[id], bo = Number(m.bo) || 1, nd = need(bo);
+      const m = MS[id], fix = Math.max(0, Math.floor(Number(m.fix) || 0)), bo = fix || Number(m.bo) || 1, nd = fix || need(bo);
       const a = m.a || (m.fa && out[m.fa] && out[m.fa].win) || null, b = m.b || (m.fb && out[m.fb] && out[m.fb].win) || null;
       const games = Object.entries(RES[id] || {}).filter(([, g]) => g && g.w).map(([gid, g]) => ({ gid, w: g.w, day: g.day || null, at: g.at || 0, n: g.n || 0 })).sort((x, y) => x.at - y.at);
       const sa = games.filter(g => g.w === a).length, sb = games.filter(g => g.w === b).length;
@@ -53,18 +58,26 @@
       const emptyA = !a && (!m.fa || (out[m.fa] && out[m.fa].state === 'void')), emptyB = !b && (!m.fb || (out[m.fb] && out[m.fb].state === 'void'));
       let win = null, state = 'wait', how = null;
       if (m.win && (m.win === a || m.win === b)) { win = m.win; state = 'done'; how = 'admin'; }
+      else if (a && b && fix) { if (games.length >= fix) { state = 'done'; win = sa > sb ? a : sb > sa ? b : null; if (!win) how = 'draw'; } else state = games.length ? 'live' : 'ready'; }   // 🎲 고정 N판
       else if (a && b) { if (sa >= nd) { win = a; state = 'done'; } else if (sb >= nd) { win = b; state = 'done'; } else state = games.length ? 'live' : 'ready'; }
       else if (a && emptyB) { win = a; state = 'done'; how = 'bye'; }
       else if (b && emptyA) { win = b; state = 'done'; how = 'bye'; }
       else if (emptyA && emptyB) state = 'void';
-      out[id] = { id, r: m.r, i: m.i, bo, need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds), no: m.i + 1 };
+      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds), no: m.i + 1 };
     }
     const byRound = [];
     for (let r = 1; r <= rounds; r++) byRound.push({ r, name: roundName(fmt, r, rounds), matches: ids.filter(k => MS[k].r === r).map(k => out[k]) });
     let standings = null, champ = null;
     const real = ids.map(k => out[k]).filter(m => m.how !== 'bye' && m.state !== 'void');
     const allDone = real.length > 0 && real.every(m => m.state === 'done');
-    if (fmt === 'rr') {
+    if (fmt === 'ih') {   // 🎲 운영 내전 = 개인 순위(판 단위 · 후보 빼고) · 승 → 승률 → 판 수 → 이름 · 우승 없음
+      const P = {}, memOf = tid => Object.entries(((teams[tid] || {}).mem) || {}).filter(([, v]) => v && v.r !== 'sub');
+      for (const m of real) for (const tid of [m.a, m.b]) for (const [k, v] of memOf(tid)) { if (!P[k]) P[k] = { k, name: v.n || '?', g: 0, w: 0, l: 0, m: 0 }; else if (v.n) P[k].name = v.n; P[k].m++; }
+      for (const m of real) for (const g of m.games) { const W = g.w === m.a || g.w === m.b ? g.w : null; if (!W) continue; const L = W === m.a ? m.b : m.a;
+        for (const [k] of memOf(W)) { P[k].g++; P[k].w++; } for (const [k] of memOf(L)) { P[k].g++; P[k].l++; } }
+      standings = Object.values(P).sort((x, y) => (y.w - x.w) || ((y.g ? y.w / y.g : 0) - (x.g ? x.w / x.g : 0)) || (y.g - x.g) || String(x.name).localeCompare(String(y.name), 'ko'));
+      standings.forEach((p, i) => { p.rank = i + 1; });
+    } else if (fmt === 'rr') {
       const P = {}; for (const id of Object.keys(teams)) P[id] = { id, name: teams[id].name || '?', tag: teams[id].tag || '', w: 0, l: 0, gw: 0, gl: 0, beat: {} };
       for (const m of real) { if (!P[m.a] || !P[m.b]) continue; P[m.a].gw += m.sa; P[m.a].gl += m.sb; P[m.b].gw += m.sb; P[m.b].gl += m.sa;
         if (m.state === 'done' && m.win) { P[m.win].w++; P[m.lose].l++; P[m.win].beat[m.lose] = 1; } }
@@ -73,7 +86,7 @@
       standings = Object.values(P).sort((x, y) => (y.w - x.w) || ((y.gw - y.gl) - (x.gw - x.gl)) || (cnt[key(x)] === 2 ? (y.beat[x.id] || 0) - (x.beat[y.id] || 0) : 0) || (y.gw - x.gw) || String(x.name).localeCompare(String(y.name), 'ko'));
       standings.forEach((p, i) => { p.rank = i + 1; delete p.beat; });
       if (allDone && standings.length) champ = standings[0].id;
-    } else { const f = ids.length ? out[ids[ids.length - 1]] : null; if (f && f.state === 'done') champ = f.win; }
+    } else if (fmt === 'se') { const f = ids.length ? out[ids[ids.length - 1]] : null; if (f && f.state === 'done') champ = f.win; }
     return { fmt, rounds, byRound, matches: out, standings, champ: champ ? tm(champ) : null, allDone };
   }
   // 팀 인원 검사 — 선수 5명(팀장 포함) + 후보 2명까지
@@ -139,19 +152,22 @@
   //   방법 = 욕심(점수 높은 사람부터 합이 가장 낮은 팀의 빈 포지션) → 맞바꾸기 탐색 · 여러 번 다시 시작해서 가장 좋은 것들 중 무작위(다시 섞기 = 다른 답)
   function autoAssign(o) {
     const c = o.cfg || PT_DEF, P = o.pts || {}, evs = o.evs || {}, rnd = o.rnd || Math.random, SIZE = o.size || MAIN_MAX, cap = Number(o.cap) || 0;
+    const PAIR = o.pairs || null, PW = o.pairW != null ? Number(o.pairW) : 6;   // 🎲 운영 내전 = 전에 같은 팀이었던 두 사람(pairs['가|나'] = 횟수)이 또 같은 팀이면 한 번마다 PW점 나쁘게
     const pv = (k, pos) => { const v = playerPts(P[k] || {}, pos, c, evs[k]); return v == null ? 50 : v; };
     const offN = (k, pos) => c.game === 'sr' && P[k] && P[k].p1 && pos !== P[k].p1 ? (pos === P[k].p2 ? 1 : 2) : 0;   // 0 주 · 1 부 · 2 그 밖
     const OFF_COST = [0, 8, 25];   // 포지션 중요(사장님) → 부 포지션 = 팀 차이 8점 · 그 밖 = 25점만큼 나쁘게 침(주 포지션으로 다 채울 수 있으면 거의 늘 주 포지션)
     const T = o.teams.map(tm => { const used = new Set(tm.fixed.map(x => x.pos).filter(Boolean)); const fsum = tm.fixed.reduce((s, x) => s + pv(x.k, x.pos), 0);
       const open = c.game === 'sr' ? POS.filter(x => !used.has(x)).slice(0, Math.max(0, SIZE - tm.fixed.length)) : Array.from({ length: Math.max(0, SIZE - tm.fixed.length) }, () => null);
-      return { id: tm.id, fsum, open }; });
+      return { id: tm.id, fsum, open, fixedK: tm.fixed.map(x => x.k) }; });
     const slots = []; T.forEach((tm, ti) => tm.open.forEach(pos => slots.push({ ti, pos })));
     const free = o.free.slice();
     const score = A => { const sums = T.map(tm => tm.fsum); let off = 0, over = 0, empty = 0, nSub = 0, nOff = 0;
       A.forEach((k, si) => { const sl = slots[si]; if (k == null) { empty++; return; } sums[sl.ti] += pv(k, sl.pos); const o2 = offN(k, sl.pos); off += OFF_COST[o2]; if (o2 === 1) nSub++; if (o2 === 2) nOff++; });
       if (cap) for (const x of sums) if (x > cap) over += x - cap;
+      let rep = 0; if (PAIR && PW) { const G = T.map(tm => (tm.fixedK || []).slice()); A.forEach((k, si) => { if (k != null) G[slots[si].ti].push(k); });
+        for (const g of G) for (let x = 0; x < g.length; x++) for (let y = x + 1; y < g.length; y++) rep += PAIR[g[x] < g[y] ? g[x] + '|' + g[y] : g[y] + '|' + g[x]] || 0; }
       const mean = sums.reduce((x, y) => x + y, 0) / sums.length, sd = Math.sqrt(sums.reduce((x, y) => x + (y - mean) * (y - mean), 0) / sums.length), spread = Math.max(...sums) - Math.min(...sums);
-      return { v: spread * 0.5 + sd * 1.5 + off + over * 30 + empty * 40, sums, nSub, nOff, over, spread }; };   // 차이만 보면 가운데 팀을 바꿔도 값이 안 변해 탐색이 막힘 → 표준편차를 같이(매끄럽게)
+      return { v: spread * 0.5 + sd * 1.5 + off + over * 30 + empty * 40 + rep * PW, sums, nSub, nOff, over, spread, rep }; };   // 차이만 보면 가운데 팀을 바꿔도 값이 안 변해 탐색이 막힘 → 표준편차를 같이(매끄럽게)
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const greedy = () => {
       const A = new Array(slots.length).fill(null), sums = T.map(tm => tm.fsum);
@@ -181,12 +197,30 @@
     const bestV = all[0].sc.v, pick = all.filter(x => x.sc.v <= bestV + 1.5), ch = pick[Math.floor(rnd() * pick.length)];
     const assign = {}; T.forEach(tm => { assign[tm.id] = []; });
     ch.A.forEach((k, si) => { if (k != null) assign[T[slots[si].ti].id].push({ k, pos: slots[si].pos }); });
-    return { assign, sums: Object.fromEntries(T.map((tm, i) => [tm.id, r1(ch.sc.sums[i])])), spread: r1(ch.sc.spread), sub: ch.sc.nSub, off: ch.sc.nOff, over: r1(ch.sc.over), left: bench(ch.A), slots: slots.length };
+    return { assign, sums: Object.fromEntries(T.map((tm, i) => [tm.id, r1(ch.sc.sums[i])])), spread: r1(ch.sc.spread), sub: ch.sc.nSub, off: ch.sc.nOff, over: r1(ch.sc.over), rep: ch.sc.rep || 0, left: bench(ch.A), slots: slots.length };
   }
   // 상한 제안 = 자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합(올림) → 「이 상한이면 모든 팀을 포지션마다 1명씩 짤 수 있음」이 보장됨
   function suggestCap(o) { const r = autoAssign(Object.assign({}, o, { cap: 0 })); return { cap: Math.ceil(Math.max(...Object.values(r.sums))), r }; }
 
+  // 🎲 운영 내전 도우미 — 지난 판들에서 사람마다 뛴 판 수·마지막으로 쉰 판 · 같은 팀이었던 짝 횟수
+  function ihHistory(T) {
+    const MS = (T && T.matches) || {}, teams = (T && T.teams) || {}, played = {}, pairs = {}, rounds = {};
+    let last = 0; for (const m of Object.values(MS)) last = Math.max(last, Number(m.r) || 0);
+    for (const m of Object.values(MS)) for (const tid of [m.a, m.b]) {
+      const ks = Object.entries(((teams[tid] || {}).mem) || {}).filter(([, v]) => v && v.r !== 'sub').map(([k]) => k);
+      for (const k of ks) { played[k] = (played[k] || 0) + 1; (rounds[k] = rounds[k] || {})[m.r] = 1; }
+      for (let x = 0; x < ks.length; x++) for (let y = x + 1; y < ks.length; y++) { const key = ks[x] < ks[y] ? ks[x] + '|' + ks[y] : ks[y] + '|' + ks[x]; pairs[key] = (pairs[key] || 0) + 1; }
+    }
+    return { last, played, pairs, satLast: k => last > 0 && !(rounds[k] && rounds[k][last]) };
+  }
+  // 이번 판에 뛸 사람 고르기 — need명만 · 지난 판에 쉰 사람 → 판을 덜 뛴 사람 → 무작위 · pin = 운영진이 꼭 넣은 사람 · 나머지 = 대기
+  function ihPick(o) {
+    const keys = (o.keys || []).slice(), need0 = Math.max(0, Number(o.need) || 0), H = o.hist || { played: {}, satLast: () => false }, rnd = o.rnd || Math.random, pin = new Set(o.pin || []);
+    const sh = keys.map(k => ({ k, r: rnd() })).sort((a, b) => (pin.has(b.k) - pin.has(a.k)) || ((H.satLast(b.k) ? 1 : 0) - (H.satLast(a.k) ? 1 : 0)) || ((H.played[a.k] || 0) - (H.played[b.k] || 0)) || (a.r - b.r));
+    return { play: sh.slice(0, need0).map(x => x.k), bench: sh.slice(need0).map(x => x.k) };
+  }
+
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
-  return { need, BO_KO, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
+  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
     POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, evAdj, playerPts, teamPts, autoAssign, suggestCap };
 });

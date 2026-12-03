@@ -37,6 +37,8 @@ body.logo .hero-bg { display:none; }
 /* 🟢 v0.1.353 「접속 중」 다시 = 방 목록(넓게) | 접속 중(좁게) 두 칸 · 좁은 창은 위아래 */
 .cols { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 1.7fr) minmax(220px, 1fr); gap:14px; }
 .cols .col { min-height:0; }
+#c-online[hidden] { display:none; }
+.cols:has(#c-online[hidden]) { grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); }
 .on-list { gap:0; padding:4px 6px; }
 .on { display:flex; align-items:center; gap:9px; padding:7px 8px; font-size:13.5px; border-bottom:1px solid var(--hair); }
 .on .dot { width:7px; height:7px; border-radius:50%; background:var(--online); flex:none; }

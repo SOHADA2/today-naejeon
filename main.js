@@ -2715,10 +2715,16 @@ async function tourneyView(force) {
     const teams = Object.entries(t.teams || {}).map(([k, tm], ti) => ({ id: k, name: tm.name || '?', tag: tm.tag || '', mine: !!(me && tm.mem && tm.mem[me]), hue: tnHue(t, k, ti),   // 🗑️ v0.1.337 팀 로고 뺌(사장님) = tlogos 안 받음
      
       mem: Object.entries(tm.mem || {}).map(([p2, m]) => ({ key: p2, n: (m && m.n) || '?', r: (m && m.r) || '' })).sort((x, y) => (TN_ROLE[x.r] ?? 1) - (TN_ROLE[y.r] ?? 1) || x.n.localeCompare(y.n, 'ko')) }));
-    const myTeam = (teams.find(x => x.mine) || {}).id || null;
-    return { id, name: t.name, fmt: R.fmt, bo: t.bo || 1, boF: t.boF || null, st: t.st, at: t.at || 0, champ: R.champ, standings: R.standings, myTeam, teams,
+    const ih = R.fmt === 'ih', mineSet = new Set(teams.filter(x => x.mine).map(x => x.id));
+    let myTeam = (teams.find(x => x.mine) || {}).id || null;
+    if (ih) {   // 🎲 v0.1.353 운영 내전 = 내 팀 = 아직 안 끝난 가장 앞 판의 내 팀 → 없으면 가장 최근 판의 내 팀 · 팀 목록 = 마지막 판 팀만
+      const L = Object.values(R.matches).filter(m => mineSet.has(m.a) || mineSet.has(m.b)).sort((x, y) => x.r - y.r), open = L.find(m => m.state !== 'done'), use = open || L[L.length - 1];
+      myTeam = use ? (mineSet.has(use.a) ? use.a : use.b) : null;
+      const last = R.rounds; for (let i = teams.length - 1; i >= 0; i--) { const m = Object.values(R.matches).find(x => x.a === teams[i].id || x.b === teams[i].id); if (!m || m.r !== last) teams.splice(i, 1); }
+    }
+    return { id, name: t.name, fmt: R.fmt, rn: R.rounds, bo: t.bo || 1, boF: t.boF || null, st: t.st, at: t.at || 0, champ: R.champ, standings: ih ? (R.standings || []).map(p => Object.assign({}, p, { me: p.k === me })) : R.standings, myTeam, teams,
       rounds: R.byRound.map(r => ({ name: r.name, matches: r.matches.filter(m => m.state !== 'void').map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, n: m.games.length, when: whenOf(m.id),
-        mine: !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur.tid === id && cur.mid === m.id })) })) };
+        mode: m.mode, mine: ih ? (mineSet.has(m.a) || mineSet.has(m.b)) : !!(myTeam && (m.a === myTeam || m.b === myTeam)), cur: cur.tid === id && cur.mid === m.id })) })) };
   });
   return { ok: true, list, canStart: !!(config.isHost && room), inRoom: !!room, cur: cur.tid ? { tid: cur.tid, mid: cur.mid } : null, web: community ? community.id : null };   // 🏆 v0.1.332 web = 대회 페이지(todaynaejeon.pages.dev/t/{서버}) · 기본 서버는 없음
 }
@@ -2749,9 +2755,9 @@ function tmMine() {   // 내 팀의 다음 대회 경기(두 팀이 정해졌고
   let best = null;
   for (const [tid, t] of Object.entries(_tn.raw)) {
     if (!t || t.st !== 'live' || !t.teams) continue;
-    const my = Object.keys(t.teams).find(id => t.teams[id] && t.teams[id].mem && t.teams[id].mem[account.puuid]); if (!my) continue;
+    const my = new Set(Object.keys(t.teams).filter(id => t.teams[id] && t.teams[id].mem && t.teams[id].mem[account.puuid])); if (!my.size) continue;   // 🎲 v0.1.353 운영 내전 = 판마다 내 팀이 다름 → 내 팀 전부
     let R; try { R = tourney.resolve(t); } catch (_) { continue; }
-    for (const m of Object.values(R.matches || {})) if (m && m.a && m.b && m.state !== 'done' && (m.a === my || m.b === my) && (!best || m.r < best.r)) best = { tid, mid: m.id, r: m.r, rid: tmRid(tid, m.id) };
+    for (const m of Object.values(R.matches || {})) if (m && m.a && m.b && m.state !== 'done' && (my.has(m.a) || my.has(m.b)) && (!best || m.r < best.r)) best = { tid, mid: m.id, r: m.r, rid: tmRid(tid, m.id) };
   }
   return best;
 }
@@ -2778,6 +2784,8 @@ function tmMatch() {   // 지금 방의 대회 경기 {t, m(대진표 기준 a·
   let m = null; try { m = tourney.resolve(t).matches[mid]; } catch (_) {}
   return m && m.a && m.b ? { t, m, tid, mid } : null;
 }
+// 🎲 v0.1.353 한 팀이 모여야 하는 인원 = 대회 5명 · 운영 내전은 그 판에 넣은 인원(팀 인원을 1~5명으로 정할 수 있음)
+function tmNeed(t, m) { if (!t || t.fmt !== 'ih') return tourney.MAIN_MAX; const c = id => Object.values(((t.teams || {})[id] || {}).mem || {}).filter(v => v && v.r !== 'sub').length; return Math.max(1, Math.min(tourney.MAIN_MAX, Math.min(c(m.a), c(m.b)) || tourney.MAIN_MAX)); }
 function tmRoster(t, m) {   // 방에 있는 등록 선수(팀장 → 선수 → 후보 · 5명까지) · 빠진 등록 선수 이름
   const here = room ? roomMembers(room.id) : [], out = {};
   for (const side of ['a', 'b']) {
@@ -2798,7 +2806,7 @@ function tmHostWant() {   // 이 방 방장이 될 사람(계정 번호)
 }
 function tmView() {   // 대기실 화면용(대회 경기 방만)
   const x = tmMatch(); if (!x) return null;
-  const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tourney.MAIN_MAX;
+  const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m);
   return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'red' || L.tpick.side === 'blue') ? L.tpick.side : null, auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold,
     a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) },
     dc: dcSlot() && _dcMember && _dcMember.cat && _dcMember.slot === dcSlot() ? _dcMember.cat : null };   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
@@ -2814,7 +2822,7 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
   if (s && s.series && s.series.done && s.series.mid === x.mid) return;
   const up = o => { lobbyLocal(Lx => Object.assign(Lx, o)); return fbUpdate(`${RP()}/lobby`, o).catch(() => null); };
   if (L.thold) { if (L.tready || L.tside) await up({ tready: null, tside: null }); return; }
-  const R = tmRoster(x.t, x.m), need = tourney.MAIN_MAX, full = R.a.play.length >= need && R.b.play.length >= need;
+  const R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m), full = R.a.play.length >= need && R.b.play.length >= need;
   if (!L.tside) {   // 🏟️ 기다리는 동안 = 등록 선수를 자기 팀 자리에(대기실 series 진영대로 · 줄다리기 뒤 다시 정함) · 바뀔 때만 씀
     const flip = L.series && L.series.ta === x.m.b, want = {}; R.a.play.forEach(p => { want[fbKeyOf(p.name)] = flip ? 'teamB' : 'teamA'; }); R.b.play.forEach(p => { want[fbKeyOf(p.name)] = flip ? 'teamA' : 'teamB'; });
     const cur = L.sides || {}; if (Object.keys(want).length && (Object.keys(cur).length !== Object.keys(want).length || Object.keys(want).some(k => cur[k] !== want[k]))) await up({ sides: want, mode: 'manual' });

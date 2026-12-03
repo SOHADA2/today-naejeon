@@ -216,6 +216,50 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('풀리그 대회 만들기', rid && T[rid].fmt === 'rr' && !T[rid].boF, T[rid]);
   await js(`window.__prompts.push('리그 시험'); document.querySelector('[data-ta="del"]').click()`); await sleep(600);
   check('대회 지우기(이름 확인)', !(await db('today/tourneys/' + rid)) && !!(await db('today/tourneys/' + tid)));
+  // 🎲 v0.1.353 운영 내전 — 만들기 → 신청 명단 붙여넣기 → 판 짜기(미리 보기·자리 바꾸기·확정) → 고정 2판 · 대기 우선 → 개인 순위 → 마지막 판 지우기
+  { await js(`document.getElementById('tn-name').value = '운영 내전 시험'; document.getElementById('tn-fmt').value = 'ih'; document.getElementById('tn-fmt').onchange(); document.getElementById('tn-go').click()`); await sleep(700);
+    let T2 = await db('today/tourneys'); const ih = Object.keys(T2).find(k => T2[k].fmt === 'ih');
+    check('운영 내전 만들기', ih && T2[ih].fmt === 'ih' && T2[ih].st === 'draft', ih && T2[ih]);
+    const lines = ['1. 가람#KR1 정글/미드', '나래 탑', '다온#KR1', '- 라온 원딜', '마루#kr1 서폿', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함#KR1', '없는사람#KR1'].join('\n');
+    await js(`document.querySelector('.tn-paste').open = true; document.getElementById('tn-paste').value = ${JSON.stringify(lines)}; document.querySelector('[data-ta="ppaste"]').click()`); await sleep(900);
+    const pts = await db('today/tourneys/' + ih + '/pts') || {}, ga = Object.values(pts).find(p => p.n === '가람') || {};
+    check('명단 붙여넣기 = 동의한 14명', Object.keys(pts).length === 14, Object.keys(pts).length);
+    check('명단 포지션 = 주 정글·부 미드', ga.p1 === 'JUNGLE' && ga.p2 === 'MIDDLE', ga);
+    { const msg = await js(`return (document.querySelector('.tn-paste') || {}).innerText || ''`); check('명단 결과 = 동의 전·못 찾음 알려 줌', /동의 전[\s\S]*동의안함/.test(msg) && /못 찾음[\s\S]*없는사람/.test(msg), msg.slice(-160)); }
+    await js(`document.querySelector('[data-tv="ih"]').click()`); await sleep(400);
+    check('판 짜기 = 자동 1경기(14명 → 10명)', /1판째 짜기/.test(await js(`return document.getElementById('tn-detail').innerText`)) && (await js(`return document.querySelector('select[data-ih="k"]').options[0].textContent`)) === '자동(1경기)');
+    await js(`document.querySelector('[data-ta="ihgen"]').click()`); await sleep(1500);
+    check('미리 보기 = 1경기 · 팀마다 5명 · 대기 4명', (await js(`return document.querySelectorAll('.ih-mt').length`)) === 1 && (await js(`return [...document.querySelectorAll('.ih-t')].map(x => x.querySelectorAll('.ih-m').length).join()`)) === '5,5' && /대기 4명/.test(await js(`return document.getElementById('tn-detail').innerText`)));
+    await shot('ih-preview');
+    const before = await js(`return [...document.querySelectorAll('.ih-m b')].map(b => b.textContent)`);
+    await js(`document.querySelectorAll('.ih-m')[0].click()`); await sleep(250); await js(`document.querySelectorAll('.ih-m')[5].click()`); await sleep(300);
+    const after = await js(`return [...document.querySelectorAll('.ih-m b')].map(b => b.textContent)`);
+    check('두 명 눌러 자리 바꾸기', after[0] === before[5] && after[5] === before[0], [before[0], before[5], after[0], after[5]]);
+    await js(`document.querySelector('[data-ta="ihsave"]').click()`); await sleep(900);
+    let t3 = await db('today/tourneys/' + ih); const m1 = (t3.matches || {}).r1m0, ta = (t3.teams || {}).r1m0a || {};
+    check('확정 = 경기 r1m0 단판 · 팀 5명 · 팀장 1명 · 이름 「○○ 팀」', m1 && m1.bo === 1 && m1.a === 'r1m0a' && Object.keys(ta.mem || {}).length === 5 && Object.values(ta.mem).filter(x => x.r === 'cap').length === 1 && / 팀$/.test(ta.name), [m1, ta.name]);
+    const played1 = new Set([...Object.keys(ta.mem || {}), ...Object.keys(((t3.teams || {}).r1m0b || {}).mem || {})]), bench1 = Object.keys(pts).filter(k => !played1.has(k));
+    await js(`document.querySelector('[data-tv="ih"]').click()`); await sleep(300);
+    await js(`const s = document.querySelector('select[data-ih="mode"]'); s.value = 'fix'; s.onchange(); `); await sleep(300);
+    await js(`const s = document.querySelector('select[data-ih="n"]'); s.value = '2'; s.onchange(); `); await sleep(300);
+    await js(`document.querySelector('[data-ta="ihgen"]').click()`); await sleep(1500);
+    await js(`document.querySelector('[data-ta="ihsave"]').click()`); await sleep(900);
+    t3 = await db('today/tourneys/' + ih); const m2 = (t3.matches || {}).r2m0;
+    const played2 = new Set([...Object.keys(((t3.teams || {}).r2m0a || {}).mem || {}), ...Object.keys(((t3.teams || {}).r2m0b || {}).mem || {})]);
+    check('2판째 = 고정 2판', m2 && m2.fix === 2 && !m2.bo, m2);
+    check('2판째 = 지난 판에 쉰 4명이 먼저 들어감', bench1.length === 4 && bench1.every(k => played2.has(k)), bench1);
+    await js(`window.__db.today.tourneys[${JSON.stringify(ih)}].res = { r1m0: { g1: { w: 'r1m0a', day: '2026-12-04', at: 1 } } }; document.getElementById('reload2').click()`); await sleep(900);
+    await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);
+    await js(`const b = document.querySelector('[data-tsel="${ih}"]'); b && b.click()`); await sleep(400);
+    await js(`document.querySelector('[data-tv="matches"]').click()`); await sleep(400);
+    { const tx = await js(`return document.getElementById('tn-detail').innerText`); check('경기 화면 = 개인 순위 · 판별 경기 · 고정 2판 표시', /개인 순위/.test(tx) && /2판째/.test(tx) && /1판째/.test(tx) && /고정 2판/.test(tx), tx.slice(0, 200));
+      check('개인 순위 = 이긴 팀 5명 1승', (await js(`return [...document.querySelectorAll('.tn-view table tbody tr')].filter(r => r.children[3] && r.children[3].textContent === '1').length`)) === 5); }
+    await shot('ih-matches');
+    await js(`document.querySelector('[data-ta="ihdel"]').click()`); await sleep(800);
+    t3 = await db('today/tourneys/' + ih);
+    check('마지막 판 지우기 = 2판째만', !(t3.matches || {}).r2m0 && !(t3.teams || {}).r2m0a && !!(t3.matches || {}).r1m0);
+    await js(`document.querySelector('[data-ta="ihdel"]').click()`); await sleep(800);
+    check('결과 있는 판은 안 지움', !!((await db('today/tourneys/' + ih + '/matches')) || {}).r1m0); }
   check('화면 오류 없음', errs.length === 0, errs.slice(0, 3));
   console.log(`운영 보드 대회 시험 ${ok + bad}건 · 통과 ${ok} · 실패 ${bad}`);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}

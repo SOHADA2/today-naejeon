@@ -48,7 +48,7 @@
     const foot = m.cur ? `<div class="tf-foot"><span>대기실에 올라가 있습니다</span>${d.canStart ? '<button class="tr-go plain" data-cancel="1">취소</button>' : ''}</div>`
       : m.state === 'done' ? '' : m.mine && m.a && m.b ? '<div class="tf-foot"><span>경기 방이 열리면 앱이 자동으로 들어갑니다 · 롤과 앱을 켜 두세요</span></div>'
       : !m.a || !m.b ? '<div class="tf-foot"><span>앞 경기가 끝나면 상대가 정해집니다</span></div>' : '';
-    return `<div class="tr-focus${m.mine ? ' mine' : ''}${m.state === 'live' || m.cur ? ' live' : ''}${m.state === 'done' ? ' done' : ''}" style="--ha:${hueOf(m.a && m.a.id)};--hb:${hueOf(m.b && m.b.id)}"><div class="tf-h"><b>${m.mine ? '내 경기 · ' : ''}${escH(title(m))}</b><small>${BO(m.bo)}</small><span class="tr-st${m.state === 'live' || m.cur ? ' live' : ''}">${ST(m)}</span></div>`
+    return `<div class="tr-focus${m.mine ? ' mine' : ''}${m.state === 'live' || m.cur ? ' live' : ''}${m.state === 'done' ? ' done' : ''}" style="--ha:${hueOf(m.a && m.a.id)};--hb:${hueOf(m.b && m.b.id)}"><div class="tf-h"><b>${m.mine ? '내 경기 · ' : ''}${escH(title(m))}</b><small>${escH(m.mode || BO(m.bo))}</small><span class="tr-st${m.state === 'live' || m.cur ? ' live' : ''}">${ST(m)}</span></div>`
       + `<div class="tf-vs">${nm(m.a, 'a')}<div class="tf-mid"><span class="tf-sc num${m.n > 0 ? '' : ' vs'}">${m.n > 0 ? `${m.sa} : ${m.sb}` : 'VS'}</span>${wn}</div>${nm(m.b, 'b')}</div>${foot}</div>`;
   }
   // 싱글 토너먼트 대진표 = 라운드마다 한 열 · 칸 높이를 똑같이 나눠 선이 맞물림 · 부전승 칸은 비움(그 팀은 다음 열에 바로 보임)
@@ -59,8 +59,15 @@
       ? `<div class="bk-cell"><div class="bk-m bye" title="${escH(((m.a || m.b) || {}).name || '')} · 부전승"><span class="bk-t${(m.a || m.b) && t.myTeam === (m.a || m.b).id ? ' me' : ''}">${(m.a || m.b) ? `<u class="bk-d" style="--h:${hueOf((m.a || m.b).id)}"></u>` : ''}<i>${(m.a || m.b) ? escH(short && (m.a || m.b).tag ? (m.a || m.b).tag : (m.a || m.b).name) : ''}</i><b>부전승</b></span></div></div>`
       : `<div class="bk-cell"><div role="button" tabindex="0" class="bk-m${fm && fm.id === m.id ? ' sel' : ''}${m.state === 'live' || m.cur ? ' live' : ''}${m.mine ? ' mine' : ''}" data-m="${escH(m.id)}" title="${escH((m.a ? m.a.name : '미정') + ' vs ' + (m.b ? m.b.name : '미정'))}">${slot(m, m.a, m.sa)}${slot(m, m.b, m.sb)}</div></div>`).join('')}</div></div>`).join('')}</div>`;
   }
-  function leagueH(t, fm) {
-    let h = '<div class="td-sec">순위<small>시리즈 승 → 판 득실</small></div><table class="td-table tr-tb"><thead><tr><th>#</th><th class="n">팀</th><th>승</th><th>패</th><th>판</th></tr></thead><tbody>'
+  function ihH(t, fm) {   // 🎲 v0.1.353 운영 내전 = 개인 순위(나 강조) + 판별 경기(최근 판 먼저) · 경기 줄은 풀리그와 같은 모양
+    const top = (t.standings || []).slice(0, 30), mine = (t.standings || []).find(p => p.me);
+    let h = '<div class="td-sec">개인 순위<small>승 → 승률 → 판</small></div><table class="td-table tr-tb"><thead><tr><th>#</th><th class="n">선수</th><th>판</th><th>승</th><th>패</th></tr></thead><tbody>'
+      + top.map(p => `<tr class="${p.me ? 'me' : ''}"><td class="r">${p.rank}</td><td class="n">${escH(p.name)}</td><td>${p.g}</td><td>${p.w}</td><td>${p.l}</td></tr>`).join('')
+      + (mine && mine.rank > 30 ? `<tr class="me"><td class="r">${mine.rank}</td><td class="n">${escH(mine.name)}</td><td>${mine.g}</td><td>${mine.w}</td><td>${mine.l}</td></tr>` : '') + '</tbody></table>';
+    return h + leagueH(Object.assign({}, t, { rounds: t.rounds.slice().reverse() }), fm, true);
+  }
+  function leagueH(t, fm, noTable) {
+    let h = noTable ? '' : '<div class="td-sec">순위<small>시리즈 승 → 판 득실</small></div><table class="td-table tr-tb"><thead><tr><th>#</th><th class="n">팀</th><th>승</th><th>패</th><th>판</th></tr></thead><tbody>'
       + (t.standings || []).map(p => `<tr class="${p.id === t.myTeam ? 'me' : ''}"><td class="r">${p.rank}</td><td class="n">${em(p.id)}${escH(p.name)}</td><td>${p.w}</td><td>${p.l}</td><td>${p.gw}-${p.gl}</td></tr>`).join('') + '</tbody></table>';
     for (const r of t.rounds) { if (!r.matches.length) continue;
       h += `<div class="td-sec">${escH(r.name)}<small>${r.matches.filter(m => m.state === 'done').length}/${r.matches.length}</small></div><div class="tr-lines">` + r.matches.map(m => {
@@ -74,7 +81,7 @@
     if (!t) { body.innerHTML = '<div class="td-empty"><b>진행 중인 대회가 없습니다</b></div>'; return; }
     setTeams(t);
     const pick = d.list.length > 1 ? `<div class="tr-pick">${d.list.map(x => `<button class="${x.id === t.id ? 'on' : ''}" data-sel="${escH(x.id)}">${escH(x.name)}${x.st === 'done' ? '<small>끝</small>' : ''}</button>`).join('')}</div>` : '';
-    const fmtTx = (t.fmt === 'rr' ? '풀리그' : '싱글 토너먼트') + ' · ' + BO(t.bo) + (t.fmt !== 'rr' && t.boF && t.boF !== t.bo ? ` · 결승 ${BO(t.boF)}` : '') + ` · ${t.teams.length}팀`;
+    const fmtTx = t.fmt === 'ih' ? `운영 내전 · ${t.rn || 0}판째까지 · 판마다 팀을 새로 짬` : (t.fmt === 'rr' ? '풀리그' : '싱글 토너먼트') + ' · ' + BO(t.bo) + (t.fmt !== 'rr' && t.boF && t.boF !== t.bo ? ` · 결승 ${BO(t.boF)}` : '') + ` · ${t.teams.length}팀`;
     const my = t.teams.find(x => x.id === t.myTeam), fm = focusOf(t);
     const head = `<div class="tr-head${t.champ ? ' done' : ''}"><div class="tr-hd"><span class="sp-en">TOURNAMENT</span><span class="tr-live ${t.st}">${t.st === 'done' ? '끝남' : '진행 중'}</span>${d.web && window.api.openTourneyPage ? `<button class="tr-web" data-web="${escH(t.id)}" title="대진표·경기 상세·팟지 영상을 브라우저에서 · 링크를 카톡·디스코드에 공유할 수 있습니다">대회 페이지 ↗</button>` : ''}</div><b class="tr-nm">${escH(t.name)}</b>`
       + `<span class="tr-sub">${fmtTx}${my ? ` · 내 팀 <b>${escH(my.name)}</b>` : ''}</span>`
@@ -83,7 +90,7 @@
     const teams = '<div class="td-sec">팀<small>누르면 선수</small></div><div class="tr-teams">' + t.teams.map(tm => `<button class="tr-tm${tm.mine ? ' mine' : ''}${ot && ot.id === tm.id ? ' on' : ''}" data-team="${escH(tm.id)}" style="--h:${hueOf(tm.id)}">${em(tm.id)}<b>${escH(tm.name)}</b>${tm.tag ? `<small>${escH(tm.tag)}</small>` : ''}<span>${tm.mem.length}</span></button>`).join('') + '</div>'
       + (ot ? `<div class="tr-mem" style="--h:${hueOf(ot.id)}"><div class="tr-mem-h">${em(ot.id, 'md')}<b>${escH(ot.name)}</b><small>선수 ${ot.mem.filter(x => x.r !== 'sub').length} · 후보 ${ot.mem.filter(x => x.r === 'sub').length}</small></div>${ot.mem.map(x => `<span class="${x.r}"><a class="pf-link" data-name="${escH(x.n)}">${escH(x.n)}</a>${ROLE[x.r] ? `<small>${ROLE[x.r]}</small>` : ''}</span>`).join('') || '<span>등록된 선수가 없습니다</span>'}</div>` : '');
     const h = pick + head + (T.err ? `<span class="hm-err">${escH(T.err)}</span>` : '') + focusH(t, fm, d)
-      + (t.fmt === 'rr' ? leagueH(t, fm) : '<div class="td-sec">대진표<small>칸을 누르면 위에 그 경기</small></div>' + bracketH(t, fm))
+      + (t.fmt === 'ih' ? ihH(t, fm) : t.fmt === 'rr' ? leagueH(t, fm) : '<div class="td-sec">대진표<small>칸을 누르면 위에 그 경기</small></div>' + bracketH(t, fm))
       + teams + '<p class="tr-legal">커뮤니티가 여는 대회입니다 · 라이엇 게임즈·LoL e스포츠의 공식 대회가 아닙니다</p>';
     if (h === T.html) return; T.html = h; body.innerHTML = h;
     body.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { T.sel = b.dataset.sel; T.pick = null; T.team = null; T.err = ''; draw(); });

@@ -91,6 +91,18 @@ for (const w of [300, 400]) {
     S.push(sc('tr-se', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, web: 'queue', list: [view('a', se, 'p0')] } }), more: go }));
     S.push(sc('tr-se-host', w, { me: 0, host: true, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: true, inRoom: true, list: [view('a', se, 'p0', 'r2m1')] } }), more: go }));
     S.push(sc('tr-rr', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, list: [view('b', rr, 'p0'), view('a', se, 'p0'), view('c', done, 'p0')] } }), more: go }));
+    // 🎲 v0.1.353 운영 내전 — 10명 · 3판(판마다 새 팀 · 2판째 고정 2판 1:1) · 나 = p0 · 앱 main tourneyView의 ih 갈래와 같은 모양
+    const ihT = (() => { const P = NM.concat(['테스터I', '테스터J']).slice(0, 10).map((n, i) => ['p' + i, n]), t = { name: '큐 금요 내전', fmt: 'ih', bo: 1, st: 'live', at: TS, teams: {}, matches: {}, res: {} };
+      for (let r = 1; r <= 3; r++) { const sh = r === 1 ? P : P.slice(r * 2).concat(P.slice(0, r * 2));
+        for (const [sd, off] of [['a', 0], ['b', 5]]) { const mem = {}; sh.slice(off, off + 5).forEach(([k, n], j) => { mem[k] = { n, r: j ? '' : 'cap' }; }); t.teams[`r${r}m0${sd}`] = { name: sh[off][1] + ' 팀', mem }; }
+        t.matches[`r${r}m0`] = Object.assign({ r, i: 0, a: `r${r}m0a`, b: `r${r}m0b` }, r === 2 ? { fix: 2 } : { bo: 1 }); }
+      t.res = { r1m0: { g0: { w: 'r1m0a', at: 1 } }, r2m0: { g0: { w: 'r2m0b', at: 2 }, g1: { w: 'r2m0a', at: 3 } } }; return t; })();
+    const ihView = (id, t, me) => { const Rv = TC.resolve(t), mine = new Set(Object.keys(t.teams).filter(k => t.teams[k].mem[me]));
+      const L = Object.values(Rv.matches).filter(m => mine.has(m.a) || mine.has(m.b)).sort((x, y) => x.r - y.r), use = L.find(m => m.state !== 'done') || L[L.length - 1], myTeam = use ? (mine.has(use.a) ? use.a : use.b) : null;
+      const teams = Object.entries(t.teams).filter(([k]) => Object.values(Rv.matches).some(m => (m.a === k || m.b === k) && m.r === Rv.rounds)).map(([k, tm], ti) => ({ id: k, name: tm.name, tag: '', mine: !!tm.mem[me], hue: [205, 352][ti % 2], mem: Object.entries(tm.mem).map(([p2, m]) => ({ key: p2, n: m.n, r: m.r || '' })) }));
+      return { id, name: t.name, fmt: Rv.fmt, rn: Rv.rounds, bo: 1, st: t.st, at: t.at, champ: null, standings: Rv.standings.map(p => Object.assign({}, p, { me: p.k === me })), myTeam, teams,
+        rounds: Rv.byRound.map(r => ({ name: r.name, matches: r.matches.map(m => ({ id: m.id, no: m.no, a: m.ta, b: m.tb, sa: m.sa, sb: m.sb, win: m.win, state: m.state, how: m.how, bo: m.bo, mode: m.mode, n: m.games.length, when: 0, mine: mine.has(m.a) || mine.has(m.b), cur: false })) })) }; };
+    S.push(sc('tr-ih', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, web: 'queue', list: [ihView('i', ihT, 'p0')] } }), more: go }));
     S.push(sc('tr-done', w, { me: 0, stub: Object.assign({}, full, { tourneyData: { ok: true, canStart: false, list: [view('c', done, 'none')] } }), more: go + "document.querySelector('[data-team]').click();" + wait }));
     const TS2 = { id: 's_a_r2m1', bo: 3, need: 2, names: { teamA: '번개', teamB: '열두글자팀이름열두글자팀' }, wins: { teamA: 1, teamB: 0 }, n: 1, games: [], done: null, tid: 'a', mid: 'r2m1', tn: '가을 멸망전', rn: '4강 2경기' };
     S.push(sc('hm-tour-result', w, { me: 0, host: true, session: sess('result', { series: TS2, game: { winner: 'teamA' }, result: { mvp: NM[2] } }), stub: full }));

@@ -86,6 +86,28 @@ eq('인원', T.rosterCount({ mem: { a: { r: 'cap' }, b: { r: '' }, c: { r: 'sub'
   eq('상한 제안 = 그 상한으로 짤 수 있음', R2.over === 0 && Object.values(R2.sums).every(v => v <= sc.cap), true, [sc.cap, R2.sums]);
   const R3 = T.autoAssign({ teams: teams.slice(0, 2), free: free.slice(0, 5), pts, cfg: c, rnd });
   eq('참가자가 모자라면 빈자리', Object.values(R3.assign).reduce((s, L) => s + L.length, 0), 5); }
+// 🎲 v0.1.353 운영 내전(ih) — 판마다 팀 · 선승/고정 N판 · 개인 순위 · 판에 넣을 사람 고르기 · 같은 팀 반복 벌점
+{ const mem = (...ks) => Object.fromEntries(ks.map((k, i) => [k, { n: k.toUpperCase(), r: i ? '' : 'cap' }]));
+  const tn = { fmt: 'ih', teams: { r1m0a: { name: 'A', mem: mem('a', 'b') }, r1m0b: { name: 'B', mem: mem('c', 'd') }, r2m0a: { name: 'C', mem: mem('a', 'c') }, r2m0b: { name: 'D', mem: mem('b', 'd') } },
+    matches: { r1m0: { r: 1, i: 0, a: 'r1m0a', b: 'r1m0b', bo: 3 }, r2m0: { r: 2, i: 0, a: 'r2m0a', b: 'r2m0b', fix: 2 } }, res: {} };
+  let R = T.resolve(tn);
+  eq('ih 형식·판 이름', [R.fmt, R.byRound.map(x => x.name), R.matches.r1m0.mode, R.matches.r2m0.mode], ['ih', ['1판째', '2판째'], '3판 2선승', '고정 2판']);
+  play(R, tn.res, 'r1m0', 'a', 2); play(R, tn.res, 'r2m0', 'a', 1); R = T.resolve(tn);
+  eq('ih 선승 끝 · 고정은 진행 중', [R.matches.r1m0.state, R.matches.r1m0.win, R.matches.r2m0.state], ['done', 'r1m0a', 'live']);
+  play(R, tn.res, 'r2m0', 'b', 1); R = T.resolve(tn);
+  eq('ih 고정 2판 1:1 = 무승부', [R.matches.r2m0.state, R.matches.r2m0.win, R.matches.r2m0.how], ['done', null, 'draw']);
+  eq('ih 개인 순위(승 → 승률 → 판)', R.standings.map(p => [p.k, p.g, p.w, p.l, p.rank]), [['a', 4, 3, 1, 1], ['b', 4, 3, 1, 2], ['c', 4, 1, 3, 3], ['d', 4, 1, 3, 4]]);
+  eq('ih 우승 없음', R.champ, null);
+  eq('BO_KO 7판', T.BO_KO(7), '7판 4선승');
+  const H = T.ihHistory(tn);
+  eq('ih 기록 = 뛴 판·짝', [H.last, H.played.a, H.pairs['a|b'], H.pairs['a|c'], H.pairs['c|d']], [2, 2, 1, 1, 1]);
+  const H2 = { played: { a: 3, b: 1, c: 2, d: 0 }, satLast: k => k === 'c' }, seq = [0.1, 0.9, 0.5, 0.3, 0.7], rnd = () => seq.shift() || 0.5;
+  eq('ih 판에 넣을 사람 = 꼭 넣기 → 지난 판 쉼 → 덜 뜀', T.ihPick({ keys: ['a', 'b', 'c', 'd', 'e'], need: 3, hist: H2, pin: ['a'], rnd }), { play: ['a', 'c', 'd'], bench: ['e', 'b'] });
+  const c = T.ptCfg({ pcfg: { game: 'aram' } }), pts = Object.fromEntries('abcdefgh'.split('').map(k => [k, { t: 'GOLD', d: 2 }])), tms = [{ id: 'x', fixed: [] }, { id: 'y', fixed: [] }];
+  const pairs = { 'a|b': 5, 'c|d': 5, 'e|f': 5, 'g|h': 5 };
+  const RA = T.autoAssign({ teams: tms, free: 'abcdefgh'.split(''), pts, cfg: c, size: 4, pairs, pairW: 6, rnd: Math.random });
+  const same = (k1, k2) => Object.values(RA.assign).some(L => L.some(x => x.k === k1) && L.some(x => x.k === k2));
+  eq('같은 팀 반복 벌점 = 짝을 떼어 놓음', [same('a', 'b'), same('c', 'd'), same('e', 'f'), same('g', 'h'), RA.rep], [false, false, false, false, 0]); }
 // 운영 보드 사본
 { const a = fs.readFileSync(path.join(__dirname, '..', 'tourney.js'), 'utf8').replace(/\r\n/g, '\n'), p = path.join(__dirname, '..', 'docs', 'admin', 'tourney.js');
   const b = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : null;

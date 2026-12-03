@@ -61,6 +61,7 @@ function render(d) {
   $('rooms').querySelectorAll('.rm.go').forEach(el => el.onclick = () => window.api.homeJoin(el.dataset.rid));
   // 🟢 v0.1.353 접속 중(지금 서버 · 롤 로그인한 사람) — 나 → 이름순 · 방 이름 / 게임 중 / 방 밖
   { const O = d.online || { list: [] }, L = O.list || [];
+    $('c-online').hidden = !(d.me && O.ready);   // 🟢 실제로 받아 왔을 때만 칸을 보임(못 받으면 예전처럼 방 목록 한 칸)
     $('online-n').textContent = O.on && O.ready ? L.length : '';
     $('online').innerHTML = !d.me ? '<div class="empty">롤에 로그인하면 지금 접속한 사람이 보입니다</div>'
       : !O.ready ? '<div class="empty">불러오는 중입니다</div>'
