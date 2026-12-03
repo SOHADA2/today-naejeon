@@ -4,7 +4,7 @@
 const DB = 'https://today-naejeon-sohada-default-rtdb.asia-southeast1.firebasedatabase.app';
 const KEY = 'AIzaSyDhVbSzNQ306LUTcPo44Ru9G4_RqV9Dl_E';   // 웹 공개 키(docs/servers.js와 같음)
 const OG = { queue: 1 };   // docs/img/og/{id}.png가 있는 서버
-const VER = '1';           // 그림을 바꾸면 올림(카톡이 옛 그림을 붙잡지 않게)
+const VER = '2';           // 그림을 바꾸면 올림(카톡이 옛 그림을 붙잡지 않게)
 let tok = null, tokAt = 0;
 
 async function token(env) {

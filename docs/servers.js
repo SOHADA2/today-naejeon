@@ -16,9 +16,9 @@ window.tnAnon = async key => {
 window.tnGet = async (db, tok, p) => { const r = await fetch(`${db}/${p}.json?auth=${tok}`); if (r.status === 401) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 window.tnCdb = info => info && info.db && /^https:\/\/[a-z0-9-]+\.(asia-southeast1\.firebasedatabase\.app|firebaseio\.com)$/.test(info.db.url || '') && info.db.key ? info.db : null;
 // 서버 모양 입히기(강조색 · 로고 · 첫 글자)
-window.tnLook = (id, name, logoEl) => {
+window.tnLook = (id, name, logoEl, noColor) => {
   const st = window.TN_SERVERS[id] || {};
-  if (st.ac) { document.documentElement.style.setProperty('--ac-rgb', st.ac); document.documentElement.style.setProperty('--ac', `rgb(${st.ac})`); }
+  if (st.ac && !noColor) { document.documentElement.style.setProperty('--ac-rgb', st.ac); document.documentElement.style.setProperty('--ac', `rgb(${st.ac})`); }
   const m = logoEl.querySelector('.mono'); if (m) m.textContent = (String(name || '?').trim()[0] || '?').toUpperCase();
   if (st.logo) { const im = new Image(); im.alt = name + ' 로고'; im.onload = () => { logoEl.innerHTML = ''; logoEl.appendChild(im); }; im.src = st.logo; }
 };

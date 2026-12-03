@@ -16,151 +16,177 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
 /* 🎟️ v0.1.307 서버 초대장 — 운영 보드가 만든 입장 코드 링크(join.html?c=코드 · /j/코드) · 그 서버 로고·이름·이용 기간 · 「투데이 내전 열기」(today-naejeon://join?c=코드) · 설치
-   🎟️ 2026-12-03 입장권 모양(사장님: 초대장을 더 멋있게 → 링크 미리보기 + 티켓) = 왼쪽 본권(로고·제목) | 절취선·구멍 | 오른쪽 떼는 칸(ADMIT ONE · 입장 코드 · 기간)
-   좁으면(≤620px) 위아래로 · 움직임 = 처음 한 번만(티켓 들어옴 → 떼는 칸 → 코드 글자가 하나씩 찍힘 → 빛 한 번) · 줄인 움직임 설정이면 없음
-   색 = 홈페이지와 같은 바탕 + 서버마다 강조색(--ac · 큐 = 청록) · 비스듬히 자른 모서리 */
+   🎟️ 2026-12-03 다시 그림(사장님: 롤 리그·대회 느낌 + 우리 프로그램 느낌 · 톤앤매너 = 앱 shared.css · 큐 민트 안 씀 · 쓸데없는 영어·장식 빼기 · 챔피언이 뒤로 사선으로 지나가도 됨)
+   = 앱 색(남색 바탕 · 금색 가는 선 · 금색 주 버튼 · 크림 글자) · 비스듬히 자른 모서리 · 「투데이 내전」 글자 로고(img/brand-title.png = assets/title/title-ink.png 그림)
+   · 배경 = 챔피언 로딩 그림(Data Dragon) 세 줄이 사선으로 천천히 지나감(transform만 · 줄인 움직임 설정이면 멈춤)
+   · 입장권 = 본권(로고·제목) | 절취선·양옆 구멍 | 떼는 칸(입장 코드·기간) · 좁으면(≤640px) 위아래 · 처음 한 번만 움직임 */
 :root {
-  --bg:#0a0e12; --bg-2:#10161c; --rule:#1f2830; --rule-2:#2c3843;
-  --ink:#ece6da; --ink-2:#a9a396; --ink-3:#8b877d; --gold:#d6b36a;
-  --ac:#d6b36a; --ac-rgb:214,179,106;
+  --bg-0:#060b10; --bg-1:#0b131a; --bg-2:#111b24; --bg-3:#18242f;
+  --line:rgba(200,170,110,0.16); --line-2:rgba(200,170,110,0.34); --gold-line:rgba(200,170,110,0.42);
+  --ink:#F0E6D2; --ink-soft:#C9BC9C; --dim:#8D897C;
+  --gold:#C8AA6E; --gold-hi:#F0D79A; --gold-btn2:#A8822E;
   --sans:'Pretendard Variable','Pretendard','Malgun Gothic',system-ui,sans-serif;
-  --cut:polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
-  --cut-sm:polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  --stub:232px; --stubh:176px; --hole:14px;
+  --num:'Barlow Condensed','Pretendard Variable',sans-serif;
+  --cut:polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  --cut-sm:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --stub:236px; --stubh:170px; --hole:13px;
 }
 * { box-sizing:border-box; margin:0; padding:0; }
 html { -webkit-text-size-adjust:100%; }
-body { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.6; letter-spacing:-0.012em; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-body::before { content:''; position:fixed; inset:0; pointer-events:none; background:radial-gradient(60% 45% at 50% 22%, rgba(var(--ac-rgb),0.17), transparent 70%), radial-gradient(40% 30% at 85% 90%, rgba(var(--ac-rgb),0.07), transparent 70%); }
-body::after { content:'INVITATION'; position:fixed; left:50%; bottom:-0.16em; transform:translateX(-50%); font:italic 700 clamp(90px, 19vw, 260px)/1 'Barlow Condensed', var(--sans); letter-spacing:0.02em; color:transparent; -webkit-text-stroke:1px rgba(var(--ac-rgb),0.09); white-space:nowrap; pointer-events:none; }
-a { color:var(--ac); }
-main { position:relative; z-index:1; flex:1; display:flex; align-items:center; justify-content:center; padding:36px 16px; }
-.wrap { width:100%; max-width:720px; }
+body { position:relative; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg-0); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.6; letter-spacing:-0.012em; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+a { color:var(--gold-hi); }
+
+/* 배경 = 챔피언 줄이 사선으로 지나감 */
+.parade { position:fixed; z-index:0; left:-30vw; right:-30vw; top:50%; display:flex; flex-direction:column; gap:16px; transform:translateY(-50%) rotate(-11deg); pointer-events:none; opacity:0; animation:fade 1.4s 0.1s ease-out forwards; }
+.pr { display:flex; gap:12px; width:max-content; will-change:transform; animation:slide 120s linear infinite; }
+.pr:nth-child(2) { animation-duration:150s; animation-direction:reverse; margin-left:-90px; }
+.pr:nth-child(3) { animation-duration:135s; margin-left:-40px; }
+.pr img { display:block; width:132px; height:240px; object-fit:cover; clip-path:polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); filter:brightness(0.5) saturate(0.8) contrast(1.05); background:var(--bg-2); }
+.shade { position:fixed; z-index:1; inset:0; pointer-events:none; background:
+  radial-gradient(ellipse 62% 58% at 50% 46%, rgba(6,11,16,0.86) 0%, rgba(6,11,16,0.62) 55%, rgba(6,11,16,0.9) 100%),
+  linear-gradient(180deg, rgba(6,11,16,0.75), transparent 22%, transparent 78%, rgba(6,11,16,0.92)); }
+.shade::after { content:''; position:absolute; inset:0; background:radial-gradient(50% 35% at 50% 30%, rgba(200,170,110,0.12), transparent 70%); }
+
+main { position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center; padding:40px 16px 28px; }
+.wrap { width:100%; max-width:760px; }
 
 /* 입장권 */
-.tk { position:relative; display:flex; min-height:252px; background:linear-gradient(180deg, rgba(18,25,32,0.95), rgba(10,14,18,0.97)); clip-path:var(--cut); animation:tk-in 0.7s cubic-bezier(.2,.8,.2,1) both; }
-.tk::before { content:''; position:absolute; inset:0; border:1px solid rgba(var(--ac-rgb),0.42); pointer-events:none; }
-.tk-c1, .tk-c2 { position:absolute; z-index:2; width:18px; height:18px; pointer-events:none; background:linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(var(--ac-rgb),0.55) calc(50% - 1px), rgba(var(--ac-rgb),0.55) calc(50% + 1px), transparent calc(50% + 1px)); }
+.tk { position:relative; display:flex; min-height:248px; background:linear-gradient(160deg, rgba(16,27,37,0.97), rgba(7,13,19,0.98)); clip-path:var(--cut); box-shadow:0 0 0 1px rgba(0,0,0,0.4); animation:tk-in 0.7s cubic-bezier(.2,.8,.2,1) both; }
+.tk::before { content:''; position:absolute; inset:0; border:1px solid var(--gold-line); pointer-events:none; }
+.tk::after { content:''; position:absolute; left:0; right:0; top:0; height:2px; background:linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold-hi) 50%, var(--gold) 80%, transparent); opacity:0.7; pointer-events:none; }
+.tk-c1, .tk-c2 { position:absolute; z-index:2; width:16px; height:16px; pointer-events:none; background:linear-gradient(to bottom right, transparent calc(50% - 1px), var(--gold-line) calc(50% - 1px), var(--gold-line) calc(50% + 1px), transparent calc(50% + 1px)); }
 .tk-c1 { left:0; top:0; } .tk-c2 { right:0; bottom:0; }
 .tk-on .tk { -webkit-mask:radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
   mask:radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat; }
-.tk-main { position:relative; flex:1; min-width:0; display:flex; align-items:center; gap:26px; padding:30px 30px 30px 34px; overflow:hidden; }
-.tk-foil { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(105deg, transparent 32%, rgba(255,255,255,0.06) 44%, rgba(var(--ac-rgb),0.22) 50%, rgba(255,255,255,0.06) 56%, transparent 68%); background-size:300% 100%; background-position:100% 0; }
-.tk-on .tk-foil { animation:foil 1.5s 0.55s ease-in-out both; }
-.logo { position:relative; flex:none; width:112px; height:112px; }
-.logo::before { content:''; position:absolute; inset:-18px; border-radius:50%; background:radial-gradient(circle, rgba(var(--ac-rgb),0.36), transparent 65%); }
+.tk-main { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; padding:24px 30px 28px 32px; overflow:hidden; }
+.tk-main .who { flex:1; }
+.tk-sheen { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(105deg, transparent 34%, rgba(240,215,154,0.10) 46%, rgba(240,215,154,0.20) 50%, rgba(240,215,154,0.10) 54%, transparent 66%); background-size:300% 100%; background-position:100% 0; }
+.tk-on .tk-sheen { animation:sheen 1.5s 0.6s ease-in-out both; }
+.brand { display:flex; align-items:center; gap:12px; }
+.brand img { display:block; height:17px; width:auto; opacity:0.92; }
+.brand i { flex:1; height:1px; background:linear-gradient(90deg, var(--line-2), transparent); }
+.brand span { font-size:12px; font-weight:700; color:var(--gold); letter-spacing:0.04em; }
+.who { display:flex; align-items:center; gap:22px; margin-top:20px; }
+.logo { position:relative; flex:none; width:100px; height:100px; }
+.logo::before { content:''; position:absolute; inset:-16px; border-radius:50%; background:radial-gradient(circle, rgba(200,170,110,0.28), transparent 66%); }
+.logo::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:1px solid var(--gold-line); }
 .logo img, .logo .mono { position:relative; width:100%; height:100%; border-radius:50%; display:block; }
-.logo .mono { display:flex; align-items:center; justify-content:center; background:#0c1218; border:2px solid rgba(var(--ac-rgb),0.6); font:italic 700 52px/1 'Barlow Condensed', var(--sans); color:var(--ac); }
+.logo .mono { display:flex; align-items:center; justify-content:center; background:var(--bg-1); font:800 44px/1 var(--sans); color:var(--gold); }
 .tk-txt { min-width:0; }
-.en { font:italic 700 14px/1 'Barlow Condensed', var(--sans); letter-spacing:0.34em; color:var(--ac); }
-h1 { margin-top:9px; font-size:clamp(23px, 4.2vw, 31px); font-weight:800; letter-spacing:-0.035em; line-height:1.25; word-break:keep-all; }
-h1 b { color:var(--ac); }
-.sub { margin-top:6px; font-size:13.5px; color:var(--ink-2); word-break:keep-all; }
-.about { display:inline-block; margin-top:8px; font-size:13px; font-weight:700; color:var(--ac); text-decoration:none; border-bottom:1px solid rgba(var(--ac-rgb),0.45); }
-.about:hover { border-bottom-color:var(--ac); }
+h1 { font-size:clamp(23px, 4vw, 30px); font-weight:800; letter-spacing:-0.035em; line-height:1.25; word-break:keep-all; }
+h1 b { color:var(--gold-hi); }
+.sub { margin-top:6px; font-size:14px; color:var(--ink-soft); word-break:keep-all; }
+.about { display:inline-block; margin-top:8px; font-size:13px; font-weight:700; color:var(--gold-hi); text-decoration:none; border-bottom:1px solid var(--line-2); }
+.about:hover { border-bottom-color:var(--gold); }
+.tour { display:flex; align-items:center; gap:10px; margin-top:18px; padding:9px 12px; text-decoration:none; color:var(--ink); background:linear-gradient(90deg, rgba(200,170,110,0.14), rgba(200,170,110,0.03)); border-left:2px solid var(--gold); }
+.tour b { font-size:13.5px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.tour .lv { flex:none; padding:2px 7px; font:700 11px/1.3 var(--num); letter-spacing:0.08em; color:#fff; background:#E84057; }
+.tour small { flex:none; margin-left:auto; font-size:12px; color:var(--gold-hi); }
 
 /* 떼는 칸 */
-.tk-stub { display:none; position:relative; flex:none; width:var(--stub); flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:22px 16px; text-align:center; border-left:2px dashed rgba(var(--ac-rgb),0.38); background:linear-gradient(180deg, rgba(var(--ac-rgb),0.11), rgba(var(--ac-rgb),0.03)); overflow:hidden; }
-.tk-on .tk-stub { display:flex; animation:stub-in 0.5s 0.15s cubic-bezier(.2,.8,.2,1) both; }
-.tk-stub::after { content:''; position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.16) 50%, transparent 70%); background-size:260% 100%; background-position:100% 0; }
-.tk-on .tk-stub::after { animation:foil 0.9s 1.25s ease-out both; }
-.adm { font:italic 700 19px/1 'Barlow Condensed', var(--sans); letter-spacing:0.2em; color:var(--ac); }
-.adm-s { font-size:11.5px; color:var(--ink-2); }
-.code-row { display:flex; align-items:center; gap:8px; margin-top:12px; }
-.code { font:700 20px/1 'JetBrains Mono', ui-monospace, monospace; letter-spacing:0.08em; color:var(--ink); white-space:nowrap; }
+.tk-stub { display:none; position:relative; flex:none; width:var(--stub); flex-direction:column; align-items:center; justify-content:center; padding:22px 16px; text-align:center; border-left:1px dashed var(--line-2); background:linear-gradient(180deg, rgba(200,170,110,0.09), rgba(200,170,110,0.02)); overflow:hidden; }
+.tk-on .tk-stub { display:flex; }   /* ⚠️ 떼는 칸 자체에 움직임을 걸면 구멍(mask)과 겹쳐 그려지지 않음(헤드리스 실측) → 글자만 움직임 */
+.tk-stub .k { font-size:12px; font-weight:700; color:var(--dim); }
+.code { margin-top:4px; font:700 36px/1 var(--num); letter-spacing:0.06em; color:var(--gold-hi); white-space:nowrap; }
 .code span { display:inline-block; }
 .tk-on .code span { animation:stamp 0.32s calc(0.55s + var(--i) * 0.05s) cubic-bezier(.3,1.6,.5,1) both; }
-.copy { flex:none; padding:5px 9px; font:inherit; font-size:12px; font-weight:700; color:var(--ink-2); background:rgba(10,14,18,0.6); border:1px solid var(--rule-2); cursor:pointer; clip-path:var(--cut-sm); }
-.copy:hover { color:var(--ink); border-color:rgba(var(--ac-rgb),0.6); }
-.per { margin-top:12px; font-size:12px; color:var(--ink-2); line-height:1.4; }
-.per .v { display:block; font-size:15px; font-weight:800; color:var(--ink); }
-.per .v small { display:block; font-size:11px; font-weight:500; color:var(--ink-3); word-break:keep-all; }
-.bars { margin-top:12px; width:150px; height:22px; opacity:0.5; background:repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 9px, var(--ink) 9px 12px, transparent 12px 14px); }
+.copy { margin-top:10px; padding:5px 14px; font:inherit; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(200,170,110,0.06); border:1px solid var(--gold-line); cursor:pointer; clip-path:var(--cut-sm); }
+.copy:hover { background:rgba(200,170,110,0.14); }
+.per { margin-top:16px; padding-top:12px; width:100%; border-top:1px solid var(--line); font-size:12px; color:var(--dim); line-height:1.4; }
+.per .v { display:block; margin-top:2px; font-size:15px; font-weight:800; color:var(--ink); }
+.per .v small { display:block; font-size:11px; font-weight:500; color:var(--dim); word-break:keep-all; }
 
-/* 아래 버튼 */
-#ok { max-width:440px; margin:22px auto 0; text-align:center; }
-.btns { display:flex; flex-direction:column; gap:9px; }
-.btn { display:block; padding:14px; font:inherit; font-size:15.5px; font-weight:800; text-decoration:none; text-align:center; cursor:pointer; border:0; clip-path:var(--cut-sm); }
-.btn-go { color:#04201b; background:linear-gradient(180deg, rgb(var(--ac-rgb)), rgba(var(--ac-rgb),0.78)); }
-.btn-go:hover { filter:brightness(1.08); }
-.btn-dl { position:relative; color:var(--ink); background:rgba(255,255,255,0.03); border:1px solid var(--rule-2); }
-.btn-dl:hover { border-color:rgba(var(--ac-rgb),0.6); }
-.hint { margin-top:10px; font-size:12.5px; color:var(--ink-2); min-height:1.6em; word-break:keep-all; }
-.hint.ok { color:var(--ac); }
-.steps { margin-top:18px; padding-top:16px; border-top:1px solid var(--rule); display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-align:left; }
-.steps div { font-size:12px; color:var(--ink-2); line-height:1.45; word-break:keep-all; }
-.steps b { display:block; font:italic 700 15px/1 'Barlow Condensed', var(--sans); color:var(--ac); letter-spacing:0.06em; margin-bottom:4px; }
-.pc-only { margin-bottom:12px; padding:16px 14px; display:flex; flex-direction:column; gap:8px; text-align:center; border:1px solid rgba(var(--ac-rgb),0.45); background:rgba(var(--ac-rgb),0.06); clip-path:var(--cut-sm); }
+/* 아래 */
+#ok { margin-top:18px; }
+.btns { display:flex; gap:10px; }
+.btn { display:block; flex:1; padding:15px 14px; font:inherit; font-size:16px; font-weight:800; text-decoration:none; text-align:center; cursor:pointer; border:0; clip-path:var(--cut-sm); }
+.btn-go { flex:1.5; color:#1a1206; background:linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-btn2) 100%); }
+.btn-go:hover { filter:brightness(1.07); }
+.btn-dl { position:relative; color:var(--gold-hi); background:rgba(11,19,26,0.85); border:1px solid var(--gold-line); }
+.btn-dl:hover { background:rgba(200,170,110,0.12); }
+.hint { margin-top:10px; text-align:center; font-size:13px; color:var(--ink-soft); min-height:1.6em; word-break:keep-all; text-shadow:0 1px 6px rgba(0,0,0,0.8); }
+.hint.ok { color:var(--gold-hi); }
+.steps { margin-top:14px; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.steps div { padding:10px 12px; font-size:13px; color:var(--ink-soft); line-height:1.45; word-break:keep-all; background:rgba(11,19,26,0.78); border-top:1px solid var(--line-2); }
+.steps b { display:block; font:700 18px/1 var(--num); color:var(--gold); margin-bottom:5px; }
+.pc-only { margin-bottom:12px; padding:16px 14px; display:flex; flex-direction:column; gap:8px; text-align:center; border:1px solid var(--gold-line); background:rgba(11,19,26,0.9); clip-path:var(--cut-sm); }
 .pc-only b { font-size:17px; }
-.pc-only span { font-size:13px; color:var(--ink-2); line-height:1.55; word-break:keep-all; }
-.pc-only .btn { margin-top:4px; }
-.state { max-width:440px; margin:22px auto 0; padding:14px; text-align:center; border:1px solid var(--rule-2); background:rgba(255,255,255,0.02); clip-path:var(--cut-sm); font-size:14px; color:var(--ink-2); word-break:keep-all; }
+.pc-only span { font-size:13px; color:var(--ink-soft); line-height:1.55; word-break:keep-all; }
+.pc-only .btn { margin-top:4px; flex:none; }
+.state { max-width:460px; margin:18px auto 0; padding:14px; text-align:center; border:1px solid var(--line-2); background:rgba(11,19,26,0.9); clip-path:var(--cut-sm); font-size:14px; color:var(--ink-soft); word-break:keep-all; }
 .state b { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
-.state.bad { border-color:rgba(232,84,84,0.45); }
-.foot { position:relative; z-index:1; padding:18px 16px 26px; text-align:center; font-size:11.5px; color:var(--ink-3); }
-.foot a { color:var(--ink-2); margin:0 6px; }
+.state.bad { border-color:rgba(232,64,87,0.5); }
+.foot { position:relative; z-index:2; padding:16px 16px 24px; text-align:center; font-size:11.5px; color:var(--dim); }
+.foot a { color:var(--ink-soft); margin:0 6px; }
 .foot p { max-width:560px; margin:8px auto 0; line-height:1.5; }
 [hidden] { display:none !important; }
 
-@keyframes tk-in { from { opacity:0; transform:perspective(900px) rotateX(38deg) translateY(26px) scale(0.95); } to { opacity:1; transform:none; } }
-@keyframes stub-in { from { opacity:0; transform:translateX(-22px); } to { opacity:1; transform:none; } }
-@keyframes stamp { from { opacity:0; transform:translateY(-7px) scale(1.5); filter:blur(3px); } to { opacity:1; transform:none; filter:none; } }
-@keyframes foil { 0% { opacity:1; background-position:100% 0; } 85% { opacity:1; } 100% { opacity:0; background-position:0 0; } }
+@keyframes fade { to { opacity:1; } }
+@keyframes slide { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+@keyframes tk-in { from { opacity:0; transform:perspective(900px) rotateX(32deg) translateY(24px) scale(0.96); } to { opacity:1; transform:none; } }
+@keyframes stamp { from { opacity:0; transform:translateY(-8px) scale(1.5); filter:blur(3px); } to { opacity:1; transform:none; filter:none; } }
+@keyframes sheen { 0% { opacity:1; background-position:100% 0; } 85% { opacity:1; } 100% { opacity:0; background-position:0 0; } }
 
-/* 좁은 화면 = 위아래로 */
-@media (max-width:620px) {
-  body::after { display:none; }   /* 큰 배경 글자 = 좁으면 안내 글 뒤에 걸려 숨김 */
+@media (max-width:640px) {
+  .pr img { width:96px; height:175px; }
   .tk { flex-direction:column; }
   .tk-on .tk { -webkit-mask:radial-gradient(circle var(--hole) at 0 calc(100% - var(--stubh)), #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% calc(100% - var(--stubh)), #0000 96%, #000) right / 51% 100% no-repeat;
     mask:radial-gradient(circle var(--hole) at 0 calc(100% - var(--stubh)), #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% calc(100% - var(--stubh)), #0000 96%, #000) right / 51% 100% no-repeat; }
-  .tk-main { flex-direction:column; text-align:center; gap:16px; padding:30px 20px 24px; }
-  .logo { width:104px; height:104px; }
-  .tk-stub { width:auto; height:var(--stubh); border-left:0; border-top:2px dashed rgba(var(--ac-rgb),0.38); padding:16px; }
-  .tk-on .tk-stub { animation-name:stub-in-v; }
-  .bars { display:none; }
-  .steps { grid-template-columns:1fr; }
+  .tk-main { padding:20px 20px 24px; }
+  .who { flex-direction:column; text-align:center; gap:16px; }
+  .logo { width:92px; height:92px; }
+  .tk-stub { width:auto; height:var(--stubh); border-left:0; border-top:1px dashed var(--line-2); padding:14px 16px; }
+  .tk-on .tk-stub { display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; align-items:center; column-gap:12px; }
+  .tk-stub .k, .per { grid-column:1 / -1; }
+  .copy { margin-top:4px; }
+  .per { margin-top:10px; padding-top:8px; }
+  .btns { flex-direction:column; }
+  .steps { grid-template-columns:1fr; gap:6px; }
 }
-@keyframes stub-in-v { from { opacity:0; transform:translateY(-16px); } to { opacity:1; transform:none; } }
-@media (prefers-reduced-motion:reduce) { .tk, .tk-on .tk-stub, .tk-on .tk-foil, .tk-on .tk-stub::after, .tk-on .code span { animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .pr, .tk, .tk-on .tk-sheen, .tk-on .code span { animation:none !important; } .parade { animation:none; opacity:1; } }
 </style>
 </head>
 <body>
+<div class="parade" id="parade" aria-hidden="true"></div>
+<div class="shade"></div>
 <main>
   <div class="wrap">
     <div class="tk" id="card">
       <i class="tk-c1"></i><i class="tk-c2"></i>
       <div class="tk-main">
-        <i class="tk-foil"></i>
-        <div class="logo" id="logo"><span class="mono">?</span></div>
-        <div class="tk-txt">
-          <div class="en">INVITATION</div>
-          <h1 id="title">초대장을 확인하는 중입니다</h1>
-          <p class="sub" id="sub">투데이 내전 · 롤 내전 앱</p>
-          <a class="about" id="about" hidden target="_blank" rel="noopener">서버 소개 보기 →</a>   <!-- 🖧 v0.1.308 서버 페이지 -->
+        <i class="tk-sheen"></i>
+        <div class="brand"><img src="img/brand-title.png" alt="투데이 내전"><i></i><span>내전 초대장</span></div>
+        <div class="who">
+          <div class="logo" id="logo"><span class="mono">?</span></div>
+          <div class="tk-txt">
+            <h1 id="title">초대장을 확인하는 중입니다</h1>
+            <p class="sub" id="sub">리그 오브 레전드 내전 앱 · 투데이 내전</p>
+            <a class="about" id="about" hidden target="_blank" rel="noopener">서버 소개 보기 →</a>   <!-- 🖧 v0.1.308 서버 페이지 -->
+          </div>
         </div>
+        <a class="tour" id="tour" hidden href="#"><span class="lv">LIVE</span><b id="tour-n">대회</b><small>대진표 보기 →</small></a>
       </div>
       <div class="tk-stub">
-        <div class="adm">ADMIT ONE</div>
-        <div class="adm-s">입장 코드 · 한 사람 한 장</div>
-        <div class="code-row"><span class="code" id="code"></span><button class="copy" id="copy" type="button">복사</button></div>
+        <div class="k">입장 코드</div>
+        <div class="code" id="code"></div>
+        <button class="copy" id="copy" type="button">복사</button>
         <div class="per">이용 기간<span class="v" id="period"></span></div>
-        <div class="bars"></div>
       </div>
     </div>
     <div id="ok" hidden>
       <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 내전은 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
       <div class="btns" id="btns">
         <a class="btn btn-go" id="open" href="#">투데이 내전 열기</a>
-        <a class="btn btn-dl js-dl" id="dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">설치하기 · Windows</a>
+        <a class="btn btn-dl js-dl" id="dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">설치하기</a>
       </div>
       <p class="hint" id="hint">앱이 열리면 이 서버로 들어가고, 롤에 로그인하면 내 계정에 묶입니다</p>
       <div class="steps">
         <div><b>01</b>투데이 내전을 설치합니다</div>
         <div><b>02</b>「투데이 내전 열기」를 누릅니다</div>
-        <div><b>03</b>롤에 로그인하면 바로 참가할 수 있습니다</div>
+        <div><b>03</b>롤에 로그인하면 바로 참가합니다</div>
       </div>
     </div>
     <div class="state" id="state" hidden></div>

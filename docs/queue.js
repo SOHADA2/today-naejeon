@@ -34,7 +34,7 @@
   });
 
   async function main() {
-    window.tnLook(ID, '큐', $('logo'));
+    window.tnLook(ID, '큐', $('logo'), true);   // 로고만(앱 금색 톤 · 큐 민트 안 씀)
     const btok = await window.tnAnon(B.key);
     const info = await window.tnGet(B.db, btok, `today/communities/${ID}`);
     if (!info || !info.name) return;

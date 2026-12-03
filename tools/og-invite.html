@@ -2,72 +2,77 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<!-- 🎟️ 2026-12-03 초대장 링크 미리보기 그림(1200×630 · 카톡·디스코드) 틀
-     만들기: Edge 헤드리스 --window-size=1200,630 --screenshot=docs/img/og/{서버}.png "file:///…/tools/og-invite.html?s=queue"
-     ?s=queue = 큐 로고·청록 · 없으면 = 투데이 내전 아이콘·금색(모르는 서버용 docs/img/og/invite.png) -->
+<!-- 🎟️ 2026-12-03 초대장 링크 미리보기 그림(1200×630 · 카톡·디스코드) 틀 — 초대장 화면(docs/join.html)과 같은 톤(앱 남색·금색 · 챔피언 사선 줄)
+     만들기: Edge 헤드리스 --window-size=1200,630 --virtual-time-budget=8000 --screenshot=docs/img/og/{서버}.png "file:///…/tools/og-invite.html?s=queue"
+     ?s=queue = 큐 로고·이름 · 없으면 = 투데이 내전 마크(모르는 서버용 docs/img/og/invite.png) · 그림을 바꾸면 pages/functions/j/[code].js VER 올림 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
 <style>
-:root { --ac-rgb:214,179,106; --ac:rgb(var(--ac-rgb)); --ink:#ece6da; --ink-2:#a9a396; }
+:root { --ink:#F0E6D2; --soft:#C9BC9C; --dim:#8D897C; --gold:#C8AA6E; --hi:#F0D79A; --gl:rgba(200,170,110,0.45); }
 * { margin:0; padding:0; box-sizing:border-box; }
-html, body { width:1200px; height:630px; overflow:hidden; background:#0a0e12; }
+html, body { width:1200px; height:630px; overflow:hidden; background:#060b10; }
 body { position:relative; font-family:'Pretendard Variable', 'Malgun Gothic', sans-serif; color:var(--ink); -webkit-font-smoothing:antialiased; }
-.bg { position:absolute; inset:0; background:radial-gradient(48% 70% at 24% 50%, rgba(var(--ac-rgb),0.26), transparent 70%), radial-gradient(40% 60% at 100% 100%, rgba(var(--ac-rgb),0.10), transparent 70%), linear-gradient(115deg, transparent 54%, rgba(255,255,255,0.035) 60%, transparent 66%); }
-.wm { position:absolute; right:-30px; bottom:-48px; font:italic 700 250px/1 'Barlow Condensed', sans-serif; letter-spacing:0.02em; color:transparent; -webkit-text-stroke:1.5px rgba(var(--ac-rgb),0.10); white-space:nowrap; }
-/* 입장권 */
-.tk { position:absolute; left:64px; top:72px; width:1072px; height:486px; display:flex;
-  background:linear-gradient(180deg, rgba(18,25,32,0.96), rgba(11,15,20,0.98));
-  clip-path:polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px);
-  -webkit-mask:radial-gradient(circle 22px at 796px 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 22px at 796px 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
-.tk::before { content:''; position:absolute; inset:0; border:2px solid rgba(var(--ac-rgb),0.45); pointer-events:none; }
-.c1, .c2 { position:absolute; width:28px; height:28px; background:linear-gradient(to bottom right, transparent calc(50% - 1.5px), rgba(var(--ac-rgb),0.55) calc(50% - 1.5px), rgba(var(--ac-rgb),0.55) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
+.parade { position:absolute; left:-300px; right:-300px; top:50%; display:flex; flex-direction:column; gap:14px; transform:translateY(-50%) rotate(-11deg); }
+.pr { display:flex; gap:12px; }
+.pr:nth-child(2) { margin-left:-90px; } .pr:nth-child(3) { margin-left:-40px; }
+.pr img { display:block; width:132px; height:240px; object-fit:cover; clip-path:polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); filter:brightness(0.55) saturate(0.85); }
+.shade { position:absolute; inset:0; background:radial-gradient(ellipse 64% 62% at 50% 50%, rgba(6,11,16,0.82) 0%, rgba(6,11,16,0.55) 60%, rgba(6,11,16,0.85) 100%); }
+.tk { position:absolute; left:80px; top:95px; width:1040px; height:440px; display:flex;
+  background:linear-gradient(160deg, rgba(16,27,37,0.97), rgba(7,13,19,0.98));
+  clip-path:polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px);
+  -webkit-mask:radial-gradient(circle 20px at 760px 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle 20px at 760px 100%, #0000 96%, #000) bottom / 100% 51% no-repeat; }
+.tk::before { content:''; position:absolute; inset:0; border:2px solid var(--gl); pointer-events:none; }
+.tk::after { content:''; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, transparent, var(--gold) 20%, var(--hi) 50%, var(--gold) 80%, transparent); opacity:0.75; }
+.c1, .c2 { position:absolute; width:24px; height:24px; background:linear-gradient(to bottom right, transparent calc(50% - 1.5px), var(--gl) calc(50% - 1.5px), var(--gl) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
 .c1 { left:0; top:0; } .c2 { right:0; bottom:0; }
-.main { position:relative; width:796px; display:flex; align-items:center; gap:46px; padding:0 56px; }
-.logo { position:relative; flex:none; width:250px; height:250px; }
-.logo::before { content:''; position:absolute; inset:-34px; border-radius:50%; background:radial-gradient(circle, rgba(var(--ac-rgb),0.40), transparent 66%); }
+.main { width:760px; display:flex; flex-direction:column; padding:38px 48px 40px 52px; }
+.brand { display:flex; align-items:center; gap:18px; }
+.brand img { height:30px; }
+.brand i { flex:1; height:2px; background:linear-gradient(90deg, rgba(200,170,110,0.35), transparent); }
+.who { flex:1; display:flex; align-items:center; gap:40px; }
+.logo { position:relative; flex:none; width:200px; height:200px; }
+.logo::before { content:''; position:absolute; inset:-26px; border-radius:50%; background:radial-gradient(circle, rgba(200,170,110,0.3), transparent 66%); }
+.logo::after { content:''; position:absolute; inset:-7px; border-radius:50%; border:2px solid var(--gl); }
 .logo img { position:relative; width:100%; height:100%; border-radius:50%; display:block; }
-.txt { min-width:0; }
-.en { font:italic 700 26px/1 'Barlow Condensed', sans-serif; letter-spacing:0.36em; color:var(--ac); }
-h1 { margin-top:16px; font-size:76px; font-weight:800; letter-spacing:-0.04em; line-height:1.08; white-space:nowrap; }
-h1 b { color:var(--ac); }
-.sub { margin-top:18px; font-size:25px; color:var(--ink-2); letter-spacing:-0.02em; }
-.perf { position:absolute; left:795px; top:30px; bottom:30px; border-left:3px dashed rgba(var(--ac-rgb),0.40); }
-.stub { position:relative; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:linear-gradient(180deg, rgba(var(--ac-rgb),0.10), rgba(var(--ac-rgb),0.03)); }
-.adm { font:italic 700 34px/1 'Barlow Condensed', sans-serif; letter-spacing:0.22em; color:var(--ac); }
-.one { margin-top:10px; font-size:20px; color:var(--ink-2); }
-.ser { margin-top:34px; font:700 30px/1 'JetBrains Mono', monospace; letter-spacing:0.12em; color:rgba(236,230,218,0.82); }
-.bar { margin-top:30px; width:180px; height:46px; background:repeating-linear-gradient(90deg, rgba(236,230,218,0.55) 0 3px, transparent 3px 7px, rgba(236,230,218,0.55) 7px 8px, transparent 8px 13px, rgba(236,230,218,0.55) 13px 17px, transparent 17px 20px); opacity:0.7; }
+h1 { font-size:68px; font-weight:800; letter-spacing:-0.04em; line-height:1.1; white-space:nowrap; }
+h1 b { color:var(--hi); }
+.sub { margin-top:16px; font-size:26px; color:var(--soft); letter-spacing:-0.02em; }
+.stub { position:relative; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; border-left:3px dashed rgba(200,170,110,0.4); background:linear-gradient(180deg, rgba(200,170,110,0.10), rgba(200,170,110,0.02)); }
+.stub img { width:120px; height:120px; }
+.stub b { font-size:30px; font-weight:800; color:var(--hi); }
+.stub span { font-size:20px; color:var(--dim); }
 </style>
 </head>
 <body>
-<div class="bg"></div>
-<div class="wm">INVITATION</div>
+<div class="parade" id="parade"></div>
+<div class="shade"></div>
 <div class="tk">
   <i class="c1"></i><i class="c2"></i>
   <div class="main">
-    <div class="logo"><img id="logo" src="../docs/img/icon.png" alt=""></div>
-    <div class="txt">
-      <div class="en">INVITATION</div>
-      <h1 id="h1"><b>투데이 내전</b><br>서버 초대장</h1>
-      <p class="sub" id="sub">리그 오브 레전드 내전 · 투데이 내전</p>
+    <div class="brand"><img src="../docs/img/brand-title.png" alt=""><i></i></div>
+    <div class="who">
+      <div class="logo"><img id="logo" src="../docs/img/mark.png" alt=""></div>
+      <div>
+        <h1 id="h1">서버<br><b>초대장</b></h1>
+        <p class="sub" id="sub">리그 오브 레전드 내전 앱</p>
+      </div>
     </div>
   </div>
-  <div class="perf"></div>
   <div class="stub">
-    <div class="adm">ADMIT ONE</div>
-    <div class="one">입장 코드 · 한 사람 한 장</div>
-    <div class="ser">XXXX-XXXX</div>
-    <div class="bar"></div>
+    <img src="../docs/img/mark.png" alt="">
+    <b>내전 초대장</b>
+    <span>한 사람 한 장</span>
   </div>
 </div>
 <script>
+const C = ['Ahri', 'Yasuo', 'Jinx', 'LeeSin', 'Lux', 'Thresh', 'Ezreal', 'Garen', 'Kaisa', 'Zed', 'Ashe', 'Darius', 'Akali', 'Jhin', 'Leona', 'Vi', 'Yone', 'Seraphine', 'Ekko', 'Sett', 'Viego', 'Caitlyn', 'Lucian', 'Riven'];
+document.getElementById('parade').innerHTML = [0, 1, 2].map(r => `<div class="pr">${C.slice(r * 8, r * 8 + 8).concat(C.slice(r * 8, r * 8 + 4)).map(c => `<img src="https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${c}_0.jpg" alt="">`).join('')}</div>`).join('');
 const s = new URLSearchParams(location.search).get('s');
-const S = { queue: { name: '큐', ac: '46,230,200', logo: '../docs/img/server/queue.png', sub: '큐 커뮤니티 내전 · 대회' } }[s];
+const S = { queue: { name: '큐', logo: '../docs/img/server/queue.png', sub: '큐 커뮤니티 내전 · 대회' } }[s];
 if (S) {
-  document.documentElement.style.setProperty('--ac-rgb', S.ac);
   document.getElementById('logo').src = S.logo;
-  document.getElementById('h1').innerHTML = `<b>${S.name}</b> 서버<br>초대장`;
-  document.getElementById('sub').textContent = S.sub + ' · 투데이 내전';
+  document.getElementById('h1').innerHTML = `${S.name} 서버<br><b>초대장</b>`;
+  document.getElementById('sub').textContent = S.sub;
 }
 </script>
 </body>

@@ -14,7 +14,14 @@
     $('ok').hidden = true; document.body.classList.remove('tk-on'); const s = $('state'); s.hidden = false; s.className = 'state' + (bad ? ' bad' : '');
     s.innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
   }
-  const look = (id, name) => window.tnLook(id, name, $('logo'));
+  const look = (id, name) => window.tnLook(id, name, $('logo'), true);   // 🎟️ 2026-12-03 로고만(서버 강조색 안 씀 · 앱 금색)
+  // 🎟️ 2026-12-03 배경 = 챔피언 로딩 그림 세 줄이 사선으로 지나감(Data Dragon · 줄마다 두 번 이어 붙여 끊김 없이)
+  (() => {
+    const C = ['Ahri', 'Yasuo', 'Jinx', 'LeeSin', 'Lux', 'Thresh', 'Ezreal', 'Garen', 'Kaisa', 'Zed', 'Ashe', 'Darius', 'Akali', 'Jhin', 'Leona', 'Vi', 'Yone', 'Seraphine'];
+    for (let i = C.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [C[i], C[j]] = [C[j], C[i]]; }
+    const row = cs => { const h = cs.map(c => `<img src="https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${c}_0.jpg" alt="" decoding="async">`).join(''); return `<div class="pr">${h}${h}</div>`; };
+    const el = document.getElementById('parade'); if (el) el.innerHTML = [0, 1, 2].map(r => row(C.slice(r * 6, r * 6 + 6).concat(C.slice(((r + 1) % 3) * 6, ((r + 1) % 3) * 6 + 4)))).join('');
+  })();
   const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : d % 30 === 0 ? `${d / 30}개월` : `${d}일`) : '기간 제한 없음';
   async function main() {
     if (code.length !== 8) { $('title').textContent = '초대장 주소가 올바르지 않습니다'; state('입장 코드를 찾지 못했습니다', '받은 초대장 링크를 그대로 열어 주세요. 주소가 잘렸을 수 있습니다.', true); return; }
@@ -38,6 +45,17 @@
       $('period').innerHTML = `${dLabel(pass.d)}${pass.d ? '<small>롤에 로그인해 코드가 계정에 묶인 때부터</small>' : ''}`;
       $('code').innerHTML = [...fmt(code)].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');   // 🎟️ 2026-12-03 글자가 하나씩 찍힘
       $('ok').hidden = false; document.body.classList.add('tk-on');   // 🎟️ 떼는 칸·구멍·움직임
+      try {   // 🏆 2026-12-03 진행 중인 대회가 있으면 입장권에 한 줄(대회 페이지로)
+        const base = `today/c/${id}/tourneys`, url = db ? db.url : BASE.db;
+        const r = await fetch(`${url}/${base}.json?shallow=true&auth=${tok}`), ks = r.ok ? await r.json() : null;
+        for (const k of Object.keys(ks || {}).slice(0, 20)) {
+          if ((await get(url, tok, `${base}/${k}/st`).catch(() => null)) !== 'live') continue;
+          const nm = await get(url, tok, `${base}/${k}/name`).catch(() => null);
+          $('tour-n').textContent = String(nm || '대회').slice(0, 30) + ' 진행 중';
+          $('tour').href = /pages\.dev$/.test(location.hostname) ? `/t/${id}?t=${encodeURIComponent(k)}` : `tourney.html?s=${encodeURIComponent(id)}&t=${encodeURIComponent(k)}`;
+          $('tour').hidden = false; break;
+        }
+      } catch (_) {}
       if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
         $('btns').hidden = true; $('pc-only').hidden = false;
         $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 내전 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
