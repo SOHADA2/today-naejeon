@@ -79,8 +79,6 @@ main { position:relative; z-index:2; flex:1; display:flex; align-items:center; j
 h1 { font-size:clamp(23px, 4vw, 30px); font-weight:800; letter-spacing:-0.035em; line-height:1.25; word-break:keep-all; }
 h1 b { color:var(--gold-hi); }
 .sub { margin-top:6px; font-size:14px; color:var(--ink-soft); word-break:keep-all; }
-.about { display:inline-block; margin-top:8px; font-size:13px; font-weight:700; color:var(--gold-hi); text-decoration:none; border-bottom:1px solid var(--line-2); }
-.about:hover { border-bottom-color:var(--gold); }
 .tour { display:flex; align-items:center; gap:10px; margin-top:18px; padding:9px 12px; text-decoration:none; color:var(--ink); background:linear-gradient(90deg, rgba(200,170,110,0.14), rgba(200,170,110,0.03)); border-left:2px solid var(--gold); }
 .tour b { font-size:13.5px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .tour .lv { flex:none; padding:2px 7px; font:700 11px/1.3 var(--num); letter-spacing:0.08em; color:#fff; background:#E84057; }
@@ -112,6 +110,20 @@ h1 b { color:var(--gold-hi); }
 .steps { margin-top:14px; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
 .steps div { padding:10px 12px; font-size:13px; color:var(--ink-soft); line-height:1.45; word-break:keep-all; background:rgba(11,19,26,0.78); border-top:1px solid var(--line-2); }
 .steps b { display:block; font:700 18px/1 var(--num); color:var(--gold); margin-bottom:5px; }
+.help { margin-top:18px; }
+.help-h { margin-bottom:6px; font-size:13px; font-weight:800; color:var(--gold); }
+.help details { background:rgba(11,19,26,0.82); border-top:1px solid var(--line); }
+.help details + details { margin-top:4px; }
+.help summary { cursor:pointer; list-style:none; padding:11px 14px 11px 34px; position:relative; font-size:13.5px; font-weight:700; color:var(--ink); word-break:keep-all; }
+.help summary::-webkit-details-marker { display:none; }
+.help summary::before { content:''; position:absolute; left:15px; top:17px; width:7px; height:7px; border-right:1.5px solid var(--gold); border-bottom:1.5px solid var(--gold); transform:rotate(-45deg); transition:transform 0.15s; }
+.help details[open] summary::before { transform:rotate(45deg); top:15px; }
+.help summary:hover { color:var(--gold-hi); }
+.help ol { margin:0 16px 0 52px; padding-bottom:4px; font-size:13px; color:var(--ink-soft); line-height:1.6; }
+.help li { margin-bottom:3px; word-break:keep-all; }
+.help li b { color:var(--ink); }
+.help p { margin:4px 16px 12px 34px; font-size:12px; color:var(--dim); word-break:keep-all; }
+.help details:not([open]) ol + p { display:none; }
 .pc-only { margin-bottom:12px; padding:16px 14px; display:flex; flex-direction:column; gap:8px; text-align:center; border:1px solid var(--gold-line); background:rgba(11,19,26,0.9); clip-path:var(--cut-sm); }
 .pc-only b { font-size:17px; }
 .pc-only span { font-size:13px; color:var(--ink-soft); line-height:1.55; word-break:keep-all; }
@@ -164,7 +176,6 @@ h1 b { color:var(--gold-hi); }
           <div class="tk-txt">
             <h1 id="title">초대장을 확인하는 중입니다</h1>
             <p class="sub" id="sub">리그 오브 레전드 내전 앱 · 투데이 내전</p>
-            <a class="about" id="about" hidden target="_blank" rel="noopener">서버 소개 보기 →</a>   <!-- 🖧 v0.1.308 서버 페이지 -->
           </div>
         </div>
         <a class="tour" id="tour" hidden href="#"><span class="lv">LIVE</span><b id="tour-n">대회</b><small>대진표 보기 →</small></a>
@@ -187,6 +198,42 @@ h1 b { color:var(--gold-hi); }
         <div><b>01</b>투데이 내전을 설치합니다</div>
         <div><b>02</b>「투데이 내전 열기」를 누릅니다</div>
         <div><b>03</b>롤에 로그인하면 바로 참가합니다</div>
+      </div>
+      <div class="help" id="help">   <!-- 🎟️ 2026-12-03 설치가 막힐 때(사장님: 서버 소개 대신 다운로드 때 생길 수 있는 일 상세 안내) -->
+        <div class="help-h">설치가 막힐 때</div>
+        <details>
+          <summary>받기가 시작되지 않거나 「일반적으로 다운로드되지 않습니다」가 뜰 때</summary>
+          <ol>
+            <li>브라우저 오른쪽 위 <b>다운로드 목록</b>을 엽니다</li>
+            <li>파일 옆 <b>「…」</b> → <b>「유지」</b>를 누릅니다(Edge)</li>
+            <li>그래도 없으면 <a class="js-dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">여기를 눌러 다시 받습니다</a></li>
+          </ol>
+        </details>
+        <details>
+          <summary>파란 「Windows의 PC 보호」 창이 뜰 때</summary>
+          <ol>
+            <li>창 가운데 <b>「추가 정보」</b>를 누릅니다</li>
+            <li>아래에 생긴 <b>「실행」</b>을 누릅니다</li>
+          </ol>
+          <p>개인이 만든 앱이라 서명이 없어 뜨는 창입니다.</p>
+        </details>
+        <details>
+          <summary>「스마트 앱 컨트롤이 … 차단했습니다」가 뜨고 「실행」 버튼이 없을 때</summary>
+          <ol>
+            <li><a href="windowsdefender://smartapp/">스마트 앱 컨트롤 설정 열기</a>를 누르고, 「Windows 보안을 여시겠습니까?」가 뜨면 <b>「열기」</b></li>
+            <li><b>「끄기」</b>를 고르고, 변경을 묻는 창에서 <b>「예」</b></li>
+            <li>받아 둔 설치 파일을 다시 실행합니다</li>
+          </ol>
+          <p>Windows 11에서 이 기능이 켜져 있으면 서명이 없는 앱은 설치·실행이 모두 막혀서, 끄지 않으면 쓸 수 없습니다.</p>
+        </details>
+        <details>
+          <summary>「투데이 내전 열기」를 눌러도 아무 일이 없을 때</summary>
+          <ol>
+            <li>브라우저가 「열기」를 물으면 <b>「열기」</b>를 누릅니다</li>
+            <li>앱이 아직 없으면 「설치하기」로 설치한 뒤 이 링크를 다시 엽니다</li>
+            <li>그래도 안 되면 앱을 켜고 방 목록 위 칸에 위 입장 코드를 직접 넣습니다</li>
+          </ol>
+        </details>
       </div>
     </div>
     <div class="state" id="state" hidden></div>

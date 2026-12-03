@@ -33,7 +33,6 @@
       info = (await get(BASE.db, btok, `today/communities/${id}`)) || {};
       const name = String(info.name || id).slice(0, 20);
       look(id, name);
-      { const a = $('about'); a.href = /pages\.dev$/.test(location.hostname) ? `/s/${id}` : `server.html?s=${encodeURIComponent(id)}`; a.textContent = `${name} 서버 소개 보기 →`; a.hidden = false; }   // 🖧 v0.1.308 서버 페이지
       const db = window.tnCdb(info);
       const tok = db ? await anon(db.key) : btok;
       pass = await get(db ? db.url : BASE.db, tok, `today/c/${id}/passes/${code}`);
@@ -57,7 +56,7 @@
         }
       } catch (_) {}
       if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
-        $('btns').hidden = true; $('pc-only').hidden = false;
+        $('btns').hidden = true; $('pc-only').hidden = false; $('help').hidden = true;   // 설치 안내 = PC에서만
         $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 내전 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
         if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '투데이 내전은 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
       }
@@ -74,6 +73,6 @@
     const h = $('hint'); h.className = 'hint ok'; h.textContent = '투데이 내전을 여는 중입니다 · 브라우저가 물으면 「열기」를 눌러 주세요';
     setTimeout(() => { if (!left && document.hasFocus()) { h.className = 'hint'; h.textContent = '앱이 열리지 않으면 아직 설치되지 않은 것입니다 · 「설치하기」로 설치한 뒤 다시 눌러 주세요 (코드는 복사해 두었습니다)'; } }, 2200);
   };
-  window.tnDlLinks([$('dl')]);   // 최신 설치 파일
+  window.tnDlLinks([$('dl'), ...document.querySelectorAll('.help .js-dl')]);   // 최신 설치 파일
   main();
 })();
