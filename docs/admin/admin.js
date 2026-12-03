@@ -588,6 +588,7 @@ function renderTourDetail() {
       : `<button class="tn-step${view === 'teams' ? ' on' : ''}${teams.length >= 2 ? ' ok' : ''}" data-tv="teams"><i>2</i><b>팀 등록</b><small>${teams.length}팀</small></button>`)
     + `<button class="tn-step${view === 'matches' ? ' on' : ''}${hasM ? ' ok' : ''}" data-tv="matches"><i>3</i><b>${t.fmt === 'se' ? '대진' : '경기'}</b><small>${hasM ? `${nDone}/${nM}경기 끝` : '아직 안 짬'}</small></button>`
     + `<div class="tn-step info${t.st !== 'draft' ? ' ok' : ''}"><i>4</i><b>${t.st === 'draft' ? '대회 시작 전' : t.st === 'live' ? '앱에 보이는 중' : '끝난 대회'}</b></div></div></div>`;
+  if (t.st === 'live' && !IH && R && R.allDone) h += `<div class="sec card tn-fin"><div><b>모든 경기가 끝났습니다</b>${R.champ ? ` · 우승 <em>${esc(R.champ.name)}</em>` : ''}<p>대회를 끝내면 앱 대회 탭과 대회 페이지에 「끝남」·우승 팀이 보이고, 남아 있는 경기 방도 닫힙니다.</p></div><button class="btn gold" data-ta="st" data-v="done">대회 끝내기</button></div>`;   // 🏁 v0.1.359 큐 대회 시험(12-03) = 다 끝났는데 「진행 중」으로 남음 → 눈에 띄게
   if (view === 'ih' && IH) {   // 🎲 운영 내전 판 짜기
     h += tnIhHtml(t, PC, EV, R);
   } else if (view === 'teams' && !IH) {   // ② 팀 = 🧲 2026-12-02 끌어 놓기(사장님: 이름을 써넣는 게 직관적이지 않음) — 왼쪽 선수 명단 → 오른쪽 팀 칸(팀장·선수·후보)
@@ -1032,8 +1033,12 @@ function tnAct(b) {
   { const a0 = b.dataset.ta; if (/^ih/.test(a0) && TSEL && S.tn[TSEL]) return tnIhAct(b, S.tn[TSEL], a0); }
   const t = S.tn[TSEL], a = b.dataset.ta, k = b.dataset.k, teams = tnTeams(t); if (!t) return;
   if (/^(p|auto|mpos)/.test(a) && tnPtAct(b, t, a, k, teams) !== false) return;
-  if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남습니다.')) return;
-    return tnDo(async () => { await api('PUT', tnP(TSEL, 'st'), v); await logIt({ act: 'tst', target: TSEL, name: t.name, reason: TN_ST[v] }); }, `「${TN_ST[v]}」(으)로 바꿨습니다`); }
+  if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남고, 남아 있는 이 대회 경기 방도 닫습니다.')) return;
+    return tnDo(async () => { await api('PUT', tnP(TSEL, 'st'), v); await logIt({ act: 'tst', target: TSEL, name: t.name, reason: TN_ST[v] });
+      if (v === 'done') { let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}   // 🏁 v0.1.359 끝낸 대회 경기 방 = 같이 닫음(12-03 시험 = 끝난 뒤에도 방이 남음)
+        const ids = Object.keys(rl).filter(id => rl[id] && String(rl[id].tm || '').startsWith(TSEL + '|'));
+        for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); }
+        if (ids.length) await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); S.tmr = {}; S.tml = {}; } }, `「${TN_ST[v]}」(으)로 바꿨습니다`); }
   if (a === 'rename') { const n = (prompt('대회 이름', t.name) || '').trim().slice(0, 30); if (!n || n === t.name) return; if (TN_BAN.test(n)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 쓸 수 없습니다', true);
     return tnDo(() => api('PUT', tnP(TSEL, 'name'), n), '이름을 바꿨습니다'); }
   if (a === 'del') { if (prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(경기 기록 자체는 남음).\n지우려면 대회 이름을 그대로 적어 주세요.`) !== t.name) return;

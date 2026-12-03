@@ -210,6 +210,16 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('결과 지우기', !(await db('today/tourneys/' + tid + '/res/r1m0')));
   const log = Object.values((await db('today/modlog')) || {}).map(l => l.act);
   check('운영 기록', ['tnew', 'tgen', 'tst', 'twin', 'tres'].every(a => log.includes(a)), log);
+  // 🏁 v0.1.359 모든 경기 끝 = 「대회 끝내기」 안내 → 끝내면 이 대회 경기 방도 닫힘
+  check('🏁 아직 안 끝남 = 끝 안내 없음', !(await js(`return !!document.querySelector('.tn-fin')`)));
+  await js(`window.__db.today.tourneys[${JSON.stringify(tid)}].res = { r1m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 1 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 2 } }, r2m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 3 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 4 }, g3: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 5 } } }; document.getElementById('reload2').click()`); await sleep(900);
+  await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);
+  { const fin = await js(`const f = document.querySelector('.tn-fin'); return f && f.innerText`); check('🏁 모든 경기 끝 = 「대회 끝내기」 안내 + 우승 팀', !!fin && /모든 경기가 끝났습니다/.test(fin) && /번개/.test(fin), fin); }
+  await shot('4b-finish');
+  await js(`document.querySelector('.tn-fin [data-ta="st"][data-v="done"]').click()`); await sleep(900);
+  { const RL = (await db('today/roomList')) || {}, left = Object.keys(RL).filter(k => k.startsWith('tm_' + tid + '_'));
+    check('🏁 대회 끝내기 = 끝남 + 경기 방 닫힘', (await db('today/tourneys/' + tid + '/st')) === 'done' && left.length === 0 && !(await db('today/rooms/tm_' + tid + '_r1m0')), [await db('today/tourneys/' + tid + '/st'), left]);
+    check('🏁 끝낸 뒤 안내 없음', !(await js(`return !!document.querySelector('.tn-fin')`))); }
   // 풀리그 대회 하나 더 → 지우기
   await js(`document.getElementById('tn-name').value = '리그 시험'; document.getElementById('tn-fmt').value = 'rr'; document.getElementById('tn-go').click()`); await sleep(600);
   T = await db('today/tourneys'); const rid = Object.keys(T).find(k => k !== tid);
