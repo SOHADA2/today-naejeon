@@ -2025,7 +2025,7 @@ async function roomLeave(quiet) {
   //   ⚠️ 먼저 방을 비우고(room = null) 잠깐 기다림 — 20초마다 도는 「방 살아 있음」(beatPresence → roomList seen·n·mem) 쓰기가 이미 나가 있으면
   //      지운 방 목록 칸을 다시 만들어 버리고, 그러면 방 데이터 통째 지우기도 규칙에 막힘(실제 시험에서 생김)
   let closed = false;
-  if (String(id).startsWith(TM_PRE) && !_tmAuto) _tmLeft[id] = Date.now();   // 🏟️ 직접 나간 대회 방
+  if (String(id).startsWith(TM_PRE) && !_tmAuto && _tmUser) _tmLeft[id] = Date.now();   // 🏟️ 직접 나간 대회 방(v0.1.362 = 나가기·다른 방 고르기만 · 방이 닫힘·롤 꺼짐으로 나간 건 빼고)
   if (!rest.length && account && !String(id).startsWith(TM_PRE)) {   // 🏟️ 대회 경기 방은 비어도 남김(경기가 끝날 때까지 · 운영진이 닫음)
     if (config.isHost) await releaseHost().catch(() => {});
     room = null; config.lastRoom = null; saveConfig(); _roomUidKey = null; _dcRoomKey = null;
@@ -2916,31 +2916,54 @@ const tmRid = (tid, mid) => TM_PRE + String(tid) + '_' + String(mid);
 const tmRoomOn = () => !!(room && String(room.id).startsWith(TM_PRE));
 const _tmLeft = {};
 let _tmAuto = false, _tmJoinAt = 0, _tmFetchAt = 0, _tmStartBusy = false, _tmVoteAt = 0;
-function tmMine() {   // 내 팀의 다음 대회 경기(두 팀이 정해졌고 안 끝난 경기 중 가장 앞 라운드)
-  if (!account || !_tn.raw) return null;
-  let best = null;
+// 🏟️ v0.1.362 자동 입장 빠르게·흔들리지 않게(사장님: 운영 보드에서 진행했을 때 애들 옮기는 속도가 엄청 느림 · 12-03 기록으로 원인 셋)
+//   ① 새로 시작한 대회는 60초마다 받는 대회 자료에서야 알게 됨(실측 54초) → 처음 보는 경기 방(roomList의 tm_…)이 생기면 바로 대회 자료를 다시 받음
+//      방 밖 = 방 목록 실시간 사본으로 3초마다(통신 없음) · 방 안 = 15초마다 방 목록 이름만(shallow) 읽음
+//   ② 진행 중 대회 둘에 같은 사람이 있으면 「가장 앞 라운드」가 같아 받을 때마다 순서가 바뀌어 1분마다 두 방을 오감 → 지금 방이 내 경기 방 중 하나면 그대로 · 고를 땐 늦게 시작한 대회 먼저
+//   ③ 운영진이 경기 방을 닫았다 다시 열면 「직접 나간 방」으로 쳐서 10분 동안 안 들어감 → 직접 나가기·다른 방 고르기(_tmUser)만 직접 나간 것으로
+let _tmUser = false, _tmSeen = null, _tmForceAt = 0, _tmShallowAt = 0;
+function tmMine() {   // 내 팀의 남은 대회 경기 후보(두 팀이 정해졌고 안 끝난 경기) · 앞 라운드 → 늦게 만든 대회 순
+  if (!account || !_tn.raw) return [];
+  const out = [];
   for (const [tid, t] of Object.entries(_tn.raw)) {
     if (!t || t.st !== 'live' || !t.teams) continue;
     const my = new Set(Object.keys(t.teams).filter(id => t.teams[id] && t.teams[id].mem && t.teams[id].mem[account.puuid])); if (!my.size) continue;   // 🎲 v0.1.353 운영 내전 = 판마다 내 팀이 다름 → 내 팀 전부
     let R; try { R = tourney.resolve(t); } catch (_) { continue; }
-    for (const m of Object.values(R.matches || {})) if (m && m.a && m.b && m.state !== 'done' && (my.has(m.a) || my.has(m.b)) && (!best || m.r < best.r)) best = { tid, mid: m.id, r: m.r, rid: tmRid(tid, m.id) };
+    for (const m of Object.values(R.matches || {})) if (m && m.a && m.b && m.state !== 'done' && (my.has(m.a) || my.has(m.b))) out.push({ tid, mid: m.id, r: m.r, at: Number(t.at) || 0, rid: tmRid(tid, m.id) });
   }
-  return best;
+  return out.sort((a, b) => a.r - b.r || b.at - a.at || (a.rid < b.rid ? -1 : 1));
+}
+function tmNewRooms(ids) {   // 처음 보는 대회 경기 방이 있으면 true(처음 한 번은 기준만 잡음)
+  const tm = ids.filter(k => String(k).startsWith(TM_PRE));
+  const fresh = _tmSeen ? tm.filter(k => !_tmSeen.has(k)) : [];
+  _tmSeen = new Set(tm);
+  return fresh.length > 0;
 }
 async function tmJoinTick() {
-  if (!account || !_live || banOn() || !pubOk() || Date.now() - _tmJoinAt < 15000) return;
+  if (!account || !_live || banOn() || !pubOk() || Date.now() - _tmJoinAt < (room ? 15000 : 3000)) return;
   _tmJoinAt = Date.now();
-  if (Date.now() - _tmFetchAt > 60000 && community) { _tmFetchAt = Date.now(); await tnFetch(false).catch(() => null); }   // 대진(다음 경기 상대)이 바뀌었을 수 있음
-  const want = tmMine(); if (!want) return;
-  if (room && room.id === want.rid) return;
-  if (_tmLeft[want.rid] && Date.now() - _tmLeft[want.rid] < 600000) return;   // 직접 나간 방
-  const r = room ? await getJson(`${FIREBASE_DB}/${CT}/roomList/${want.rid}.json`).catch(() => null) : (roomListRaw || {})[want.rid] || await getJson(`${FIREBASE_DB}/${CT}/roomList/${want.rid}.json`).catch(() => null);
-  if (!r || !r.name || !r.tm) return;
-  if (room && (inGame || (sessionData && ['draft', 'teams', 'vote'].includes(sessionData.phase)))) { if (_tmLeft['n' + want.rid] !== room.id) { _tmLeft['n' + want.rid] = room.id; broadcast('tm-note', { text: `대회 경기 방 「${r.name}」이 열렸습니다 · 이 판이 끝나면 옮겨 갑니다` }); } return; }
-  console.log('[tm] 대회 경기 방으로 자동 입장 →', r.name, room ? `(있던 방 ${room.name}에서 나옴)` : '');
-  _tmAuto = true;
-  try { if (room) await roomLeave(true); const j = await roomJoin(want.rid, null, r.pw); if (!j.ok) console.log('[tm] 자동 입장 실패', j.err); else broadcast('tm-note', { text: `대회 경기 방 「${r.name}」에 들어왔습니다 · 두 팀이 다 모이면 자동으로 시작합니다` }); }
-  finally { _tmAuto = false; }
+  if (!community) return;
+  const live = !room && MIR.roomList && MIR.roomList.ready;   // 방 밖 = 방 목록 실시간 사본(통신 없음)
+  let ids = null;
+  if (live) ids = Object.keys(roomListRaw || {});
+  else if (Date.now() - _tmShallowAt >= 15000) { _tmShallowAt = Date.now(); const k = await getJson(`${FIREBASE_DB}/${CT}/roomList.json?shallow=true`).catch(() => null); if (k && typeof k === 'object' && !k.error) ids = Object.keys(k); }
+  const fresh = ids ? tmNewRooms(ids) : false;
+  if (fresh && Date.now() - _tmForceAt > 5000) { _tmForceAt = _tmFetchAt = Date.now(); await tnFetch(true).catch(() => null); }   // 새 경기 방 = 대회 자료 바로 다시
+  else if (Date.now() - _tmFetchAt > 60000) { _tmFetchAt = Date.now(); await tnFetch(false).catch(() => null); }   // 대진(다음 경기 상대)이 바뀌었을 수 있음
+  const cands = tmMine(); if (!cands.length) return;
+  if (room && cands.some(c => c.rid === room.id)) return;   // 이미 내 경기 방 중 하나
+  for (const want of cands) {
+    if (_tmLeft[want.rid] && Date.now() - _tmLeft[want.rid] < 600000) continue;   // 직접 나간 방
+    if (ids && !ids.includes(want.rid)) continue;   // 아직 안 열림
+    const r = live ? (roomListRaw || {})[want.rid] : await getJson(`${FIREBASE_DB}/${CT}/roomList/${want.rid}.json`).catch(() => null);
+    if (!r || !r.name || !r.tm) continue;
+    if (room && (inGame || (sessionData && ['draft', 'teams', 'vote'].includes(sessionData.phase)))) { if (_tmLeft['n' + want.rid] !== room.id) { _tmLeft['n' + want.rid] = room.id; broadcast('tm-note', { text: `대회 경기 방 「${r.name}」이 열렸습니다 · 이 판이 끝나면 옮겨 갑니다` }); } return; }
+    console.log('[tm] 대회 경기 방으로 자동 입장 →', r.name, room ? `(있던 방 ${room.name}에서 나옴)` : '');
+    _tmAuto = true;
+    try { if (room) await roomLeave(true); const j = await roomJoin(want.rid, null, r.pw); if (!j.ok) console.log('[tm] 자동 입장 실패', j.err); else broadcast('tm-note', { text: `대회 경기 방 「${r.name}」에 들어왔습니다 · 두 팀이 다 모이면 자동으로 시작합니다` }); }
+    finally { _tmAuto = false; }
+    return;
+  }
 }
 function tmMatch() {   // 지금 방의 대회 경기 {t, m(대진표 기준 a·b)} — 대기실 series 또는 방 이름표(tm_대회_경기)
   if (!tmRoomOn()) return null;
@@ -5615,9 +5638,10 @@ ipcMain.handle('tourney-data', (_e, force) => tourneyView(!!force).catch(e => ({
 ipcMain.handle('tourney-cancel', () => tourneyCancel());
 ipcMain.handle('lobby-reopen', () => lobbyReopen());
 ipcMain.handle('rooms-data', () => roomsView());   // 🚪 방 목록
-ipcMain.handle('room-create', (_e, { name, priv, pw, ser }) => roomCreate(name, priv, pw, ser));
-ipcMain.handle('room-join', (_e, { id, pw }) => roomJoin(id, pw));
-ipcMain.handle('room-leave', () => roomLeave());
+const tmUserDo = async fn => { _tmUser = true; try { return await fn(); } finally { _tmUser = false; } };   // 🏟️ v0.1.362 사람이 직접 한 방 바꾸기
+ipcMain.handle('room-create', (_e, { name, priv, pw, ser }) => tmUserDo(() => roomCreate(name, priv, pw, ser)));
+ipcMain.handle('room-join', (_e, { id, pw }) => tmUserDo(() => roomJoin(id, pw)));
+ipcMain.handle('room-leave', () => tmUserDo(() => roomLeave()));
 ipcMain.on('overlay-show', () => { userHid = false; unfoldL(); showOverlay(); });
 ipcMain.on('win-fold', (_e, side, v) => { if (side === 'L' || side === 'R') setFold(side, v, true); });   // 📌 v0.1.276 접기 손잡이
 ipcMain.handle('get-players', async () => ({ account, myName: config.myName || '', isHost: !!config.isHost, appVer: app.getVersion(), session: sessionData }));
