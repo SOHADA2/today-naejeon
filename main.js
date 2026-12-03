@@ -890,20 +890,81 @@ function onLobbySeat(d) {
 //   → 대기방 줄 구분선(1280×720 기준 y 313·361·409·457 · 두 팀 칸 x 120~500 / 620~1000 · 실측 밝기 차 ~53)이 보이는지 화면 캡처로 봄
 //   표시가 떠 있어야 할 때만 2.5초마다(전체 화면 캡처 ~0.47초 · 창 하나만 찍기는 3.3초라 못 씀) · 4줄 중 3줄 이상 두 칸 다 보이면 대기방 · 아니면 가려짐 → 표시 숨김 · 캡처는 메모리에서만(저장 안 함)
 let _lobbyCovered = false, _coverBusy = false, _coverAt = 0;
+// 🙈 v0.1.357 가림 감지 = 대기방 줄 구분선 부분만 GDI로 읽음(사장님 2026-12-04: 「컴퓨터가 살짝 끊김」 — v0.1.355 desktopCapturer 화면 캡처는 크기와 상관없이
+//   한 번에 0.4~0.8초(캡처할 때마다 화면 녹화를 새로 엶 · 3440×1440 164Hz 실측) → 2.5초마다 화면이 툭툭) · PowerShell 도우미 하나를 켜 두고 작은 사각형 하나(1280 기준 880×~150)만 BitBlt
+//   줄마다 왼쪽(1팀 칸)·오른쪽(2팀 칸) 밝기 평균을 받음 · 도우미가 안 되면 이번 실행 동안 감지 끔(표시는 그대로)
+const COVER_PS = String.raw`
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public class TNC {
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+  [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+  [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+  [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int op);
+  [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr bm, uint start, uint n, byte[] bits, int[] bi, uint use);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+  [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+  public static void Init() { SetProcessDPIAware(); }
+  public static string Rows(int x, int y, int w, int h, int l0, int l1, int r0, int r1) {
+    if (w < 1 || h < 1 || w > 4000 || h > 1000) return "bad";
+    IntPtr s = GetDC(IntPtr.Zero), m = CreateCompatibleDC(s), b = CreateCompatibleBitmap(s, w, h), o = SelectObject(m, b);
+    BitBlt(m, 0, 0, w, h, s, x, y, 0x00CC0020);
+    SelectObject(m, o);
+    int[] bi = new int[10]; bi[0] = 40; bi[1] = w; bi[2] = -h; bi[3] = 1 | (32 << 16);
+    byte[] px = new byte[w * h * 4]; GetDIBits(m, b, 0, (uint)h, px, bi, 0);
+    DeleteObject(b); DeleteDC(m); ReleaseDC(IntPtr.Zero, s);
+    StringBuilder L = new StringBuilder(), R = new StringBuilder();
+    for (int yy = 0; yy < h; yy++) {
+      double tl = 0, tr = 0; int nl = 0, nr = 0;
+      for (int xx = l0; xx < Math.Min(w, l1); xx += 3) { int i = (yy * w + xx) * 4; tl += 0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]; nl++; }
+      for (int xx = r0; xx < Math.Min(w, r1); xx += 3) { int i = (yy * w + xx) * 4; tr += 0.114 * px[i] + 0.587 * px[i + 1] + 0.299 * px[i + 2]; nr++; }
+      if (yy > 0) { L.Append(','); R.Append(','); }
+      L.Append(nl > 0 ? (int)Math.Round(tl / nl * 10) : 0); R.Append(nr > 0 ? (int)Math.Round(tr / nr * 10) : 0);
+    }
+    return L.ToString() + "|" + R.ToString();
+  }
+}
+'@
+[TNC]::Init(); [Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
+while ($true) { $q = [Console]::In.ReadLine(); if ($q -eq $null) { break }; $a = $q.Split(' '); if ($a.Length -lt 8) { [Console]::Out.WriteLine('bad'); [Console]::Out.Flush(); continue }
+  try { $r = [TNC]::Rows([int]$a[0], [int]$a[1], [int]$a[2], [int]$a[3], [int]$a[4], [int]$a[5], [int]$a[6], [int]$a[7]) } catch { $r = 'err' }
+  [Console]::Out.WriteLine($r); [Console]::Out.Flush() }`;
+let _coverPs = null, _coverOff = false, _coverFail = 0;
+function coverHelper() {   // 켜 두는 도우미(처음 한 번 C# 컴파일 ~1초) · 줄 하나 보내면 줄 하나 답
+  if (_coverPs && !_coverPs.dead) return _coverPs;
+  const { spawn } = require('child_process'), ps = spawn('powershell.exe', psArgs('cover', COVER_PS), { windowsHide: true });
+  const h = { ps, dead: false, ready: false, buf: '', wait: [] };
+  ps.stdout.setEncoding('utf8');
+  ps.stdout.on('data', c => { h.buf += c; let i; while ((i = h.buf.indexOf('\n')) >= 0) { const ln = h.buf.slice(0, i).trim(); h.buf = h.buf.slice(i + 1); if (ln === 'ready') { h.ready = true; continue; } const w = h.wait.shift(); if (w) w(ln); } });
+  const die = () => { h.dead = true; for (const w of h.wait.splice(0)) w(null); };
+  ps.on('exit', die); ps.on('error', die);
+  return (_coverPs = h);
+}
+function coverAsk(args) {
+  const h = coverHelper();
+  return new Promise(res => {
+    let done = false; const fin = v => { if (done) return; done = true; res(v); };
+    h.wait.push(fin); setTimeout(() => { const i = h.wait.indexOf(fin); if (i >= 0) h.wait.splice(i, 1); fin(null); }, h.ready ? 1500 : 8000);
+    try { h.ps.stdin.write(args.join(' ') + '\n'); } catch (_) { fin(null); }
+  });
+}
+function coverStop() { try { if (_coverPs && !_coverPs.dead) _coverPs.ps.kill(); } catch (_) {} _coverPs = null; }
+app.on('will-quit', coverStop);
 function lobbyCoverTick(p) {
-  if (_coverBusy || Date.now() - _coverAt < 2500 || !p) return;
+  if (_coverOff || _coverBusy || Date.now() - _coverAt < 2000 || !p) return;
   _coverBusy = true; _coverAt = Date.now();
-  let dsp; try { const sf0 = screen.getPrimaryDisplay().scaleFactor || 1; dsp = screen.getDisplayNearestPoint({ x: Math.round((p[0] + p[2]) / 2 / sf0), y: Math.round((p[1] + p[3]) / 2 / sf0) }); } catch (_) { _coverBusy = false; return; }
-  const sf = dsp.scaleFactor || 1, W = Math.round(dsp.size.width * sf), H = Math.round(dsp.size.height * sf);
-  require('electron').desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: W, height: H }, fetchWindowIcons: false }).then(src => {
-    const s = (src || []).find(x => String(x.display_id) === String(dsp.id)) || (src || [])[0]; if (!s) return;
-    const img = s.thumbnail, sz = img.getSize(); if (!sz.width) return;
-    const bm = img.toBitmap(), sx = sz.width / W, ox = dsp.bounds.x * sf, oy = dsp.bounds.y * sf, k = (p[2] - p[0]) / 1280;
-    const px = (rx, ry) => [Math.round((p[0] - ox + rx * k) * sx), Math.round((p[1] - oy + ry * k) * sx)];
-    const rowAvg = (x0, x1, y) => { if (y < 0 || y >= sz.height) return 0; let t = 0, n = 0; for (let x = Math.max(0, x0); x < Math.min(sz.width, x1); x += 3) { const i = (y * sz.width + x) * 4; t += 0.114 * bm[i] + 0.587 * bm[i + 1] + 0.299 * bm[i + 2]; n++; } return n ? t / n : 0; };
-    const lineOk = (rx0, rx1, ry) => { const [x0, y] = px(rx0, ry), [x1] = px(rx1, ry), d = Math.max(3, Math.ceil(3 * k * sx));
-      const line = Math.max(rowAvg(x0, x1, y - 1), rowAvg(x0, x1, y), rowAvg(x0, x1, y + 1)), bg = (rowAvg(x0, x1, y - d) + rowAvg(x0, x1, y + d)) / 2; return line - bg > 15; };
-    const n = [313, 361, 409, 457].filter(ry => lineOk(120, 500, ry) && lineOk(620, 1000, ry)).length, cov = n < 3;
+  const k = (p[2] - p[0]) / 1280, d = Math.max(3, Math.ceil(3 * k));
+  const S = Math.ceil(14 * k), X = Math.round(p[0] + 120 * k), Y = Math.round(p[1] + 313 * k) - S - d - 2, W = Math.round(880 * k), H = Math.round(457 * k) - Math.round(313 * k) + 2 * (S + d) + 5;   // 위아래 ±14(기준) 안에서 찾음 = 협곡 토너먼트 로비는 제목 밑 아이콘 줄 때문에 줄이 +7 아래(실측)
+  coverAsk([X, Y, W, H, 0, Math.round(380 * k), Math.round(500 * k), W]).then(out => {
+    if (!out || !out.includes('|')) { if (++_coverFail >= 3) { _coverOff = true; _lobbyCovered = false; coverStop(); console.log('[slot] 가림 감지 도우미가 안 됨 → 이번 실행 동안 감지 끔', out || '(답 없음)'); } return; }
+    _coverFail = 0;
+    const [Ls, Rs] = out.split('|'), Lr = Ls.split(',').map(Number), Rr = Rs.split(',').map(Number);
+    const at = (a, i) => (i >= 0 && i < a.length ? a[i] / 10 : 0);
+    const ok = (a, yy) => Math.max(at(a, yy - 1), at(a, yy), at(a, yy + 1)) - (at(a, yy - d) + at(a, yy + d)) / 2 > 15;
+    const n = [313, 361, 409, 457].filter(ry => { const y0 = Math.round(p[1] + ry * k) - Y; for (let dy = -S; dy <= S; dy++) if (ok(Lr, y0 + dy) && ok(Rr, y0 + dy)) return true; return false; }).length, cov = n < 3;
     if (cov !== _lobbyCovered) { _lobbyCovered = cov; console.log('[slot] 롤 대기방', cov ? '가려짐 → 표시 숨김' : '다시 보임', `(구분선 ${n}/4)`); try { if (_lastRect) updateSlotMarker(_lastRect); } catch (_) {} }
   }).catch(() => {}).finally(() => { _coverBusy = false; });
 }
