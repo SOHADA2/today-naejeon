@@ -5112,9 +5112,11 @@ function dcJoinView(members) {
   return { kind: 'join', gid: i.id, name: i.name, code: i.inv };
 }
 let _dcMember = null, _dcMemBusy = false;   // {g, id, in, vc, lobby, at}
-async function dcMemberCheck(gid, force) {   // 내가 그 서버에 있는지·음성 채널에 있는지(중계 → 봇) · 서버에 없음/음성 채널에 있음 = 1분 · 음성 채널 밖 = 20초 보관(들어가면 칩이 금방 사라지게)
+async function dcMemberCheck(gid, force) {   // 내가 그 서버에 있는지·음성 채널에 있는지(중계 → 봇) · 📉 v0.1.361 음성 채널에 있음 = 3분 · 그 밖 = 1분 보관(예전 1분·20초) · 게임 중엔 안 물음
+  //   (80명 대회면 이 확인만 하루 5~10만 번 = 중계 무료 한도 하루 10만 번에 닿음 · 「음성 채널 들어가기」를 누르면 8·25초 뒤 따로 다시 확인)
   const u = discord && discord.user; if (!u || !gid || _dcMemBusy || !potg) return;
-  const M = _dcMember, slot = dcSlot(); if (!force && M && M.g === gid && M.id === u.id && (M.slot || 0) === slot && Date.now() - M.at < (M.in && !M.vc ? 20000 : 60000)) return;
+  if (!force && inGame) return;
+  const M = _dcMember, slot = dcSlot(); if (!force && M && M.g === gid && M.id === u.id && (M.slot || 0) === slot && Date.now() - M.at < (M.in && M.vc ? 180000 : 60000)) return;
   _dcMemBusy = true;
   try {
     const { status, j } = await potg.pxJson('/discord/member', Object.assign({ guild: gid, id: u.id }, slot ? { slot } : {})).catch(() => ({ status: 0 }));
