@@ -130,10 +130,17 @@ function setCommunity(c) {
 }
 // 이 경로가 커뮤니티 전용 서버로 가는지 · 서버 주소 · 표식
 const onC = p => !!CDB && (p === CT || p.startsWith(CT + '/') || p === `${T}/conns` || p.startsWith(`${T}/conns/`) || p === `${T}/config/connCap`);
-const baseFor = p => onC(p) ? CDB.url : FIREBASE_DB;
-const tokFor = p => onC(p) ? cAuth.token() : fbToken();
-const uidFor = p => onC(p) ? cAuth.uid() : fbUid();
-const dropFor = p => { if (onC(p)) cAuth.drop(); else _fbTok = null; };
+// 🟢 v0.1.353 접속 중 전용 서버(사장님: 홈 화면 「접속 중」을 다시 · 본 서버 접속량에 영향 없게 따로) — Firebase 프로젝트 today-naejeon-live(Spark · 싱가포르)
+//   경로가 'on/'으로 시작하면 이 서버 · on/{서버 = community.id 또는 _base}/{롤 계정} = {n 이름, t 태그, r 방 이름, g 게임 중, at}
+//   쓰기 = 롤 로그인 본인 칸만(규칙 · 중계 /riot-auth p = today-naejeon-live · 비밀값 RIOT_AUTH_SA_TODAY_NAEJEON_LIVE) · 게스트는 안 씀
+//   본 서버 접속 표시(presence · 20초)와 따로: 상태가 바뀔 때(방·게임) + 3분마다만 씀 · 6분 넘게 소식 없으면 끊김으로 봄 · 홈 화면이 떠 있을 때만 실시간으로 받음(처음 통째 → 바뀐 칸만)
+const LIVE = { url: 'https://today-naejeon-live-default-rtdb.asia-southeast1.firebasedatabase.app', key: 'AIzaSyA3QdsXZnOy9kNZiozRv8uwgmv47At3MWs', proj: 'today-naejeon-live' };
+let _liveAuth = null; const LA = () => _liveAuth || (_liveAuth = mkAuth(LIVE));
+const onL = p => p === 'on' || p.startsWith('on/');
+const baseFor = p => onL(p) ? LIVE.url : onC(p) ? CDB.url : FIREBASE_DB;
+const tokFor = p => onL(p) ? LA().token() : onC(p) ? cAuth.token() : fbToken();
+const uidFor = p => onL(p) ? LA().uid() : onC(p) ? cAuth.uid() : fbUid();
+const dropFor = p => { if (onL(p)) LA().drop(); else if (onC(p)) cAuth.drop(); else _fbTok = null; };
 // 🛡️ v0.1.293 서버 경로 검사 — 경로에 서버에서 온 값(게임 번호·날짜·계정 번호…)이 들어감 → 누가 그 값에 「..」·「?」를 넣어 다른 칸으로 새게 못 하게(주소가 정리되며 위 칸으로 올라감)
 const pathBad = p => typeof p !== 'string' || /[?#\\\u0000-\u001f]/.test(p) || p.split('/').some(s => /^(\.|%2e){1,2}$/i.test(s));
 const urlPath = u => String(u).slice(FIREBASE_DB.length + 1).replace(/\.json([?].*)?$/, '');   // 기본 서버 주소(…/경로.json?…) → 경로
@@ -1396,7 +1403,7 @@ function homeView() {
   // 🎬 v0.1.177 게임 시작 화면에 이번 판 두 팀(내전 · 팀이 짜인 판만) + 오늘 몇 번째 판인지
   const sd = sessionData, match = _homeMode === 'logo' && sd && sd.phase === 'teams' && sd.mode !== 'normal' && Array.isArray(sd.teamA) && Array.isArray(sd.teamB) && sd.teamA.length && sd.teamB.length
     ? { n: _todayGames != null ? _todayGames + 1 : 0 } : null;
-  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, rooms: rv.rooms, room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
+  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, online: liveList(), rooms: rv.rooms, room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
 async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다 · 📉 v0.1.328 「접속 중」 칸을 빼서 접속 표시 전체(presence) 읽기 없앰(사장님: 홈을 띄운 사람마다 서버 전체 명단 · 95명이면 시간당 ~1.4MB · 운영진은 운영 보드 현황) — 방 안일 때 방 목록만
@@ -1425,11 +1432,13 @@ function showHome(rect, mode, fadeMs, intro) {   // intro = 'plain'(v0.1.165 합
   try { homeWin.moveTop(); } catch (_) {}   // v0.1.165(사장님: 합쳐질 때 왼쪽이 먼저·오른쪽이 나중에 사라짐) — 활성 창(대개 오른쪽 창) 아래에 깔리지 않게 맨 위로
   clearInterval(_homeTimer); _homeTimer = null;
   if (mode === 'home') { homeRefresh(); _homeTimer = setInterval(homeRefresh, 30000); }
+  liveWatch();
 }
 function hideHome(fadeMs) {
   if (!_homeOn) return;
   _tutHome = false;   // 홈 위에 띄운 사용법 창(v0.1.228)은 홈이 사라지면 평소 왼쪽 창으로 돌아감
   _homeOn = false; clearInterval(_homeTimer); _homeTimer = null;
+  liveWatch();
   if (!homeWin || homeWin.isDestroyed() || !homeWin.isVisible()) return;
   if (fadeMs) fadeWin(homeWin, 1, 0, fadeMs, () => { if (!_homeOn && homeWin && !homeWin.isDestroyed()) homeWin.hide(); });
   else homeWin.hide();
@@ -2012,7 +2021,39 @@ function dcRoomCopy() {
   const k = room.id + '|' + JSON.stringify(_dcMine); if (k === _dcRoomKey) return; _dcRoomKey = k;
   fbSet(`${RP()}/dc/${account.puuid}`, _dcMine).then(w => { if (!w || !w.ok) _dcRoomKey = null; }).catch(() => { _dcRoomKey = null; });
 }
+// 🟢 v0.1.353 접속 중(전용 서버) — 내 칸 쓰기 · 홈 화면용 목록
+const LIVE_EVERY = 3 * 60e3, LIVE_STALE = 6 * 60e3 + 30e3;
+const liveSrv = () => community ? community.id : '_base';
+let _liveSent = { path: null, sig: '', at: 0 }, _liveMir = null, _liveMirSrv = null;
+function liveBeat() {
+  const path = account && !banOn() && PUUID_RE.test(account.puuid || '') ? `on/${liveSrv()}/${account.puuid}` : null;
+  if (_liveSent.path && _liveSent.path !== path) { fbSet(_liveSent.path, null).catch(() => {}); _liveSent = { path: null, sig: '', at: 0 }; }   // 계정이 바뀜·정지·롤 꺼짐 = 내 칸 지움
+  if (!path) return;
+  const v = { n: String(account.gameName || '').slice(0, 30), t: String(account.tagLine || '').slice(0, 10) || null, r: room ? String(room.name || '방').slice(0, 30) : null, g: inGame ? true : null };
+  const sig = JSON.stringify(v), now = Date.now();
+  if (sig === _liveSent.sig && now - _liveSent.at < LIVE_EVERY) return;
+  _liveSent = { path, sig, at: now };
+  fbSet(path, Object.assign(v, { at: now })).then(w => { if (!w || !w.ok) _liveSent.sig = ''; }).catch(() => { _liveSent.sig = ''; });
+}
+function liveWatch() {   // 홈 화면(home 모드)이 떠 있는 동안만 이 서버 칸을 실시간으로 받음
+  const want = _homeOn && _homeMode === 'home' && account ? liveSrv() : null;
+  if (want === _liveMirSrv) return;
+  if (_liveMir && _liveMir.stream) try { _liveMir.stream.close(); } catch (_) {}
+  _liveMir = null; _liveMirSrv = want;
+  if (want) _liveMir = fbMirror('live', () => sendHome(), `on/${want}`);
+}
+function liveList() {   // 나 → 이름순 · 6분 넘은 칸 빼고 · 80명까지
+  const now = Date.now(), out = [], myKey = account ? account.puuid : null;
+  for (const [k, p] of Object.entries((_liveMir && _liveMir.data) || {})) {
+    if (!p || !p.n || !(now - (p.at || 0) < LIVE_STALE) || k === myKey) continue;
+    out.push({ name: p.n, tag: p.t || '', room: p.r || null, game: !!p.g, me: false });
+  }
+  out.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+  if (account) out.unshift({ name: account.gameName, tag: account.tagLine || '', room: room ? room.name : null, game: !!inGame, me: true });
+  return { on: !!_liveMir, ready: !!(_liveMir && _liveMir.ready), list: out.slice(0, 80) };
+}
 async function beatPresence() {
+  liveBeat();
   if (!account) {   // 클라 잠깐 꺼짐 — 방장 자리만 살아있게(2분)
     if (_away && config.isHost && room) fbCas(`${RP()}/host`, cur => cur && cur.puuid === _away.puuid ? { value: { puuid: cur.puuid, name: cur.name, at: Date.now() } } : { err: 'not mine' }).catch(() => {});
     return;
@@ -5760,6 +5801,7 @@ app.on('before-quit', (e) => {
   const jobs = [];
   if (_live) jobs.push(fbSet(`${T}/conns/${config.deviceId}`, null));   // 🚦 내 자리 비움
   if (account) jobs.push(fbSet(`${CT}/presence/${account.puuid}`, null));
+  if (_liveSent.path) jobs.push(fbSet(_liveSent.path, null));   // 🟢 접속 중 전용 서버 내 칸
   if (account && _dcLinked && !_dcLinked.endsWith(':off')) jobs.push(fbUpdate(`${T}/discord/${account.puuid}`, { on: false, at: Date.now() }));   // 🎧 대기실 디스코드 표시 내림
   if (_guestOn) jobs.push(fbSet(`${CT}/presence/g_${config.deviceId}`, null));   // 👤 게스트 표시
   if (account && room) jobs.push(fbSet(`${RP()}/members/${account.puuid}`, null));   // 📦 방 사람 칸

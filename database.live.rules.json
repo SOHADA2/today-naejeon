@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "on": {
+      "$srv": {
+        ".read": "auth != null && auth.token.riot === true",
+        "$uid": {
+          ".write": "auth != null && auth.token.riot === true && auth.uid === $uid",
+          ".validate": "$srv.matches(/^[a-z0-9_-]{2,24}$/) && $uid.length <= 100 && newData.hasChildren(['n', 'at'])",
+          "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30" },
+          "t": { ".validate": "newData.isString() && newData.val().length <= 10" },
+          "r": { ".validate": "newData.isString() && newData.val().length <= 30" },
+          "g": { ".validate": "newData.isBoolean()" },
+          "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -59,6 +59,13 @@ function render(d) {
   if (d.pub && d.pub.need && d.me && !d.ban) $('rooms').insertAdjacentHTML('afterbegin', '<div class="empty pub">내전 기록 공개 동의가 필요합니다<small>방에 들어가면 동의 창이 뜹니다 · 동의하지 않으면 보기만 할 수 있습니다</small></div>');   // 🔒 v0.1.253
   if (window.tnGateMount) window.tnGateMount($('h-gate'), d.ban ? null : d.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸
   $('rooms').querySelectorAll('.rm.go').forEach(el => el.onclick = () => window.api.homeJoin(el.dataset.rid));
+  // 🟢 v0.1.353 접속 중(지금 서버 · 롤 로그인한 사람) — 나 → 이름순 · 방 이름 / 게임 중 / 방 밖
+  { const O = d.online || { list: [] }, L = O.list || [];
+    $('online-n').textContent = O.on && O.ready ? L.length : '';
+    $('online').innerHTML = !d.me ? '<div class="empty">롤에 로그인하면 지금 접속한 사람이 보입니다</div>'
+      : !O.ready ? '<div class="empty">불러오는 중입니다</div>'
+      : L.map(p => `<div class="on${p.game ? ' ig' : ''}"><i class="dot"></i><span class="nm">${esc(p.name)}${p.tag ? `<small>#${esc(p.tag)}</small>` : ''}</span>`
+        + (p.me ? '<span class="me-tag">나</span>' : `<span class="where">${p.game ? '게임 중' : p.room ? esc(p.room) : '방 밖'}</span>`) + '</div>').join(''); }
   const mk = $('rm-make'); if (mk) mk.onclick = () => window.api.homeJoin('+new');
   // 아래 줄
   $('foot').innerHTML = d.me
@@ -106,7 +113,7 @@ function intro(mode) {
     return;
   }
   $('hero').querySelector('.mk').animate([{ opacity: 0, transform: 'rotate(-30deg) scale(.7)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: E, fill: 'both' });
-  pop(document.querySelector('.tt'), 80, 10); pop($('me'), 200, 10); pop($('c-rooms'), 280, 14); pop($('foot'), 400, 6);
+  pop(document.querySelector('.tt'), 80, 10); pop($('me'), 200, 10); pop($('c-rooms'), 280, 14); pop($('c-online'), 340, 14); pop($('foot'), 400, 6);
   document.querySelectorAll('#rooms .rm').forEach((el, k) => pop(el, 340 + Math.min(k, 5) * 50, 10));   // 방 카드 차례로(한 번만)
 }
 

@@ -43,13 +43,19 @@
   <div id="notice" class="notice" hidden><span class="nt-en">NOTICE</span><span id="nt-tx" class="nt-tx"></span><button id="nt-x" class="nt-x" title="닫기(이 공지는 다시 안 떠요)">✕</button></div>   <!-- 📢 v0.1.245 운영 공지 -->
   <main id="body">
     <div class="me" id="me"></div>
-    <!-- v0.1.328 「접속 중」 칸 뺌(사장님: 서버 전체 명단을 모두가 30초마다 받아 전송량 · 운영진은 운영 보드 현황) → 방 목록 한 칸 = 방 카드 격자 -->
+    <!-- v0.1.328 「접속 중」 칸 뺌(전송량) → 🟢 v0.1.353 다시(접속 중 전용 서버 today-naejeon-live · 지금 서버 사람만 · 홈이 떠 있을 때만 실시간) -->
+    <div class="cols">
     <section class="col" id="c-rooms">
       <div class="col-hd"><span class="col-en">ROOMS<span id="rooms-comm" class="rooms-comm"></span></span><b>방 목록</b><em id="rooms-n"></em><button id="rm-new" class="rm-new" hidden>방 만들기</button><button id="comm-chg" class="comm-chg" hidden title="초대 코드로 다른 커뮤니티의 방·기록 보기 · 바꾸면 앱이 다시 켜집니다">커뮤니티 바꾸기</button></div>
       <div class="comm-box" id="comm-box" hidden></div>   <!-- 🏘️ v0.1.265 홈 화면에서도 커뮤니티 고르기 -->
       <div class="tn-gate-slot" id="h-gate" hidden></div>   <!-- 🛂🎟️ v0.1.298·299 가입 승인 · 입장 코드 -->
       <div class="list" id="rooms"></div>
     </section>
+    <section class="col" id="c-online">
+      <div class="col-hd"><span class="col-en">ONLINE</span><b>접속 중</b><em id="online-n"></em></div>
+      <div class="list on-list" id="online"></div>
+    </section>
+    </div>
     <footer id="foot"></footer>
   </main>
   <script src="../desktop/tip.js"></script>
