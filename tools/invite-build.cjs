@@ -30,6 +30,7 @@ for (const page of ['terms', 'privacy']) {
 fs.mkdirSync(path.join(D, 'admin'), { recursive: true }); fs.copyFileSync(path.join(R, 'docs', 'admin', 'tourney.js'), path.join(D, 'admin', 'tourney.js'));   // 대진 계산(tourney.html이 읽음)
 fs.copyFileSync(path.join(R, 'docs', 'img', 'icon.png'), path.join(D, 'img', 'icon.png'));
 for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'server'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'server', f), path.join(D, 'img', 'server', f));
+fs.mkdirSync(path.join(D, 'img', 'og'), { recursive: true }); for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'og'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'og', f), path.join(D, 'img', 'og', f));   // 🎟️ 초대장 링크 미리보기 그림(pages/functions/j/[code].js)
 fs.writeFileSync(path.join(D, '_redirects'), `/j/*  /join  200\n/s/*  /server  200\n/t/*  /tourney  200\n/  ${SITE}  302\n`);
 fs.writeFileSync(path.join(D, '_headers'), `/*\n  X-Robots-Tag: noindex\n  Referrer-Policy: strict-origin-when-cross-origin\n`);
 console.log('만듦', fs.readdirSync(D).join(' '));

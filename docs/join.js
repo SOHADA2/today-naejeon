@@ -11,7 +11,7 @@
   const MOBILE = window.TN_DEV.mobile, WIN = window.TN_DEV.win;   // 📱 servers.js
   const anon = window.tnAnon, get = window.tnGet;
   function state(title, text, bad) {
-    $('ok').hidden = true; const s = $('state'); s.hidden = false; s.className = 'state' + (bad ? ' bad' : '');
+    $('ok').hidden = true; document.body.classList.remove('tk-on'); const s = $('state'); s.hidden = false; s.className = 'state' + (bad ? ' bad' : '');
     s.innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
   }
   const look = (id, name) => window.tnLook(id, name, $('logo'));
@@ -36,8 +36,8 @@
       if (!pass || typeof pass.d !== 'number') { state('사라진 초대장입니다', '운영진이 이 입장 코드를 지웠습니다. 새 초대장을 받아 주세요.', true); return; }
       if (pass.u) { state('이미 사용된 초대장입니다', '이 입장 코드는 다른 롤 계정에 묶였습니다. 초대장은 한 사람만 쓸 수 있습니다.', true); return; }
       $('period').innerHTML = `${dLabel(pass.d)}${pass.d ? '<small>롤에 로그인해 코드가 계정에 묶인 때부터</small>' : ''}`;
-      $('code').textContent = fmt(code);
-      $('ok').hidden = false;
+      $('code').innerHTML = [...fmt(code)].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');   // 🎟️ 2026-12-03 글자가 하나씩 찍힘
+      $('ok').hidden = false; document.body.classList.add('tk-on');   // 🎟️ 떼는 칸·구멍·움직임
       if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
         $('btns').hidden = true; $('pc-only').hidden = false;
         $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 내전 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
