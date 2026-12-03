@@ -207,7 +207,7 @@ async function route2(req, env) {
     }
     const g = await dcGuild(env, gid, true);
     if (!g) return json({ id: gid, name, code, bot: false });
-    const slots = [...new Set(g.cats.map(c => slotOf(c.name)).filter(n => n && g.chans.some(v => v.parent === g.cats.find(x => slotOf(x.name) === n).id && LOBBY.test(v.name) && !isTeam(v))))].sort((x, y) => x - y);
+    const slots = [...new Set(g.cats.filter(c => slotOf(c.name) && g.chans.some(v => v.parent === c.id && LOBBY.test(v.name) && !isTeam(v))).map(c => slotOf(c.name)))].sort((x, y) => x - y);
     return json({ id: g.id, name: g.name || name, code, bot: true, t1: g.chans.some(c => T1.test(c.name)), t2: g.chans.some(c => T2.test(c.name)), lobby: g.chans.some(c => LOBBY.test(c.name) && !isTeam(c)), slots });
   }
   if (req.method === 'POST' && u.pathname === '/discord/member') {   // 🎧 v0.1.138 이 사람이 그 서버에 들어와 있는지(대기실 「디스코드 서버 들어가기」를 띄울지)
@@ -222,7 +222,7 @@ async function route2(req, env) {
       const [vr, g] = await Promise.all([dc(env, 'GET', `/guilds/${gid}/voice-states/${id}`), dcGuild(env, gid)]);
       const vc = vr.ok ? ((await vr.json()).channel_id || null) : null;
       // 🏟️ 2026-12-03 대회 경기 방 = 칸 번호(slot · 운영 보드가 경기 방마다 1, 2, 3 …) → 이름에 그 번호가 든 카테고리의 「대기」 채널(없으면 예전처럼 서버의 첫 대기 채널)
-      const slot = Number(b.slot) >= 1 && Number(b.slot) <= 64 ? Math.floor(Number(b.slot)) : 0, cat = slot && g ? g.cats.find(c => slotOf(c.name) === slot) : null;
+      const slot = Number(b.slot) >= 1 && Number(b.slot) <= 64 ? Math.floor(Number(b.slot)) : 0, cat = slot && g ? g.cats.find(c => slotOf(c.name) === slot && g.chans.some(v => v.parent === c.id && LOBBY.test(v.name) && !isTeam(v))) : null;   // 같은 번호의 다른 용도 카테고리(대기 채널 없음)는 건너뜀
       const lb = g && ((cat && g.chans.find(c => c.parent === cat.id && LOBBY.test(c.name) && !isTeam(c))) || g.chans.find(c => LOBBY.test(c.name) && !isTeam(c)));
       return json({ in: true, vc, lobby: lb ? lb.id : null, cat: cat && lb && lb.parent === cat.id ? cat.name.slice(0, 40) : null });
     }
