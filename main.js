@@ -1672,6 +1672,12 @@ function srLiveStart(gameId) {
         const o = {}; for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId), v = String(p.position || '').toUpperCase(); if (n && /^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)$/.test(v)) o[n] = v; }
         if (Object.keys(o).length) S.pos = o;
       }
+      if (Array.isArray(_rawPlayers) && _rawPlayers.length >= 2) {   // 🗺️ v0.1.359 이름 숨김 설정인 PC는 사건(eventdata)을 챔피언 이름으로 줌(2026-12-03 큐 대회 3판째 = 저장한 PC가 그래서 obj·tw 10명 모두 0) → 챔피언 이름 → 선수 이름 표(같은 챔피언 둘이면 그 챔피언은 안 씀)
+        const al = {}, dup = new Set(), nm = new Set();
+        for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId); if (!n) continue; nm.add(n);
+          for (const c of [p.championName, p.rawChampionName && String(p.rawChampionName).replace(/^game_character_displayname_/i, '')]) { const k = srName(c); if (!k) continue; if (al[k] && al[k] !== n) dup.add(k); else al[k] = n; } }
+        for (const k of dup) delete al[k]; S.alias = al; S.names = nm;
+      }
       if (Number.isFinite(gt)) for (const mark of [600, 900]) if (gt >= mark && !S.snap[mark] && Array.isArray(_rawPlayers) && _rawPlayers.length) {
         const o = {}; for (const p of _rawPlayers) { const n = srName(p.riotIdGameName || p.summonerName || p.riotId); if (n) o[n] = [Number((p.scores || {}).creepScore) || 0, Number(p.level) || 0]; }
         S.snap[mark] = o;
@@ -1687,8 +1693,9 @@ function srLiveExtra(gameId) {   // → { 이름: { l10:[cs, 레벨], l15:[cs, �
   const out = {}, row = n => (out[n] = out[n] || {});
   for (const [mark, key] of [[600, 'l10'], [900, 'l15']]) for (const [n, v] of Object.entries(S.snap[mark] || {})) row(n)[key] = v;
   for (const [n, v] of Object.entries(S.pos || {})) row(n).posL = v;   // 🗺️ v0.1.326
-  const hit = (n, k) => { const x = row(srName(n)); x[k] = (x[k] || 0) + 1; };
-  for (const e of S.ev) { const k = SR_OBJ.test(e.EventName) ? 'obj' : 'tw'; const who = new Set([e.KillerName, ...(e.Assisters || [])].map(srName).filter(Boolean)); for (const n of who) hit(n, k); }
+  const al = S.alias || {}, nm = S.names || new Set(), who1 = n => { const k = srName(n); return nm.has(k) || !al[k] ? k : al[k]; };   // 🗺️ v0.1.359 챔피언 이름 → 선수
+  const hit = (n, k) => { const x = row(n); x[k] = (x[k] || 0) + 1; };
+  for (const e of S.ev) { const k = SR_OBJ.test(e.EventName) ? 'obj' : 'tw'; const who = new Set([e.KillerName, ...(e.Assisters || [])].map(who1).filter(Boolean)); for (const n of who) hit(n, k); }
   if (Object.keys(S.snap).length || S.ev.length) for (const n of Object.keys(out)) { if (out[n].obj == null) out[n].obj = 0; if (out[n].tw == null) out[n].tw = 0; }
   return Object.keys(out).length ? out : null;
 }
