@@ -968,6 +968,8 @@ function lobbyCoverTick(p) {
     if (cov !== _lobbyCovered) { _lobbyCovered = cov; console.log('[slot] 롤 대기방', cov ? '가려짐 → 표시 숨김' : '다시 보임', `(구분선 ${n}/4)`); try { if (_lastRect) updateSlotMarker(_lastRect); } catch (_) {} }
   }).catch(() => {}).finally(() => { _coverBusy = false; });
 }
+// 🙈 v0.1.358 가림 감지는 창 위치·로비가 바뀔 때만 돌던 것(바뀐 게 없으면 「가려짐」에 멈춰 표시가 안 돌아오고 · 정보 보기를 열어도 못 알아챔) → 대기방에 있는 동안 2초마다 따로 확인
+setInterval(() => { if (_lastRect && !_floating && clientFg && room && !inGame && config.slot !== false && lobbyPhase === 'Lobby' && lobbyCustom === true) lobbyCoverTick(_lastRect); }, 2000);
 function updateSlotMarker(p) {   // p=[L,T,R,B] 원시 px(클라 감지됨)
   // 🎨 v0.1.218(사장님: 자리는 앱이 자동으로 옮겨 주니 「1팀 ✓」 마커는 의미 없음 → 1팀·2팀 칸을 테두리로 잘 보이게 + 투데이 내전 방장을 롤 화면에서도 잘 보이게)
   //   롤 사용자 설정 대기방 + 투데이 방 안 + 클라(또는 우리 창)가 활성일 때만 · 1팀 칸 = 파란 테두리 · 2팀 = 빨간 테두리(내 팀이 정해졌으면 내 팀을 진하게 + 「내 팀」) · 방장 줄 = 금색 띠 + 「투데이 방장」
