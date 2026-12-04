@@ -2998,7 +2998,7 @@ function tmView() {   // 대기실 화면용(대회 경기 방만)
   const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m);
   return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'red' || L.tpick.side === 'blue') ? L.tpick.side : null, auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold,
     a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) },
-    dc: dcSlot() && _dcMember && _dcMember.cat && _dcMember.slot === dcSlot() ? _dcMember.cat : null };   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
+    dc: _dcMember && _dcMember.cat && (_dcMember.isHall || (dcSlot() && _dcMember.slot === dcSlot())) ? _dcMember.cat : null };   // 🏟️ 2026-12-04 대강당이면 「대강당」   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
 }
 async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운트다운 → 진영 줄다리기 → 팀 확정
   if (!config.isHost || !tmRoomOn() || _tmStartBusy) return;
@@ -5135,6 +5135,15 @@ async function commDcLoad(force) {
 const dcGuildOf = () => _commDc ? { id: _commDc.g, name: _commDc.n } : (config.discordGuild && /^\d{15,21}$/.test(config.discordGuild.id || '') ? config.discordGuild : null);
 // 🏟️ v0.1.349 대회 경기 방 = 디스코드 경기 칸 번호(운영 보드가 방을 열 때 lobby/ds = 1, 2, 3 …) → 그 번호 카테고리의 「대기」 채널로 안내(중계 /discord/member slot)
 const dcSlot = () => { const L = room && lobbyRaw, n = L && L.series && L.series.tid ? Number(L.ds) : 0; return n >= 1 && n <= 64 ? Math.floor(n) : 0; };
+// 🏟️ 2026-12-04 대회 디스코드 대강당(운영 보드 「대강당 열기」 · 봇이 만든 채널) = 경기 방이면 lobby/dch.hall · 아니면 내가 등록된 안 끝난 대회의 dc.hall(같은 서버일 때)
+//   → 「음성 채널 들어가기」가 그 채널을 엶 · 팀이 정해지면 방장 앱의 옮기기 요청을 중계가 dch(팀 이름 채널)로 · 끝나면 대강당으로
+function dcHall(gid) {
+  const ok = x => /^\d{15,21}$/.test(String(x || '')), L = room && lobbyRaw;
+  if (L && L.dch && ok(L.dch.hall) && (!L.dch.g || String(L.dch.g) === gid)) return String(L.dch.hall);
+  if (!account || !_tn.raw) return null;
+  for (const t of Object.values(_tn.raw)) if (t && t.st !== 'done' && t.dc && ok(t.dc.hall) && String(t.dc.g) === gid && Object.values(t.teams || {}).some(tm => tm && tm.mem && tm.mem[account.puuid])) return String(t.dc.hall);
+  return null;
+}
 function dcLink() {   // 내 디스코드 번호·켜짐·연결한 서버 → today/discord/{puuid}(바뀔 때 · 하루 한 번)
   if (!account || !discord) return;
   const u = discord.user, G = dcGuildOf();
@@ -5179,7 +5188,7 @@ function dcJoinView(members) {
   const i = dcRoomInfo(members); if (!i || !room) return null;
   const M = _dcMember && _dcMember.g === i.id ? _dcMember : null;
   if (discord && discord.user && !M) { dcMemberCheck(i.id).catch(() => {}); return null; }   // 아직 확인 전 = 잠깐 숨김
-  if (M && M.in) return !M.vc && M.lobby && !_dcVoiceOff[i.id] ? { kind: 'voice', gid: i.id, name: i.name, ch: M.lobby, cat: M.cat || null } : null;
+  if (M && M.in) return !M.vc && M.lobby && !_dcVoiceOff[i.id] ? { kind: 'voice', gid: i.id, name: i.name, ch: M.lobby, cat: M.cat || null, hall: !!M.isHall } : null;
   if (!i.inv || (config.dcJoinOff && config.dcJoinOff[i.id])) return null;
   return { kind: 'join', gid: i.id, name: i.name, code: i.inv };
 }
@@ -5188,12 +5197,12 @@ async function dcMemberCheck(gid, force) {   // 내가 그 서버에 있는지·
   //   (80명 대회면 이 확인만 하루 5~10만 번 = 중계 무료 한도 하루 10만 번에 닿음 · 「음성 채널 들어가기」를 누르면 8·25초 뒤 따로 다시 확인)
   const u = discord && discord.user; if (!u || !gid || _dcMemBusy || !potg) return;
   if (!force && inGame) return;
-  const M = _dcMember, slot = dcSlot(); if (!force && M && M.g === gid && M.id === u.id && (M.slot || 0) === slot && Date.now() - M.at < (M.in && M.vc ? 180000 : 60000)) return;
+  const M = _dcMember, slot = dcSlot(), hall = dcHall(gid); if (!force && M && M.g === gid && M.id === u.id && (M.slot || 0) === slot && (M.hall || null) === hall && Date.now() - M.at < (M.in && M.vc ? 180000 : 60000)) return;
   _dcMemBusy = true;
   try {
-    const { status, j } = await potg.pxJson('/discord/member', Object.assign({ guild: gid, id: u.id }, slot ? { slot } : {})).catch(() => ({ status: 0 }));
+    const { status, j } = await potg.pxJson('/discord/member', Object.assign({ guild: gid, id: u.id }, slot ? { slot } : {}, hall ? { ch: hall } : {})).catch(() => ({ status: 0 }));
     if (status === 200 && j && typeof j.in === 'boolean') {
-      const n = { g: gid, id: u.id, in: j.in, vc: j.vc || null, lobby: j.lobby || null, cat: j.cat ? String(j.cat).slice(0, 40) : null, slot, at: Date.now() };
+      const n = { g: gid, id: u.id, in: j.in, vc: j.vc || null, lobby: j.lobby || null, cat: j.cat ? String(j.cat).slice(0, 40) : null, slot, hall, isHall: !!j.hall, at: Date.now() };
       const ch = !M || M.in !== n.in || M.g !== gid || !!M.vc !== !!n.vc || M.lobby !== n.lobby || M.cat !== n.cat; _dcMember = n; if (ch) broadcast('lobby', lobbyView());
     }
   } finally { _dcMemBusy = false; }

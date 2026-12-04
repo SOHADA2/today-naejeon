@@ -930,7 +930,7 @@ function renderLobby() {
   const S = _set || {}, J = L.dcJoin;
   let dcKind = '', dcTip = '', dcGo = null;
   if (L.room && J && J.kind === 'voice') {
-    dcKind = 'act'; dcTip = J.cat ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 「${J.cat}」 대기 채널이 열립니다` : `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;   // 🏟️ v0.1.349 대회 경기 = 그 경기 카테고리
+    dcKind = 'act'; dcTip = J.hall ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 대회 「${J.cat || '대강당'}」이 열립니다 · 팀이 정해지면 팀 채널로 옮겨집니다` : J.cat ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 「${J.cat}」 대기 채널이 열립니다` : `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;   // 🏟️ v0.1.349 대회 경기 = 그 경기 카테고리
     dcGo = () => { window.api.discordJoin({ gid: J.gid, ch: J.ch }); _dcHintUntil = Date.now() + 9000; setTimeout(() => { if (lobbyData) render(); }, 9100); if (lobbyData) render(); };
   } else if (L.room && J) {
     dcKind = 'act'; dcTip = `디스코드 「${J.name}」 서버 들어가기`;

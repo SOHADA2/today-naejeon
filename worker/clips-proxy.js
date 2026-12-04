@@ -119,10 +119,10 @@ async function customToken(env, uid, p) {   // Firebase 커스텀 로그인 증�
 }
 
 // 🏘️ 2026-12-03(앱 v0.1.349 · 옛 시안 v0.1.270) 운영 보드(sohada2.github.io)에서 부르는 경로만 브라우저 허용(CORS) — /discord/invite 하나
-const BOARD = 'https://sohada2.github.io', BOARD_PATHS = ['/discord/invite'];
+const BOARDS = ['https://sohada2.github.io', 'https://todaynaejeon.pages.dev'], BOARD_PATHS = ['/discord/invite', '/discord/tm'];   // 🛡️ 2026-12-04 운영 보드 주소가 todaynaejeon.pages.dev/admin으로 옮김(옛 주소도 둠)
 async function route(req, env) {
-  const u0 = new URL(req.url), cors = req.headers.get('origin') === BOARD && BOARD_PATHS.includes(u0.pathname);
-  if (cors && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': BOARD, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type, x-tn-app', 'access-control-max-age': '600' } });
+  const u0 = new URL(req.url), BOARD = req.headers.get('origin') || '', cors = BOARDS.includes(BOARD) && BOARD_PATHS.includes(u0.pathname);
+  if (cors && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': BOARD, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type, x-tn-app, x-tn-ctok', 'access-control-max-age': '600' } });
   if (cors) { const r = await route2(req, env); const h = new Headers(r.headers); h.set('access-control-allow-origin', BOARD); return new Response(r.body, { status: r.status, headers: h }); }
   return route2(req, env);
 }
@@ -149,7 +149,7 @@ async function route2(req, env) {
   if (auth && !uid) return json({ err: 'bad token' }, 401);
   if (!uid && env.REQUIRE_AUTH === '1') return json({ err: 'login required' }, 401);
   // 🛡️ 1분에 올리기 10번·받기 40번까지(Cloudflare 무료 rate limit · 근사치) — 표식 있으면 사람(uid)별(같은 집·PC방 친구끼리 안 나눠 씀), 없으면 IP별
-  const lim = req.method === 'POST' ? env.UP_LIMIT : env.GET_LIMIT;
+  const lim = req.method === 'POST' && u.pathname !== '/discord/tm' ? env.UP_LIMIT : env.GET_LIMIT;   // 🏟️ /discord/tm = 운영자만(대회 경기 방을 한꺼번에 열면 10번을 넘음)
   if (lim && !(await lim.limit({ key: uid ? `u:${uid}` : `ip:${req.headers.get('cf-connecting-ip') || ''}` })).success) return json({ err: 'too many' }, 429);
   const len = Number(req.headers.get('content-length')) || 0, type = (req.headers.get('content-type') || '').split(';')[0];
   if (req.method === 'POST' && u.pathname === '/upload') {
@@ -180,6 +180,7 @@ async function route2(req, env) {
       if (ok.err) return json({ err: ok.err }, 403);
       moves = moves.filter(x => ok.ids.has(x.id));
       if (!moves.length) return json({ moved: [], err: 'no room member' });
+      if (ok.dch) return json(await discordMove(env, moves, ok.dch.g, ok.dch));   // 🏟️ 2026-12-04 대회 경기 방 = 운영 보드가 만든 채널(번호)로
     } else if (env.DC_LEGACY !== '1') return json({ err: 'room required' }, 400);
     const gid = ID.test(String((b && b.guild) || '')) ? String(b.guild) : null;   // v0.1.131: 방장이 「서버 연결」한 서버만 봄(없으면 봇이 들어간 서버를 뒤짐)
     return json(await discordMove(env, moves, gid));
@@ -223,11 +224,23 @@ async function route2(req, env) {
       const vc = vr.ok ? ((await vr.json()).channel_id || null) : null;
       // 🏟️ 2026-12-03 대회 경기 방 = 칸 번호(slot · 운영 보드가 경기 방마다 1, 2, 3 …) → 이름에 그 번호가 든 카테고리의 「대기」 채널(없으면 예전처럼 서버의 첫 대기 채널)
       const slot = Number(b.slot) >= 1 && Number(b.slot) <= 64 ? Math.floor(Number(b.slot)) : 0, cat = slot && g ? g.cats.find(c => slotOf(c.name) === slot && g.chans.some(v => v.parent === c.id && LOBBY.test(v.name) && !isTeam(v))) : null;   // 같은 번호의 다른 용도 카테고리(대기 채널 없음)는 건너뜀
+      const hall = /^\d{15,21}$/.test(String(b.ch || '')) && g ? g.chans.find(c => c.id === String(b.ch)) : null;   // 🏟️ 2026-12-04 대회 대강당(운영 보드가 만든 채널) = 앱이 번호를 줌
+      if (hall) return json({ in: true, vc, lobby: hall.id, hall: true, cat: hall.name.replace(/^[^0-9A-Za-z가-힣]+/, '').slice(0, 40) || '대강당' });
       const lb = g && ((cat && g.chans.find(c => c.parent === cat.id && LOBBY.test(c.name) && !isTeam(c))) || g.chans.find(c => LOBBY.test(c.name) && !isTeam(c)));
       return json({ in: true, vc, lobby: lb ? lb.id : null, cat: cat && lb && lb.parent === cat.id ? cat.name.slice(0, 40) : null });
     }
     if (r.status === 404) { const j = await r.json().catch(() => ({})); if (j.code !== 10004) return json({ in: false }); }   // 10007 서버에 없음 · 10013 그런 계정 없음 → 없음(10004 = 봇이 그 서버에 없음 → 오류)
     return json({ err: `member ${r.status}` }, 502);
+  }
+  if (req.method === 'POST' && u.pathname === '/discord/tm') {   // 🏟️ 2026-12-04 대회 디스코드 채널을 그때그때(운영 보드 · 운영자만 · 아래 dcTm)
+    if (!uid) return json({ err: 'login required' }, 401);
+    if (!env.DISCORD_BOT_TOKEN) return json({ err: 'no bot' }, 501);
+    const b = await req.json().catch(() => null) || {}, cid = String(b.c || '');
+    if (!/^[a-z0-9_-]{2,24}$/.test(cid)) return json({ err: 'bad request' }, 400);
+    if (!(await isOps(tok, uid, req.headers.get('x-tn-ctok') || '', cid))) return json({ err: 'not ops' }, 403);
+    const gid = String((await dbGet(DB, `today/communities/${cid}/discord/g`, tok)) || '');   // 서버 = 운영 보드 「디스코드 정하기」로 정한 그 커뮤니티 서버만(요청에 서버 번호를 안 받음)
+    if (!/^\d{15,21}$/.test(gid)) return json({ err: 'no discord' }, 404);
+    return json(Object.assign({ g: gid }, await dcTm(env, gid, b)));
   }
   if (req.method === 'POST' && u.pathname === '/discord/setup') {   // 🎨 서버 꾸미기(한 번씩 · 배포할 때 --var SETUP_KEY:무작위 를 준 동안만 열림 · 보통 배포엔 없음)
     if (!env.SETUP_KEY || String(env.SETUP_KEY).length < 20 || req.headers.get('x-setup-key') !== env.SETUP_KEY) return json({ err: 'not found' }, 404);
@@ -297,13 +310,29 @@ async function roomDc(tok, ctok, uid, rid, cid) {
   let base = DB, t = tok;
   if (cid) { const url = await dbGet(DB, `today/communities/${cid}/db/url`, tok);
     if (url) { if (!/^https:\/\/[a-z0-9-]+\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)$/.test(String(url)) || !ctok) return { err: 'community token required' }; base = String(url); t = ctok; } }
-  const root = `today${cid ? '/c/' + cid : ''}/rooms/${rid}`, [host, dcs] = await Promise.all([dbGet(base, `${root}/host`, t), dbGet(base, `${root}/dc`, t)]);
+  const root = `today${cid ? '/c/' + cid : ''}/rooms/${rid}`, [host, dcs, dch, ser] = await Promise.all([dbGet(base, `${root}/host`, t), dbGet(base, `${root}/dc`, t), dbGet(base, `${root}/lobby/dch`, t), dbGet(base, `${root}/lobby/series`, t)]);
   if (!host || host.puuid !== uid) return { err: 'not host' };
-  return { ids: new Set(Object.values(dcs || {}).map(v => v && v.id ? String(v.id) : '').filter(Boolean)) };
+  // 🏟️ 2026-12-04 대회 경기 방 = lobby/dch {g, cat, hall, ch: {대회 팀: 채널}} + lobby/series {ta = 1팀(블루) 대회 팀, tb = 2팀}
+  const D = dch && /^\d{15,21}$/.test(String(dch.g || '')) && dch.ch && ser && ser.ta && ser.tb ? { g: String(dch.g), cat: String(dch.cat || ''), hall: String(dch.hall || ''), t1: String(dch.ch[ser.ta] || ''), t2: String(dch.ch[ser.tb] || '') } : null;
+  return { ids: new Set(Object.values(dcs || {}).map(v => v && v.id ? String(v.id) : '').filter(Boolean)), dch: D && D.t1 && D.t2 ? D : null };
 }
-async function discordMove(env, moves, gid) {
-  const G = gid ? [await dcGuild(env, gid)].filter(Boolean) : await dcGuilds(env);
+async function discordMove(env, moves, gid, D) {
+  const G = gid ? [await dcGuild(env, gid, !!D)].filter(Boolean) : await dcGuilds(env);
   if (!G.length) return { err: _dgErr || 'no guild', moved: [] };
+  if (D) {   // 🏟️ 2026-12-04 대회 = 정해진 채널로(이름으로 안 찾음) · 옮길 수 있는 사람 = 대회 카테고리(대강당·경기 채널) 또는 예전 대기·팀 채널에 있는 사람
+    const g = G[0], out = [], dst = { t1: D.t1, t2: D.t2, lobby: D.hall };
+    for (const m of moves) {
+      const to = g.chans.find(c => c.id === dst[m.to]); if (!to) { out.push({ id: m.id, ok: false, why: 'no channel' }); continue; }
+      const r = await dc(env, 'GET', `/guilds/${g.id}/voice-states/${m.id}`); const vs = r.ok ? await r.json().catch(() => null) : null;
+      if (!vs || !vs.channel_id) { out.push({ id: m.id, ok: false, why: 'not in voice' }); continue; }
+      const cur = g.chans.find(c => c.id === vs.channel_id) || { id: vs.channel_id, name: '', parent: null };
+      if (m.to === 'lobby' ? !(cur.id === D.t1 || cur.id === D.t2) : !((D.cat && cur.parent === D.cat) || LOBBY.test(cur.name) || isTeam(cur))) { out.push({ id: m.id, ok: false, why: m.to === 'lobby' ? 'not in team channel' : 'not near' }); continue; }
+      if (cur.id === to.id) { out.push({ id: m.id, ok: true, same: true, from: cur.id, to: to.id }); continue; }
+      const p = await dcPatch(env, g.id, m.id, to.id);
+      out.push(p.ok ? { id: m.id, ok: true, from: cur.id, to: to.id, name: to.name } : { id: m.id, ok: false, why: `move ${p.status}` });
+    }
+    return { moved: out };
+  }
   const plan = await Promise.all(moves.map(async m => {   // 지금 어느 서버·채널에 있는지(서버마다 물어봄)
     for (const g of G) {
       const r = await dc(env, 'GET', `/guilds/${g.id}/voice-states/${m.id}`);
@@ -334,6 +363,67 @@ async function discordMove(env, moves, gid) {
     out.push(r.ok ? { id: p.id, ok: true, from: p.from, to: p.to, name: p.name } : { id: p.id, ok: false, why: `move ${r.status}` });
   }
   return { moved: out };
+}
+
+// 🏟️ 2026-12-04 대회 디스코드 채널 그때그때(사장님: 대회 방을 미리 만들지 말고 · 대강당에 모여 이야기하다 경기 시작) — 운영 보드가 부름
+//   카테고리 「🏆 {대회 이름}」 안에 「🏟️ 대강당」(대회 동안 모이는 곳) + 경기마다 팀 이름 음성 채널 2개(「불꽃 · 4강 1경기」) · 채널 번호는 운영 보드가 대회 칸 dc · 경기 방 lobby/dch에 적음
+//   act: hall(대강당 열기) · open(경기 채널 · 팀 이름이 바뀌었으면 이름도) · close(경기 채널 = 아는 사람(앱 디스코드 번호)을 대강당으로 옮긴 뒤 지움) · who(대강당에 있는 사람) · end(카테고리 안 전부 지움)
+//   지우는 건 「🏆」로 시작하는 카테고리(이 기능이 만든 것) 안의 채널만 · 봇 권한 = 채널 관리 + 멤버 이동 · ⚠️ Workers 무료 = 요청 하나에 바깥 요청 50번 → 옮기기 12명 · who 36명까지
+async function isOps(tok, uid, ctok, cid) {   // 전체 운영자 · 그 커뮤니티 운영자(기본 DB) · 전용 서버 커뮤니티 운영자(그 서버 표식 = 그 서버가 확인)
+  if (await dbGet(DB, `today/admins/${uid}`, tok)) return true;
+  if (cid === '_base') return false;
+  if (await dbGet(DB, `today/c/${cid}/admins/${uid}`, tok)) return true;
+  const url = String((await dbGet(DB, `today/communities/${cid}/db/url`, tok)) || '');
+  if (!ctok || !/^https:\/\/[a-z0-9-]+\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)$/.test(url)) return false;
+  let cu = ''; try { cu = String(JSON.parse(new TextDecoder().decode(b64u(ctok.split('.')[1]))).sub || ''); } catch (_) {}
+  if (!/^[\w-]{1,128}$/.test(cu)) return false;
+  return !!(await dbGet(url, `today/c/${cid}/admins/${cu}`, ctok)) || !!(await dbGet(url, `today/admins/${cu}`, ctok));   // 읽기 규칙 = 본인 칸만 → 표식이 가짜거나 남의 번호면 null
+}
+async function dcTm(env, gid, b) {
+  const act = String(b.act || ''), ID = /^\d{15,21}$/, nm = (x, n) => String(x || '').replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  if (act === 'who') {   // 대강당에 있는 사람(운영 보드 「대강당 n명」)
+    if (!ID.test(String(b.hall || ''))) return { err: 'bad request' };
+    const ids = (Array.isArray(b.who) ? b.who : []).map(String).filter(x => ID.test(x)).slice(0, 36), inn = [];
+    await Promise.all(ids.map(async id => { const r = await dc(env, 'GET', `/guilds/${gid}/voice-states/${id}`); const v = r.ok ? await r.json().catch(() => null) : null; if (v && v.channel_id === String(b.hall)) inn.push(id); }));
+    return { in: inn };
+  }
+  const cl = await dcj(env, 'GET', `/guilds/${gid}/channels`); if (!cl.ok) return { err: `channels ${cl.status}` };
+  const L = Array.isArray(cl.j) ? cl.j : [], byId = id => L.find(c => c.id === String(id || ''));
+  let cat = byId(b.cat); if (!(cat && cat.type === 4 && /^🏆/.test(cat.name || ''))) cat = null;
+  if (act === 'hall' || act === 'open') {
+    if (!cat) { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: nm('🏆 ' + (b.tn || '대회'), 90), type: 4 }); if (!r.ok || !r.j) return { err: `category ${r.status}` }; cat = r.j; L.push(cat); }
+    let hall = byId(b.hall); if (!(hall && hall.type === 2 && hall.parent_id === cat.id)) { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: '🏟️ 대강당', type: 2, parent_id: cat.id }); if (!r.ok || !r.j) return { err: `hall ${r.status}`, cat: cat.id }; hall = r.j; L.push(hall); }
+    const out = { cat: cat.id, hall: hall.id };
+    if (act === 'open') {
+      out.ch = {};
+      for (const t of (Array.isArray(b.teams) ? b.teams : []).slice(0, 2)) {
+        const k = String((t && t.k) || ''); if (!/^[\w-]{1,40}$/.test(k)) continue;
+        const want = nm(`${nm(t.n, 30) || '팀'} · ${nm(b.label, 30) || '경기'}`, 90);
+        let c = byId(t.ch);
+        if (c && c.type === 2 && c.parent_id === cat.id) { if (c.name !== want) await dcj(env, 'PATCH', `/channels/${c.id}`, { name: want }); }
+        else { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: want, type: 2, parent_id: cat.id }); if (!r.ok || !r.j) return Object.assign(out, { err: `channel ${r.status}` }); c = r.j; L.push(c); }
+        out.ch[k] = c.id;
+      }
+    }
+    return out;
+  }
+  if (act === 'close' || act === 'end') {
+    if (!cat) return { err: 'not ours', deleted: [] };
+    const hall = byId(b.hall), kids = L.filter(c => c.parent_id === cat.id), keep = act === 'close' || b.keepHall;
+    const want = new Set((Array.isArray(b.chans) ? b.chans : []).map(String));
+    const drop = kids.filter(c => !(hall && c.id === hall.id && keep) && (act === 'end' || want.has(c.id)));
+    const moved = [];
+    if (hall && hall.parent_id === cat.id && keep) for (const id of (Array.isArray(b.who) ? b.who : []).map(String).filter(x => ID.test(x)).slice(0, 12)) {   // 아는 사람 = 대강당으로 먼저(지우면 음성이 끊김)
+      const r = await dc(env, 'GET', `/guilds/${gid}/voice-states/${id}`); const v = r.ok ? await r.json().catch(() => null) : null;
+      if (v && drop.some(c => c.id === v.channel_id)) { const p = await dcPatch(env, gid, id, hall.id); if (p.ok) moved.push(id); }
+    }
+    const deleted = [];
+    for (const c of drop) { const r = await dcj(env, 'DELETE', `/channels/${c.id}`); if (r.ok || r.status === 404) deleted.push(c.id); }
+    if (act === 'end' && !keep) { const r = await dcj(env, 'DELETE', `/channels/${cat.id}`); if (r.ok || r.status === 404) deleted.push(cat.id); }
+    delete _gc[gid];
+    return { moved, deleted };
+  }
+  return { err: 'bad act' };
 }
 
 // 🎨 2026-11-07 우리 팀 디스코드 서버 꾸미기(관리자 권한을 잠깐 준 동안 한 번 · 다시 돌려도 같은 결과)
@@ -452,4 +542,4 @@ async function cleanup(env) {   // 매일: 3일 지난 clips- 릴리스와 태�
   }
   return gone;
 }
-export { cleanup, route, discordMove };
+export { cleanup, route, discordMove, dcTm };
