@@ -752,6 +752,56 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 [data-drag].live::before{content:'';display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:2px}
 @media (max-width:760px){.lv-row{grid-template-columns:44px minmax(0,1fr)} .lv-row .ch{grid-column:2;justify-content:flex-start} .lv-ind small{display:none}}
 .tn-onl{float:right;margin-left:14px;font-size:12.5px;color:var(--ink-3)} .tn-onl i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:2px} .tn-onl b{color:var(--ok);font:700 14px var(--en)}
+/* 🧭 2026-12-04 준비 중 대회 = 단계별 진행 · 화면 한 장 안에서(작업 칸만 안에서 스크롤) · 아래 고정 줄 */
+.wz-bar{position:sticky;bottom:0;z-index:6;flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;margin-top:12px;padding:12px 16px;background:linear-gradient(180deg,#121d27,#0d161e);border:1px solid var(--gline);box-shadow:0 -10px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(240,215,154,.08);clip-path:var(--cut-sm)}
+.wz-l,.wz-r{display:flex;gap:8px;align-items:center}
+.wz-msg{min-width:0;text-align:center} .wz-msg .en{display:block;font:700 11px var(--en);letter-spacing:.14em;color:var(--gold)}
+.wz-msg b{display:block;margin-top:2px;font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wz-msg small{display:block;font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .wz-msg small b{display:inline;font-size:12.5px;color:var(--warn)}
+.wz-r .btn{padding:10px 20px;font-size:14px} .wz-x{color:var(--ink-3)} .wz-x:hover{color:#eba7b0}
+.wz-go[disabled]{opacity:.4;cursor:not-allowed}
+.wz-start .wz-ck{display:grid;grid-template-columns:26px 120px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair);font-size:14px}
+.wz-start .wz-ck i{width:22px;height:22px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:13px;border:1px solid;clip-path:var(--cut-sm)}
+.wz-start .wz-ck.ok i{color:var(--ok);border-color:rgba(47,184,168,.5);background:rgba(47,184,168,.08)} .wz-start .wz-ck.w i{color:var(--warn);border-color:rgba(224,162,78,.55);background:rgba(224,162,78,.08)}
+.wz-start .wz-ck b{color:var(--ink-2);font-weight:700} .wz-start .wz-ck span{color:var(--ink);font-weight:600} .wz-start .wz-ck.w span{color:var(--warn)}
+section.wz .tn-hd{padding:14px 18px 12px} section.wz .tn-hd h2{font-size:20px} section.wz .tn-steps{margin-top:10px;padding-top:10px} section.wz .tn-step{padding:7px 11px}
+@media (min-width:901px) and (min-height:620px){
+  body:has(section.wz:not(.hide)) .wrap{padding-bottom:12px}
+  section.wz:not(.hide){display:flex;flex-direction:column;height:calc(100vh - var(--wzTop,130px) - 12px);min-height:520px}
+  section.wz > *{flex:none}
+  section.wz #tn-detail{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  section.wz #tn-detail > *{flex:none}
+  section.wz #tn-detail > .wz-work{flex:1 1 auto;min-height:0;overflow:auto;padding-right:4px}
+  section.wz .wz-work.fit{overflow:hidden;padding-right:0}
+  section.wz .wz-work.fit > .sec{height:100%;margin:0;padding-top:12px}
+  section.wz .wz-work.fit .tn-reg{height:100%;align-items:stretch}
+  section.wz .wz-work.fit .tn-pool{position:static;height:100%;max-height:none}
+  section.wz .wz-work.fit .tn-reg > div:last-child{display:flex;flex-direction:column;min-height:0;height:100%}
+  section.wz .wz-work.fit .tn-reg > div:last-child > *{flex:none}
+  section.wz .wz-work.fit .tn-grid{flex:1 1 auto;min-height:0;overflow:auto;align-content:start;padding-right:4px}
+}
+@media (max-width:760px){.wz-bar{grid-template-columns:1fr auto;gap:8px 10px;padding:10px 12px} .wz-msg{grid-column:1/-1;grid-row:1;text-align:left} .wz-l{grid-row:2} .wz-r{grid-row:2} .wz-r .btn{padding:9px 14px} .wz-start .wz-ck{grid-template-columns:24px 84px minmax(0,1fr)} .wz-start .wz-ck .btn{grid-column:3;justify-self:start}}
+/* 🧩 2026-12-04 팀 칸 = 같은 크기 칸 격자(사장님: 실제 이름을 넣으면 줄이 흐트러짐) · 팀장 1칸 · 선수 2×2 · 후보 2칸 · 긴 이름은 … */
+.tn-zone{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px}
+.tn-zone em{flex:none;width:40px;padding-top:9px}
+.tn-zone .zg{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tn-zone.cap .zg,.tn-team.pt .tn-zone .zg{grid-template-columns:minmax(0,1fr)}
+.tn-zone .zg > .tn-chip.in{width:100%;max-width:none;min-width:0;height:34px;display:flex;align-items:center;gap:5px}
+.tn-zone .zg > .tn-chip.in .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-zone .zg > .tn-chip.in > :not(.nm){flex:none}
+.tn-zone .zg > .tn-slot{width:100%;height:34px;display:grid;place-items:center}
+.tn-zone.hot::after{position:absolute;right:8px;top:-9px;padding:0 5px;background:var(--bg-2)}
+section.wz .tn-hd .tn-hd-t > .en{display:none} section.wz .tn-hd h2{margin:0;font-size:19px} section.wz .tn-hd .meta{margin-top:4px}
+section.wz .tn-step small{display:none} section.wz .tn-step{padding:6px 10px} section.wz .tn-step i{width:22px;height:22px}
+section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
+/* 🧭 2026-12-04 위 한 줄(대회 목록·새 대회) 없앰 → 대회 머리 오른쪽 · 새 대회는 목록 맨 아래 */
+.tn-bar{display:none!important}
+.tn-hd-r{display:flex;gap:8px;align-items:center;justify-content:flex-end} .tn-pk-slot{display:flex}
+.tn-hd .meta span{white-space:nowrap}
+@media (max-width:640px){.tn-hd{grid-template-columns:minmax(0,1fr)} .tn-hd-r{justify-content:flex-start;flex-wrap:wrap} .tn-hd-r .btn{padding:6px 10px}}
+#tn-list{min-width:280px}
+#tn-list .tnb.new{margin-top:4px;padding-top:9px;border-top:1px solid var(--rule);color:var(--gold);font-weight:800;justify-content:flex-start}
+.tn-newc{margin-top:14px}
 </style>
 </head>
 <body>
@@ -871,7 +921,7 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
             <select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option><option value="ih">운영 내전(판마다 운영진이 팀을 짬)</option></select>
             <select id="tn-bo"><option value="1">단판</option><option value="3" selected>3판 2선승</option><option value="5">5판 3선승</option></select>
             <select id="tn-bof" title="싱글 토너먼트 결승 판수"><option value="0">결승도 같게</option><option value="3">결승 3판 2선승</option><option value="5">결승 5판 3선승</option></select>
-            <button class="btn gold" id="tn-go">만들기</button></div>
+            <button class="btn" id="tn-cancel">취소</button><button class="btn gold" id="tn-go">만들기 · 다음 →</button></div>
           <p class="tn-help">이름에 라이엇 공식 대회 이름(LCK·월즈·MSI 등)이나 「공식」은 쓸 수 없습니다 · 만든 뒤 팀을 등록하고 대진을 짜서 「대회 시작」을 누르면 앱 「대회」 탭에 보입니다</p>
         </div>
       </div>
@@ -906,6 +956,6 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612041000"></script>
-<script type="module" src="admin.js?v=202612041700"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612042130"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

@@ -41,7 +41,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   const win = new BrowserWindow({ width: 1180, height: 1500, show: false, webPreferences: { offscreen: true } });
   const errs = []; win.webContents.on('console-message', (...a) => { const { lv, msg } = cmOf(...a); if (lv >= 3) errs.push(msg); });
   await win.loadFile(path.join(dir, 'index.html')); await sleep(1500);
-  const js = code => win.webContents.executeJavaScript(`(async () => { ${code} })()`);
+  const js = code => win.webContents.executeJavaScript(`(async () => { ${code} })()`).catch(e => { console.log('⚠️ 실행 오류', e.message, '←', code.slice(0, 140)); bad++; return null; });
   const db = p => js(`return JSON.parse(JSON.stringify((function(){let o=window.__db;for(const k of ${JSON.stringify(p)}.split('/')){if(o==null)return null;o=o[k];}return o===undefined?null:o;})()))`);
   const shot = async n => { if (!outDir) return; fs.mkdirSync(outDir, { recursive: true }); await sleep(250); fs.writeFileSync(path.join(outDir, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
   const toast = () => js(`return document.getElementById('toast').textContent`);
@@ -54,6 +54,10 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   let T = await db('today/tourneys'); const tid = Object.keys(T || {})[0];
   check('대회 만들기', tid && T[tid].name === '가을 멸망전' && T[tid].fmt === 'se' && T[tid].bo === 3 && T[tid].boF === 5 && T[tid].st === 'draft', T);
   await shot('1-new');
+  // 🧭 2026-12-04 만들기 = 단계별(1 참가자 → 「다음」 → 2 팀) · 아래 막대 버튼
+  check('🧭 새 대회 = 1단계 + 아래 막대(이전·취소·다음)', await js(`return !!document.querySelector('.wz-bar [data-wz="next"]') && !!document.querySelector('.wz-bar .wz-x') && document.querySelector('.tn-step.on')?.dataset.tv === 'pts'`));
+  await js(`document.querySelector('.wz-bar [data-wz="next"]').click()`); await sleep(400);
+  check('🧭 다음 → 팀 등록', await js(`return document.querySelector('.tn-step.on')?.dataset.tv === 'teams' && !!document.getElementById('tn-tname')`));
   // 팀 4개
   for (const [n, g] of [['불꽃', 'FIR'], ['번개', 'BLT'], ['바람', 'WND'], ['파도', 'WAV']]) { await js(`document.getElementById('tn-tname').value = ${JSON.stringify(n)}; document.getElementById('tn-ttag').value = ${JSON.stringify(g)}; document.querySelector('[data-ta="tadd"]').click()`); await sleep(450); }
   T = await db('today/tourneys/' + tid); const teamIds = Object.entries(T.teams || {}).sort((a, b) => a[1].seed - b[1].seed).map(x => x[0]);
@@ -171,7 +175,11 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   check('대진 = 3경기 · 결승 5판', T.matches && Object.keys(T.matches).length === 3 && T.matches.r2m0.bo === 5 && T.matches.r1m0.a === teamIds[1] && T.matches.r1m0.b === teamIds[3], T.matches);
   check('대진을 만들면 대진표 그림이 보임', await js(`return document.querySelectorAll('.tn-bk [data-bm]').length`) === 3);
   await view('teams'); check('대진이 있으면 팀 추가 막힘', await js(`return document.querySelector('[data-ta="tadd"]').disabled`)); await view('matches');
-  await js(`document.querySelector('[data-ta="st"][data-v="live"]').click()`); await sleep(500);
+  check('🧭 대진을 만든 뒤 아래 막대 = 「다음 · 시작 전 확인」', await js(`return /시작 확인/.test(document.querySelector('.wz-bar [data-wz="next"]')?.textContent || '')`));
+  await js(`document.querySelector('.wz-bar [data-wz="next"]').click()`); await sleep(400);
+  check('🧭 시작 전 확인 = 점검 줄 + 시작 버튼', await js(`return document.querySelectorAll('.wz-start .wz-ck').length >= 3 && !document.querySelector('.wz-bar [data-ta="st"][data-v="live"]').disabled`));
+  await shot('3b-start');
+  await js(`document.querySelector('.wz-bar [data-ta="st"][data-v="live"]').click()`); await sleep(500);
   check('대회 시작', (await db('today/tourneys/' + tid + '/st')) === 'live');
   // 🏟️ v0.1.349 경기 방 = 디스코드 경기 칸 번호(lobby/ds) · 모두 열기 = 1, 2 · 화면에 「디스코드 경기 n」
   await js(`const b = document.querySelector('[data-ta="rmall"]'); b && b.click()`); await sleep(900);
