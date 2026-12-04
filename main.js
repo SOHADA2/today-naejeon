@@ -4513,8 +4513,8 @@ function flView() {   // 대기실·팀 화면용
   const v = _fl.val, s = sessionData; if (!v || !s || !s.series || !s.series.tid || !v.games) return null;
   const me = normName(config.myName || ''), mySide = (s.teamA || []).some(n => normName(n) === me) ? 'B' : (s.teamB || []).some(n => normName(n) === me) ? 'R' : null;
   const ban = mySide ? flBan(mySide) : v.all, d = lobbyPhase === 'ChampSelect' && _csDraft ? _csDraft : null;
-  const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c)) || 0;
   const viol = d ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
+  const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c) && !viol.some(v => v.s === mySide && v.c === c)) || 0;   // 이미 확정한 챔피언 = 경고 말고 위반으로(v0.1.363 · 롤 실기)
   return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide, bar: _flOn };   // 🏟️ v0.1.360 bar = 클라 위 가로줄이 보이는 중(왼쪽 창 칸은 숨김)
 }
 function draftClean(d) {   // 기록에 넣을 모양(작게)
