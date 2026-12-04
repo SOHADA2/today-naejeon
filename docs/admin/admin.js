@@ -927,6 +927,8 @@ function renderTourDetail() {
     h += `<div class="sec card wz-start"><div class="sec-h"><span class="en">READY</span><h2>시작 전 확인</h2><span class="sp">맞으면 아래 「${IH ? '내전' : '대회'} 시작」</span></div>`
       + ck(IH ? nPts >= 2 : true, '참가자·점수', nPts ? `${nPts}명${t.pcfg && t.pcfg.lock ? ' · 점수 확정' : ''}` : '넣지 않음(선택)', 'pts')
       + (IH ? '' : ck(teams.length >= 2 && ready === teams.length, '팀', `${teams.length}팀 · 준비 완료 ${ready}팀${ready < teams.length ? ` · ${teams.length - ready}팀은 5명이 안 됨` : ''}`, 'teams'))
+      + (IH || TNC.ptCfg(t).game !== 'sr' ? '' : (() => { const no = teams.filter(x => { const m = tnLaneMap(x, t.pts); return Object.keys(m.L).length < TNC.MAIN_MAX || m.rest.length; }).length;   // 🧭 라인 칸
+          return ck(!no, '라인', no ? `${no}팀이 다섯 라인을 다 안 정함 · 안 정한 사람은 롤 로비에서 직접 고릅니다` : '모든 팀 다섯 라인 정함 · 앱이 롤 로비 라인을 맞춰 줌', no ? 'teams' : ''); })())
       + ck(hasM, IH ? '판' : '대진', hasM ? (IH ? `${R.rounds}판째까지 짬` : `${nM}경기 · ${TN_FMT[t.fmt]}`) : '아직 안 짬', IH ? 'ih' : 'matches')
       + ck(true, '게임', gameTx) + ck(true, '판 수', boTx) + ck(true, '피어리스', flTx || '끔')
       + (tnDcCfg() ? ck(true, '디스코드', t.dc && t.dc.hall ? `대강당 열림 · 경기 방을 열면 팀 채널이 생깁니다` : '대강당 안 엶(선택 · 위 「대회 설정」에서 열기 · 열면 선수들이 모여 이야기할 수 있음)') : '')
@@ -938,6 +940,13 @@ function renderTourDetail() {
     const ptTag = (tm, m) => { if (!ptOn || m.r === 'sub') return ''; const pos = posOf(m), v = PP[m.k] ? TNC.playerPts(PP[m.k], pos, PC, EV[m.k]) : null;
       return (PC.game === 'sr' ? `<button class="tn-pos${pos ? '' : ' no'}${pos && PP[m.k] && PP[m.k].p1 && pos !== PP[m.k].p1 ? ' off' : ''}" title="이 팀에서 뛸 포지션 · 누르면 바뀜" data-ta="mpos" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">${pos ? TNC.POS_KO[pos] : '포지션'}</button>` : '') + `<i class="tn-pv${v == null ? ' no' : ''}" title="${v == null ? '참가자·점수 단계에서 티어를 넣어 주세요' : '대회 점수'}">${v == null ? '?' : v}</i>`; };
     const zone = (tm, z, list, slots, lab) => `<div class="tn-zone ${z}" data-zone="${z}" data-k="${esc(tm.id)}"><em>${lab}</em><div class="zg">${list.map(m => `<span class="tn-chip in ${m.r === 'cap' || m.r === 'sub' ? m.r : ''}" data-drag="${esc(m.k)}" title="${esc(m.n || '?')} · 끌어서 다른 칸·팀으로 옮기거나 명단으로 빼기"><span class="nm">${esc(String(m.n || '?').replace(/#[^#]*$/, '') || m.n || '?')}</span>${ptTag(tm, m)}<button class="tn-ib" title="빼기" data-ta="mdel" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">✕</button></span>`).join('')}${'<i class="tn-slot">＋</i>'.repeat(Math.max(0, slots - list.length))}</div></div>`;
+    // 🧭 2026-12-04 라인 칸(사장님: 운영 보드에서 이 사람의 라인을 정하는 부분 → 「라인 칸에 끌어 놓기」) = 협곡 대회 팀 카드 = 탑·정글·미드·원딜·서폿 다섯 칸 + 후보 · 팀장 = 이름 옆 왕관 · 앱이 이 라인을 롤 로비 라인 선택에 넣음(v0.1.346)
+    const LANE = PC.game === 'sr';
+    const pvTag = m => { if (!ptOn) return ''; const v = PP[m.k] ? TNC.playerPts(PP[m.k], posOf(m), PC, EV[m.k]) : null; return `<i class="tn-pv${v == null ? ' no' : ''}" title="${v == null ? '참가자·점수 단계에서 티어를 넣어 주세요' : '대회 점수'}">${v == null ? '?' : v}</i>`; };
+    const chipL = (tm, m) => `<span class="tn-chip in ${m.r === 'cap' ? 'cap' : ''}" data-drag="${esc(m.k)}" title="${esc(m.n || '?')} · 다른 라인 칸에 끌면 자리 바꾸기 · 명단으로 끌면 빼기">${m.r === 'cap' ? '<i class="tn-cap" title="팀장 · 진영을 고르고 롤 로비를 엶">♛</i>' : `<button class="tn-capb" title="팀장으로" data-ta="mcap" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">♛</button>`}<span class="nm">${esc(String(m.n || '?').replace(/#[^#]*$/, '') || m.n || '?')}</span>${pvTag(m)}<button class="tn-ib" title="빼기" data-ta="mdel" data-k="${esc(tm.id)}" data-p="${esc(m.k)}">✕</button></span>`;
+    const lanes = tm => { const { L, rest } = tnLaneMap(tm, PP);
+      return TNC.POS.map(p => `<div class="tn-zone lane${L[p] ? ' full' : ''}" data-zone="lane" data-pos="${p}" data-k="${esc(tm.id)}"><em>${TNC.POS_KO[p]}</em><div class="zl">${L[p] ? chipL(tm, L[p]) : '<i class="tn-slot">＋</i>'}</div></div>`).join('')
+        + (rest.length ? `<div class="tn-zone main lane-no" data-zone="main" data-k="${esc(tm.id)}"><em title="라인을 안 정한 선수 · 라인 칸으로 끌어 주세요">미정</em><div class="zg">${rest.map(m => chipL(tm, m)).join('')}</div></div>` : ''); };
     h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? (S.gate && S.gate.on ? '이 서버 승인 회원' : '이 서버에 가입했거나 이 서버에서 내전을 한 사람 · 이름으로 찾으면 모든 계정') : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
       + `<div><div class="tn-sum"><span class="tn-onl" id="tn-onl"></span>준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}${ptOn && teams.length > 1 ? (() => { const full = teams.every(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX); if (!full) return '<em class="tn-gap">팀 간 점수 차이는 모든 팀이 5명이 차면 나옵니다</em>'; const S2 = teams.map(x => TNC.teamPts(x, t, EV).sum); const d = Math.round((Math.max(...S2) - Math.min(...S2)) * 10) / 10; return `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`; })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}</div>${tnAutoHtml(t)}<div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
@@ -945,7 +954,7 @@ function renderTourDetail() {
         const stx = `<div class="tn-st"><span class="tn-pips" title="선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}">${Array.from({ length: TNC.MAIN_MAX }, (_, j) => `<i class="${j < c.main ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.SUB_MAX }, (_, j) => `<i class="s${j < c.sub ? ' on' : ''}"></i>`).join('')}</span><span class="cnt">선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}</span>${c.main >= TNC.MAIN_MAX ? '<span class="tag ok">준비 완료</span>' : `<span class="need">선수 ${TNC.MAIN_MAX - c.main}명 더</span>`}</div>`;
         return `<div class="tn-team${c.main >= TNC.MAIN_MAX ? ' ready' : ''}${ptOn ? ' pt' : ''}"><div class="top"><span class="sd">${i + 1}</span><button class="tn-emb${TLOOK === tm.id ? ' open' : ''}" style="--h:${hue}" title="팀 색 고르기" data-ta="look" data-k="${esc(tm.id)}">${esc(String(tm.tag || tm.name || '?').slice(0, tm.tag ? 3 : 1))}</button><b title="${esc(tm.name)}${tm.tag ? ' · ' + esc(tm.tag) : ''}">${esc(tm.name)}</b><button class="tn-ib" title="이름·태그 바꾸기" data-ta="trename" data-k="${esc(tm.id)}">✎</button><button class="tn-ib" title="${hasM ? '대진이 있으면 팀을 지울 수 없습니다 · 먼저 대진을 지우세요' : '팀 지우기'}" data-ta="tdel" data-k="${esc(tm.id)}"${hasM ? ' disabled' : ''}>🗑</button></div>`
           + stx + (ptOn ? tnTeamPtsHtml(tm, t, EV, PC) : '') + (TLOOK === tm.id ? `<div class="tn-look"><div class="lr"><span class="lb">팀 색</span>${TN_HUES.map(h2 => `<button class="sw${h2 === hue ? ' on' : ''}" style="--h:${h2}" title="이 색으로" data-ta="thue" data-k="${esc(tm.id)}" data-v="${h2}"></button>`).join('')}<span class="sp"></span><button class="btn sm" data-ta="look" data-k="${esc(tm.id)}">닫기</button></div></div>` : '')
-          + zone(tm, 'cap', cap, 1, '팀장') + zone(tm, 'main', main, TNC.MAIN_MAX - Math.max(1, cap.length), '선수') + zone(tm, 'sub', sub, TNC.SUB_MAX, '후보') + `</div>`; }).join('')
+          + (LANE ? lanes(tm) : zone(tm, 'cap', cap, 1, '팀장') + zone(tm, 'main', main, TNC.MAIN_MAX - Math.max(1, cap.length), '선수')) + zone(tm, 'sub', sub, TNC.SUB_MAX, '후보') + `</div>`; }).join('')
       + `<div class="tn-team new"><div class="row"><input id="tn-tname" class="in" maxlength="12" placeholder="새 팀 이름(12자)" style="flex:1"><input id="tn-ttag" class="in" maxlength="4" placeholder="태그" style="width:70px"><button class="btn gold" data-ta="tadd"${hasM ? ' disabled' : ''}>팀 추가</button></div><span class="mute" style="font-size:12.5px">${hasM ? '대진이 있으면 팀을 더하거나 지울 수 없습니다(선수 바꾸기는 언제든) · 대진을 지우면 다시 됩니다' : '선수 5명(팀장 포함) + 후보 2명까지 · 기록 공개에 동의한 계정만 · 대회 경기에는 등록 선수만 나갑니다'}</span></div>`
       + `</div></div></div></div>`;
   } else if (view === 'pts') {   // ⚖️ 2026-12-02 참가자·점수
@@ -1028,7 +1037,7 @@ function tnRegInit(box, t) {
   if (_tnJust) { const j = box.querySelector(`.tn-zone [data-drag="${CSS.escape(_tnJust)}"]`); if (j) j.classList.add('just'); _tnJust = null; }
   box.querySelectorAll('[data-zone]').forEach(z => z.addEventListener('click', e => {
     if (!_tnPick || e.target.closest('[data-drag]') || e.target.closest('input')) return;
-    const p = _tnPick; tnPickSet(null); tnMove(p, z.dataset.k || null, z.dataset.zone);
+    const p = _tnPick; tnPickSet(null); tnMove(p, z.dataset.k || null, z.dataset.zone, z.dataset.pos);
   }));
 }
 function tnPickSet(p) {
@@ -1054,16 +1063,54 @@ document.addEventListener('pointerup', e => {
   const d = _tnDrag; if (!d) return; _tnDrag = null;
   if (!d.on) { tnPickSet(_tnPick === d.p ? null : d.p); return; }   // 움직이지 않고 뗌 = 고르기(다시 누르면 풀림)
   if (d.g) d.g.remove(); if (d.hot) d.hot.classList.remove('hot'); d.c.classList.remove('lift'); document.body.classList.remove('tn-dragging');
-  const z = tnZoneAt(e.clientX, e.clientY); if (z) tnMove(d.p, z.dataset.k || null, z.dataset.zone);
+  const z = tnZoneAt(e.clientX, e.clientY); if (z) tnMove(d.p, z.dataset.k || null, z.dataset.zone, z.dataset.pos);
 });
 document.addEventListener('pointercancel', () => { const d = _tnDrag; _tnDrag = null; if (d && d.g) { d.g.remove(); d.c.classList.remove('lift'); if (d.hot) d.hot.classList.remove('hot'); document.body.classList.remove('tn-dragging'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _tnPick) tnPickSet(null); });
-function tnMove(p, to, zone) {
+// 🧭 2026-12-04 라인 칸 = 선수(후보 빼고)마다 라인(mem.pos · 없으면 참가자 주 포지션 = 앱 tmLanePick과 같은 순서) · 같은 라인이 둘이면 팀장 → 먼저 넣은 사람만 칸에 · 나머지 = 「미정」
+function tnLaneMap(tm, PP) {
+  const L = {}, rest = [];
+  const mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m)).filter(m => m.r !== 'sub').sort((a, b) => (b.r === 'cap') - (a.r === 'cap'));
+  for (const m of mem) { const p = m.pos || ((PP || {})[m.k] || {}).p1 || null; if (p && TNC.POS.includes(p) && !L[p]) L[p] = m; else rest.push(m); }
+  return { L, rest };
+}
+function tnMoveLane(t, p, tm, from, cur, name, pos) {   // 라인 칸에 놓기 = 그 라인 · 차 있으면 같은 팀은 맞바꾸고 · 다른 팀이면 서로 바꾸고(트레이드) · 명단에서 왔으면 원래 사람은 명단으로
+  if (!TNC.POS.includes(pos)) return;
+  const PP = t.pts || {}, to = tm.id, base = `teams/${to}/mem/`, KO = TNC.POS_KO[pos], up = {};
+  const { L } = tnLaneMap(tm, PP), q = L[pos] && L[pos].k !== p ? L[pos] : null, same = !!(from && from.id === to), wasSub = same && cur.r === 'sub';
+  const effP = cur && cur.r !== 'sub' ? (cur.pos || (PP[p] || {}).p1 || null) : null;
+  if (L[pos] && L[pos].k === p) { if (cur.pos === pos) return; up[base + p + '/pos'] = pos; }   // 주 포지션으로 보이던 자리 = 그대로 확정
+  else if (same) {
+    if (q) {
+      if (wasSub) { up[base + p + '/r'] = q.r === 'cap' ? 'cap' : ''; up[base + p + '/pos'] = pos; up[base + q.k + '/r'] = 'sub'; }
+      else { up[base + p + '/pos'] = pos; up[base + q.k + '/pos'] = effP && effP !== pos ? effP : null; }   // 같은 팀 = 라인 맞바꿈(옮긴 사람이 라인이 없었으면 원래 사람은 「미정」)
+    } else {
+      const mainN = Object.entries(tm.mem || {}).filter(([k, m]) => k !== p && m.r !== 'sub').length;
+      if (wasSub && mainN >= TNC.MAIN_MAX) return toast(`「${tm.name}」 선수는 ${TNC.MAIN_MAX}명까지입니다`, true);
+      up[base + p + '/pos'] = pos; if (wasSub) up[base + p + '/r'] = mainN ? '' : 'cap';
+    }
+  } else {
+    const rest = Object.entries(tm.mem || {}).filter(([k]) => k !== p), mainN = rest.filter(([, m]) => m.r !== 'sub').length;
+    if (from) up[`teams/${from.id}/mem/${p}`] = null;
+    if (q) {
+      up[base + p] = { n: name, r: q.r === 'cap' ? 'cap' : '', pos }; up[base + q.k] = null;
+      if (from) up[`teams/${from.id}/mem/${q.k}`] = Object.assign({ n: q.n || '?', r: cur.r === 'cap' || cur.r === 'sub' ? cur.r : '' }, effP ? { pos: effP } : cur.r === 'sub' && cur.pos ? { pos: cur.pos } : {});
+    } else {
+      if (mainN >= TNC.MAIN_MAX) return toast(`「${tm.name}」 선수는 ${TNC.MAIN_MAX}명까지입니다 · 한 명을 빼거나 후보 칸에 놓아 주세요`, true);
+      up[base + p] = { n: name, r: !mainN && !rest.some(([, m]) => m.r === 'cap') ? 'cap' : '', pos };   // 첫 선수 = 팀장(예전과 같음)
+    }
+  }
+  const msg = q ? (same || !from ? `${name}님 = 「${tm.name}」 ${KO}${same ? ` · ${q.n || '?'}님과 자리 바꿈` : ` · ${q.n || '?'}님은 명단으로`}` : `${name}님 ↔ ${q.n || '?'}님 팀 맞바꿈(${KO})`) : `${name}님 = 「${tm.name}」 ${KO}`;
+  _tnJust = p;
+  return tnDo(() => api('PATCH', tnP(TSEL), up), msg);
+}
+function tnMove(p, to, zone, pos) {
   const t = TSEL && S.tn[TSEL]; if (!t || !p || !PKEY.test(p)) return;
   const teams = tnTeams(t), from = teams.find(x => x.mem && x.mem[p]), cur = from ? from.mem[p] : null, acc = (S.accounts || {})[p] || {}, name = (cur && cur.n) || acc.name || '?';
   if (zone === 'pool' || !to) { if (!from) return; return tnDo(() => api('DELETE', tnP(TSEL, `teams/${from.id}/mem/${p}`)), `${name}님을 「${from.name}」에서 뺐습니다`); }
   const tm = t.teams && t.teams[to]; if (!tm) return;
   if (!from && !(acc.pub > 0)) return toast(`${name}님은 아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의한 뒤 넣을 수 있습니다`, true);
+  if (zone === 'lane') return tnMoveLane(t, p, Object.assign({ id: to }, tm), from, cur, name, pos);
   const rest = Object.entries(tm.mem || {}).filter(([k]) => k !== p), mainN = rest.filter(([, m]) => m.r !== 'sub').length, subN = rest.filter(([, m]) => m.r === 'sub').length, oldCap = rest.find(([, m]) => m.r === 'cap');
   let r = zone === 'cap' ? 'cap' : zone === 'sub' ? 'sub' : '';
   if (from && from.id === to && (cur.r || '') === r) return;
@@ -1436,6 +1483,9 @@ function tnAct(b) {
     const other = teams.find(x => x.mem && x.mem[u.key]); if (other) return toast(`${u.name}님은 이미 「${other.name}」 팀에 있습니다`, true);
     if (role === 'sub' ? c.sub >= TNC.SUB_MAX : c.main >= TNC.MAIN_MAX) return toast(role === 'sub' ? `후보는 ${TNC.SUB_MAX}명까지입니다` : `선수는 ${TNC.MAIN_MAX}명까지입니다 · 후보로 추가하세요`, true);
     return tnDo(() => api('PUT', tnP(TSEL, `teams/${k}/mem/${u.key}`), { n: u.name, r: role === 'sub' ? 'sub' : (c.cap || c.main ? '' : 'cap') }), `${u.name}님을 추가했습니다`); }
+  if (a === 'mcap' && tm) { const pk = b.dataset.p, m = tm.mem && tm.mem[pk]; if (!m || m.r === 'cap' || m.r === 'sub') return;   // 🧭 라인 칸 왕관 = 팀장(한 명)
+    const up = { [`teams/${k}/mem/${pk}/r`]: 'cap' }; for (const [k2, m2] of Object.entries(tm.mem)) if (k2 !== pk && m2 && m2.r === 'cap') up[`teams/${k}/mem/${k2}/r`] = '';
+    _tnJust = pk; return tnDo(() => api('PATCH', tnP(TSEL), up), `${m.n || '?'}님 = 「${tm.name}」 팀장`); }
   if (a === 'mdel' && tm) { const m = tm.mem[b.dataset.p]; if (!m || !confirm(`${m.n}님을 「${tm.name}」 팀에서 뺄까요?`)) return; return tnDo(() => api('DELETE', tnP(TSEL, `teams/${k}/mem/${b.dataset.p}`)), '뺐습니다'); }
   if (a === 'mrole' && tm) { const m = tm.mem[b.dataset.p], c = TNC.rosterCount(tm); if (!m) return; const cur = m.r || '', next = cur === '' ? 'cap' : cur === 'cap' ? 'sub' : '';
     if (next === 'sub' && c.sub >= TNC.SUB_MAX) return toast(`후보는 ${TNC.SUB_MAX}명까지입니다`, true);

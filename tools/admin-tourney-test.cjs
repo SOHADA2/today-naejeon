@@ -66,7 +66,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   const view = async v => { await js(`document.querySelector('[data-tv="${v}"]').click()`); await sleep(250); };   // v0.1.292 「팀」/「대진」 화면
   const pick = async mid => { await js(`document.querySelector('[data-bm="${mid}"]').click()`); await sleep(250); };   // 대진표에서 경기 고르기
   // 🧲 2026-12-02 끌어 놓기 = 실제 pointer 이벤트(누름 → 움직임 → 뗌)로 명단 칩을 팀 칸에 · 다른 팀으로 · 명단으로
-  const drag = async (p, k, zone) => { const r = await js(`const c = document.querySelector('[data-drag="${p}"]'), z = document.querySelector(${JSON.stringify(k ? `[data-zone="${zone}"][data-k="${k}"]` : '[data-zone="pool"]')});
+  const drag = async (p, k, zone) => { const r = await js(`const c = document.querySelector('[data-drag="${p}"]'), z = document.querySelector(${JSON.stringify(!k ? '[data-zone="pool"]' : /^lane:/.test(zone) ? `[data-zone="lane"][data-pos="${zone.slice(5)}"][data-k="${k}"]` : `[data-zone="${zone}"][data-k="${k}"]`)});
       if (!c || !z) return 'no ' + (!c ? 'chip' : 'zone');
       const a = c.getBoundingClientRect(), b = z.getBoundingClientRect(), x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = b.left + Math.min(b.width - 6, 60), y1 = b.top + b.height / 2;
       const ev = (t, x, y, el) => (el || document).dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, pointerId: 1, isPrimary: true }));
@@ -77,29 +77,42 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
       ev('pointerdown'); ev('pointerup'); e.click();`); await sleep(200); };
   check('명단에 동의한 사람 14명', (await js(`return document.querySelectorAll('#tn-plist [data-drag]').length`)) === 14, await js(`return document.getElementById('tn-pn').textContent`));
   check('동의 안 한 사람 = 흐리게 · 끌 수 없음', await js(`const c = [...document.querySelectorAll('#tn-plist .tn-chip')].find(x => x.textContent.includes('동의안함')); return !!c && c.classList.contains('off') && !c.dataset.drag`));
-  check('끌어 놓기 p0 → 1팀', (await drag('p0', teamIds[0], 'main')) === 'ok');
-  await drag('p1', teamIds[0], 'main'); await drag('p2', teamIds[0], 'main'); await drag('p3', teamIds[0], 'sub');
-  await drag('p4', teamIds[1], 'main'); await drag('p5', teamIds[1], 'main');
+  check('협곡 대회 = 팀마다 라인 칸 5개', await js(`return document.querySelectorAll('.tn-zone.lane[data-k="${teamIds[0]}"]').length === 5 && !document.querySelector('.tn-zone.cap')`));
+  check('끌어 놓기 p0 → 1팀 탑', (await drag('p0', teamIds[0], 'lane:TOP')) === 'ok');
+  await drag('p1', teamIds[0], 'lane:JUNGLE'); await drag('p2', teamIds[0], 'lane:MIDDLE'); await drag('p3', teamIds[0], 'sub');
+  await drag('p4', teamIds[1], 'lane:TOP'); await drag('p5', teamIds[1], 'lane:JUNGLE');
   T = await db('today/tourneys/' + tid);
-  check('선수 등록', Object.keys(T.teams[teamIds[0]].mem).length === 4 && T.teams[teamIds[0]].mem.p0.r === 'cap' && T.teams[teamIds[0]].mem.p3.r === 'sub' && T.teams[teamIds[0]].mem.p1.n === '나래' && Object.keys(T.teams[teamIds[1]].mem).length === 2, T.teams[teamIds[0]].mem);
+  { const M = T.teams[teamIds[0]].mem; check('선수 등록 · 라인 저장', Object.keys(M).length === 4 && M.p0.r === 'cap' && M.p0.pos === 'TOP' && M.p1.pos === 'JUNGLE' && M.p2.pos === 'MIDDLE' && M.p3.r === 'sub' && M.p1.n === '나래' && Object.keys(T.teams[teamIds[1]].mem).length === 2, M); }
   check('팀에 넣은 사람은 명단에서 빠짐', (await js(`return document.querySelectorAll('#tn-plist [data-drag]').length`)) === 8);
-  // 역할 바꾸기: 나래(선수)를 팀장 칸에 → 가람은 선수로
-  await drag('p1', teamIds[0], 'cap');
-  T = await db('today/tourneys/' + tid); check('팀장은 한 명', T.teams[teamIds[0]].mem.p1.r === 'cap' && T.teams[teamIds[0]].mem.p0.r === '', T.teams[teamIds[0]].mem);
+  check('라인 칸에 이름', await js(`return /나래/.test(document.querySelector('.tn-zone.lane[data-pos="JUNGLE"][data-k="${teamIds[0]}"]').textContent)`));
+  // 팀장 = 왕관(나래) → 가람은 선수로
+  await js(`document.querySelector('[data-ta="mcap"][data-p="p1"]').click()`); await sleep(450);
+  T = await db('today/tourneys/' + tid); check('왕관 = 팀장은 한 명', T.teams[teamIds[0]].mem.p1.r === 'cap' && T.teams[teamIds[0]].mem.p0.r === '', T.teams[teamIds[0]].mem);
+  // 같은 팀 라인 맞바꾸기: 미드(p2)를 탑(p0) 칸에
+  await drag('p2', teamIds[0], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('같은 팀 = 라인 맞바꿈', T.teams[teamIds[0]].mem.p2.pos === 'TOP' && T.teams[teamIds[0]].mem.p0.pos === 'MIDDLE', T.teams[teamIds[0]].mem);
   // 다른 팀으로 옮기기 = 한 번에(빼기·넣기)
-  await drag('p5', teamIds[2], 'main');
-  T = await db('today/tourneys/' + tid); check('다른 팀으로 옮김(첫 선수 = 팀장)', !T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[2]].mem.p5 && T.teams[teamIds[2]].mem.p5.r === 'cap', [T.teams[teamIds[1]].mem, T.teams[teamIds[2]].mem]);
+  await drag('p5', teamIds[2], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('다른 팀으로 옮김(첫 선수 = 팀장)', !T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[2]].mem.p5 && T.teams[teamIds[2]].mem.p5.r === 'cap' && T.teams[teamIds[2]].mem.p5.pos === 'TOP', [T.teams[teamIds[1]].mem, T.teams[teamIds[2]].mem]);
   // 명단으로 = 빼기
   await drag('p5', null, 'pool');
   T = await db('today/tourneys/' + tid); check('명단으로 끌면 팀에서 빠짐', !(T.teams[teamIds[2]].mem || {}).p5, T.teams[teamIds[2]].mem);
-  // 누르고 칸 누르기(휴대폰) = 바다 → 2팀 선수
+  // 누르고 칸 누르기(휴대폰) = 바다 → 2팀 미드
   await tap('#tn-plist [data-drag="p5"]'); check('누르면 골라짐', await js(`return document.body.classList.contains('tn-picking') && !!document.querySelector('#tn-plist .tn-chip.picked')`));
-  await js(`document.querySelector('[data-zone="main"][data-k="${teamIds[1]}"]').click()`); await sleep(450);
-  T = await db('today/tourneys/' + tid); check('누르고 칸 누르기로 넣기', T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[1]].mem.p5.r === '', T.teams[teamIds[1]].mem);
-  // 꽉 찬 칸 = 거절
-  for (const p of ['p6', 'p7', 'p8']) await drag(p, teamIds[0], 'main');
+  await js(`document.querySelector('[data-zone="lane"][data-pos="MIDDLE"][data-k="${teamIds[1]}"]').click()`); await sleep(450);
+  T = await db('today/tourneys/' + tid); check('누르고 칸 누르기로 넣기', T.teams[teamIds[1]].mem.p5 && T.teams[teamIds[1]].mem.p5.r === '' && T.teams[teamIds[1]].mem.p5.pos === 'MIDDLE', T.teams[teamIds[1]].mem);
+  // 다섯 라인이 차면 준비 완료 · 찬 칸에 명단 사람 = 바꿈(원래 사람은 명단으로)
+  await drag('p6', teamIds[0], 'lane:BOTTOM'); await drag('p7', teamIds[0], 'lane:UTILITY');
   check('5명이 차면 준비 완료', await js(`return document.querySelectorAll('.tn-team.ready').length === 1 && !!document.querySelector('.tn-team.ready .tag.ok')`));
-  await drag('p9', teamIds[0], 'main'); check('선수 5명 넘으면 거절', /5명까지/.test(await toast()) && !(await db('today/tourneys/' + tid)).teams[teamIds[0]].mem.p9, await toast());
+  await drag('p8', teamIds[0], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('찬 라인에 명단 사람 = 바꿈 · 원래 사람은 명단으로', T.teams[teamIds[0]].mem.p8 && T.teams[teamIds[0]].mem.p8.pos === 'TOP' && !T.teams[teamIds[0]].mem.p2 && Object.keys(T.teams[teamIds[0]].mem).length === 6, T.teams[teamIds[0]].mem);
+  await drag('p2', teamIds[0], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('되돌리기', T.teams[teamIds[0]].mem.p2 && T.teams[teamIds[0]].mem.p2.pos === 'TOP' && !T.teams[teamIds[0]].mem.p8, T.teams[teamIds[0]].mem);
+  // 다른 팀 사람끼리 = 트레이드(팀장 자리는 그 팀에 남음)
+  await drag('p4', teamIds[0], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('다른 팀끼리 맞바꿈', T.teams[teamIds[0]].mem.p4 && T.teams[teamIds[0]].mem.p4.pos === 'TOP' && T.teams[teamIds[0]].mem.p4.r === '' && T.teams[teamIds[1]].mem.p2 && T.teams[teamIds[1]].mem.p2.pos === 'TOP' && T.teams[teamIds[1]].mem.p2.r === 'cap' && !T.teams[teamIds[0]].mem.p2, [T.teams[teamIds[0]].mem, T.teams[teamIds[1]].mem]);
+  await drag('p2', teamIds[0], 'lane:TOP');
+  T = await db('today/tourneys/' + tid); check('트레이드 되돌리기', T.teams[teamIds[0]].mem.p2 && T.teams[teamIds[1]].mem.p4 && T.teams[teamIds[1]].mem.p4.r === 'cap', [T.teams[teamIds[0]].mem, T.teams[teamIds[1]].mem]);
   await drag('p9', teamIds[0], 'sub'); await drag('p10', teamIds[0], 'sub'); check('후보 2명 넘으면 거절', /후보는 2명까지/.test(await toast()), await toast());
   for (const p of ['p6', 'p7', 'p8', 'p9']) await drag(p, null, 'pool');
   T = await db('today/tourneys/' + tid); check('정리 = 1팀 4명 · 2팀 2명', Object.keys(T.teams[teamIds[0]].mem).length === 4 && Object.keys(T.teams[teamIds[1]].mem).length === 2, [T.teams[teamIds[0]].mem, T.teams[teamIds[1]].mem]);
@@ -150,8 +163,7 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await view('teams');
   check('팀 카드에 대회 점수·포지션 줄', await js(`return document.querySelectorAll('.tn-ptl').length === 4 && document.querySelectorAll('.tn-pp').length === 4`));
   check('명단 칩에 참가자 점수', await js(`return !!document.querySelector('#tn-plist .tn-chip.pt .tn-pv')`));
-  { const pb = await js(`const b = document.querySelector('.tn-zone [data-ta="mpos"]'); if (!b) return null; const r = [b.dataset.k, b.dataset.p]; b.click(); return r;`); await sleep(450);
-    check('포지션 버튼 = mem/pos', pb && !!(await db('today/tourneys/' + tid + '/teams/' + pb[0] + '/mem/' + pb[1] + '/pos')), pb); }
+  check('점수 켜도 라인 칸(포지션 버튼 없음)', await js(`return !document.querySelector('.tn-zone [data-ta="mpos"]') && document.querySelectorAll('.tn-zone.lane').length === 20`));
   await js(`document.querySelector('[data-ta="auto"]').click()`); await sleep(400);
   check('자동 배치 미리 보기', await js(`return !!document.querySelector('.tn-auto .tn-auto-g') && /팀 간 차이/.test(document.querySelector('.tn-auto').textContent)`), await js(`return (document.querySelector('.tn-auto')||{}).textContent`));
   await js(`document.querySelector('[data-ta="autoapply"]').click()`); await sleep(500);

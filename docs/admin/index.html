@@ -791,6 +791,20 @@ section.wz .tn-hd{padding:14px 18px 12px} section.wz .tn-hd h2{font-size:20px} s
 .tn-zone .zg > .tn-chip.in > :not(.nm){flex:none}
 .tn-zone .zg > .tn-slot{width:100%;height:34px;display:grid;place-items:center}
 .tn-zone.hot::after{position:absolute;right:8px;top:-9px;padding:0 5px;background:var(--bg-2)}
+/* 🧭 2026-12-04 라인 칸(협곡 대회) = 탑·정글·미드·원딜·서폿 한 줄씩 · 팀장 = 왕관 */
+.tn-zone.lane{min-height:0;padding:3px 6px;align-items:center}
+.tn-zone.lane em{padding-top:0;font-weight:700;color:var(--ink-2)}
+.tn-zone.lane .zl{flex:1 1 auto;min-width:0;display:flex}
+.tn-zone.lane .zl > .tn-chip.in{width:100%;min-width:0;height:32px;display:flex;align-items:center;gap:5px}
+.tn-zone.lane .zl > .tn-chip.in .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-zone.lane .zl > .tn-chip.in > :not(.nm){flex:none}
+.tn-zone.lane .zl > .tn-slot{width:100%;height:32px;display:grid;place-items:center}
+.tn-zone.lane.full.hot::after{content:'자리 바꾸기'}
+.tn-zone.lane-no em{color:#e7a35a;padding-top:9px}
+.tn-zone.lane-no .zg{grid-template-columns:minmax(0,1fr)}
+.tn-cap{font-style:normal;color:var(--gold);font-size:13px;line-height:1}
+.tn-capb{background:none;border:0;padding:0 1px;margin:0;color:var(--ink-3);opacity:.3;cursor:pointer;font-size:13px;line-height:1}
+.tn-chip:hover .tn-capb{opacity:.85} .tn-capb:hover{color:var(--gold);opacity:1}
 section.wz .tn-hd .tn-hd-t > .en{display:none} section.wz .tn-hd h2{margin:0;font-size:19px} section.wz .tn-hd .meta{margin-top:4px}
 section.wz .tn-step small{display:none} section.wz .tn-step{padding:6px 10px} section.wz .tn-step i{width:22px;height:22px}
 section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
@@ -956,6 +970,6 @@ section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612041000"></script>
-<script type="module" src="admin.js?v=202612050040"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612050100"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
