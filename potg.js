@@ -16,6 +16,23 @@ const MULTI_GAP = 10;            // 이 초 안에 이어진 킬 = 한 장면(�
 const KEEP_EVENTS = ['ChampionKill', 'Multikill', 'Ace', 'FirstBlood', 'DragonKill', 'BaronKill', 'HeraldKill', 'HordeKill', 'InhibKilled', 'TurretKilled', 'GameEnd'];
 const MULTI_LABEL = ['', '킬', '더블킬', '트리플킬', '쿼드라킬', '펜타킬'];
 const MULTI_BONUS = [0, 0, 80, 200, 400, 700];
+// 🗳️ 2026-12-04 명장면 기준 더하기(사장님 「추가하는 느낌으로」) — 그웬 판 실측: 1분 골드 변화 1위(27~28분 +3,134) = 결승 한타 · 2위(11~12분 +2,700) = 4킬 + 드래곤
+const SHUT_MIN = 3;              // 셧다운 = 죽기 전까지 이어 온 킬이 이만큼 이상인 사람을 잡음(롤 현상금 금액은 타임라인에 없어 연속 킬로 어림)
+const GOLD_SWING = 1500;         // 그 장면이 낀 1분 동안 그 팀 쪽으로 이만큼 넘게 벌어지면 「골드 급변」
+const GOLD_BACK = 1500;          // 이만큼 넘게 뒤지던 팀이 그 장면 뒤 앞서면 「역전」
+// opt.gold = [분마다 블루(100) − 레드(200) 골드 차] (롤 전적 타임라인 · main tlInfo) → {score, tags} 또는 null
+function goldAt(opt, tm, t0, t1) {
+  const G = opt && Array.isArray(opt.gold) && opt.gold.length > 2 ? opt.gold : null;
+  if (!G || (tm !== 100 && tm !== 200)) return null;
+  const sg = tm === 100 ? 1 : -1, at = m => G[Math.max(0, Math.min(G.length - 1, m))];
+  const m0 = Math.floor(t0 / 60), m1 = Math.min(G.length - 1, Math.floor(t1 / 60) + 1);
+  if (!(m1 > m0)) return null;
+  const before = at(m0) * sg, after = at(m1) * sg, swing = after - before;
+  let score = 0; const tags = [];
+  if (before <= -GOLD_BACK && after > 0) { score += 150; tags.push('역전'); }
+  if (swing >= GOLD_SWING) { score += Math.min(150, Math.round(swing / 20)); tags.push(`골드 +${Math.round(swing).toLocaleString('en-US')}`); }
+  return score ? { score, tags } : null;
+}
 
 module.exports = function makePotg(d) {
   // d = { T, FIREBASE_DB, fbSet, fbDelete, getJson, dayKey, normName, userData, getPlayers, log }
@@ -132,6 +149,10 @@ module.exports = function makePotg(d) {
     if (opt && opt.minKills) for (let i = cands.length - 1; i >= 0; i--) if (cands[i].ks.length < opt.minKills) cands.splice(i, 1);   // ⚔️ 협곡 = 개인 팟지는 쿼드라킬 이상(2026-12-02 사장님)
     if (!cands.length) return null;
     const fb = ev.find(e => e.n === 'FirstBlood');
+    // 🗳️ 2026-12-04 명장면 기준 더하기(사장님: 골드가 갑자기 크게 벌어진 순간·첫 솔로킬 등) — 셧다운(연속 킬 끊음) · 첫 솔로킬 · 혼자 여러 킬 · 골드 급변·역전(opt.gold = 롤 전적 타임라인 1분 골드 차)
+    { const st = {}; for (const k of ev) { if (k.n !== 'ChampionKill') continue; const sv = st[norm(k.v)] || 0; if (sv >= SHUT_MIN) k.shut = sv; st[norm(k.v)] = 0; st[norm(k.k)] = (st[norm(k.k)] || 0) + 1; } }
+    const firstSolo = kills.find(k => !k.a || !k.a.length);
+    const tmOf = n => (players[norm(n)] || {}).teamId || null;
     // 💥 딜량(v0.1.45) — 게임 중엔 순간 딜량을 롤이 안 알려줘서 판 전체 딜량(정산)으로: 1위 +50 · 2위의 1.4배+면 +100 · 2위 +20 (킬 장면끼리 비슷할 때 딜러 쪽으로)
     const dmgs = (eog || []).filter(x => x && x.damage > 0).sort((a, b) => b.damage - a.damage);
     const dmgBonus = n => { const i = dmgs.findIndex(x => norm(x.summonerName) === norm(n)); if (i < 0 || i > 1) return null;
@@ -150,6 +171,10 @@ module.exports = function makePotg(d) {
         if (ob && c.kind !== 'steal') { score += 60; tags.push(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령' })[ob.n] + ' 한타'); }   // 🗺️ v0.1.327 아타칸은 2026 시즌 1(26.1)에 협곡에서 삭제됨(사장님 지적 · 라이엇 2026 시즌 1 게임플레이 미리보기) — 지금 오브젝트 = 공허 유충·전령·드래곤·바론
       }
       if (c.kind === 'steal') { const big = /Baron/.test(c.obj.n); score += big ? 350 : 250; tags.unshift(({ BaronKill: '바론', DragonKill: '드래곤', HeraldKill: '전령', HordeKill: '공허 유충' })[c.obj.n] + ' 스틸'); }
+      if (n >= 2 && solo === n) { score += 30; tags.push(`혼자 ${n}킬`); }
+      if (firstSolo && c.ks.includes(firstSolo) && !(fb && Math.abs(firstSolo.t - fb.t) < 1.5)) { score += 40; tags.push('첫 솔로킬'); }
+      { const sh = Math.max(0, ...c.ks.map(k => k.shut || 0)); if (sh) { score += 25 + 15 * Math.min(8, sh); tags.push(`셧다운 · ${sh}연속 킬 끊음`); } }
+      { const g = goldAt(opt, tmOf(c.killer), t0, t1); if (g) { score += g.score; tags.push(...g.tags); } }
       const hp = minHp(c.killer, t0 - 2, t1 + 0.5);
       if (hp != null && hp <= 40) { score += hp <= 10 ? 220 : hp <= 25 ? 120 : 40; tags.push(`체력 ${hp}%`); }
       const db = dmgBonus(c.killer); if (db) { score += db.score; if (db.tag) tags.push(db.tag); }
@@ -157,30 +182,35 @@ module.exports = function makePotg(d) {
       Object.assign(c, { n, t0, t1, score, tags, hp });
     }
     cands.sort((a, b) => b.score - a.score);
-    const c = cands[0], p = players[norm(c.killer)] || {};
-    const labelOf = c => c.kind === 'steal' ? c.tags[0] : (c.n === 1 && c.tags.includes('솔로킬') ? '솔로킬' : MULTI_LABEL[c.n]);
+    const labelOf = c => c.kind === 'steal' ? c.tags[0] : (c.n === 1 && c.tags.includes('솔로킬') ? '솔로킬' : c.n === 1 && c.tags.some(t => /^셧다운/.test(t)) ? '셧다운' : MULTI_LABEL[c.n]);   // 🗳️ 한 킬짜리 셧다운 = 「셧다운」
     const nameOf = k => (s.teamA || []).concat(s.teamB || []).find(x => norm(x) === norm(k)) || String(k).split('#')[0];
-    const label = labelOf(c), name = nameOf(c.killer);
-    // ⚰️ v0.1.123: 주인공이 빌드업 구간(킬 5초 전 + 소개 2초) 동안 죽어 있었으면 부활 뒤부터(사장님: 아크샨이 죽은 상태로 시작 — 8445563287: 332.4 사망 → 354 부활인데
-    //   영상은 351부터라 쓰러진 장면 → 부활 순간 카메라가 본진으로 튀었다 돌아옴) · 부활 = 그 사람 체력 기록에서 사망 뒤 처음 0 초과(앱 켠 사람만 · 기록 없으면 그대로)
-    //   clipFrom ≥ 부활 + 2.3(연출 카메라 소개가 clipFrom − 2부터라 부활 0.3초 뒤부터 찍힘) · 단 첫 킬 1.5초 전보다 늦추진 않음
-    let clipFrom = Math.max(0, Math.floor(c.t0 - 5));
-    {
-      const d = ev.filter(e => e.n === 'ChampionKill' && norm(e.v) === norm(c.killer) && e.t < c.t0).pop();
-      const back = d && (hpOf[norm(c.killer)] || []).find(([t, hpv]) => t > d.t && hpv > 0);
-      if (back && back[0] + 2.3 > clipFrom) clipFrom = Math.min(Math.floor(c.t0 - 1.5), Math.ceil(back[0] + 2.3));
-    }
+    const build = (c, alts) => {
+      const p = players[norm(c.killer)] || {}, label = labelOf(c), name = nameOf(c.killer);
+      // ⚰️ v0.1.123: 주인공이 빌드업 구간(킬 5초 전 + 소개 2초) 동안 죽어 있었으면 부활 뒤부터(사장님: 아크샨이 죽은 상태로 시작 — 8445563287: 332.4 사망 → 354 부활인데
+      //   영상은 351부터라 쓰러진 장면 → 부활 순간 카메라가 본진으로 튀었다 돌아옴) · 부활 = 그 사람 체력 기록에서 사망 뒤 처음 0 초과(앱 켠 사람만 · 기록 없으면 그대로)
+      //   clipFrom ≥ 부활 + 2.3(연출 카메라 소개가 clipFrom − 2부터라 부활 0.3초 뒤부터 찍힘) · 단 첫 킬 1.5초 전보다 늦추진 않음
+      let clipFrom = Math.max(0, Math.floor(c.t0 - 5));
+      {
+        const d = ev.filter(e => e.n === 'ChampionKill' && norm(e.v) === norm(c.killer) && e.t < c.t0).pop();
+        const back = d && (hpOf[norm(c.killer)] || []).find(([t, hpv]) => t > d.t && hpv > 0);
+        if (back && back[0] + 2.3 > clipFrom) clipFrom = Math.min(Math.floor(c.t0 - 1.5), Math.ceil(back[0] + 2.3));
+      }
+      return {
+        name, champ: p.champ || '', championId: champId(c.killer), team: teamOfName(c.killer), skin: p.skin == null ? null : p.skin,
+        label, tags: c.tags.filter(t => t !== label).map(t => label === '셧다운' && /^셧다운 · /.test(t) ? t.slice(6) : t), score: Math.round(c.score),
+        t0: c.t0, t1: c.t1, clipFrom, clipTo: Math.ceil(c.t1 + 2),   // 팟지 공식: 킬 5초 전부터(빌드업) · 끝은 마지막 킬 +2초(2026-11-01: +3초는 정지 화면 뒤 걸어가는 장면만 남음 → 팟지 창이 0.5배 여운 후 페이드) — v0.1.35 8→5초
+        kills: c.ks.map(k => { const v = players[norm(k.v)] || {}; return { t: k.t, victim: String(k.v).split('#')[0], champ: v.champ || '', championId: champId(k.v), solo: !k.a || !k.a.length }; }),
+        obj: c.obj ? { n: c.obj.n, t: c.obj.t } : null,
+        apps: list.length, alts: alts || [],
+      };
+    };
+    // 🗳️ 2026-12-04 명장면 투표 = 사람마다 가장 좋은 장면 하나씩(점수 순 · 최대 6) → pickCands가 3~4개를 고름
+    if (opt && opt.list) { const out = [], seen = new Set(); for (const x of cands) { if (out.length >= 6 || seen.has(norm(x.killer))) continue; seen.add(norm(x.killer)); out.push(build(x)); } return out; }
+    const c = cands[0];
     // 🔮 팟지 예측(2026-11-01) — 녹화 기다리는 동안 「누가 팟지일까?」 후보 = 1위 + 다른 사람의 다음 장면 최대 2개
     const alts = [], seen = new Set([norm(c.killer)]);
     for (const x of cands.slice(1)) { if (alts.length >= 2 || seen.has(norm(x.killer))) continue; seen.add(norm(x.killer)); const q = players[norm(x.killer)] || {}; alts.push({ name: nameOf(x.killer), champ: q.champ || '', championId: champId(x.killer), label: labelOf(x), team: teamOfName(x.killer) }); }
-    return {
-      name, champ: p.champ || '', championId: champId(c.killer), team: teamOfName(c.killer), skin: p.skin == null ? null : p.skin,
-      label, tags: c.tags.filter(t => t !== label), score: Math.round(c.score),
-      t0: c.t0, t1: c.t1, clipFrom, clipTo: Math.ceil(c.t1 + 2),   // 팟지 공식: 킬 5초 전부터(빌드업) · 끝은 마지막 킬 +2초(2026-11-01: +3초는 정지 화면 뒤 걸어가는 장면만 남음 → 팟지 창이 0.5배 여운 후 페이드) — v0.1.35 8→5초
-      kills: c.ks.map(k => { const v = players[norm(k.v)] || {}; return { t: k.t, victim: String(k.v).split('#')[0], champ: v.champ || '', championId: champId(k.v), solo: !k.a || !k.a.length }; }),
-      obj: c.obj ? { n: c.obj.n, t: c.obj.t } : null,
-      apps: list.length, alts,
-    };
+    return build(c, alts);
   }
   // ── ②-2 숨은 영웅(v0.1.44 · 방장) — 킬이 아닌 서포터·탱커 장면 하나 ─────────────────────
   //  게임 중 시각이 있는 재료 = 킬 기록(어시스트 포함) · 10명 각자의 체력(1초) · 이동 속도 / 시각 없는 재료 = 정산 합계(힐·보호막·받은 피해·CC 시간)
@@ -404,21 +434,23 @@ module.exports = function makePotg(d) {
       const contrib = Object.values(C).filter(c => tid(c.n) === win).map(c => Object.assign(c, { sc: c.k * 3 + c.a * 2 + c.first * 2 - c.d * 2 })).sort((x, y) => y.sc - x.sc || y.k - x.k);
       if (!contrib.length) continue;
       const big = after.reduce((m, x) => Math.max(m, x.w), 0);
-      const score = 20 * f.ks.length + 25 * alt + big + (ace ? 40 : 0) + Math.min(60, f.start / 30);
-      cands.push({ f, a100, a200, alt, seq, win, after, ace, contrib, score });
+      const gd = goldAt(opt, win, f.start, f.end);   // 🗳️ 2026-12-04 골드 급변·역전
+      const score = 20 * f.ks.length + 25 * alt + big + (ace ? 40 : 0) + Math.min(60, f.start / 30) + (gd ? gd.score : 0);
+      cands.push({ f, a100, a200, alt, seq, win, after, ace, contrib, score, gtags: gd ? gd.tags : [] });
     }
     if (opt && opt.only) { const only = new Set(opt.only.map(norm)); for (let i = cands.length - 1; i >= 0; i--) if (!cands[i].contrib.some(c => only.has(norm(c.n)))) cands.splice(i, 1); }
     if (!cands.length) return null;
     cands.sort((x, y) => y.score - x.score);
-    const c = cands[0], f = c.f, mvp = c.contrib[0], p = players[norm(mvp.n)] || {}, team = sideOfTid(c.win);
     const nameOf = k => (s.teamA || []).concat(s.teamB || []).find(x => norm(x) === norm(k)) || String(k).split('#')[0];
+    const build = c => {
+    const f = c.f, mvp = c.contrib[0], p = players[norm(mvp.n)] || {}, team = sideOfTid(c.win);
     const sideA = sideOfTid(100) === 'teamA', sa = sideA ? c.a100 : c.a200, sb = sideA ? c.a200 : c.a100;
     const end = c.after.find(x => x.what === '게임 끝'), baron = c.after.find(x => x.what === '바론');
     const label = end ? '결승 한타' : baron ? '바론 한타' : c.alt >= 2 ? '난타전' : c.ace ? '에이스 한타' : '한타';
     const tl = team === 'teamA' ? '1팀' : team === 'teamB' ? '2팀' : '';
     const w = Math.max(sa, sb), l = Math.min(sa, sb), mm = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     const nxt = c.after.filter(x => x.t >= f.end - 1).sort((x, y) => y.w - x.w)[0];
-    const tags = [`${tl ? tl + ' ' : ''}${w} : ${l}`, mm(f.start)].concat(c.alt >= 2 && label !== '난타전' ? ['주고받은 한타'] : []).concat(c.ace && label !== '에이스 한타' ? ['에이스'] : []).concat(nxt && !end ? [`→ ${nxt.what}`] : []);
+    const tags = [`${tl ? tl + ' ' : ''}${w} : ${l}`, mm(f.start)].concat(c.alt >= 2 && label !== '난타전' ? ['주고받은 한타'] : []).concat(c.ace && label !== '에이스 한타' ? ['에이스'] : []).concat(nxt && !end ? [`→ ${nxt.what}`] : []).concat(c.gtags || []);
     const clipFrom = Math.max(0, Math.floor(Math.max(f.start - 6, f.end - 28))), clipTo = Math.ceil(f.end + 2.5);
     const sideOf = n => sideOfTid(tid(n));
     return {
@@ -432,6 +464,28 @@ module.exports = function makePotg(d) {
         after: c.after.map(x => ({ t: x.t, what: x.what })) },
       obj: null, alts: [],
     };
+    };
+    if (opt && opt.list) { const out = []; for (const x of cands) { if (out.length >= 3 || out.some(y => x.f.start <= y.t1 + 5 && x.f.end >= y.t0 - 5)) continue; out.push(build(x)); } return out; }   // 🗳️ 명장면 투표 후보
+    return build(cands[0]);
+  }
+  // 🗳️ 명장면 투표 후보(2026-12-04 · 사장님: 우리가 정해 주지 말고 3~4개 장면을 올려 참가자 투표로 → A안 「글 카드 투표 → 이긴 장면만 녹화」)
+  //   main = 예전 규칙 그대로 고른 1위(표가 없거나 동점이면 이것) · list = main + 다른 장면(서로 다른 사람 · 시각이 안 겹침) 최대 VOTE_MAX개
+  //   협곡(opt.sr) = 개인은 쿼드라킬 이상 → 없으면 한타 → 그것도 없으면 가장 좋은 개인(예전과 같음) · 후보엔 한타 + 트리플킬 이상이거나 새 기준(셧다운·첫 솔로킬·역전·골드 급변·혼자 n킬)이 붙은 개인 장면
+  //   칼바람·아수라장 = 사람마다 가장 좋은 장면 · 1위 점수의 30% 아래는 뺌(평범한 장면이 후보를 채우지 않게)
+  const VOTE_MAX = 4, SPECIAL = /^(셧다운|첫 솔로킬|역전|골드 \+|혼자 \d킬|에이스|퍼스트 블러드)/;
+  function pickCands(raws, s, eog, opt) {
+    const o = Object.assign({}, opt || {}), sr = !!o.sr; delete o.sr;
+    const persons = pickPotg(raws, s, eog, Object.assign({}, o, { list: true })) || [];
+    const fights = sr ? (pickFight(raws, s, eog, Object.assign({}, o, { list: true })) || []) : [];
+    const main = sr ? (persons.find(c => c.kills.length >= 4) || fights[0] || persons[0]) : persons[0];
+    if (!main) return null;
+    const top = Math.max(1, ...persons.map(c => c.score)), pool = [];
+    for (const c of fights) if (c !== main) pool.push(c);
+    for (const c of persons) if (c !== main && (sr ? c.kills.length >= 3 || c.label === '셧다운' || c.tags.some(t => SPECIAL.test(t)) : c.score >= top * 0.3)) pool.push(c);
+    pool.sort((a, b) => b.score - a.score);
+    const list = [main], over = (a, b) => a.clipFrom < b.clipTo && b.clipFrom < a.clipTo && (Math.min(a.clipTo, b.clipTo) - Math.max(a.clipFrom, b.clipFrom)) > 0.5 * Math.min(a.clipTo - a.clipFrom, b.clipTo - b.clipFrom);
+    for (const c of pool) { if (list.length >= VOTE_MAX) break; if (list.some(x => over(x, c) || (x.kind !== 'fight' && c.kind !== 'fight' && norm(x.name) === norm(c.name)))) continue; list.push(c); }
+    return { main, list };
   }
   async function readRaws(gameId) {
     for (const day of [d.dayKey(), d.dayKey(Date.now() - 6 * 3600 * 1000)]) {
@@ -613,5 +667,5 @@ module.exports = function makePotg(d) {
     return cdPath(s.splashPath || s.uncenteredSplashPath);
   }
 
-  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
+  return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, pickCands, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };
 };

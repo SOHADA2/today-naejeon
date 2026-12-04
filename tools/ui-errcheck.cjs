@@ -10,7 +10,7 @@ app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   let bad = 0, n = 0;
   for (const f of files) for (const s of JSON.parse(fs.readFileSync(f, 'utf8'))) {
-    if (s.page !== 'overlay' && s.page !== 'sidepanel' && s.page !== 'home') continue;   // home = 홈 화면(v0.1.227 · tools/ui-scenes-home.cjs)
+    if (s.page !== 'overlay' && s.page !== 'sidepanel' && s.page !== 'home' && s.page !== 'potg') continue;   // home = 홈 화면(v0.1.227 · tools/ui-scenes-home.cjs) · potg = 팟지 창(기다림·명장면 투표 2026-12-04 · file: potg/potg.html)
     const side = s.page === 'sidepanel';
     n++;
     const win = new BrowserWindow({ width: s.w, height: s.h, show: false, frame: false, transparent: s.page === 'overlay',

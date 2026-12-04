@@ -3255,30 +3255,84 @@ function closePotg() { if (potgWin && !potgWin.isDestroyed()) { try { potgWin.de
 let _waitKeep = null;   // 🚫 v0.1.240 건너뛴 판 = 이 게임 번호의 기다림 창은 저절로 안 닫음
 let potgWaitRaw = null, _waitClosed = null, _waitSeen = 0, _waitCache = null, _skipToastFor = null, _skipToastUntil = 0, _skipToastAt = 0;
 const _skipSeen = {}; const _skipSeenAt = id => _skipSeen[id] || (_skipSeen[id] = Date.now());   // 건너뜀을 처음 본 시각(옛 앱이 skippedAt을 안 쓸 때)
-async function killTimeline(gameId) {   // 롤 전적 타임라인(게임 끝나고 바로 받아짐 · 실측 4판 모두 첫 시도) → 챔피언 킬 위치·시각
-  if (!bridge || !bridge.lcuRaw) return null;
-  const [tl, g] = await Promise.all([bridge.lcuRaw('GET', `/lol-match-history/v1/game-timelines/${gameId}`), bridge.lcuRaw('GET', `/lol-match-history/v1/games/${gameId}`)]);
-  if (!(tl && tl.status === 200 && tl.data && Array.isArray(tl.data.frames))) return null;
-  const part = {}; for (const p of ((g && g.data && g.data.participants) || [])) part[p.participantId] = { c: p.championId, tm: p.teamId };
-  const out = [];
-  for (const f of tl.data.frames) for (const e of (f.events || [])) if (e.type === 'CHAMPION_KILL' && e.position) {
-    const k = part[e.killerId] || {}, v = part[e.victimId] || {};
-    out.push({ t: Math.round((e.timestamp || 0) / 100) / 10, x: e.position.x, y: e.position.y, k: k.c || 0, v: v.c || 0, tm: k.tm || (v.tm === 100 ? 200 : 100) });
-  }
-  return out.slice(0, 120);
+// 롤 전적 타임라인(게임 끝나고 바로 받아짐 · 실측 4판 모두 첫 시도) → {kills: 챔피언 킬 위치·시각, gold: 분마다 블루(100) − 레드(200) 골드 차} · 게임마다 한 번만 받음
+//   🗳️ 2026-12-04 gold = 명장면 기준 「골드 급변·역전」(potg.js goldAt) · 사용자 설정 게임도 나옴(그웬 판 8479969180 실측 · frames 1분 · participantFrames totalGold)
+const _tlCache = {};
+function tlInfo(gameId) {
+  const id = String(gameId);
+  if (_tlCache[id]) return _tlCache[id];
+  const p = _tlCache[id] = (async () => {
+    if (!bridge || !bridge.lcuRaw) return null;
+    const [tl, g] = await Promise.all([bridge.lcuRaw('GET', `/lol-match-history/v1/game-timelines/${id}`), bridge.lcuRaw('GET', `/lol-match-history/v1/games/${id}`)]);
+    if (!(tl && tl.status === 200 && tl.data && Array.isArray(tl.data.frames))) return null;
+    const part = {}; for (const q of ((g && g.data && g.data.participants) || [])) part[q.participantId] = { c: q.championId, tm: q.teamId };
+    const kills = [];
+    for (const f of tl.data.frames) for (const e of (f.events || [])) if (e.type === 'CHAMPION_KILL' && e.position) {
+      const k = part[e.killerId] || {}, v = part[e.victimId] || {};
+      kills.push({ t: Math.round((e.timestamp || 0) / 100) / 10, x: e.position.x, y: e.position.y, k: k.c || 0, v: v.c || 0, tm: k.tm || (v.tm === 100 ? 200 : 100) });
+    }
+    const gold = Object.keys(part).length ? tl.data.frames.map(f => Object.values(f.participantFrames || {}).reduce((a, q) => { const tm = (part[q.participantId] || {}).tm; return a + (tm === 100 ? +q.totalGold || 0 : tm === 200 ? -(+q.totalGold || 0) : 0); }, 0)) : null;
+    return { kills: kills.slice(0, 120), gold: gold && gold.length > 2 ? gold : null };
+  })().catch(() => null);
+  p.then(r => { if (!r) setTimeout(() => { if (_tlCache[id] === p) delete _tlCache[id]; }, 15000); });   // 못 받았으면 15초 뒤 다시 받을 수 있게
+  for (const k of Object.keys(_tlCache)) if (k !== id && Object.keys(_tlCache).length > 6) delete _tlCache[k];
+  return p;
 }
-async function potgWaitStart(card, g) {   // 녹화하는 앱(방장) — 녹화 시작 때
+async function killTimeline(gameId) { const r = await tlInfo(gameId); return r ? r.kills : null; }
+const tlGold = async gameId => { const r = await Promise.race([tlInfo(gameId), new Promise(res => setTimeout(() => res(null), 6000))]); return r && r.gold ? r.gold : null; };
+// 🗳️ 2026-12-04 명장면 투표(사장님 A안) — 후보 카드 = 시각 순 · 이름·챔피언·이름표·시각·태그 3개 · 표 = 예전 예측과 같은 칸 guess/{키}:{i} · vote = {until, done?, win?, n?}
+const VOTE_MS = 20000;
+const voteCand = c => ({ name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null, t: Math.round(c.t0 || 0), kind: c.kind === 'fight' ? 'fight' : 'kills', tags: (c.tags || []).slice(0, 3) });
+async function potgWaitStart(card, g, V) {   // 녹화하는 앱(방장) — 녹화 시작 때
   const players = card.normal ? (card.normal.us || []) : [...((sessionData && sessionData.teamA) || []), ...((sessionData && sessionData.teamB) || []), ...((sessionData && sessionData.spectators) || [])];
-  const cands = [card].concat(card.alts || []).map(c => ({ name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));   // 이름순 = 정답 위치를 안 드러냄
-  await fbSet(`${RP()}/potgWait`, { gameId: String(g.id), path: g.path, kind: card.normal ? 'normal' : 'match', at: Date.now(), who: config.myName || null, players, cands: cands.length >= 2 ? cands : null, hero: !!card.hero });
+  const cands = V ? V.order.map(i => voteCand(V.list[i]))
+    : [card].concat(card.alts || []).map(c => ({ name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));   // 이름순 = 정답 위치를 안 드러냄
+  await fbSet(`${RP()}/potgWait`, { gameId: String(g.id), path: g.path, kind: card.normal ? 'normal' : 'match', at: Date.now(), who: config.myName || null, players, cands: cands.length >= 2 ? cands : null, hero: !!card.hero, vote: V ? { until: V.until } : null });
   const k = await killTimeline(g.id).catch(() => null);
   if (k && k.length) await fbSet(`${RP()}/potgWait/kills`, k).catch(() => {});
+}
+// 🗳️ 표 모으기(녹화하는 앱) — 마감(VOTE_MS) 또는 그 판 사람이 다 찍으면 끝 · 1위 = 가장 많은 표 → 같으면 자동 점수가 높은 쪽 → 표가 없으면 자동 1위
+async function voteDecide(V, players) {
+  const need = new Set((players || []).map(n => fbKeyOf(n)));
+  let W = null;
+  while (Date.now() < V.until) {
+    W = potgWaitRaw; const gs = (W && W.guess) || {};
+    if (need.size && [...need].every(k => gs[k])) break;
+    if (_potgSkip) break;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  W = await roomPart('potgWait', () => roomGet('potgWait')).catch(() => null) || potgWaitRaw;
+  const cnt = V.order.map(() => 0);
+  for (const v of Object.values((W && W.guess) || {})) if (v && Number.isInteger(v.i) && v.i >= 0 && v.i < cnt.length) cnt[v.i]++;
+  const n = cnt.reduce((a, x) => a + x, 0);
+  let win = V.order.indexOf(0);   // 자동 1위
+  if (n) win = cnt.map((c, i) => i).sort((a, b) => cnt[b] - cnt[a] || V.order[a] - V.order[b])[0];
+  fbUpdate(`${RP()}/potgWait/vote`, { done: true, win, n, cnt }).catch(() => {});
+  console.log(`[potg] 명장면 투표 ${n}표 ${JSON.stringify(cnt)} → ${win + 1}번 ${V.list[V.order[win]].label} ${n ? '' : '(표 없음 · 자동 1위)'}`);
+  return { idx: V.order[win], n, c: cnt[win], cnt };
+}
+// 🗳️ 투표로 고른 장면을 card에 그대로 덮어씀(같은 객체 = hostPotg·normalPotg의 publish가 그대로 씀) → 소개 그림·숨은 영웅 다시(V.prep) · card.vote = {n 전체 표, c 고른 장면 표, of 후보 수, auto}
+async function voteApply(card, V) {
+  const r = await voteDecide(V, _recPlayers);
+  const chosen = V.list[r.idx];
+  if (chosen && chosen !== card) {
+    const keep = { gameId: card.gameId, keep: card.keep, normal: card.normal };
+    for (const k of Object.keys(card)) delete card[k];
+    Object.assign(card, chosen);
+    for (const [k, v] of Object.entries(keep)) if (v !== undefined) card[k] = v;
+    await V.prep(card);
+    fbUpdate(`${RP()}/potgWait`, { hero: !!card.hero }).catch(() => {});
+    console.log(`[potg] 투표로 바뀐 장면 = ${card.label} ${card.name} ${card.clipFrom}~${card.clipTo}초`);
+  }
+  card.vote = { n: r.n, c: r.c || 0, of: V.list.length, auto: !r.n };
+  if (r.n && r.c) card.tags = [`투표 ${r.c}/${r.n}표`].concat((card.tags || []).filter(t => !/^투표 /.test(t)));
 }
 async function potgWaitFinish(card, recPath) {   // 공개 직전 — 예측 결과를 경기 기록·카드에 남기고 지움
   const W = await roomPart('potgWait', () => roomGet('potgWait')).catch(() => null);
   if (!W || String(W.gameId) !== String(card.gameId)) return;
   const picks = W.guess || {}, cands = W.cands || [];
+  if (W.vote) { await fbSet(`${RP()}/potgWait`, null).catch(() => {}); return; }   // 🗳️ 투표 판 = 결과는 카드 vote에(맞히기 아님)
   if (cands.length >= 2 && Object.keys(picks).length) {
     const ans = cands.findIndex(c => norm(c.name) === norm(card.name));
     const right = Object.values(picks).filter(v => v && v.i === ans).map(v => v.name);
@@ -3332,6 +3386,7 @@ async function waitView(W) {
   const P = _recLocal ? Object.assign({ sub: _recToastMsg.sub }, recProgNow() || {}) : potgRecRaw ? { pct: potgRecRaw.pct, left: potgRecRaw.left, sub: potgRecRaw.sub } : null;
   const votes = W.kind === 'match' && sessionData && sessionData.game && String(sessionData.game.id) === String(W.gameId) ? { done: Object.keys(sessionData.votes || {}).length, all: [...(sessionData.teamA || []), ...(sessionData.teamB || [])].length } : null;
   return { gameId: W.gameId, kind: W.kind, who: W.who, hero: !!W.hero, me, skipped: W.skipped || null, canSkip: !!_recLocal && !_potgSkip, cands: W.cands || [], counts, mine: mine ? mine.i : null, voters: Object.keys(g).length,
+    vote: W.vote ? { open: !W.vote.done && Date.now() < W.vote.until, left: Math.max(0, (W.vote.until || 0) - Date.now()), win: Number.isInteger(W.vote.win) ? W.vote.win : null, n: W.vote.n || 0 } : null,   // 🗳️ 명장면 투표
     kills: W.kills || [], gameTime: rec.gameTime || null, stats, augs: used, today: C.today, prog: P, votes, queue: rec.queue || null, meCard: myCard, mode: rec.game === 'sr' ? '협곡 내전' : W.kind === 'match' ? '아수라장 내전' : (rec.queue || '일반 게임') };
 }
 let _waitSeq = 0;
@@ -3417,15 +3472,22 @@ async function hostPotg(s) {
     const rec = await getJson(`${FIREBASE_DB}/${CT}/days/${s.game.day}/matches/${s.game.id}.json`);
     // ⚔️ 2026-12-02 협곡 내전 = 개인 팟지는 쿼드라킬 이상 → 없으면 한타 팟지(potg.pickFight) → 그것도 없으면 예전처럼 가장 좋은 개인 장면
     const srGame = !!((rec && rec.game === 'sr') || s.lolGame === 'sr');
-    const card = !n ? null : srGame ? (potg.pickPotg(raws, s, rec && rec.stats, { minKills: 4 }) || potg.pickFight(raws, s, rec && rec.stats) || potg.pickPotg(raws, s, rec && rec.stats)) : potg.pickPotg(raws, s, rec && rec.stats);
+    // 🗳️ 2026-12-04 명장면 후보 3~4개(potg.pickCands · 1위 = 예전 규칙 그대로) + 골드 급변·역전(롤 전적 타임라인) → 녹화하는 동안 참가자 투표로 고른 장면만 찍음
+    const gold = n ? await tlGold(s.game.id).catch(() => null) : null;
+    const pc = !n ? null : potg.pickCands(raws, s, rec && rec.stats, { sr: srGame, gold });
+    const card = pc ? pc.main : null;
     if (!card) { await fbUpdate(`${RP()}/session`, { potg: { none: true, gameId: String(s.game.id) } }); return; }
-    card.gameId = String(s.game.id);
-    try { card.splash = await potg.splashFor(card.championId, card.skin); } catch (_) {}   // 🖼️ 소개 배경 = 그 사람이 낀 스킨 일러스트
-    try {   // 🛡️ 숨은 영웅(v0.1.44) — 팟지 주인공 말고, 킬 아닌 장면(광역 이니시·버티기·세이브·한타 설계) 하나 더
-      const hero = heroAllowed((s.teamA || []).length + (s.teamB || []).length) ? potg.pickHero(raws, s, rec && rec.stats, card.name, { avoid: [card.clipFrom, card.clipTo] }) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 인원 적으면 없음
-      if (hero) { try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} card.hero = hero; }
-    } catch (e) { console.log('[potg] 숨은 영웅 고르기 오류', e && e.message); }
-    anonCard(card, (s.teamA || []).concat(s.teamB || [], s.spectators || []));   // 🙈 v0.1.316 이 판 앱 사용자 말고는 챔피언 이름
+    const prep = async c => {   // 고른 장면 → 게임 번호·소개 그림·숨은 영웅·이름 가리기(투표로 바뀌면 다시)
+      c.gameId = String(s.game.id);
+      try { c.splash = await potg.splashFor(c.championId, c.skin); } catch (_) {}   // 🖼️ 소개 배경 = 그 사람이 낀 스킨 일러스트
+      try {   // 🛡️ 숨은 영웅(v0.1.44) — 팟지 주인공 말고, 킬 아닌 장면(광역 이니시·버티기·세이브·한타 설계) 하나 더
+        const hero = heroAllowed((s.teamA || []).length + (s.teamB || []).length) ? potg.pickHero(raws, s, rec && rec.stats, c.name, { avoid: [c.clipFrom, c.clipTo] }) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 인원 적으면 없음
+        if (hero) { try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} c.hero = hero; } else delete c.hero;
+      } catch (e) { console.log('[potg] 숨은 영웅 고르기 오류', e && e.message); }
+      anonCard(c, (s.teamA || []).concat(s.teamB || [], s.spectators || []));   // 🙈 v0.1.316 이 판 앱 사용자 말고는 챔피언 이름
+    };
+    await prep(card);
+    const vote = pc.list.length >= 2 ? { list: pc.list, prep } : null;
     const publish = async () => {   // 모두에게 보여주기(showAt = 다 같이 시작할 시각)
       if (card.skipped) {   // 🚫 녹화한 사람이 건너뜀 → 팟지 없음(카드도 안 띄움)
         const none = await skipPublish(card, `${CT}/days/${s.game.day}/matches/${s.game.id}`), cur = sessionData && sessionData.game;
@@ -3455,7 +3517,7 @@ async function hostPotg(s) {
     // 🎬 리플레이 녹화(방장 PC) — 그동안은 「준비 중」(showAt 없음 → 아무 창도 안 뜸) · 3분 넘거나 실패하면 카드로
     await fbUpdate(`${RP()}/session`, { potg: Object.assign({}, card, { pending: true, pendingAt: Date.now() }) });
     if (s.series && s.series.tid && (s.series.games || []).map(String).includes(String(s.game.id))) card.keep = true;   // 🏆 v0.1.331 대회 경기 영상 = 1년 보관(중계 tclips- · 대회 페이지 웹 재생) · v0.1.333 날짜 제한 없앰(사장님: 아직 오픈 전)
-    recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}`, keep: !!card.keep }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
+    recordPotgClip(card, { id: s.game.id, path: `${CT}/days/${s.game.day}/matches/${s.game.id}`, keep: !!card.keep, vote }).then(([clip, hclip]) => { if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip; }).catch(() => {}).finally(() => publish().catch(() => {}));
   } finally { _potgBusy = false; }
 }
 // ── 🙈 v0.1.316 앱 사용자가 아닌 사람은 이름·계정 번호를 남기지 않음(개인정보 처리방침 · 사장님 B안) ─────────────
@@ -3542,15 +3604,22 @@ async function normalPotg(rec, full) {
     await new Promise(r => setTimeout(r, 4000));
   }
   const s = { teamA: rec.us, teamB: [] }, opt = { only: rec.us };
-  const st = full || rec.stats, card = n ? potg.pickPotg(raws, s, st, opt) : null;
+  const st = full || rec.stats;
+  const gold = n ? await tlGold(rec.gameId).catch(() => null) : null;   // 🗳️ 2026-12-04 골드 급변·역전 + 명장면 투표(우리 팀 앱 사람만 후보)
+  const pc = n ? potg.pickCands(raws, s, st, Object.assign({ gold }, opt)) : null, card = pc ? pc.main : null;
   if (!card) { await fbUpdate(path, { potg: { none: true, gameId: rec.gameId } }); return; }
-  card.gameId = rec.gameId; card.normal = { queue: rec.queue, win: rec.win, us: rec.us, day: rec.day, queueId: rec.queueId || null, gameMode: rec.gameMode || null };   // 🎥 v0.1.252 큐·모드도(연출 카메라 = 칼바람 맵만 · 예전엔 없어서 아수라장 일반 판도 협곡으로 봐 연출이 꺼졌음)
-  try { card.splash = await potg.splashFor(card.championId, card.skin); } catch (_) {}
-  try {
-    const hero = heroAllowed(rec.us.length * 2) ? potg.pickHero(raws, s, st, card.name, Object.assign({ avoid: [card.clipFrom, card.clipTo] }, opt)) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 일반 판은 우리 팀 앱 인원 ×2로 셈(3명+)
-    if (hero) { hero.normal = card.normal; try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} card.hero = hero; }
-  } catch (err) { console.log('[normal] 숨은 영웅 고르기 오류', err && err.message); }
-  anonCard(card, rec.us);   // 🙈 v0.1.316 우리 팀 앱 사용자 말고는 챔피언 이름
+  const NM = { queue: rec.queue, win: rec.win, us: rec.us, day: rec.day, queueId: rec.queueId || null, gameMode: rec.gameMode || null };   // 🎥 v0.1.252 큐·모드도(연출 카메라 = 칼바람 맵만 · 예전엔 없어서 아수라장 일반 판도 협곡으로 봐 연출이 꺼졌음)
+  const prep = async c => {
+    c.gameId = rec.gameId; c.normal = NM;
+    try { c.splash = await potg.splashFor(c.championId, c.skin); } catch (_) {}
+    try {
+      const hero = heroAllowed(rec.us.length * 2) ? potg.pickHero(raws, s, st, c.name, Object.assign({ avoid: [c.clipFrom, c.clipTo] }, opt)) : null;   // 팟지와 같은 한타는 숨은 영웅으로 안 고름 · 일반 판은 우리 팀 앱 인원 ×2로 셈(3명+)
+      if (hero) { hero.normal = NM; try { hero.splash = await potg.splashFor(hero.championId, hero.skin); } catch (_) {} c.hero = hero; } else delete c.hero;
+    } catch (err) { console.log('[normal] 숨은 영웅 고르기 오류', err && err.message); }
+    anonCard(c, rec.us);   // 🙈 v0.1.316 우리 팀 앱 사용자 말고는 챔피언 이름
+  };
+  await prep(card);
+  const vote = pc.list.length >= 2 ? { list: pc.list, prep } : null;
   const publish = async () => {
     if (card.skipped) { await skipPublish(card, path); return; }   // 🚫 녹화한 사람이 건너뜀 → 팟지 없음
     await potgWaitFinish(card, path).catch(() => {});   // 🔮 예측 결과
@@ -3564,7 +3633,7 @@ async function normalPotg(rec, full) {
     return publish();
   }
   if (!replayRec || process.platform !== 'win32' || replayBusy) return publish();
-  const [clip, hclip] = await recordPotgClip(card, { id: rec.gameId, path }).catch(() => [null, null]);
+  const [clip, hclip] = await recordPotgClip(card, { id: rec.gameId, path, vote }).catch(() => [null, null]);
   if (clip) card.clip = clip; if (hclip && card.hero) card.hero.clip = hclip;
   await publish();
 }
@@ -3630,7 +3699,8 @@ function recEnd() { _recLocal = false; recProgStop(); hideRecToast(); const rp =
 //   실측 맞춤(자야: 미리 보기 끝 22.2초·녹화 끝 42.2초 → 예상 23.0·44.0 / 제이스: 23.5·45.5 → 24.2·47.6)을 더해 total → 지난 시간으로 차오르되 다음 단계 표시(열림·미리 보기 끝·장면 끝·닫음) 전에는 그 직전에서 기다리고,
 //   단계가 실제로 오면 그 지점으로 맞춤(늦으면 멈춰 있다가 따라잡음 · 빠르면 건너뜀) · 0.5초마다 안내 창, 2초마다 서버(팀원 안내)
 let _recProg = null, _recProgTimer = null;
-function recProgStart(parts) {
+function recProgStart(parts, keep) {   // keep = 🗳️ 투표 뒤 장면이 정해짐 → 지난 시간은 그대로 두고 남은 단계만 다시 어림
+  const P0 = keep && _recProg ? _recProg : null, est0 = P0 ? Math.min(P0.sec + (Date.now() - P0.at) / 1000, P0.cap) : 0;
   const PRE = makeReplayRec.PRE || 3, marks = [['open', 6]]; let t = 6;   // 리플레이를 새로 받아야 하면 ~8초 더(그동안은 6초 직전에서 기다림)
   parts.forEach((p, i) => {
     const warm = Math.max(0, p.from - PRE - 2); t += 0.5;
@@ -3639,6 +3709,7 @@ function recProgStart(parts) {
   });
   t += 0.5; marks.push(['close', t]); t += 2 + 4 * parts.length;
   _recProg = { total: t, marks, sec: 0, at: Date.now(), cap: marks[0][1] - 0.5 };
+  if (P0) { const P = _recProg; P.sec = Math.max(est0, marks[0][1]); const nx = marks.find(x => x[1] > P.sec + 0.01); P.cap = nx ? nx[1] - 0.5 : t - 0.5; return; }   // 리플레이는 이미 열림(parts()는 열린 뒤 불림) · 타이머는 그대로
   clearInterval(_recProgTimer); let n = 0;
   _recProgTimer = setInterval(() => { if (!_recLocal || !_recProg) return recProgStop(); showRecToast(null, recProgNow()); waitProgPush(); if (++n % 4 === 0) recPush(); }, 500);
 }
@@ -3727,36 +3798,47 @@ async function skipPublish(card, path) {   // 건너뛴 판 = 팟지 없음으�
 async function recordPotgClip(card, g) {
   if (flagOff('rec')) { console.log('[flags] 리플레이 녹화 꺼짐 → 카드만'); return [null, null]; }   // 🛑 원격 끄기 rec   // g = { id: 게임 번호, path: 녹화 기록 남길 경기 기록 경로 } → [팟지 영상 meta, 숨은 영웅 영상 meta] (실패한 쪽은 null)
   replayBusy = true; _recLog = []; _potgSkip = false;
-  const H = card.hero;   // v0.1.44: 숨은 영웅이 있으면 리플레이 한 번 열어 두 장면을 이어서 녹화
+  // 🗳️ 2026-12-04 명장면 투표(g.vote = {list: 후보 카드(0 = 자동 1위), prep}) — 리플레이를 받고 여는 동안(실측 ~18초) 투표 → 녹화 모듈이 장면을 찍기 직전에 parts()를 부름 = 투표로 고른 장면
+  const V = g.vote && Array.isArray(g.vote.list) && g.vote.list.length >= 2 ? Object.assign({}, g.vote, { until: Date.now() + VOTE_MS }) : null;
+  if (V) V.order = V.list.map((c, i) => i).sort((a, b) => (V.list[a].t0 || 0) - (V.list[b].t0 || 0));   // 화면 = 시각 순
+  let H = card.hero;   // v0.1.44: 숨은 영웅이 있으면 리플레이 한 번 열어 두 장면을 이어서 녹화
   _recParts = H ? 2 : 1; _recCur = 1; _recLocal = true;   // 🎬 방장(과 그 판 팀원)에게 녹화 중 안내
   _recPlayers = card.normal ? (card.normal.us || []) : [...((sessionData && sessionData.teamA) || []), ...((sessionData && sessionData.teamB) || [])];
-  recStage('리플레이 준비 중…');
-  potgWaitStart(card, g).catch(() => {});   // ⏳ 기다림 화면
+  recStage(V ? '명장면 투표 중 · 리플레이 준비 중…' : '리플레이 준비 중…');
+  potgWaitStart(card, g, V).catch(() => {});   // ⏳ 기다림 화면(투표 판이면 후보 카드)
   if (potg && potg.prepUpload) potg.prepUpload(!!g.keep).catch(() => {});   // ⚡ v0.1.125: 올리기 토큰을 녹화하는 동안 미리(올리기 때 3초 아낌)
   const fov = async id => potgFov(id).catch(() => FOV_BASE);
   // 🎥 연출 카메라(2026-11-01 · replayrec direct): 처음 2.4초 주인공 정면(누구 팟지인지) → 교전은 주인공 + 잡힐 상대가 다 보이게 · 팟지는 소개 몫으로 2초 앞부터
   //   이름이 안 잡히면 영문 챔피언 이름(alias)으로 — 한글 챔피언 이름은 리플레이가 못 알아들음(실측)
   const champs = await getChamps().catch(() => ({})), alias = id => (champs[id] && champs[id].alias) || '';
-  const victims = (card.kills || []).map(k => ({ name: k.victim, alias: alias(k.championId), t: k.t })).filter(v => v.name && Number.isFinite(v.t));
-  const kts = (card.kills && card.kills.length ? card.kills.map(k => k.t) : [card.obj ? card.obj.t : card.t1]).filter(Number.isFinite);   // potg/potg.js killsAt과 같은 킬 시각
   // 🗺️ v0.1.232 연출 카메라는 칼바람 다리 지도(replayrec LANE12) 기준 → 협곡(내전 lolGame 'sr' · 일반 CLASSIC 등) 판은 연출 없이 주인공 따라가기
   // 🎥 v0.1.252: 협곡으로 **확실한** 판만 연출 끔(모드 CLASSIC · 협곡 큐 · 큐 이름) — 예전 = 칼바람으로 확실해야 켬 → 일반 판 카드엔 모드·큐가 없어 11/19(v0.1.232)부터 일반 판 연출이 전부 꺼져 있었음(사장님: 주인공 시점이 잘 안 됨)
   const SRQ = [400, 420, 430, 440, 480, 490, 3100, 3110, 3120, 3130], nm = card.normal;
   const aramMap = nm ? !(nm.gameMode === 'CLASSIC' || SRQ.includes(Number(nm.queueId)) || /협곡|랭크|신속|빠른|교차/.test(nm.queue || '')) : !(sessionData && sessionData.lolGame === 'sr');
   if (!aramMap) console.log('[potg] 협곡 판 → 연출 카메라 없이 주인공 따라가기');
   const srIn = !aramMap && !nm;   // 🗺️ v0.1.324 협곡 내전 = 연출 카메라(소개만 기본 방향 · replayrec c.sr) · 그웬 판 실측: 따라붙기 카메라는 협곡 추격에서 주인공이 화면 끝·싸움이 가운데에 없음
-  const parts = [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: card.fight ? 58 : await fov(card.championId), direct: card.fight ? { sr: true, fight: (card.kills || []).map(k => ({ t: k.t, killer: k.killer, kalias: alias(k.kchampId), victim: k.victim, valias: alias(k.championId) })) } : aramMap ? { victims } : srIn ? { victims, sr: true } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
-    .concat(H ? [{ from: H.clipFrom, to: H.clipTo, focus: H.name, champ: alias(H.championId), fov: await fov(H.championId), direct: aramMap ? { victims: [] } : srIn ? { victims: [], sr: true } : null, speed: slowKeys(heroSlow(H.peak), [H.peak - 0.6, H.peak + 0.35]) }] : []);
-  recProgStart(parts);
+  const build = async () => {   // 지금 card(투표로 바뀌었으면 바뀐 장면) → 녹화 장면 목록
+    const victims = (card.kills || []).map(k => ({ name: k.victim, alias: alias(k.championId), t: k.t })).filter(v => v.name && Number.isFinite(v.t));
+    const kts = (card.kills && card.kills.length ? card.kills.map(k => k.t) : [card.obj ? card.obj.t : card.t1]).filter(Number.isFinite);   // potg/potg.js killsAt과 같은 킬 시각
+    H = card.hero; _recParts = H ? 2 : 1;
+    return [{ from: Math.max(0, card.clipFrom - 2), to: card.clipTo, focus: card.name, champ: alias(card.championId), fov: card.fight ? 58 : await fov(card.championId), direct: card.fight ? { sr: true, fight: (card.kills || []).map(k => ({ t: k.t, killer: k.killer, kalias: alias(k.kchampId), victim: k.victim, valias: alias(k.championId) })) } : aramMap ? { victims } : srIn ? { victims, sr: true } : null, speed: slowKeys(potgSlow(kts), kts.flatMap(m => [m - 0.7, m - 0.45, m + 0.3, m + FREEZE_AFTER])) }]
+  .concat(H ? [{ from: H.clipFrom, to: H.clipTo, focus: H.name, champ: alias(H.championId), fov: await fov(H.championId), direct: aramMap ? { victims: [] } : srIn ? { victims: [], sr: true } : null, speed: slowKeys(heroSlow(H.peak), [H.peak - 0.6, H.peak + 0.35]) }] : []);
+  };
+  let parts = null;
+  const decided = V ? voteApply(card, V).catch(e => console.log('[potg] 투표 오류', e && e.message)) : Promise.resolve();
+  const partsFn = async () => { await decided; parts = await build(); recProgStart(parts, true); return parts; };
+  if (V) recProgStart(await build());   // 진행 막대 = 우선 자동 1위 장면으로 어림(고른 뒤 다시 맞춤)
+  else { parts = await build(); recProgStart(parts); }
   // 🚫 v0.1.206(사장님: 건너뛰기를 바로 눌렀는데 정상으로 돌아가며 녹화가 다시 시작됨) — 녹화 모듈은 record()를 부를 때 건너뛰기 표시(_cancel)를 지움
   //   → 위 준비(챔피언 정보·시야 계산 · 2~3초) 사이에 누른 건너뛰기가 사라져 리플레이를 열었음(11/14 00:38 판: 누름 00:38:17 → 녹화 시작 00:38:20)
   //   → 이미 눌렀으면 녹화를 아예 부르지 않음(record()의 지우기는 부르는 순간 바로 일어나 그 뒤에 누른 건 그대로 먹음)
   if (_potgSkip) _recLog.push(`${new Date().toTimeString().slice(0, 8)} 🚫 녹화 시작 전에 건너뜀 → 리플레이 안 엶`);
-  const t0 = Date.now(), recP = _potgSkip ? Promise.resolve(null) : replayRec.record({ gameId: g.id, parts });
+  const t0 = Date.now(), recP = _potgSkip ? Promise.resolve(null) : replayRec.record({ gameId: g.id, parts: V ? partsFn : parts });
   recP.catch(() => {}).finally(() => setTimeout(() => { replayBusy = false; }, 6000));   // 리플레이가 실제로 끝나고(닫히고) 조금 더 지나야 풀림(시간 초과로 먼저 카드를 보여줘도)
-  const metas = [null, null], whys = [], secs = [null, null], ups = [], LIMIT = H ? 260000 : 180000;
+  const metas = [null, null], whys = [], secs = [null, null], ups = [], LIMIT = (H || V ? 260000 : 180000) + (V ? VOTE_MS : 0);
   try {
     const files = await Promise.race([recP, new Promise(r => setTimeout(() => r(null), LIMIT))]);
+    await decided; if (!parts) parts = await build();   // 🗳️ 리플레이를 못 열었어도 투표로 고른 장면 카드로
     if (_potgSkip) { whys.push('건너뜀(녹화한 사람)'); card.skipped = true; for (const f of (Array.isArray(files) ? files : [files])) if (f) try { fs.unlinkSync(f); } catch (_) {} }   // 🚫 v0.1.118 — 영상이 있어도 안 올림 · v0.1.207 찍어 둔 파일은 지움(예전엔 replay-rec 폴더에 남았음)
     else if (!files) whys.push(Date.now() - t0 >= LIMIT - 1000 ? `${LIMIT / 60000}분 초과` : '녹화 안 됨');
     for (let i = 0; files && !_potgSkip && i < parts.length; i++) {
@@ -5873,6 +5955,7 @@ ipcMain.on('potg-close', () => { if (_potgMode === 'wait' && potgWaitRaw) _waitC
 ipcMain.on('potg-guess', (_e, i) => {   // 🔮 팟지 예측 한 표(바꿀 수 있음)
   const W = potgWaitRaw, me = config.myName;
   if (!W || !me || !Array.isArray(W.cands) || !Number.isInteger(i) || i < 0 || i >= W.cands.length) return;
+  if (W.vote && (W.vote.done || Date.now() > (W.vote.until || 0) + 1500)) return;   // 🗳️ 마감된 투표
   W.guess = Object.assign({}, W.guess, { [fbKeyOf(me)]: { i, name: me, at: Date.now() } });   // 내 화면 먼저
   openPotgWait(W).catch(() => {});
   fbSet(`${RP()}/potgWait/guess/${fbKeyOf(me)}`, { i, name: me, at: Date.now() }).catch(() => {});

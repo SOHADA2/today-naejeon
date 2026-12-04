@@ -148,9 +148,9 @@ function makeReplayRec(d) {
   // ⑥까지 한 번에 — 성공하면 webm 경로, 아니면 null(그땐 카드로 나옴)
   //   v0.1.44: parts = [{from,to,focus,champ}, …] 이면 리플레이를 한 번만 열고 장면마다 이어서 녹화 → 경로 배열(실패한 장면은 null)
   async function record(opt) {
-    const multi = Array.isArray(opt.parts);
+    const lazy = typeof opt.parts === 'function', multi = lazy || Array.isArray(opt.parts);   // 🗳️ 2026-12-04 parts = 함수면 리플레이가 열린 뒤 불러 장면을 정함(그동안 명장면 투표)
     const out = await recordParts(opt.gameId, multi ? opt.parts : [{ from: opt.from, to: opt.to, focus: opt.focus, champ: opt.champ }]);
-    return multi ? (out || parts0(opt.parts)) : (out && out[0]) || null;
+    return multi ? (out || (lazy ? [null, null] : parts0(opt.parts))) : (out && out[0]) || null;
   }
   const parts0 = ps => ps.map(() => null);
   async function recordParts(gameId, parts) {
@@ -159,7 +159,7 @@ function makeReplayRec(d) {
     const ph = await d.lcuRaw('GET', '/lol-gameflow/v1/gameflow-phase');
     if (ph.status !== 200) { log('롤 클라 연결 없음'); return null; }
     if (['GameStart', 'InProgress', 'Reconnect', 'ChampSelect', 'Matchmaking', 'ReadyCheck'].includes(ph.data)) { log('게임/큐/챔프 선택 중이라 녹화 안 함: ' + ph.data); return null; }   // 큐 잡는 중에 리플레이를 열면 큐가 꼬임(일반 판은 바로 다음 큐를 잡는 경우가 많음)
-    log(`게임 ${gameId} ${parts.map(p => p.from + '~' + p.to).join(', ')}초 녹화 시작 · 창구 ${ensureReplayApi()}`);
+    log(`게임 ${gameId} ${typeof parts === 'function' ? '장면은 리플레이를 연 뒤 정함(투표)' : parts.map(p => p.from + '~' + p.to).join(', ') + '초'} 녹화 시작 · 창구 ${ensureReplayApi()}`);
     if (!await waitRofl(gameId)) { if (_cancel) log('건너뛰기 — 리플레이 열기 전에 그만'); return null; }
     if (_cancel) { log('건너뛰기 — 리플레이 열기 전에 그만'); return null; }
     log(`리플레이 준비됨 (${sec()}초)`);
@@ -189,6 +189,7 @@ function makeReplayRec(d) {
       replayPid = (await gamePids()).find(x => !before.includes(x)) || replayPid;
       log(`리플레이 열림 · 길이 ${Math.round(len)}초 · 프로세스 ${replayPid || '?'} (${sec()}초)`);
       await mute(true);
+      if (typeof parts === 'function') { parts = await parts(); log(`장면 정함 ${parts.map(p => p.from + '~' + p.to).join(', ')}초 (${sec()}초)`); }
       const outs = [];
       for (let pi = 0; pi < parts.length; pi++) outs.push(aborted || (aborted = await realGame()) ? null : await recordOne(parts[pi], pi).catch(e => { log(`장면 ${pi + 1} 오류 ${e && e.message}`); return null; }));
       if (aborted) log('실제 게임·큐가 시작돼 녹화 그만: ' + aborted);

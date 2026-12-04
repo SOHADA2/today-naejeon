@@ -836,3 +836,30 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .pg-fk.ka .pg-av.vic, .pg-fk.kb .pg-av.vic { filter:grayscale(0.85) brightness(0.65); }
 .pg-fk.ka .pg-av.vic::after, .pg-fk.kb .pg-av.vic::after { content:''; position:absolute; left:-2px; right:-2px; top:50%; height:1.5px; background:rgba(255,255,255,0.75); transform:rotate(-35deg); }
 .pg-fk.ka .sw, .pg-fk.kb .sw { width:22px; height:12px; }
+/* 🗳️ 명장면 투표(2026-12-04) — 후보 카드 3~4개 · 팀 색 왼쪽 선 · 비스듬히 자른 모서리 · 한 번만 움직임 */
+.wv-grid { flex:none; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-content:start; }
+.wv { --tc:var(--line-2); position:relative; display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:10px 10px 12px; font:inherit; color:var(--ink); text-align:center; cursor:pointer;
+  background:linear-gradient(180deg, rgba(20,32,48,0.92), rgba(8,14,22,0.92)); border:1px solid var(--line); border-left:3px solid var(--tc); clip-path:var(--cut); transition:border-color .15s, transform .15s, filter .2s; }
+.wv.tm1 { --tc:var(--t1); } .wv.tm2 { --tc:var(--t2); }
+.wv:not([disabled]):hover { border-color:var(--gold); transform:translateY(-2px); }
+.wv[disabled] { cursor:default; }
+.wv.mine { border-color:var(--gold); box-shadow:inset 0 0 0 1px rgba(200,170,110,0.45); }
+.wv.win { border-color:var(--gold-hi, #f0d79a); background:linear-gradient(180deg, rgba(60,48,22,0.9), rgba(12,14,18,0.92)); }
+.wv.lose { filter:saturate(0.4) brightness(0.7); }
+.wv-top { align-self:stretch; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.wv-top b { font-family:var(--f-num); font-size:16px; color:var(--ink-soft); }
+.wv-kd { font-size:11px; color:var(--dim); }
+.wv-bd { font-size:11px; font-weight:800; padding:1px 7px; color:#1a1408; background:var(--gold); }
+.wv-bd.win { background:var(--gold-hi, #f0d79a); }
+.wv-l { font-size:15px; font-weight:900; color:var(--gold); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wv-n { font-size:12px; color:var(--ink-soft); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wv-tags { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; min-height:18px; }
+.wv-tags i { font-style:normal; font-size:10.5px; padding:1px 6px; color:var(--ink-soft); border:1px solid var(--line-2); }
+.wv-v { align-self:stretch; display:flex; align-items:center; gap:6px; margin-top:auto; font-size:11px; color:var(--dim); }
+.wv-v .bar { flex:1; height:6px; background:rgba(255,255,255,0.06); overflow:hidden; }
+.wv-v .bar i { display:block; height:100%; background:var(--tc); transition:width .35s; }
+.wv.win .wv-v .bar i, .wv.mine .wv-v .bar i { background:var(--gold); }
+.wv-v b { font-family:var(--f-num); font-size:15px; color:var(--ink); }
+.wv-foot { flex:none; margin:8px 0 0; font-size:11.5px; color:var(--dim); text-align:center; }
+#wv-left { color:var(--gold); font-weight:800; }
+@media (max-height:470px) { .wv { padding:6px 8px 8px; gap:3px; } .wv .wr-av.big { width:44px; height:44px; } .wv-l { font-size:13px; } .wv-foot { display:none; } }

@@ -14,9 +14,10 @@
   const num = n => Math.round(n || 0).toLocaleString('en-US');
   const mmss = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
   const room = $('pg-room');
-  let lastP = null, V = null, tab = null, autoAt = 0, holdUntil = 0, sigs = {}, timer = null, picked = false;   // picked = 사람이 탭을 직접 고름(그 전엔 「내 판」이 생기면 그리로)
+  let lastP = null, V = null, tab = null, autoAt = 0, holdUntil = 0, sigs = {}, timer = null, picked = false, voteEnd = 0, voteDoneAt = 0;   // 🗳️ voteEnd = 투표 마감(이 창 시계) · voteDoneAt = 마감을 처음 본 때(결과를 6초 보여 줌)   // picked = 사람이 탭을 직접 고름(그 전엔 「내 판」이 생기면 그리로)
 
   const TABS = [
+    { k: 'vote', t: '명장면 투표', ok: v => !!(v.vote && v.cands && v.cands.length >= 2) },   // 🗳️ 2026-12-04
     { k: 'me', t: '내 판', ok: v => !!myStat(v) },
     { k: 'stats', t: '이번 판 1위', ok: v => v.stats && v.stats.length },
     { k: 'fun', t: '재미', ok: v => v.stats && v.stats.length },
@@ -52,7 +53,10 @@
   // ── 탭 ──
   function tabs() {
     const list = TABS.filter(x => x.ok(V));
-    if (!list.some(x => x.k === tab) || (!picked && list[0] && list[0].k === 'me')) tab = list[0] ? list[0].k : null;
+    // 🗳️ 투표 중(+ 끝나고 6초)엔 투표 탭 · 그 뒤엔 예전처럼 「내 판」 — 사람이 탭을 직접 고르면 그대로
+    const voteNow = V.vote && (V.vote.open || (voteDoneAt && Date.now() - voteDoneAt < 6000));
+    const pref = picked ? null : (voteNow && list.find(x => x.k === 'vote')) || list.find(x => x.k === 'me') || null;
+    if (pref) tab = pref.k; else if (!list.some(x => x.k === tab)) tab = list[0] ? list[0].k : null;
     const i = list.findIndex(x => x.k === tab);
     const html = list.map(x => `<button data-k="${x.k}" class="${x.k === tab ? 'on' : ''}">${E(x.t)}</button>`).join('')
       + (list.length > 1 ? `<span class="wr-nav"><button class="wr-nv" data-go="-1" ${i <= 0 ? 'disabled' : ''} aria-label="이전">‹</button><b class="num">${i + 1}<i>/${list.length}</i></b><button class="wr-nv nx" data-go="1" ${i >= list.length - 1 ? 'disabled' : ''}>${i < list.length - 1 ? `${E(list[i + 1].t)} ›` : '›'}</button></span>` : '');
@@ -62,6 +66,33 @@
   function go(d) { const list = TABS.filter(x => V && x.ok(V)), i = list.findIndex(x => x.k === tab), j = i + d; if (j < 0 || j >= list.length) return; tab = list[j].k; picked = true; render(true); }
   $('wr-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.go) { go(+b.dataset.go); return; } tab = b.dataset.k; picked = true; render(true); });
   document.addEventListener('keydown', e => { if (!V || room.style.display === 'none') return; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
+
+  // ── 🗳️ 명장면 투표(2026-12-04 · 사장님 A안) — 후보 3~4개(시각 순) · 누르면 한 표(마감 전까지 바꿈) · 가장 많이 고른 장면을 리플레이로 찍음 · 동점·표 없음 = 자동 점수 1위 ──
+  function vote(v) {
+    const C = v.cands || [], cnt = v.counts || {}, open = !!v.vote.open, win = v.vote.win, n = C.reduce((a, c, i) => a + (cnt[i] || 0), 0);
+    const mx = Math.max(1, ...C.map((c, i) => cnt[i] || 0));
+    const head = open ? '<div class="wr-h"><b>명장면 투표</b><span>다시 보고 싶은 장면을 골라 주세요 · 가장 많이 고른 장면을 리플레이로 찍습니다 · <em class="num" id="wv-left"></em></span></div>'
+      : `<div class="wr-h"><b>명장면 투표 끝</b><span>${n ? `${n}표` : '표가 없어 자동으로 골랐습니다'}${win != null && C[win] ? ` · 「${E(C[win].label)}」 장면을 찍는 중` : ''}</span></div>`;
+    const cards = C.map((c, i) => {
+      const tm = c.team === 'teamB' ? 2 : c.team === 'teamA' ? 1 : 0, k = cnt[i] || 0, me = v.mine === i, won = !open && win === i;
+      const badge = won ? '<span class="wv-bd win">선정</span>' : me ? '<span class="wv-bd me">내 표</span>' : `<span class="wv-kd">${c.kind === 'fight' ? '한타' : '플레이'}</span>`;
+      return `<button class="wv tm${tm}${me ? ' mine' : ''}${won ? ' win' : ''}${!open && !won ? ' lose' : ''}" data-vi="${i}"${open ? '' : ' disabled'}>
+        <span class="wv-top"><b class="num">${mmss(c.t)}</b>${badge}</span>
+        ${face(c.championId, 'big', c.champ)}
+        <strong class="wv-l">${E(c.label)}</strong>
+        <span class="wv-n">${E(c.name)}${c.champ && c.champ !== c.name ? ` · ${E(c.champ)}` : ''}</span>
+        <span class="wv-tags">${(c.tags || []).map(t => `<i>${E(t)}</i>`).join('')}</span>
+        <span class="wv-v"><span class="bar"><i style="width:${k ? Math.max(6, k / mx * 100).toFixed(0) : 0}%"></i></span><b class="num">${k}</b>표</span>
+      </button>`;
+    }).join('');
+    return head + `<div class="wv-grid n${C.length}">${cards}</div>` + (open ? `<p class="wv-foot">${v.mine == null ? '카드를 누르면 한 표 · 마감 전까지 바꿀 수 있습니다' : '다른 카드를 누르면 표를 옮깁니다'} · 동점이거나 표가 없으면 자동 점수가 높은 장면</p>` : '');
+  }
+  function voteTick() {   // 남은 초만 바꿈(카드는 안 다시 그림)
+    const el = $('wv-left'); if (!el || !V || !V.vote) return;
+    const s = Math.ceil((voteEnd - Date.now()) / 1000);
+    el.textContent = s > 0 ? `${s}초 남음` : '마감 중…';
+  }
+  $('wr-body').addEventListener('click', e => { const b = e.target.closest('[data-vi]'); if (!b || b.disabled || !V || !V.vote || !V.vote.open) return; try { window.api.potgGuess(+b.dataset.vi); } catch (_) {} });
 
   // ── 📇 내 판(v0.1.238 · v0.1.312 다시 짬) — 왼쪽 = 내 챔피언 스킨 일러스트(승패·모드·시간·챔피언·배지) · 오른쪽 = 큰 피해량 + 수치 6칸(칸마다 「전체 n위 · 팀 n위」) + 증강(이름)·아이템 ──
   //   자료 = 정산(10명 · 서버 경기 기록) + 게임 끝 순간 내 능력치(이 PC 라이브 클라이언트 · 없으면 그 칸만 빠짐)
@@ -191,7 +222,7 @@
     return `<div class="wr-today">${left}${kings}</div>`;   // v0.1.238 오늘의 예측왕 뺌(예측 투표가 없어짐)
   }
 
-  const BODY = { me, stats, fun, map, aug, today };
+  const BODY = { vote, me, stats, fun, map, aug, today };
   function render(force) {
     if (!V) return;
     const list = tabs();
@@ -202,11 +233,12 @@
     const changedTab = sigs.tab !== tab; sigs.body = sig; sigs.tab = tab;
     $('wr-body').innerHTML = html; $('wr-body').className = 'wr-body k-' + tab + (changedTab ? ' fresh' : '');
     if (changedTab) enter($('wr-body'));
+    if (tab === 'vote') voteTick();
   }
   // ✨ v0.1.311 탭을 열 때 한 번 — 줄·카드가 차례로 올라옴(--i) · 막대가 자라남(CSS) · 「내 판」 큰 숫자가 0부터 올라감 · 카드 위 빛이 한 번 훑음
   function enter(body) {
     body.classList.add('anim'); clearTimeout(body._anim); body._anim = setTimeout(() => body.classList.remove('anim'), room.classList.contains('enter') ? 2600 : 1900);   // v0.1.314 올라오는 동안 넘침 → 스크롤 막대가 생겼다 사라지며 폭이 바뀌던 것
-    body.querySelectorAll('.wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me2-big, .me2-grid > .c, .me2-gear, .tp, .fn').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
+    body.querySelectorAll('.wv, .wr-chart, .wr-card, .wr-arow, .wr-rank .row, .wr-kings, .me2-big, .me2-grid > .c, .me2-gear, .tp, .fn').forEach((n, i) => n.style.setProperty('--i', Math.min(i, 14)));
     body.querySelectorAll('.cu').forEach((n, i) => {   // 숫자가 0부터 올라감(한 번)
       const raw = String(n.textContent), m = raw.match(/^([0-9,]+)(.*)$/); if (!m) return;
       const to = Number(m[1].replace(/,/g, '')) || 0, t0 = performance.now() + 120 + i * 60 + (room.classList.contains('enter') ? 600 : 0), D = 900; if (!to) return;
@@ -219,6 +251,7 @@
     const first = !V;
     document.documentElement.classList.remove('cover', 'ended'); document.documentElement.classList.add('wcover');   // v0.1.312 기다림도 롤 클라 전체를 덮음(사장님) · 배치 1280×720
     if (v.meCard && v.meCard.splash) room.style.setProperty('--wsp', `url("${v.meCard.splash}")`); else room.style.removeProperty('--wsp');   // 바탕 = 내 챔피언 일러스트를 아주 흐리게
+    if (v.vote) { if (v.vote.open) { voteEnd = Date.now() + (v.vote.left || 0); voteDoneAt = 0; } else if (!voteDoneAt) voteDoneAt = Date.now(); }
     V = v; room.style.display = '';
     if (first) { room.classList.add('enter'); clearTimeout(room._ent); room._ent = setTimeout(() => room.classList.remove('enter'), 2200); if (typeof coverIn === 'function') coverIn(); }   // v0.1.312 뜰 때 효과(재생과 같은 금빛 닦기)
     if (first) { autoAt = Date.now(); $('wr-steps').innerHTML = STEPS(v).map(s => `<span>${E(s)}</span>`).join(''); }
@@ -232,7 +265,7 @@
     }
     skipBtn(v);
     prog(); render();
-    clearInterval(timer); timer = setInterval(() => render(), 1000);   // 자동 넘김 확인(그리는 건 바뀔 때만)
+    clearInterval(timer); timer = setInterval(() => { render(); if (tab === 'vote') voteTick(); }, 1000);   // 자동 넘김 확인(그리는 건 바뀔 때만)
   }
   // 🚫 v0.1.118 팟지 건너뛰기(사장님: 노잼판) — 녹화하는 PC에만(v.canSkip) · 실수 방지로 두 번 눌러야(3초 안) · 누르면 main 'potg-cancel'
   let armT = null;
@@ -246,7 +279,7 @@
       try { window.api.potgCancel(); } catch (_) {}
     };
   }
-  function hide() { document.documentElement.classList.remove('wcover'); room.style.display = 'none'; V = null; { const sk = $('wr-skipped'); if (sk) sk.hidden = true; } sigs = {}; tab = null; picked = false; clearInterval(timer); const b = $('wr-skip'); if (b) { b.hidden = true; b.disabled = false; b.classList.remove('arm'); b.textContent = '팟지 건너뛰기'; } }
+  function hide() { document.documentElement.classList.remove('wcover'); room.style.display = 'none'; V = null; { const sk = $('wr-skipped'); if (sk) sk.hidden = true; } sigs = {}; tab = null; picked = false; voteEnd = 0; voteDoneAt = 0; clearInterval(timer); const b = $('wr-skip'); if (b) { b.hidden = true; b.disabled = false; b.classList.remove('arm'); b.textContent = '팟지 건너뛰기'; } }
   if (window.api && window.api.onPotgWait) {
     window.api.onPotgWait(show);
     window.api.onPotgWaitProg(p => { if (V) prog(p); });
