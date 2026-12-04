@@ -29,7 +29,7 @@ for (const page of ['terms', 'privacy']) {
 }
 // 🛡️ 2026-12-04 운영 보드도 이 주소(/admin/ · 사장님: 진입 링크에 GitHub 아이디가 보임) — docs/admin 통째(tourney.js = 대회 페이지도 읽음) · 옛 GitHub 주소는 go.js가 여기로 넘김
 fs.cpSync(path.join(R, 'docs', 'admin'), path.join(D, 'admin'), { recursive: true });
-{ const h = fs.readFileSync(path.join(D, 'admin', 'index.html'), 'utf8'); if (/sohada2|github.com/SOHADA2/i.test(h.replace(/<!--[sS]*?-->/g, ''))) { console.log('⚠️ 운영 보드에 GitHub 주소 남음'); process.exit(1); } }
+{ const h = fs.readFileSync(path.join(D, 'admin', 'index.html'), 'utf8'); if (/sohada2|github\.com\/SOHADA2/i.test(h.replace(/<!--[\s\S]*?-->/g, ''))) { console.log('⚠️ 운영 보드에 GitHub 주소 남음'); process.exit(1); } }
 for (const f of ['icon.png', 'brand-title.png', 'mark.png']) fs.copyFileSync(path.join(R, 'docs', 'img', f), path.join(D, 'img', f));   // 🎟️ 초대장 글자 로고·마크
 for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'server'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'server', f), path.join(D, 'img', 'server', f));
 fs.mkdirSync(path.join(D, 'img', 'og'), { recursive: true }); for (const f of fs.readdirSync(path.join(R, 'docs', 'img', 'og'))) fs.copyFileSync(path.join(R, 'docs', 'img', 'og', f), path.join(D, 'img', 'og', f));   // 🎟️ 초대장 링크 미리보기 그림(pages/functions/j/[code].js)
