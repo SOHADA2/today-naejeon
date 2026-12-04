@@ -4530,7 +4530,7 @@ function onChampSelect(d) {
   pushAugGuide().catch(() => {});
 }
 async function augGuideView() {
-  if (!champSel || lobbyPhase !== 'ChampSelect') return { active: false };
+  if (!champSel || lobbyPhase !== 'ChampSelect' || scoutOn()) return { active: false };   // 🔎 v0.1.364 협곡 내전 = 증강 대신 상대 팀 정보
   const [guide, champs, rec] = await Promise.all([getGuide(), getChamps(), augRecords().catch(() => ({}))]);
   const ids = [...new Set([champSel.mine, ...(champSel.bench || [])].filter(x => x > 0))];
   const list = ids.map(id => {
@@ -4540,7 +4540,56 @@ async function augGuideView() {
   });
   return { active: true, list };
 }
-async function pushAugGuide() { const v = await augGuideView(); broadcast('augguide', v); }
+async function pushAugGuide() { const v = await augGuideView(); broadcast('augguide', v); pushScout().catch(() => {}); }
+// 🔎 v0.1.364 상대 팀 정보(사장님: 큐 서버 협곡 내전 대회에서 오른쪽 창에 증강이 뜸 → 게임에 맞춰 · 밴픽 때 상대 팀 = 모스트 3 · 현티어 · 전티어 · 상대와 많이 해 보지 않아 적당한 정보 전달)
+//   언제 = 방 안 + 협곡 내전(session.lolGame sr) + 롤 챔피언 선택 · 누구 = 상대 팀(내가 팀에 없으면 두 팀 다) · 기록 공개 동의한 계정만
+//   한 사람 = 현티어(솔로 → 자유 → 언랭) · 지난 시즌 최고(pt·pd) · 랭크 모스트 3(ratings most.r = 그 사람 앱이 최근 전적에서 셈 · 없으면 숙련도 most.m) · 내전 모스트 3(이 서버 협곡 내전 기록) · 주 포지션(내전 기록)
+//   ⚖️ 라이엇 정책 2026-12-04 확인 = 공식 랭크·숙련도는 롤 클라 프로필에서 누구나 보는 정보 · 내전 기록은 본인 동의(기록 공개) 계정만 · 승률·점수·등급은 안 보냄
+const SC_TIER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
+const scTierN = (t, d) => { const i = SC_TIER.indexOf(String(t || '').toUpperCase()); return i < 0 ? -1 : i * 10 + Math.max(0, ['IV', 'III', 'II', 'I'].indexOf(d)); };
+const scRank = q => q && q.tier && q.tier !== 'UNRANKED' && SC_TIER.includes(q.tier) ? { t: q.tier, d: q.div && q.div !== 'NA' ? q.div : '', lp: typeof q.lp === 'number' ? q.lp : null } : null;
+const scMost = str => String(str || '').split(' ').map(x => { const [c, n] = x.split(':'); return { c: Number(c) || 0, n: Number(n) || 0 }; }).filter(x => x.c > 0).slice(0, 3);
+function scoutOn() { const s = sessionData; return !!(room && lobbyPhase === 'ChampSelect' && s && s.lolGame === 'sr' && s.teamA && s.teamB && (s.phase === 'teams' || s.phase === 'draft')); }
+const _sc = { key: '', at: 0, val: null };
+async function scoutView() {
+  if (!scoutOn()) return { active: false };
+  const s = sessionData, me = normName(config.myName || '');
+  const mine = s.teamA.some(n => normName(n) === me) ? 'teamA' : s.teamB.some(n => normName(n) === me) ? 'teamB' : null;
+  const sides = mine ? [mine === 'teamA' ? 'teamB' : 'teamA'] : ['teamA', 'teamB'];
+  const key = JSON.stringify([room && room.id, s.teamsFormedAt, s.teamA, s.teamB, mine]);
+  if (_sc.key === key && _sc.val && Date.now() - _sc.at < 120e3) return _sc.val;
+  const idx = await profileIndex().catch(() => null), accs = (idx && idx.accounts) || {}, ids = s.ids || {};
+  const one = async name => {
+    const n = normName(name), pu = ids[fbKeyOf(n)] || (idx && (idx.nameToPuuid[n] || (idx.statPuuid && idx.statPuuid[n]))) || null;
+    const o = { name: String(name).replace(/#.*/, ''), pub: pubOf(accs, pu) };
+    if (!o.pub) return o;   // 동의 전 = 이름만
+    const R = await getRating(pu).catch(() => null) || {};
+    o.cur = scRank(R.solo) ? Object.assign({ q: 'solo' }, scRank(R.solo)) : scRank(R.flex) ? Object.assign({ q: 'flex' }, scRank(R.flex)) : (R.solo || R.flex ? { q: null, t: 'UNRANKED' } : null);
+    const prev = [R.solo, R.flex].map(q => q && q.pt && SC_TIER.includes(q.pt) ? { t: q.pt, d: q.pd && q.pd !== 'NA' ? q.pd : '' } : null).filter(Boolean).sort((a, b) => scTierN(b.t, b.d) - scTierN(a.t, a.d))[0];
+    if (prev) o.prev = prev;
+    const M = R.most || {}; if (M.r) { o.rk = scMost(M.r); o.rkN = M.n || 0; } else if (M.m) o.ms = String(M.m).split(' ').map(Number).filter(x => x > 0).slice(0, 3);
+    if (idx) {   // 이 서버 협곡 내전 기록(이 앱으로 진행한 판)
+      const k = 'p:' + pu, cnt = {}; let g = 0;
+      for (const m of idx.matches) {
+        if (m.game !== 'sr') continue;
+        const nm = [...m.teamA, ...m.teamB].find(x => matchKeyOf(idx, m, x) === k); if (!nm) continue;
+        const st = statOf(m, nm, k); const c = st && Number(st.championId); g++; if (c > 0) cnt[c] = (cnt[c] || 0) + 1;
+      }
+      if (g) { o.ihN = g; o.ih = Object.entries(cnt).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3).map(([c, n]) => ({ c: Number(c), n })); const L = srLadderOf(idx).get(k); if (L && L.pos) o.pos = L.pos; }
+    }
+    return o;
+  };
+  const teams = [];
+  for (const side of sides) teams.push({ side, label: side === 'teamA' ? '1팀' : '2팀', blue: side === 'teamA', players: await Promise.all(s[side].map(one)) });
+  const champs = await getChamps().catch(() => ({})) || {}, cn = {};
+  for (const t of teams) for (const p of t.players) for (const c of [...(p.rk || []).map(x => x.c), ...(p.ms || []), ...(p.ih || []).map(x => x.c)]) if (champs[c] && champs[c].name) cn[c] = champs[c].name;
+  const val = { active: true, mine, teams, cn };
+  _sc.key = key; _sc.at = Date.now(); _sc.val = val;
+  return val;
+}
+let _scSig = '';
+async function pushScout() { const v = await scoutView(); const sig = JSON.stringify(v); if (sig === _scSig) return; _scSig = sig; broadcast('scout', v); }
+ipcMain.handle('scout', () => scoutView());
 ipcMain.handle('augguide', () => augGuideView());
 ipcMain.handle('augguide-gg', async (_e, champId) => { const id = Number(champId) || 0; const [guide] = await Promise.all([getGuide(), augRecords().catch(() => null)]); return guideFor(id, guide[id]); });   // ✎ 편집 시작 = 보이는 것(우리 기록 짝)부터
 ipcMain.on('augguide-link', (_e, url) => { if (guideLinkOk(url)) shell.openExternal(url); });   // 플랜 원문 보기(기본 브라우저)
@@ -4853,7 +4902,7 @@ async function ratingUpdate(force) {
     _ratingAt = Date.now();   // 아수라장 일반 판이 없어도 10분 안엔 다시 안 함
     // 🏠 v0.1.115: 아수라장 내전 = 서버 경기 기록(이 앱으로 진행한 판 전부 · 시즌 시작 뒤) → 공개만 여기서(올리지 않음 · 프로필도 기록에서 바로 계산)
     if (idx) { tierReveal(me, inhouseOf(idx, 'p:' + me), 'custom'); tierReveal(me, inhouseOf(idx, 'p:' + me, 'sr'), 'sr'); }   // 🗺️ v0.1.317 협곡 내전 등급도(둘 다 새로 정해지면 카드가 차례로)
-    if (out.mayhem || out.solo) {   // 아수라장 일반 = 롤 전적(매칭 큐 2400) · 🏆 공식 랭크(v0.1.339 solo·flex 큐별 · 언랭도 UNRANKED로 · 대회 점수용)만 있어도 올림
+    if (out.mayhem || out.solo || out.most) {   // 🔎 v0.1.364 모스트 3도 · 아수라장 일반 = 롤 전적(매칭 큐 2400) · 🏆 공식 랭크(v0.1.339 solo·flex 큐별 · 언랭도 UNRANKED로 · 대회 점수용)만 있어도 올림
       const w = await fbSet(`${T}/ratings/${me}`, out); if (!w.ok) console.log('[rating] 올리기 실패 ' + w.err);
       _ratings[me] = { v: out, at: Date.now() };   // 🔤 v0.1.255 아수라장 일반 점수 = 팀 밸런스에만(공개 카드 안 띄움 · 화면에 안 보임)
     }

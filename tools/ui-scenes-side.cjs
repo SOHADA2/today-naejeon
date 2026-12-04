@@ -129,5 +129,19 @@ for (const w of [300, 400]) {
   // 그 밖
   S.push(sc('x-short', w, { me: 0, host: true, session: sess('teams'), stub: full, h: 560 }));                          // 낮은 창
 }
+// 🔎 v0.1.364 상대 팀 정보(협곡 내전 챔피언 선택) — sc-opp = 내 팀에서 본 상대 5명(솔로·자유·언랭·숙련도·동의 전·마스터 16자 이름) · sc-spec = 관전(두 팀)
+const scP = [
+  { name: NM[1], pub: true, pos: 'TOP', cur: { q: 'solo', t: 'GOLD', d: 'II', lp: 44 }, prev: { t: 'PLATINUM', d: 'III' }, rk: [{ c: 86, n: 12 }, { c: 122, n: 7 }, { c: 887, n: 3 }], rkN: 31, ih: [{ c: 86, n: 4 }, { c: 54, n: 2 }], ihN: 7 },
+  { name: NM[2], pub: true, pos: 'JUNGLE', cur: { q: 'flex', t: 'SILVER', d: 'I', lp: 10 }, prev: null, ms: [64, 121, 254], ih: [{ c: 64, n: 3 }], ihN: 3 },
+  { name: NM[5], pub: true, pos: 'MIDDLE', cur: { q: 'solo', t: 'MASTER', d: '', lp: 212 }, prev: { t: 'GRANDMASTER', d: '' }, rk: [{ c: 103, n: 40 }, { c: 4, n: 22 }, { c: 61, n: 9 }], rkN: 80 },
+  { name: NM[3], pub: true, cur: { q: null, t: 'UNRANKED' }, prev: { t: 'EMERALD', d: 'IV' }, ms: [222, 51, 498] },
+  { name: NM[4], pub: false },
+];
+const scV = (mine) => ({ active: true, mine, cn: { 86: '가렌', 122: '다리우스', 887: '그웬', 54: '말파이트', 64: '리 신', 121: '카직스', 254: '바이', 103: '아리', 4: '트위스티드 페이트', 61: '오리아나', 222: '징크스', 51: '케이틀린', 498: '자야' },
+  teams: mine ? [{ side: 'teamB', label: '2팀', blue: false, players: scP }] : [{ side: 'teamA', label: '1팀', blue: true, players: scP.slice(0, 3) }, { side: 'teamB', label: '2팀', blue: false, players: scP.slice(3) }] });
+for (const w of [300, 400]) {
+  S.push(sc('sc-opp', w, { me: 0, more: `__emit('scout', ${J(scV('teamA'))});` + wait }));
+  S.push(sc('sc-spec', w, { me: 0, more: `__emit('scout', ${J(scV(null))});` + wait }));
+}
 fs.writeFileSync(out, J(S));
 console.log('장면', S.length, '개 →', out);

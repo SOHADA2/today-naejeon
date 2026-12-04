@@ -479,6 +479,20 @@
               ".validate": false
             }
           },
+          "most": {
+            "r": {
+              ".validate": "newData.isString() && newData.val().length <= 40 && newData.val().matches(/^[0-9: ]*$/)"
+            },
+            "m": {
+              ".validate": "newData.isString() && newData.val().length <= 20 && newData.val().matches(/^[0-9 ]*$/)"
+            },
+            "n": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 999"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
           "aram": {
             "s": {
               ".validate": "newData.isNumber()"

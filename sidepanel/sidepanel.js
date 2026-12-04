@@ -81,7 +81,8 @@ function switchCat(cat) {
   if (cat === 'home') renderHome();
   else if (cat === 'profile') renderProfile();
   else if (cat === 'aug') renderAugEdit();
-  else if (cat === 'tour') { if (window.renderTourney) window.renderTourney(); }   // 🏆 v0.1.291 대회(tourney.js)
+  else if (cat === 'tour') { if (window.renderTourney) window.renderTourney(); }
+  else if (cat === 'scout') { if (window.renderScout) window.renderScout(); }   // 🔎 v0.1.364 상대 팀(scout.js)   // 🏆 v0.1.291 대회(tourney.js)
   else renderToday();
 }
 document.querySelectorAll('.sp-tab').forEach(b => b.addEventListener('click', () => {

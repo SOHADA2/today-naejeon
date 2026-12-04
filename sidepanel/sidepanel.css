@@ -365,3 +365,32 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .tr-mem .pf-link { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tr-mem > span small { flex:none; font-size:10px; font-weight:700; color:var(--gold); } .tr-mem .sub small { color:var(--dim); }
 .tr-legal { margin:6px 2px 2px; font-size:10.5px; line-height:1.5; color:var(--mute); text-align:center; word-break:keep-all; }
+
+/* 🔎 v0.1.364 상대 팀 정보(협곡 내전 챔피언 선택 · scout.js) */
+#sc-body { display:flex; flex-direction:column; gap:10px; }
+.sc-team { gap:0; padding-bottom:6px; border-left:3px solid var(--line); }
+.sc-team.blue { border-left-color:var(--t1); } .sc-team.red { border-left-color:var(--t2); }
+.sc-team .sp-hd { margin-bottom:4px; }
+.sc-team .sp-t small { margin-left:4px; font-size:11px; font-weight:600; color:var(--dim); }
+.sc-p { display:flex; flex-direction:column; gap:4px; padding:8px 0; border-top:1px solid var(--hair); min-width:0; }
+.sc-p.off { opacity:.55; }
+.sc-ph { display:flex; align-items:center; gap:6px; min-width:0; }
+.sc-nm { flex:1; min-width:0; font-size:13.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sc-pos { flex:none; padding:1px 5px; font-size:10.5px; font-weight:700; color:var(--gold-hi); border:1px solid var(--gold-line); }
+.sc-off, .sc-none { font-size:11.5px; color:var(--dim); }
+.sc-tier { display:grid; grid-template-columns:auto 1fr; column-gap:8px; row-gap:2px; align-items:baseline; min-width:0; }
+.sc-lb { font-size:11px; color:var(--dim); white-space:nowrap; }
+.sc-tv { font-size:12.5px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.sc-tv.prev { font-weight:600; color:var(--ink-soft); }
+.sc-tv.none, .sc-tv.t-unranked { color:var(--dim); font-weight:600; }
+.sc-tv.t-gold, .sc-tv.t-master, .sc-tv.t-grandmaster, .sc-tv.t-challenger { color:var(--gold-hi); }
+.sc-tv.t-platinum, .sc-tv.t-emerald { color:var(--teal); }
+.sc-tv.t-diamond { color:var(--t1); }
+.sc-row { display:flex; align-items:center; gap:8px; min-width:0; }
+.sc-row > .sc-lb { flex:none; width:66px; }
+.sc-chs { display:flex; gap:6px; min-width:0; }
+.sc-ch { display:flex; align-items:center; gap:2px; }
+.sc-ch img { width:24px; height:24px; border:1px solid var(--line); }
+.sc-ch small { font-size:11px; color:var(--ink-soft); }
+.sc-n { margin-left:auto; flex:none; font-size:11px; color:var(--dim); }
+.sc-foot { padding:0 2px; font-size:11px; line-height:1.5; color:var(--dim); word-break:keep-all; }

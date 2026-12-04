@@ -27,6 +27,7 @@
       <button class="sp-tab" data-cat="profile">프로필</button>
       <button class="sp-tab" data-cat="aug">증강</button>
       <button class="sp-tab" data-cat="tour" id="sp-tab-tour" style="display:none;">대회</button>   <!-- 🏆 v0.1.291 보여 줄 대회가 있을 때만 -->
+      <button class="sp-tab" data-cat="scout" id="sp-tab-scout" style="display:none;">상대</button>   <!-- 🔎 v0.1.364 협곡 내전 챔피언 선택 동안만 -->
     </nav>
 
     <main class="sp-main">
@@ -52,6 +53,10 @@
       <section class="cat-view" id="cat-tour" style="display:none;">
         <div id="tr-body" class="cat-scroll ui-scroll"></div>
       </section>
+      <!-- 🔎 v0.1.364 상대 팀(협곡 내전 챔피언 선택 동안) -->
+      <section class="cat-view" id="cat-scout" style="display:none;">
+        <div id="sc-body" class="cat-scroll ui-scroll"></div>
+      </section>
       <!-- 증강: 가이드 -->
       <section class="cat-view" id="cat-aug" style="display:none;">
         <div id="ag-ed" class="cat-scroll ui-scroll"></div>
@@ -67,6 +72,7 @@
   <script src="sidepanel.js"></script>
   <script src="augguide.js"></script>
   <script src="tourney.js"></script>
+  <script src="scout.js"></script>
   <script src="../overlay/tierreveal.js"></script>
 </body>
 </html>

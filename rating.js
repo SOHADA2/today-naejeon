@@ -255,6 +255,23 @@ makeRating.normalGames = normalGames;
 // v0.1.175: 서버 「같이 한 일반 판」만으로 매긴 아수라장 일반 점수(앱을 안 켠 친구용 · 한 판 기록에 10명이 다 있음)
 makeRating.serverMayhem = (normals, puuid) => scoreQueue(normalGames(normals, puuid).sort((x, y) => y.t - x.t));
 makeRating.SEASON = SEASON;
+// 🔎 v0.1.364 모스트 3(사장님: 협곡 내전 밴픽 때 상대 팀 정보 = 모스트 챔피언 3 · 현티어 · 지난 시즌 최고)
+//   r = 최근 전적 목록(롤이 주는 ~100판)의 솔로·자유 랭크(420·440) 챔피언 판 수 「64:5 86:3 99:2」 · n = 그 랭크 판 수 · m = 숙련도 점수 위 3 「67 22 99」(랭크 판이 없을 때 대신)
+//   ⚖️ 둘 다 롤 클라이언트 프로필에서 누구나 볼 수 있는 정보(게임 중 정보 아님)
+function mostOf(list, mastery) {
+  const cnt = {}; let n = 0;
+  for (const g of list || []) {
+    const q = Number(g && g.queueId); if (q !== 420 && q !== 440) continue;
+    const p = g.participants && g.participants[0], c = p && Number(p.championId); if (!(c > 0)) continue;
+    cnt[c] = (cnt[c] || 0) + 1; n++;
+  }
+  const r = Object.entries(cnt).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3).map(([c, k]) => `${c}:${Math.min(999, k)}`).join(' ');
+  const m = (Array.isArray(mastery) ? mastery : []).filter(x => x && Number(x.championId) > 0).sort((a, b) => (b.championPoints || 0) - (a.championPoints || 0)).slice(0, 3).map(x => String(Number(x.championId))).join(' ');
+  if (!r && !m) return null;
+  const out = { n: Math.min(999, n) }; if (r) out.r = r; if (m) out.m = m;
+  return out;
+}
+makeRating.mostOf = mostOf;
 function makeRating(d) {   // d = { lcuGet(path) → data|null, userData, log }
   const cacheFile = path.join(d.userData, 'rating-games.json');
   let cache = {}; try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) || {}; } catch (_) {}
@@ -291,6 +308,7 @@ function makeRating(d) {   // d = { lcuGet(path) → data|null, userData, log }
     const out = { at: Date.now(), v: 3, mayhem: scoreQueue(games), src: { list: list.length, mayhem: games.length } };
     // 🏆 2026-12-02 공식 랭크 다시 올림(대회 점수 · 운영 보드가 참가자 티어를 자동으로 채움 · 프로필·화면엔 안 띄움) — v0.1.114에 뺐던 것
     try { const q = rankQueues(await d.lcuGet('/lol-ranked/v1/current-ranked-stats').catch(() => null)); if (q) { out.solo = q.solo; out.flex = q.flex; } } catch (_) {}   // 🏆 v0.1.339 큐별 · 없으면 UNRANKED
+    try { const m = mostOf(list, await d.lcuGet('/lol-champion-mastery/v1/local-player/champion-mastery').catch(() => null)); if (m) out.most = m; } catch (_) {}   // 🔎 v0.1.364 상대 팀 정보(협곡 내전 밴픽) = 랭크 모스트 3 · 없으면 숙련도 3
     const lab = x => x ? (x.gr ? `${x.s}점(${x.n}판)` : '배치 ' + x.pl) : '-';
     d.log(`🏅 점수(아수라장 ${SEASON.name} · ${SEASON.patch}~) — 전적 목록 ${list.length}판(이번에 아수라장 일반 ${want.mayhem.length} · 새로 받은 상세 ${fetched}) · 모아 둔 롤 전적 ${lcu.length} + 투데이 내전 기록 ${add.length} · 아수라장 일반 ${lab(out.mayhem)}`);
     return out;

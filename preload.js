@@ -145,6 +145,8 @@ contextBridge.exposeInMainWorld('api', {
   getAugments: () => ipcRenderer.invoke('augments'),
   getAugGuide: () => ipcRenderer.invoke('augguide'),                       // 🧭 챔피언 선택 화면 증강 가이드(내 챔피언+벤치)
   onAugGuide: (cb) => ipcRenderer.on('augguide', (_e, d) => cb(d)),
+  getScout: () => ipcRenderer.invoke('scout'),                             // 🔎 v0.1.364 협곡 내전 챔피언 선택 = 상대 팀 정보
+  onScout: (cb) => ipcRenderer.on('scout', (_e, d) => cb(d)),
   getAugGG: (champId) => ipcRenderer.invoke('augguide-gg', champId),         // 🧭 그 챔피언 가이드(사람이 쓴 플랜 → 없으면 우리 기록 짝 · 편집 시작용)
   getAugGuideAll: () => ipcRenderer.invoke('augguide-all'),                // 🧭 편집용 전체(카테고리·챔피언·증강·우리 기록에 나온 증강)
   saveAugGuide: (champId, guide, baseAt, sum) => ipcRenderer.invoke('augguide-save', { champId, guide, baseAt, sum }),   // ✍️ baseAt = 편집 시작 때 버전(남이 먼저 고쳤으면 충돌 알림) · sum = 무엇을 바꿨는지
