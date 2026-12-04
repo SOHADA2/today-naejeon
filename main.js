@@ -5603,7 +5603,7 @@ setTimeout(() => { if (_live) inquiryCheck().catch(() => {}); }, 30000); setInte
 // 🛠️ 2026-12-03 앱 운영 메뉴(사장님: 프로그램 설정에서 운영 사이트·대회 사이트로 · 권한 없는 사람은 안 보여도 됨)
 //   그 서버의 staff/{내 롤 계정}이 있으면(운영 보드 설정 탭 「앱 운영 메뉴」에서 운영자가 넣음) ⚙ 설정 「계정」 탭에 「운영 보드」·「대회 페이지」(커뮤니티 서버만 · 웹 대회 페이지가 그 서버 것만 있음)
 //   읽기 = 본인만(서버 규칙) · 10분마다·계정·서버가 바뀔 때 · 못 읽으면(규칙에 막힘·네트워크) 안 보임 · 주소는 앱이 정함(화면에서 주소를 받지 않음)
-const ADMIN_URL = 'https://sohada2.github.io/today-naejeon/admin/';
+const ADMIN_URL = 'https://todaynaejeon.pages.dev/admin/';   // 🧭 2026-12-04 GitHub 주소 대신(옛 주소는 go.js가 여기로 넘김)
 let _staff = null, _staffAt = 0, _staffKey = '', _staffBusy = false;
 async function staffCheck(force, maxAge) {
   if (_staffBusy) return;
