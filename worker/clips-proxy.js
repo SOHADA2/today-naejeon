@@ -209,7 +209,7 @@ async function route2(req, env) {
     const g = await dcGuild(env, gid, true);
     if (!g) return json({ id: gid, name, code, bot: false });
     const slots = [...new Set(g.cats.filter(c => slotOf(c.name) && g.chans.some(v => v.parent === c.id && LOBBY.test(v.name) && !isTeam(v))).map(c => slotOf(c.name)))].sort((x, y) => x - y);
-    return json({ id: g.id, name: g.name || name, code, bot: true, t1: g.chans.some(c => T1.test(c.name)), t2: g.chans.some(c => T2.test(c.name)), lobby: g.chans.some(c => LOBBY.test(c.name) && !isTeam(c)), slots });
+    return json({ id: g.id, name: g.name || name, code, bot: true, t1: g.chans.some(c => T1.test(c.name)), t2: g.chans.some(c => T2.test(c.name)), lobby: g.chans.some(c => LOBBY.test(c.name) && !isTeam(c)), slots, hall: ((g.chans.find(c => /대강당/.test(c.name) && !(g.cats.find(x => x.id === c.parent && /^🏆/.test(x.name || '')))) || {}).name || null) });
   }
   if (req.method === 'POST' && u.pathname === '/discord/member') {   // 🎧 v0.1.138 이 사람이 그 서버에 들어와 있는지(대기실 「디스코드 서버 들어가기」를 띄울지)
     if (!riot) return json({ err: 'riot login required' }, 401);
@@ -326,7 +326,7 @@ async function discordMove(env, moves, gid, D) {
       const r = await dc(env, 'GET', `/guilds/${g.id}/voice-states/${m.id}`); const vs = r.ok ? await r.json().catch(() => null) : null;
       if (!vs || !vs.channel_id) { out.push({ id: m.id, ok: false, why: 'not in voice' }); continue; }
       const cur = g.chans.find(c => c.id === vs.channel_id) || { id: vs.channel_id, name: '', parent: null };
-      if (m.to === 'lobby' ? !(cur.id === D.t1 || cur.id === D.t2) : !((D.cat && cur.parent === D.cat) || LOBBY.test(cur.name) || isTeam(cur))) { out.push({ id: m.id, ok: false, why: m.to === 'lobby' ? 'not in team channel' : 'not near' }); continue; }
+      if (m.to === 'lobby' ? !(cur.id === D.t1 || cur.id === D.t2) : !((D.cat && cur.parent === D.cat) || (D.hall && cur.id === D.hall) || LOBBY.test(cur.name) || isTeam(cur))) { out.push({ id: m.id, ok: false, why: m.to === 'lobby' ? 'not in team channel' : 'not near' }); continue; }
       if (cur.id === to.id) { out.push({ id: m.id, ok: true, same: true, from: cur.id, to: to.id }); continue; }
       const p = await dcPatch(env, g.id, m.id, to.id);
       out.push(p.ok ? { id: m.id, ok: true, from: cur.id, to: to.id, name: to.name } : { id: m.id, ok: false, why: `move ${p.status}` });
@@ -379,6 +379,8 @@ async function isOps(tok, uid, ctok, cid) {   // 전체 운영자 · 그 커뮤�
   if (!/^[\w-]{1,128}$/.test(cu)) return false;
   return !!(await dbGet(url, `today/c/${cid}/admins/${cu}`, ctok)) || !!(await dbGet(url, `today/admins/${cu}`, ctok));   // 읽기 규칙 = 본인 칸만 → 표식이 가짜거나 남의 번호면 null
 }
+// 🏟️ 2026-12-04 서버에 원래 있는 「대강당」 음성 채널(우리 🏆 카테고리 밖)이 있으면 새로 안 만들고 그걸 씀(큐 서버 · 사장님) · 봇이 볼 수 있는 채널만 목록에 옴
+const dcFixedHall = L => L.find(c => (c.type === 2 || c.type === 13) && /대강당/.test(c.name || '') && !(L.find(x => x.id === c.parent_id && x.type === 4 && /^🏆/.test(x.name || ''))));
 async function dcTm(env, gid, b) {
   const act = String(b.act || ''), ID = /^\d{15,21}$/, nm = (x, n) => String(x || '').replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   if (act === 'who') {   // 대강당에 있는 사람(운영 보드 「대강당 n명」)
@@ -390,10 +392,12 @@ async function dcTm(env, gid, b) {
   const cl = await dcj(env, 'GET', `/guilds/${gid}/channels`); if (!cl.ok) return { err: `channels ${cl.status}` };
   const L = Array.isArray(cl.j) ? cl.j : [], byId = id => L.find(c => c.id === String(id || ''));
   let cat = byId(b.cat); if (!(cat && cat.type === 4 && /^🏆/.test(cat.name || ''))) cat = null;
+  const FH = dcFixedHall(L);
   if (act === 'hall' || act === 'open') {
+    if (FH && act === 'hall') return { cat: cat ? cat.id : null, hall: FH.id, fx: 1 };   // 원래 대강당 = 카테고리는 첫 경기 방을 열 때 만듦
     if (!cat) { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: nm('🏆 ' + (b.tn || '대회'), 90), type: 4 }); if (!r.ok || !r.j) return { err: `category ${r.status}` }; cat = r.j; L.push(cat); }
-    let hall = byId(b.hall); if (!(hall && hall.type === 2 && hall.parent_id === cat.id)) { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: '🏟️ 대강당', type: 2, parent_id: cat.id }); if (!r.ok || !r.j) return { err: `hall ${r.status}`, cat: cat.id }; hall = r.j; L.push(hall); }
-    const out = { cat: cat.id, hall: hall.id };
+    let hall = FH || byId(b.hall); if (!FH && !(hall && hall.type === 2 && hall.parent_id === cat.id)) { const r = await dcj(env, 'POST', `/guilds/${gid}/channels`, { name: '🏟️ 대강당', type: 2, parent_id: cat.id }); if (!r.ok || !r.j) return { err: `hall ${r.status}`, cat: cat.id }; hall = r.j; L.push(hall); }
+    const out = Object.assign({ cat: cat.id, hall: hall.id }, FH ? { fx: 1 } : {});
     if (act === 'open') {
       out.ch = {};
       for (const t of (Array.isArray(b.teams) ? b.teams : []).slice(0, 2)) {
@@ -408,12 +412,12 @@ async function dcTm(env, gid, b) {
     return out;
   }
   if (act === 'close' || act === 'end') {
-    if (!cat) return { err: 'not ours', deleted: [] };
-    const hall = byId(b.hall), kids = L.filter(c => c.parent_id === cat.id), keep = act === 'close' || b.keepHall;
+    if (!cat) return FH ? { moved: [], deleted: [] } : { err: 'not ours', deleted: [] };   // 원래 대강당만 쓰고 경기 채널을 안 만든 대회
+    const hall = FH || byId(b.hall), kids = L.filter(c => c.parent_id === cat.id), keep = act === 'close' || b.keepHall;
     const want = new Set((Array.isArray(b.chans) ? b.chans : []).map(String));
     const drop = kids.filter(c => !(hall && c.id === hall.id && keep) && (act === 'end' || want.has(c.id)));
     const moved = [];
-    if (hall && hall.parent_id === cat.id && keep) for (const id of (Array.isArray(b.who) ? b.who : []).map(String).filter(x => ID.test(x)).slice(0, 12)) {   // 아는 사람 = 대강당으로 먼저(지우면 음성이 끊김)
+    if (hall && (hall === FH || (hall.parent_id === cat.id && keep))) for (const id of (Array.isArray(b.who) ? b.who : []).map(String).filter(x => ID.test(x)).slice(0, 12)) {   // 아는 사람 = 대강당으로 먼저(지우면 음성이 끊김)
       const r = await dc(env, 'GET', `/guilds/${gid}/voice-states/${id}`); const v = r.ok ? await r.json().catch(() => null) : null;
       if (v && drop.some(c => c.id === v.channel_id)) { const p = await dcPatch(env, gid, id, hall.id); if (p.ok) moved.push(id); }
     }
