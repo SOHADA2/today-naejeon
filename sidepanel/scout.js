@@ -5,35 +5,41 @@ const SCT = { v: null, from: null };
 const SCT_TIER = { IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘', EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저', UNRANKED: '언랭' };
 const SCT_POS = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원딜', UTILITY: '서폿' };
 const sctIc = id => `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id)}.png`;
-function sctTier(x, cls) {
-  if (!x || !x.t) return `<span class="${cls} none">-</span>`;
-  const nm = SCT_TIER[x.t] || x.t, hi = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x.t);
-  const tail = hi ? (x.lp != null ? ` ${x.lp}LP` : '') : (x.d ? ' ' + x.d : '');
-  return `<span class="${cls} t-${String(x.t).toLowerCase()}">${escH(nm + tail)}</span>`;
+// v0.1.365 한 사람 = 한 줄(사장님: 정보가 너무 많음 → 시인성·직관) — [포지션] [이름 / 티어 · 지난 시즌] [챔피언 3]
+//   챔피언 3 = 내전에서 고른 것 먼저(금색 테두리) → 랭크 모스트(없으면 숙련도) · 판 수는 마우스를 올리면
+const SCT_SHORT = { PLATINUM: '플래', EMERALD: '에메', DIAMOND: '다이아', GRANDMASTER: '그마', CHALLENGER: '챌린저' };
+function sctTierTx(x, short) {
+  if (!x || !x.t) return '';
+  const nm = (short && SCT_SHORT[x.t]) || SCT_TIER[x.t] || x.t, hi = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x.t);
+  return nm + (hi ? (x.lp != null && !short ? ` ${x.lp}LP` : '') : (x.d ? ' ' + x.d : ''));
 }
-function sctChamps(list, cn, unit) {
-  return `<span class="sc-chs">${list.map(x => { const c = x.c || x, n = x.n; return `<span class="sc-ch" title="${escH((cn && cn[c]) || '')}${n ? ` · ${n}${unit}` : ''}"><img src="${sctIc(c)}" alt="" data-err="hide">${n ? `<small class="num">${n}</small>` : ''}</span>`; }).join('')}</span>`;
+function sctPicks(p) {   // → [{c, ih, rk, ms}] 최대 3
+  const out = [], at = c => out.find(x => x.c === c) || (out.push({ c }), out[out.length - 1]);
+  for (const x of p.ih || []) at(x.c).ih = x.n;
+  for (const x of p.rk || []) at(x.c).rk = x.n;
+  for (const c of p.ms || []) at(c).ms = 1;
+  return out.slice(0, 3);
 }
-function sctPlayer(p, cn) {
-  const head = `<div class="sc-ph">${p.pos && SCT_POS[p.pos] ? `<span class="sc-pos">${SCT_POS[p.pos]}</span>` : ''}<b class="sc-nm">${escH(p.name)}</b></div>`;
-  if (!p.pub) return `<div class="sc-p off">${head}<div class="sc-off">기록 공개 전 · 정보 없음</div></div>`;
-  const tier = `<div class="sc-tier"><span class="sc-lb">현재${p.cur && p.cur.q === 'flex' ? ' · 자유' : p.cur && p.cur.q === 'solo' ? ' · 솔로' : ''}</span>${sctTier(p.cur, 'sc-tv')}<span class="sc-lb">지난 시즌 최고</span>${sctTier(p.prev, 'sc-tv prev')}</div>`;
-  const rk = p.rk && p.rk.length ? `<div class="sc-row"><span class="sc-lb">랭크 모스트</span>${sctChamps(p.rk, cn, '판')}</div>`
-    : p.ms && p.ms.length ? `<div class="sc-row"><span class="sc-lb">숙련도</span>${sctChamps(p.ms, cn, '')}</div>`
-    : `<div class="sc-row"><span class="sc-lb">랭크 모스트</span><span class="sc-none">최근 랭크 기록 없음</span></div>`;
-  const ih = p.ih && p.ih.length ? `<div class="sc-row"><span class="sc-lb">내전 모스트</span>${sctChamps(p.ih, cn, '판')}<span class="sc-n">${p.ihN}판</span></div>`
-    : `<div class="sc-row"><span class="sc-lb">내전 모스트</span><span class="sc-none">이 서버 협곡 내전 기록 없음</span></div>`;
-  return `<div class="sc-p">${head}${tier}${rk}${ih}</div>`;
+function sctRow(p, cn) {
+  const pos = `<span class="sc-pos${p.pos && SCT_POS[p.pos] ? '' : ' none'}">${p.pos && SCT_POS[p.pos] ? SCT_POS[p.pos] : '-'}</span>`;
+  if (!p.pub) return `<div class="sc-r off">${pos}<span class="sc-who"><b class="sc-nm">${escH(p.name)}</b><span class="sc-tl dim">기록 비공개</span></span><span class="sc-chs"></span></div>`;
+  const cur = p.cur && p.cur.t ? `<span class="sc-tc t-${String(p.cur.t).toLowerCase()}">${escH(sctTierTx(p.cur))}</span>` : '<span class="sc-tc t-unranked">-</span>';
+  const prev = p.prev && p.prev.t ? `<span class="sc-tp" title="지난 시즌 최고 ${escH(sctTierTx(p.prev))}">전 시즌 ${escH(sctTierTx(p.prev, true))}</span>` : '';
+  const chs = sctPicks(p).map(x => {
+    const tip = [(cn && cn[x.c]) || '', x.ih ? `내전 ${x.ih}판` : '', x.rk ? `랭크 ${x.rk}판` : '', x.ms && !x.rk ? '숙련도 상위' : ''].filter(Boolean).join(' · ');
+    return `<img class="sc-ci${x.ih ? ' ih' : ''}" src="${sctIc(x.c)}" alt="" title="${escH(tip)}" data-err="hide">`;
+  }).join('');
+  return `<div class="sc-r">${pos}<span class="sc-who"><b class="sc-nm">${escH(p.name)}</b><span class="sc-tl">${cur}${prev}</span></span><span class="sc-chs">${chs || '<span class="sc-none">기록 없음</span>'}</span></div>`;
 }
 function renderScout() {
   const body = $('sc-body'); if (!body) return;
   const v = SCT.v;
   if (!v || !v.active) { body.innerHTML = '<div class="td-state">협곡 내전 챔피언 선택이 시작되면 상대 팀 정보가 여기에 나옵니다</div>'; return; }
-  body.innerHTML = (v.teams || []).map(t => `<div class="sp-card sc-team ${t.blue ? 'blue' : 'red'}">
-      <div class="sp-hd"><div class="sp-hd-tx"><span class="sp-en">SCOUTING</span><span class="sp-t">${v.mine ? '상대 팀' : t.label} <small>${escH(t.label)} · ${t.blue ? '블루' : '레드'}</small></span></div></div>
-      ${(t.players || []).map(p => sctPlayer(p, v.cn)).join('')}
+  body.innerHTML = (v.teams || []).map(t => `<div class="sc-team ${t.blue ? 'blue' : 'red'}">
+      <div class="sc-hd"><span class="sp-en">SCOUTING</span><b>${v.mine ? '상대 팀' : escH(t.label)}</b><span class="sc-side">${t.blue ? '블루' : '레드'}${v.mine ? ' · ' + escH(t.label) : ''}</span></div>
+      ${(t.players || []).map(p => sctRow(p, v.cn)).join('')}
     </div>`).join('') +
-    `<div class="sc-foot">롤 프로필에서 누구나 볼 수 있는 공식 랭크·숙련도와 이 서버 협곡 내전 기록입니다 · 기록 공개에 동의한 사람만 보입니다</div>`;
+    `<div class="sc-foot"><span class="sc-key"></span>금색 테두리 = 우리 내전에서 고른 챔피언 · 나머지 = 랭크에서 많이 한 챔피언(없으면 숙련도) · 아이콘에 마우스를 올리면 판 수</div>`;
 }
 function applyScout(d) {
   const was = !!(SCT.v && SCT.v.active), now = !!(d && d.active);
