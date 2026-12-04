@@ -287,6 +287,7 @@ const vcmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(
 // ── 로그인 ──
 $('login').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => toast('로그인 실패 · ' + (e.code || e.message), true));
 onAuthStateChanged(auth, u => onAuthUser(u));
+setTimeout(() => { const g = $('gate'), m = $('gate-msg'); if (!ME && g && !g.classList.contains('hide') && m && /확인하는 중/.test(m.textContent)) gate('운영자로 등록된 구글 계정으로 들어갑니다', true); }, 10000);   // 🔐 저장된 로그인을 10초 안에 못 불러오면 로그인 버튼
 async function onAuthUser(u) {
   if (!u) { gate('운영자로 등록된 구글 계정으로 들어갑니다', true); $('who').innerHTML = ''; return; }
   $('who').innerHTML = `<span>${esc(u.displayName || u.email || '')}</span><button class="btn sm" id="out">로그아웃</button>`;

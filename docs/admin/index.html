@@ -789,8 +789,8 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
   <div id="gate" class="gate card">
     <div class="en">ADMIN</div>
     <h1>운영 보드</h1>
-    <p id="gate-msg">운영자로 등록된 구글 계정으로 들어갑니다</p>
-    <button class="btn gold" id="login">Google로 로그인</button>
+    <p id="gate-msg">로그인 정보를 확인하는 중…</p>   <!-- 🔐 2026-12-04 처음엔 버튼 없이(사장님: 새로고침할 때마다 구글 로그인 창이 뜸 = 저장된 로그인을 불러오기 전 잠깐 로그인 화면이 보였음) -->
+    <button class="btn gold hide" id="login">Google로 로그인</button>
   </div>
 
   <main id="app" class="hide">
@@ -906,6 +906,6 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612041000"></script>
-<script type="module" src="admin.js?v=202612041600"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612041700"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
