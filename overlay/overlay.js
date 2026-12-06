@@ -1020,7 +1020,7 @@ function renderLobby() {
   const seat = (m, i, side, over) => {   // side = 직접 방식의 팀 열(왼쪽 1팀 · 오른쪽 2팀) · over = 일반판 6번째부터(롤 파티는 5명까지 → 초대 안 됨)
     const no = String(i + 1).padStart(2, '0'), sn = side === 'teamA' ? 1 : side === 'teamB' ? 2 : 0;
     if (!m) return `<div class="seat empty${sn ? ' side' + sn : ''}${canAdd ? ' add' : ''}"${canAdd ? ' data-addguest="1" title="앱 없는 사람 추가 · 롤 앱이 없는 친구도 이름으로 자리에 앉혀 팀에 넣습니다"' : ''}><span class="seat-no">${no}</span><span class="seat-av">${canAdd ? '<i>＋</i>' : ''}</span>`
-      + `<span class="seat-main"><b class="e1">${sn ? esc((L.series && L.series.tid && L.series[sn === 1 ? 'a' : 'b']) || sn + '팀') + ' 빈 자리' : '빈 자리'}</b>${canAdd ? '<b class="e2">앱 없는 사람 추가</b>' : ''}</span></div>`;
+      + `<span class="seat-main"><b class="e1">${sn && !L.tm ? esc((L.series && L.series.tid && L.series[sn === 1 ? 'a' : 'b']) || sn + '팀') + ' 빈 자리' : '빈 자리'}</b>${canAdd ? '<b class="e2">앱 없는 사람 추가</b>' : ''}</span></div>`;
     const st = _standing(m.name), cap = capOf(m.name);
     const tags = cap ? `<span class="seat-tag c${cap}" title="${cap}팀 팀장">팀장</span>` : '';
     const spec1 = m.me ? '<button class="seat-spec" data-mespec="1" title="이번 판은 쉬고 관전할게요(자리에서 빠짐 · 아래 「다시 참가하기」로 돌아옵니다)">관전</button>' : '';
@@ -1037,7 +1037,7 @@ function renderLobby() {
   const fit = (k, cap) => k >= cap ? k : Math.min(cap, k + 1 + ((k + 1) % 2));   // 사람 수 + 빈 자리 한 줄까지
   const seats = el('lb-seats');
   seats.style.display = login ? '' : 'none';
-  seats.className = 'lb-seats' + (pick ? ' pick' : '');
+  seats.className = 'lb-seats' + (pick ? ' pick' : '') + (!normal && L.tm ? ' tm' : '');   // 🏟️ v0.1.393 대회 경기 방 = 차분한 자리(색은 얇은 팀 선만)
   seats.innerHTML = manual ? Array.from({ length: Math.min(5, Math.max(sA.length, sB.length) + 1) }, (_, i) => seat(sA[i], i, 'teamA') + seat(sB[i], i, 'teamB')).join('')   // 🧩 직접: 왼쪽 열 1팀 · 오른쪽 열 2팀
     : normal ? Array.from({ length: n >= 5 ? 5 : fit(n, 5) }, (_, i) => seat(ins[i], i)).join('')   // 🎮 일반판 = 롤 파티 5자리(🪑 v0.1.264 6번째부터 = 아래 「대기」 줄)
     : Array.from({ length: n >= SEATS ? SEATS : fit(n, SEATS) }, (_, i) => seat(ins[i], i)).join('');
@@ -1058,7 +1058,7 @@ function renderLobby() {
   const subTeam = m => String(L.series[TR[m.key] === 'teamA' ? 'a' : 'b'] || '');
   if (tnSub.length) others.push(`<div class="lb-others none"><span class="lb-ol" title="이 경기 두 팀에 등록된 선수 중 자리 밖 사람 · 팀에 빈자리가 생기면 자동으로 들어갑니다">후보 <b>${tnSub.length}</b></span><span class="lb-oc">${tnSub.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
     + `<em class="chip-tag tn-sub ${TR[m.key] === 'teamA' ? 't1' : 't2'}" title="${esc(subTeam(m))} 후보">${esc(subTeam(m).slice(0, 6))}</em>`
-    + (myIsHost ? `<button class="seat-btn ${TR[m.key] === 'teamA' ? 't1' : 't2'}" data-side="${esc(m.name)}" data-t="${TR[m.key]}" title="${esc(subTeam(m))} 팀으로 출전">출전</button>` : '') + '</span>').join('')}</span></div>`);
+    + (myIsHost ? `<button class="seat-btn tn-go" data-side="${esc(m.name)}" data-t="${TR[m.key]}" title="${esc(subTeam(m))} 팀으로 출전">출전</button>` : '') + '</span>').join('')}</span></div>`);
   if (manual && !TR && sNone.length) others.push(`<div class="lb-others none"><span class="lb-ol">팀 미정 <b>${sNone.length}</b></span><span class="lb-oc">${sNone.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
     + (myIsHost ? `<button class="seat-btn t1" data-side="${esc(m.name)}" data-t="teamA" title="1팀에 넣기">1팀</button><button class="seat-btn t2" data-side="${esc(m.name)}" data-t="teamB" title="2팀에 넣기">2팀</button>` + (!m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button>` : '') : '') + '</span>').join('')}</span></div>`);
   const specChip = m => TR && !TR[m.key] ? `<span class="lb-chip spec${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`   // 대회 = 등록 안 된 사람은 「참가로」 없음(출전 못 함)

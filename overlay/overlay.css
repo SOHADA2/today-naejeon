@@ -954,7 +954,8 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-vs .vs-x { font:800 13px var(--f-num); letter-spacing:0.12em; color:var(--dim); }
 .lb-vs .vs-x.sc { font-size:22px; letter-spacing:0.04em; color:var(--ink); }
 .lb-chip .chip-tag { flex:none; margin-left:2px; padding:0 5px; font-style:normal; font-size:10.5px; font-weight:700; color:var(--dim); border:1px solid var(--hair); }
-.lb-chip .chip-tag.tn-sub.t1 { color:var(--t1); border-color:color-mix(in srgb, var(--t1) 55%, transparent); } .lb-chip .chip-tag.tn-sub.t2 { color:var(--t2); border-color:color-mix(in srgb, var(--t2) 55%, transparent); }   /* 🏟️ v0.1.389 대회 후보 = 팀 이름 · 팀 색 */
+.lb-chip .chip-tag.tn-sub { position:relative; padding-left:11px; color:var(--ink-soft); } .lb-chip .chip-tag.tn-sub::before { content:''; position:absolute; left:4px; top:50%; width:4px; height:4px; margin-top:-2px; background:currentColor; } .lb-chip .chip-tag.tn-sub.t1::before { background:var(--t1); } .lb-chip .chip-tag.tn-sub.t2::before { background:var(--t2); }
+.seat-btn.tn-go { color:var(--gold-hi); border-color:var(--gold-line); background:transparent; } .seat-btn.tn-go:hover { color:#1a1206; background:var(--gold); border-color:var(--gold); }   /* 🏟️ v0.1.389 대회 후보 = 팀 이름 · 팀 색 */
 .lb-mchip.fixed { cursor:default; } .lb-mchip.fixed:hover { filter:none; }
 .tv-band.sb { display:flex; flex-direction:column; align-items:center; gap:3px; }
 .tv-band.sb .sb-tn { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:800; color:var(--gold-hi); }
@@ -981,26 +982,24 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-vs .vs-tm .tm-t.t1 i { color:var(--t1); } .lb-vs .vs-tm .tm-t.t2 i { color:var(--t2); }
 /* 🏟️ v0.1.391 대회 경기 방 = 제목 줄(lb-head.tmh · 🏆 대회 이름 ▾ · 디스코드) + 경기 카드(lb-vs.tmc)를 한 장으로(위 모서리만 자른 머리 + 아래 모서리만 자른 카드 · 같은 테두리·배경 · 사이 가는 선)
    카드 = 두 팀(이름 · 「입장 3/5」 · 내 팀) | 가운데 라운드 / VS 또는 점수 / 판 수 */
-.lb-head.tmh { margin-bottom:0; padding:8px 10px 7px 12px; border-color:var(--gold-line); border-bottom:0; clip-path:polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px); background:linear-gradient(100deg, rgba(70,130,210,0.16), rgba(70,130,210,0) 38%, rgba(210,70,90,0) 62%, rgba(210,70,90,0.16)), #16222d; }
+.lb-head.tmh { margin-bottom:0; padding:8px 10px 7px 12px; border-color:var(--gold-line); border-bottom:0; clip-path:polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px); background:#131d27; }
 .lb-head.tmh .lb-rbtn { padding:0; }
 .lb-head.tmh .lb-rrow { gap:6px; }
 .lb-head.tmh .lb-rrow b { font-size:13px; font-weight:800; color:var(--gold-hi); letter-spacing:0; }
 .lb-head.tmh .tmh-cup { flex:none; font-style:normal; font-size:12px; }
 .lb-head.tmh + .lb-hostmenu { margin-top:0; }
-.lb-vs.tmc { margin-top:0; padding:9px 10px 10px; border-top:1px solid rgba(200,170,110,0.18); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); background:linear-gradient(100deg, rgba(70,130,210,0.16), rgba(70,130,210,0) 38%, rgba(210,70,90,0) 62%, rgba(210,70,90,0.16)), linear-gradient(180deg, #16222d, var(--bg-1)); }
+.lb-vs.tmc { margin-top:0; padding:9px 10px 10px; border-top:1px solid rgba(200,170,110,0.18); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); background:linear-gradient(180deg, #131d27, var(--bg-1)); }
 .lb-vs.tmc .tmc-meta { display:flex; align-items:baseline; gap:8px; margin-bottom:7px; font-size:11.5px; white-space:nowrap; }   /* 🏟️ v0.1.392 라운드 · 판 수 */
 .lb-vs.tmc .tmc-meta b { font-weight:800; color:var(--gold); } .lb-vs.tmc .tmc-meta span { font-weight:700; color:var(--dim); }
 .lb-vs.tmc .tmc-rows { display:flex; flex-direction:column; gap:4px; }
-.lb-vs.tmc .tmc-r { display:flex; align-items:center; gap:8px; min-width:0; height:34px; padding:0 10px 0 0; background:rgba(255,255,255,0.03); }
-.lb-vs.tmc .tmc-r.t1 { background:linear-gradient(90deg, rgba(70,130,210,0.20), rgba(70,130,210,0.03) 70%); } .lb-vs.tmc .tmc-r.t2 { background:linear-gradient(90deg, rgba(210,70,90,0.20), rgba(210,70,90,0.03) 70%); }
-.lb-vs.tmc .tmc-bar { flex:none; align-self:stretch; width:3px; } .lb-vs.tmc .t1 .tmc-bar { background:var(--t1); } .lb-vs.tmc .t2 .tmc-bar { background:var(--t2); }
-.lb-vs.tmc .tmc-nm { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:900; letter-spacing:-0.01em; }
-.lb-vs.tmc .t1 .tmc-nm { color:#8ec1ff; } .lb-vs.tmc .t2 .tmc-nm { color:#ff97a6; }
-.lb-vs.tmc .tmc-me { flex:none; font-style:normal; padding:0 5px; font-size:10.5px; font-weight:800; color:#1a1206; background:var(--gold); }
-.lb-vs.tmc .tmc-in { flex:none; margin-left:auto; display:flex; align-items:baseline; gap:3px; font-size:11.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
-.lb-vs.tmc .tmc-in b { font:700 15px var(--f-num); color:var(--ink); } .lb-vs.tmc .tmc-in i { font:600 12px var(--f-num); font-style:normal; color:var(--dim); }
-.lb-vs.tmc .tmc-in.full, .lb-vs.tmc .tmc-in.full b, .lb-vs.tmc .tmc-in.full i { color:var(--teal); }
-.lb-vs.tmc .tmc-w { flex:none; min-width:26px; margin-left:4px; padding-left:10px; text-align:right; font:700 22px var(--f-num); color:var(--ink); border-left:1px solid var(--line-2); }
+.lb-vs.tmc .tmc-r { display:flex; align-items:center; gap:8px; min-width:0; height:32px; padding:0 10px 0 0; background:rgba(255,255,255,0.025); }   /* 🏟️ v0.1.393 색 덜어냄 = 팀 색은 왼쪽 얇은 선만 · 이름은 흰 글자 */
+.lb-vs.tmc .tmc-bar { flex:none; align-self:stretch; width:2px; } .lb-vs.tmc .t1 .tmc-bar { background:var(--t1); } .lb-vs.tmc .t2 .tmc-bar { background:var(--t2); }
+.lb-vs.tmc .tmc-nm { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; font-weight:800; letter-spacing:-0.01em; color:var(--ink); }
+.lb-vs.tmc .tmc-me { flex:none; font-style:normal; padding:0 5px; font-size:10px; font-weight:700; line-height:16px; color:var(--gold); border:1px solid var(--gold-line); }
+.lb-vs.tmc .tmc-in { flex:none; margin-left:auto; display:flex; align-items:baseline; gap:3px; font-size:11px; font-weight:600; color:var(--dim); white-space:nowrap; }
+.lb-vs.tmc .tmc-in b { font:700 14px var(--f-num); color:var(--ink-soft); } .lb-vs.tmc .tmc-in i { font:600 12px var(--f-num); font-style:normal; color:var(--dim); }
+.lb-vs.tmc .tmc-in.full { color:var(--gold); } .lb-vs.tmc .tmc-in.full b { color:var(--ink); }
+.lb-vs.tmc .tmc-w { flex:none; min-width:24px; margin-left:4px; padding-left:10px; text-align:right; font:700 20px var(--f-num); color:var(--ink); border-left:1px solid var(--hair); }
 .lb-vs.tmc .vs-tm { margin-top:10px; }
 .lb-vs .vs-tm .tm-miss b { color:var(--ink); font-weight:700; }
 .lb-vs .vs-tm small { flex-basis:100%; font-size:11px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1050,3 +1049,13 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .tv-spec-t small { font-size:11px; color:var(--dim); word-break:keep-all; }
 .tv-spec-go { flex:none; padding:6px 14px; font-size:12px; font-weight:800; cursor:pointer; color:#1a1206; border:none; background:linear-gradient(180deg, var(--gold-hi), var(--gold)); clip-path:var(--cut-sm); white-space:nowrap; }
 .tv-spec-go:disabled { opacity:0.6; cursor:default; }
+
+/* 🏟️ v0.1.393 대회 경기 방 자리(사장님: 빈 자리·들어온 자리가 화려해 시선을 뺏김 · 톤앤매너) = 빈 자리는 거의 안 보이게(점선·팀 색·「팀 이름 빈 자리」 없앰) · 들어온 자리는 같은 판 · 팀 색은 왼쪽 2px 선만 · 얼굴 테두리 기본색 */
+.lb-seats.tm .seat { border-color:var(--hair); background:var(--bg-2); }
+.lb-seats.tm .seat.side1 { box-shadow:inset 2px 0 0 color-mix(in srgb, var(--t1) 70%, transparent); } .lb-seats.tm .seat.side2 { box-shadow:inset 2px 0 0 color-mix(in srgb, var(--t2) 70%, transparent); }
+.lb-seats.tm .seat .seat-av, .lb-seats.tm .seat.side1 .seat-av, .lb-seats.tm .seat.side2 .seat-av { border-color:var(--line-2); }
+.lb-seats.tm .seat.me { border-color:var(--gold-line); background:linear-gradient(90deg, rgba(200,170,110,0.07), var(--bg-2) 60%); } .lb-seats.tm .seat.me .seat-av { border-color:var(--gold); }
+.lb-seats.tm .seat.empty, .lb-seats.tm .seat.empty.side1, .lb-seats.tm .seat.empty.side2 { background:rgba(255,255,255,0.012); border:1px solid rgba(255,255,255,0.04); box-shadow:none; clip-path:var(--cut-sm); }
+.lb-seats.tm .seat.empty .seat-av { visibility:hidden; }
+.lb-seats.tm .seat.empty .seat-main b, .lb-seats.tm .seat.empty.side1 .seat-main b, .lb-seats.tm .seat.empty.side2 .seat-main b { font-size:11.5px; font-weight:500; color:var(--mute); opacity:1; }
+.lb-seats.tm .seat.empty .seat-no { opacity:0.5; }
