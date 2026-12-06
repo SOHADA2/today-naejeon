@@ -12,10 +12,13 @@ export async function onRequest({ request }) {
     const m = /^path:\s*(\S+\.exe)\s*$/m.exec(await y.text());
     if (!m || !/^[\w.-]+\.exe$/.test(m[1])) throw new Error('no path');
     const name = m[1];
+    // 🎟️ v0.1.388 초대장에서 받기(/dl?c=입장코드) = 내려받는 파일 이름에 「-join-코드」 → 설치 프로그램이 앱에 넘겨 처음부터 그 서버로(build/installer.nsh)
+    const code = (new URL(request.url).searchParams.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const fname = code.length === 8 ? name.replace(/\.exe$/i, `-join-${code}.exe`) : name;
     const h = {}; const rg = request.headers.get('range'); if (rg) h.range = rg;   // 이어 받기
     const r = await fetch(`${REL}/download/${name}`, { method: request.method, headers: h, redirect: 'follow' });
     if (!r.ok && r.status !== 206) throw new Error('exe ' + r.status);
-    const out = new Headers({ 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+    const out = new Headers({ 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
     for (const k of ['content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag']) { const v = r.headers.get(k); if (v) out.set(k, v); }
     return new Response(request.method === 'HEAD' ? null : r.body, { status: r.status, headers: out });
   } catch (_) {

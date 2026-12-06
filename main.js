@@ -6097,6 +6097,30 @@ async function joinFromLink(code) {
   else if (r.pass) joinNotify('초대장', account ? `${nm} 서버 입장 코드를 이 롤 계정에 묶는 중입니다.\n방 목록 위 칸에서 결과를 볼 수 있습니다.` : `${nm} 서버 입장 코드를 넣었습니다.\n\n롤에 로그인하면 그 계정에 묶입니다.`);
   else joinNotify('초대장', `${nm} 서버에 들어왔습니다.`);
 }
+// 🎟️ v0.1.388 초대장 페이지(/j/코드)의 다운로드 = 설치 파일 이름에 「-join-코드」 → 설치 프로그램(build/installer.nsh customInstall)이 설정 폴더 join-code.txt에 적음
+//   → 처음 켤 때 읽고 지움 · 아직 서버를 안 고른 PC(새로 설치)만 = 그 서버로 바로(다시 켜지 않음 · 「어느 서버로」 카드 없음 · baseUsed false = 투데이 내전 서버 안 보임)
+//   서버를 못 읽으면(인터넷 등) 코드를 _joinQ로 넘겨 창이 뜬 뒤 예전 초대장 링크 흐름으로 · 이미 쓰던 PC에 덮어 설치한 경우도 그쪽(서버를 바꾸고 묶을 코드로 기억)
+async function joinCodeBoot() {
+  const f = path.join(app.getPath('userData'), 'join-code.txt');
+  let c = null; try { c = fs.readFileSync(f, 'utf8'); } catch (_) { return; }
+  try { fs.unlinkSync(f); } catch (_) {}
+  c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (c.length !== 8) return;
+  const fresh = config.commAsked == null && !config.deviceId && !config.tutorialSeen && !config.community;
+  console.log('[join] 설치 파일 코드 ·', c.slice(0, 4) + '-…', fresh ? '(새로 설치)' : '(쓰던 PC)');
+  if (!fresh) { _joinBoot = c; return; }
+  const to = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(undefined), ms))]);
+  const pid = await to(getJson(`${FIREBASE_DB}/${T}/passIdx/${c}.json`).catch(() => undefined), 8000);
+  const info = typeof pid === 'string' && /^[a-z0-9_-]{2,24}$/.test(pid) ? await to(getJson(`${FIREBASE_DB}/${T}/communities/${pid}.json`).catch(() => undefined), 8000) : null;
+  config.commAsked = true;
+  if (!info || !info.name) { if (pid === undefined || info === undefined) config.baseUsed = false; saveConfig(); _joinBoot = c; return; }   // 인터넷 탓(코드 확인 전) = 링크 흐름이 그 서버로 다시 켜도 투데이 내전 서버는 숨김 · 없는 코드 = 투데이 내전 서버(보임)   // 못 읽음·없는 코드 = 창이 뜬 뒤 링크 흐름(알림으로 이유)
+  const next = { id: pid, name: String(info.name).slice(0, 20) }; const db = cdbOk(info.db); if (db) next.db = db;
+  config.community = next; config.servers = config.servers && typeof config.servers === 'object' ? config.servers : {}; config.servers[pid] = Object.assign({}, next);
+  config.passPend = config.passPend || {}; config.passPend[pid] = { c, d: null };   // 롤 로그인하면 이 계정에 묶음
+  config.baseUsed = false; saveConfig();
+  console.log(`[join] 처음부터 ${next.name}(${pid}) 서버`);
+}
+let _joinBoot = null;
 // ── 앱 시작 ──────────────────────────────────────────────────────────────
 if ((!app.isPackaged || SMOKE) && process.env.TN_USERDATA) app.setPath('userData', process.env.TN_USERDATA);   // 🧪 개발용: 한 PC에서 앱 두 개(방 시험) — 배포본에선 무시 · v0.1.330 시험 모드(TN_SMOKE_OUT)는 배포본도 = 새 설정 폴더로 처음 켠 PC처럼 · 켜져 있는 앱과 안 부딪힘
 const _gotLock = app.requestSingleInstanceLock();
@@ -6113,6 +6137,7 @@ else {
     } catch (_) {}   // 🎞️ v0.1.212 효과 넣어 저장 = 내보내기 창만 자기 화면 녹화 허락
     { const cp = path.join(app.getPath('userData'), 'today-naejeon-config.json'); config = await loadConfig(cp); CONFIG_PATH = cp; }   // 🔧 다 읽은 뒤에 경로를 정함(읽는 사이 누가 saveConfig를 불러 빈 설정으로 덮어쓰지 않게)
     if (_secPlain) saveConfig();   // 🛡️ 예전 파일의 증표를 암호화해 다시 씀
+    await joinCodeBoot().catch(e => console.log('[join] 설치 코드 실패', e && e.message));   // 🎟️ v0.1.388 초대장에서 받은 설치 파일 = 처음부터 그 서버로
     if (config.commAsked == null) { config.commAsked = !!(config.deviceId || config.tutorialSeen); }   // 🏘️ 이미 쓰던 사람 = 기본 커뮤니티 그대로(묻지 않음) · 새로 설치 = 방 목록에서 한 번 물음
     if (config.baseUsed == null) {   // 🖧 v0.1.387 투데이 내전 서버를 쓰던 사람인지(사장님: 큐 입장 코드로 새로 들어온 사람에겐 서버 메뉴에 투데이 내전 서버를 안 보임)
       let old = false; try { const t = fs.statSync(app.getPath('userData')).birthtimeMs; old = t > 0 && t < Date.parse('2026-11-29T00:00:00+09:00'); } catch (_) {}   // 입장 코드(v0.1.299) 전에 깐 PC = 기존 사용자
@@ -6133,7 +6158,7 @@ else {
     if (!config.deviceId) { config.deviceId = 'td_' + Math.random().toString(36).slice(2, 11) + Date.now().toString(36); saveConfig(); }
     if (!(await termsGate())) { app._quitting = true; app.quit(); return; }   // 📜 v0.1.303 이용 약관에 동의해야 시작
     if (app.isPackaged) try { app.setAsDefaultProtocolClient(JOIN_SCHEME); } catch (_) {}   // 🎟️ v0.1.307 초대장 링크를 이 앱으로
-    _joinQ = joinCodeOf(process.argv);
+    _joinQ = joinCodeOf(process.argv) || _joinBoot;   // 🎟️ v0.1.388 설치 파일 코드를 바로 못 쓴 경우도 여기로
     createOverlay();
     createLeftPanel();
     createSlotWin();

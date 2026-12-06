@@ -80,3 +80,29 @@
         Goto tn_check
     ${endIf}
 !macroend
+
+; v0.1.388: 초대장 페이지에서 받은 설치 파일 = 이름에 「-join-입장코드」(pages/functions/dl.js ?c=) → 그 코드를 앱 설정 폴더 join-code.txt로
+;   앱이 처음 켤 때 읽고 지움 → 「어느 서버로」 카드 없이 그 서버로 바로(main joinCodeBoot) · 자동 업데이트 파일 이름엔 없음 = 아무것도 안 함
+;   브라우저가 같은 이름이면 「 (1)」을 붙여도 코드 뒤라 괜찮음 · 코드가 맞는지는 앱이 서버에서 확인
+!macro customInstall
+  StrCpy $R5 0
+  StrLen $R6 $EXEFILE
+  tn_jl:
+    IntCmp $R5 $R6 tn_jdone 0 tn_jdone
+    StrCpy $R7 $EXEFILE 6 $R5
+    StrCmp $R7 "-join-" 0 tn_jnext
+      IntOp $R5 $R5 + 6
+      StrCpy $R8 $EXEFILE 8 $R5
+      CreateDirectory "$APPDATA\today-naejeon"
+      ClearErrors
+      FileOpen $R9 "$APPDATA\today-naejeon\join-code.txt" w
+      ${ifNot} ${Errors}
+        FileWrite $R9 $R8
+        FileClose $R9
+      ${endIf}
+      Goto tn_jdone
+    tn_jnext:
+    IntOp $R5 $R5 + 1
+    Goto tn_jl
+  tn_jdone:
+!macroend

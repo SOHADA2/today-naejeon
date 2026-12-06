@@ -18,7 +18,7 @@ for (const page of ['join', 'tourney']) {   // 🗑️ 2026-12-03 서버 소개(
   fs.copyFileSync(path.join(R, 'docs', page + '.js'), path.join(D, page + '.js'));
 }
 // 설치 버튼 = /dl(pages/functions/dl.js) — servers.js의 GitHub 최신 파일 찾기를 덮어씀
-fs.writeFileSync(path.join(D, 'servers.js'), fs.readFileSync(path.join(R, 'docs', 'servers.js'), 'utf8') + "\n// 🟦 todaynaejeon.pages.dev = 설치 파일을 이 주소(/dl)로\nwindow.tnDlLinks = els => els.forEach(el => { if (el) el.href = '/dl'; });\n");
+fs.writeFileSync(path.join(D, 'servers.js'), fs.readFileSync(path.join(R, 'docs', 'servers.js'), 'utf8') + "\n// 🟦 todaynaejeon.pages.dev = 설치 파일을 이 주소(/dl)로\n// 🎟️ v0.1.388 초대장(/j/코드 · ?c=)에서 받으면 /dl?c=코드 = 설치 파일 이름에 코드 → 앱이 처음부터 그 서버로\nwindow.tnDlLinks = els => { const m = location.pathname.match(/^\\/j\\/([A-Za-z0-9-]{4,16})/) || location.search.match(/[?&]c=([A-Za-z0-9-]{4,16})/); const c = m ? m[1].toUpperCase().replace(/[^A-Z0-9]/g, '') : ''; const u = c.length === 8 ? '/dl?c=' + c : '/dl'; els.forEach(el => { if (el) el.href = u; }); };\n");
 // 📜 약관·처리방침 사본(이 주소 안에서 열림 · 「홈페이지」 돌아가기 = 뒤로)
 for (const page of ['terms', 'privacy']) {
   let h = fs.readFileSync(path.join(R, 'docs', page + '.html'), 'utf8');
