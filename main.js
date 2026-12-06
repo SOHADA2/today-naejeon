@@ -2043,7 +2043,7 @@ async function roomLeave(quiet) {
   if (wasHost) {   // 👑 남은 사람에게 넘김(없으면 비움)
     if (next) await handHost(next.key).catch(() => {}); else await releaseHost().catch(() => {});
   }
-  if (rest.length && account) {   // 🚪 v0.1.271 방 목록의 인원·이름·방장을 바로 고침(남은 사람 앱이 20초 뒤 다시 쓸 때까지 내가 남아 보이던 것)
+  if ((rest.length || String(id).startsWith(TM_PRE)) && account) {   // 🩹 v0.1.373 대회 경기 방은 비어도 남으니 마지막 사람이 나가도 인원 0으로(예전 = 「방에 1명」이 그대로 남음) · 🚪 v0.1.271 방 목록의 인원·이름·방장을 바로 고침(남은 사람 앱이 20초 뒤 다시 쓸 때까지 내가 남아 보이던 것)
     const mem = rest.map(m => m.name);
     await fbUpdate(`${CT}/roomList/${id}`, Object.assign({ n: mem.length, mem: mem.slice(0, 10).join('\n').slice(0, 400) }, wasHost && next ? { host: next.name } : {})).catch(() => {});
   }
@@ -6171,7 +6171,7 @@ app.on('before-quit', (e) => {
     jobs.push(fbSet(`${RP()}/lobby/order/${account.puuid}`, null));   // 🪑 그냥 끄면 자리 순서도 비움(업데이트 재시작은 그대로 = 다시 켜지면 같은 자리)
     const id = room.id, rest = roomMembers(id).filter(m => m.key !== account.puuid), mem = rest.map(m => m.name);
     const later = f => new Promise(r => setTimeout(r, 800)).then(f);   // 이미 나간 「방 살아 있음」 쓰기가 먼저 닿게(roomLeave와 같은 이유)
-    if (!rest.length) jobs.push(later(() => fbSet(`${CT}/roomList/${id}`, null)).then(w => w && w.ok ? fbSet(`${CT}/rooms/${id}`, null) : null));
+    if (!rest.length && !String(id).startsWith(TM_PRE)) jobs.push(later(() => fbSet(`${CT}/roomList/${id}`, null)).then(w => w && w.ok ? fbSet(`${CT}/rooms/${id}`, null) : null));   // 🏟️ 대회 경기 방은 지우지 않음(운영진이 닫음 · 규칙도 막음) → 아래에서 인원만 0으로
     else jobs.push(later(() => fbUpdate(`${CT}/roomList/${id}`, { n: mem.length, mem: mem.slice(0, 10).join('\n').slice(0, 400) })));
   }
   // 👑 v0.1.151 업데이트 재시작이면 방장 자리를 비우지 않고 2분 맡아 둠(at = 지금 + 1분 → 살아있음 판정 2분) — 다시 켜지면 onHostRec가 그대로 방장으로 되돌림(받는 사람 없음)

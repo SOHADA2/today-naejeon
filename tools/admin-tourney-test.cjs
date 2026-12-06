@@ -220,6 +220,13 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     // 🚨 2026-12-07 문제 경기 = 멈춤은 알림 줄 + 카드 표시 · 관전 안내 복사 버튼
     await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 600000, mem: '' }, { thold: true })`); await sleep(400);
     check('🚨 멈춘 경기 = 알림 줄 + 카드 표시 + 관전 안내 버튼', await js(`return !!document.querySelector('.lv-alert') && !!document.querySelector('.lv-m.prob') && !!document.querySelector('.lv-m [data-ta="spec"]')`));
+    // 🩹 2026-12-07 방에서 나간 사람 = 방 목록 칸(n·mem)이 그대로 남아도 「방 안」으로 안 보임(사장님 지적 · 대회 방은 비어도 안 지워져 마지막 사람이 나가면 아무도 안 고침)
+    { const mid = rid.slice(('tm_' + tid + '_').length), MM = (T2.matches || {})[mid] || {}, tmM = [MM.a, MM.b].map(x => T2.teams[x]).find(x => x && Object.keys(x.mem || {}).length) || tm0[1], pk = Object.keys(tmM.mem)[0], pn = tmM.mem[pk].n;
+      await js(`window.__db.today.presence = { ${JSON.stringify(pk)}: { name: 'x', tag: 'KR1', at: Date.now() + 60000, app: '0.1.372' } }; window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 900000, seen: Date.now() - 360000, n: 1, mem: ${JSON.stringify(pn)} }, {})`); await sleep(4500);
+      await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 900000, seen: Date.now() - 360000, n: 1, mem: ${JSON.stringify(pn)} }, {}); const c = document.querySelector('[data-bm="${mid}"]'); c && c.click()`); await sleep(500);
+      const st = await js(`const e = document.querySelector('.op-side .ro .ck-p[data-pk=${JSON.stringify(pk)}]'); return JSON.stringify([e ? e.className : null, (document.querySelector('.op-side .tn-room .mute') || {}).textContent || ''])`);
+      check('🩹 방에서 나간 사람 = 방 목록 칸이 남아도 「방 안」 아님 · 방에 0명', !!st && JSON.parse(st)[0] && !/rin/.test(JSON.parse(st)[0]) && /방에 0명/.test(JSON.parse(st)[1]), st);
+      await js(`delete window.__db.today.presence`); }
     // 🎧 2026-12-07 디스코드 = 기본 서버 화면에서도 큐 커뮤니티에 정한 디스코드를 씀(사장님: 운영 보드는 모두 큐 서버로 통일)
     await js(`window.__comms({ queue: { name: '큐', discord: { g: '1566809462537322496', n: 'Queue' } } })`);
     check('🎧 기본 서버 화면에서도 대회 디스코드 = 큐 서버', JSON.parse(await js(`return window.__tnDcCfg()`)).join('|') === 'queue|1566809462537322496'); }

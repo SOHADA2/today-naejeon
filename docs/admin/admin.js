@@ -875,7 +875,7 @@ function tmRoomHtml(t, m) {
   for (const side of ['a', 'b']) { const tm = t.teams[m[side]]; for (const [k, v] of Object.entries((tm && tm.mem) || {})) if (v) regs.push([k, `${tm.name} · ${v.n || k.slice(0, 6)}${v.r === 'cap' ? ' (팀장)' : v.r === 'sub' ? ' (후보)' : ''}`]); }
   const hostNm = L.host && L.host.name ? L.host.name : '없음';
   const dsTx = L.ds || _tmDsNew[id] ? `<span class="tag" title="디스코드 서버에서 이름에 이 번호가 든 카테고리(예: 「경기 ${L.ds || _tmDsNew[id]}」)의 「대기」 채널로 선수를 안내합니다">디스코드 경기 ${L.ds || _tmDsNew[id]}</span>` : '';
-  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${dsTx}<span class="mute">방에 ${Number(r.n) || mem.length}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
+  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${dsTx}<span class="mute">방에 ${tnRoomN(id, r)}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
     + `<div class="tr-a"><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}" title="두 팀이 다 안 모여도 5초 뒤 진영 줄다리기 → 시작(방에 있는 등록 선수로)">지금 시작</button>`
     + (L.thold ? `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="0">다시(자동 시작)</button>` : `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="1" title="다 모여도 자동으로 시작하지 않음">멈춤</button>`)
     + `<select data-tmhost="${esc(m.id)}" title="롤 로비를 만들고 결과를 기록하는 방장 · 비우면 1팀(대진표 왼쪽) 팀장"><option value="">방장: 자동(${esc(hostNm)})</option>${regs.map(([k, n]) => `<option value="${esc(k)}"${L.thost === k ? ' selected' : ''}>방장: ${esc(n)}</option>`).join('')}</select>`
@@ -906,6 +906,11 @@ function tnNextHtml(t, R, teams, nPts, IH, hasM, view) {
   }
   return '';
 }
+// 🩹 2026-12-07 「방 안」 = 접속 표시(실시간)를 먼저 믿음(사장님: 방에서 나왔는데 보드엔 여전히 방 안) — 방 목록 칸 n·mem은 방 사람 앱이 20초마다 고치는데
+//   대회 경기 방은 비어도 안 지워져 마지막 사람이 나가면 아무도 안 고침 → 「방에 1명」이 남았음 · 접속 표시가 없는 사람(손님 등)만 방 목록 칸을 보되 그것도 70초 안에 고친 것만
+const tnMemFresh = r => !!r && Date.now() - (r.seen || r.at || 0) < 70000;
+function tnInRoom(id, k, n, r, names) { const p = (S.presence || {})[k]; if (lvOn(p)) return String(p.room || '') === id; return tnMemFresh(r) && names.has(tnNm(n)); }
+function tnRoomN(id, r) { let n = 0; for (const p of Object.values(S.presence || {})) if (lvOn(p) && String(p.room || '') === id) n++; return n || (tnMemFresh(r) ? (Number(r.n) || String(r.mem || '').split(String.fromCharCode(10)).filter(Boolean).length) : 0); }
 function tnRoomSt(t, m) {   // 경기 하나의 지금 상태(관제판 카드 · 알림 줄)
   const id = tmRid(TSEL, m.id), r = S.tmr[id] || S.roomList[id], L = S.tml[id] || {}, rm = S.rooms[id] || {}, now = Date.now();
   if (m.how === 'bye') return { k: 'bye' };
@@ -914,8 +919,8 @@ function tnRoomSt(t, m) {   // 경기 하나의 지금 상태(관제판 카드 �
   if (!r) return { k: 'closed' };
   const ph = L.phase || (rm.session && rm.session.phase);
   const names = new Set((r.mem ? String(r.mem).split('\n') : Object.values(rm.members || {}).map(x => x && x.name)).filter(Boolean).map(tnNm));
-  const side = sd => { const tm = t.teams[m[sd]] || {}, mem = Object.values(tm.mem || {}).filter(Boolean), inN = mem.filter(x => names.has(tnNm(x.n))).length;
-    return { n: Math.min(TNC.MAIN_MAX, inN), miss: mem.filter(x => x.r !== 'sub' && !names.has(tnNm(x.n))).map(x => String(x.n || '?').replace(/#.*$/, '')) }; };
+  const side = sd => { const tm = t.teams[m[sd]] || {}, mem = Object.entries(tm.mem || {}).filter(([, x]) => x).map(([k, x]) => Object.assign({ k }, x)), inR = x => tnInRoom(id, x.k, x.n, r, names), inN = mem.filter(inR).length;
+    return { n: Math.min(TNC.MAIN_MAX, inN), miss: mem.filter(x => x.r !== 'sub' && !inR(x)).map(x => String(x.n || '?').replace(/#.*$/, '')) }; };
   const A = side('a'), B = side('b'), base = { id, r, L, A, B, age: now - (r.at || now), host: L.host && L.host.name };
   if (ph === 'teams' || ph === 'draft') return Object.assign(base, { k: 'game' });
   if (ph === 'vote') return Object.assign(base, { k: 'vote' });
@@ -972,7 +977,7 @@ function tnRosterHtml(t, m) {
   if (!m.ta || !m.tb || m.how === 'bye') return '';
   const id = tmRid(TSEL, m.id), r = t.st === 'live' ? (S.tmr[id] || (S.roomList || {})[id]) : null, names = new Set(r && r.mem ? String(r.mem).split('\n').filter(Boolean).map(tnNm) : []);
   const col = sd => { const tm = t.teams[m[sd]] || {}, mem = Object.entries(tm.mem || {}).filter(([, v]) => v).map(([k, v]) => Object.assign({ k }, v)).sort((a, b) => TN_RO[a.r || ''] - TN_RO[b.r || '']);
-    let n = 0; const rows = mem.map(x => { const s = tnPSt(x.k), inR = !!r && (s.tm === m.id || names.has(tnNm(x.n))); if ((r ? inR : s.on) && x.r !== 'sub') n++;
+    let n = 0; const rows = mem.map(x => { const s = tnPSt(x.k), inR = !!r && tnInRoom(id, x.k, x.n, r, names); if ((r ? inR : s.on) && x.r !== 'sub') n++;
       const st = inR ? ['rin', s.ig ? '경기 중' : '방 안'] : s.on ? ['ron', s.tm ? '다른 경기 방' : s.ig ? '게임 중' : s.room ? '다른 방' : '접속'] : ['roff', '미접속'];
       return `<div class="ck-p ${st[0]}${x.r === 'sub' ? ' sub' : ''}" data-pk="${esc(x.k)}" title="${esc(x.n || '')}"><i></i><b>${esc(tnShort(x.n))}</b>${x.r === 'cap' ? '<em>팀장</em>' : x.r === 'sub' ? '<em>후보</em>' : ''}<span class="st">${st[1]}</span></div>`; }).join('');
     return `<div class="ro-t ${sd}"><div class="ro-h"><b>${esc(tm.name || '?')}</b><span class="${n >= TNC.MAIN_MAX ? 'ok' : ''}">${r ? '방 안' : '접속'} ${Math.min(n, TNC.MAIN_MAX)}/${TNC.MAIN_MAX}</span></div>${rows || '<div class="mute" style="font-size:12px">등록 선수 없음</div>'}</div>`; };
