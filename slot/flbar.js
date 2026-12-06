@@ -1,13 +1,18 @@
 // 🏟️ v0.1.360 피어리스 가로줄(slot/flbar.html) — main updateFlBar가 fl-bar로 보냄 · 무한 애니메이션 없음
+//   v0.1.374 가운데 정렬 = 블루 묶음(왼쪽 · 가운데 쪽으로 붙음) | 가운데 제목(경고·위반이면 빨간 판) | 레드 묶음(오른쪽)
 const ICON = id => `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id)}.png`;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const bar = document.getElementById('bar'), hd = bar.querySelector('.hd'), gs = bar.querySelector('.gs'), msg = bar.querySelector('.msg');
+const bar = document.getElementById('bar'), hd = bar.querySelector('.hd'), sB = bar.querySelector('.sd.B'), sR = bar.querySelector('.sd.R');
 let _sig = '', _warn = 0;
-function fit() {   // 아이콘 크기 = 줄 하나에 다 들어가게(최대 34 · 최소 18)
-  const n = gs.querySelectorAll('.ic').length; if (!n) return;
-  let lab = 0; gs.querySelectorAll('.gl').forEach(e => { lab += e.offsetWidth + 8; });
-  const g = gs.querySelectorAll('.g').length, avail = gs.clientWidth - 32 - lab - 18 * (g - 1) - 3 * n;
-  bar.style.setProperty('--s', Math.max(18, Math.min(34, Math.floor(avail / n))) + 'px');
+function fit() {   // 아이콘 크기 = 양쪽 칸 중 좁은 쪽에 맞춰 같은 크기(최대 34 · 최소 18)
+  let s = 34;
+  for (const sd of [sB, sR]) { const n = sd.querySelectorAll('.ic').length; if (!n) continue; const gl = sd.querySelector('.gl'); const avail = sd.clientWidth - 32 - (gl ? gl.offsetWidth + 8 : 0) - 3 * n; s = Math.min(s, Math.floor(avail / n)); }
+  bar.style.setProperty('--s', Math.max(18, s) + 'px');
+}
+function grp(g, d, hard, vset, i0) {
+  let i = i0;
+  return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
+    + `<div class="ics">${g.list.map(c => `<span class="ic${Number(c) === Number(d.warn) || vset.has(Number(c)) ? ' hot' + (Number(c) !== _warn ? ' new' : '') : ''}" style="--i:${i++}"><img src="${ICON(c)}" alt=""></span>`).join('')}</div></div>`;
 }
 function draw(d) {
   d = d || {};
@@ -17,14 +22,14 @@ function draw(d) {
   const sig = JSON.stringify([d.mode, d.rn, d.n, d.groups, d.warn, viol]);
   if (sig !== _sig) {
     _sig = sig;
-    hd.innerHTML = `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : '쓴 팀만 못 씀'}</small>`;
-    let i = 0;
-    gs.innerHTML = (d.groups || []).map(g => `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
-      + `<div class="ics">${g.list.map(c => `<span class="ic${Number(c) === Number(d.warn) || vset.has(Number(c)) ? ' hot' + (Number(c) !== _warn ? ' new' : '') : ''}" style="--i:${i++}"><img src="${ICON(c)}" alt=""></span>`).join('')}</div></div>`).join('');
+    const G = d.groups || [], gB = G.find(g => g.side !== 'R'), gR = G.find(g => g.side === 'R');
+    sB.innerHTML = gB ? grp(gB, d, hard, vset, 0) : '';
+    sR.innerHTML = gR ? grp(gR, d, hard, vset, gB ? gB.list.length : 0) : '';
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
-    msg.innerHTML = d.warn ? '<em>BLOCKED</em><span>지금 올린 챔피언은 이 시리즈에서 못 씁니다 · 다른 챔피언을 골라 주세요</span>'
-      : viol.length ? `<em>VIOLATION</em><span>피어리스 위반 · ${vt} · 운영진에게 기록됩니다</span>` : '';
-    msg.classList.toggle('on', !!(d.warn || viol.length));
+    hd.className = 'hd' + (d.warn || viol.length ? ' bad' : '');
+    hd.innerHTML = d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
+      : viol.length ? `<em>VIOLATION</em><b>피어리스 위반</b><small title="${vt}">${vt} · 운영진에게 기록됩니다</small>`
+      : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : '쓴 팀만 못 씀'}</small>`;
     _warn = Number(d.warn) || 0;
     fit();
   }

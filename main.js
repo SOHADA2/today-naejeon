@@ -1004,7 +1004,7 @@ function updateSlotMarker(p) {   // p=[L,T,R,B] 원시 px(클라 감지됨)
 // 🏟️ v0.1.360 피어리스 가로줄(사장님: 피어리스 표시를 롤 클라 위쪽 가로줄로 · 피어리스 판일 때만 숨어 있다 위로 튀어나오게)
 //   창 = 클라 폭 × 58(1280 기준 · zoom) 투명·클릭 통과 · 클라 위쪽 가장자리 바로 위(화면 위에 자리가 없으면 클라 안쪽 맨 위)
 //   조건 = 대회 시리즈 + 피어리스(앞 판에 쓴 챔피언 있음) + 방 안 + 롤 사용자 설정 대기방 또는 챔피언 선택 + 게임 중 아님 + 클라 창에 붙어 있고 클라(또는 우리 창)가 맨 앞
-//   왼쪽 창 팀 화면의 피어리스 칸(flBox)은 이 줄이 보이는 동안 숨김(lobbyView fl.bar)
+//   왼쪽 창 팀 화면의 피어리스 칸(flBox)은 이 줄을 쓰면 안 보임(v0.1.374 · 가로줄을 끈 사람만 왼쪽 칸)
 let flWin = null, _flReady = false, _flSig = '', _flMsg = '', _flOn = false, _flHideT = null;
 function createFlWin() {
   flWin = new BrowserWindow({ width: 1280, height: 58, show: false, frame: false, transparent: true, hasShadow: false, backgroundColor: '#00000000',
@@ -1031,7 +1031,7 @@ function hideFlBar(now) {
   clearTimeout(_flHideT); _flHideT = setTimeout(() => { if (!_flOn && flWin && !flWin.isDestroyed()) flWin.hide(); }, 420);   // 다시 들어가는 움직임 뒤에 숨김
 }
 function updateFlBar(p) {
-  const okPh = (lobbyPhase === 'Lobby' && lobbyCustom === true) || lobbyPhase === 'ChampSelect';
+  const okPh = (lobbyPhase === 'Lobby' && lobbyCustom === true) || lobbyPhase === 'ChampSelect' || !!(sessionData && sessionData.phase === 'teams');   // 🏟️ v0.1.374 팀이 정해지면 바로(사장님: 처음부터 클라 위 가로줄로 · 왼쪽 창 칸 안 씀)
   const d = config.flbar !== false && p && !_floating && clientFg && room && !inGame && !replayBusy && okPh ? flBarData() : null;
   if (!d) { hideFlBar(); return; }
   if (!flWin || flWin.isDestroyed()) createFlWin();
@@ -1147,6 +1147,7 @@ function handleDockLine(line) {
   if (config.sidePanel !== false && !leftUserHid && sig !== leftDockedBounds) { leftDockedBounds = sig; applyDockLeft({ x: p[0], y: p[1], w, h }, ms); }
   if (ms || boot) applyRaise(); else evalRaise();   // 표시/숨김·위로 = 클라 활성 여부에 따라(다른 창 위에 안 뜨게) · 움직임 연출 땐 바로 보여야 보임
   updateSlotMarker(p);  // 📍 내 팀 마커
+  try { updateFlBar(p); } catch (_) {}   // 🏟️ v0.1.374 피어리스 가로줄도 클라를 움직일 때마다(예전 = 1초마다라 늦게 따라옴)
 }
 // 🪟 클라 창을 끄는 동안 위치 이벤트가 프레임보다 잦게 쏟아짐 → 줄마다 패널을 옮기면 투명창 재그리기가 밀려 끊김.
 //   각 줄은 '현재 상태 전체'(위치·활성)라 최신 1줄만 처리해도 의미 동일 → 최대 60fps로 묶어 처리(v0.1.55)
@@ -4615,7 +4616,7 @@ function flView() {   // 대기실·팀 화면용
   const ban = mySide ? flBan(mySide) : v.all, d = lobbyPhase === 'ChampSelect' && _csDraft ? _csDraft : null;
   const viol = d ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
   const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c) && !viol.some(v => v.s === mySide && v.c === c)) || 0;   // 이미 확정한 챔피언 = 경고 말고 위반으로(v0.1.363 · 롤 실기)
-  return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide, bar: _flOn };   // 🏟️ v0.1.360 bar = 클라 위 가로줄이 보이는 중(왼쪽 창 칸은 숨김)
+  return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide, bar: _flOn || config.flbar !== false };   // 🏟️ v0.1.360 bar = 클라 위 가로줄이 보이는 중(왼쪽 창 칸은 숨김)
 }
 function draftClean(d) {   // 기록에 넣을 모양(작게)
   if (!d || !Array.isArray(d.seq)) return null;

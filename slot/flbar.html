@@ -12,7 +12,7 @@
        ⚠️ 무한 애니메이션 금지(투명 창 = 움직이는 동안 창 전체를 다시 그림 · v0.1.5) */
     * { margin:0; box-sizing:border-box; }
     html, body { width:100%; height:100%; background:transparent; overflow:hidden; -webkit-user-select:none; font-family:var(--f-body); }
-    #bar { position:absolute; left:0; right:0; bottom:0; height:58px; display:flex; align-items:stretch;
+    #bar { position:absolute; left:0; right:0; bottom:0; height:58px;
       background:linear-gradient(180deg, rgba(17,27,36,.97), rgba(6,11,16,.98));
       clip-path:polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
       transform:translateY(102%); transition:transform .38s cubic-bezier(.3,0,.6,1); }
@@ -25,18 +25,28 @@
     body.inside #bar { top:0; bottom:auto; transform:translateY(-102%); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px)); }
     body.inside #bar.on { transform:none; }
 
-    .hd { flex:none; width:178px; padding:9px 0 0 22px; position:relative; }
-    .hd::after { content:''; position:absolute; right:0; top:12px; bottom:10px; width:1px; background:var(--gold-line); transform:skewX(-14deg); }
+    /* v0.1.374 가운데 정렬(사장님: 왼쪽으로 치우쳐 불편) = [블루 묶음 → 가운데로] [가운데 제목] [← 레드 묶음] · 롤처럼 블루 왼쪽·레드 오른쪽 */
+    #bar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+    .hd { position:relative; width:236px; padding:8px 18px 0; text-align:center; }
+    .hd::before, .hd::after { content:''; position:absolute; top:12px; bottom:10px; width:1px; background:var(--gold-line); transform:skewX(-14deg); }
+    .hd::before { left:0; } .hd::after { right:0; transform:skewX(14deg); }
     .hd em { display:block; font:700 11px/1 var(--f-num); letter-spacing:3.2px; color:var(--gold); font-style:normal; }
     .hd b { display:block; margin-top:3px; font:800 15px/1.15 var(--f-body); color:var(--ink); white-space:nowrap; }
     .hd b i { font-style:normal; color:var(--gold-hi); }
-    .hd small { display:block; margin-top:2px; font-size:10.5px; color:var(--dim); white-space:nowrap; }
+    .hd small { display:block; margin-top:2px; font-size:10.5px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .hd.bad { background:linear-gradient(180deg, rgba(200,50,70,.95), rgba(140,28,46,.95)); clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%); animation:msgIn .3s ease-out both; }
+    .hd.bad::before, .hd.bad::after { display:none; }
+    .hd.bad em, .hd.bad small { color:#fff; opacity:.9; } .hd.bad b { color:#fff; }
+    @keyframes msgIn { from { opacity:.2; transform:translateY(4px); } }
 
-    .gs { flex:1; min-width:0; display:flex; align-items:center; gap:18px; padding:0 14px 0 18px; }
+    .sd { min-width:0; display:flex; align-items:center; padding:0 16px; }
+    .sd.B { justify-content:flex-end; }
+    .sd.R { justify-content:flex-start; }
     .g { display:flex; align-items:center; gap:8px; min-width:0; --tc:var(--t1); --tr:74,168,255; }
-    .g.R { --tc:var(--t2); --tr:255,90,110; }
+    .g.R { --tc:var(--t2); --tr:255,90,110; flex-direction:row-reverse; }
     .g.dim { opacity:.55; }
     .g .gl { flex:none; display:flex; flex-direction:column; justify-content:center; padding-left:8px; border-left:3px solid var(--tc); max-width:96px; }
+    .g.R .gl { padding:0 8px 0 0; border-left:0; border-right:3px solid var(--tc); text-align:right; }
     .g .gl b { font:800 12px/1.2 var(--f-body); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .g .gl small { font:700 10px/1.2 var(--f-num); letter-spacing:1.4px; color:rgb(var(--tr)); white-space:nowrap; }
     .ics { display:flex; flex-wrap:nowrap; gap:3px; min-width:0; }
@@ -50,16 +60,10 @@
     .ic.hot::after { height:2.5px; background:var(--t2); }
     .ic.hot.new { animation:hot .5s cubic-bezier(.2,1.4,.4,1) both; }
     @keyframes hot { from { transform:scale(1.35); } }
-
-    .msg { flex:none; align-self:center; max-width:330px; margin-right:16px; padding:6px 14px 6px 12px; display:none; align-items:center; gap:8px;
-      background:linear-gradient(90deg, rgba(200,50,70,.92), rgba(150,30,50,.92)); clip-path:var(--cut-sm); color:#fff; font:700 12px/1.3 var(--f-body); word-break:keep-all; }
-    .msg.on { display:flex; animation:msgIn .3s ease-out both; }
-    .msg em { flex:none; font:700 11px/1 var(--f-num); letter-spacing:2px; font-style:normal; opacity:.85; }
-    @keyframes msgIn { from { opacity:0; transform:translateX(10px); } }
   </style>
 </head>
 <body>
-  <div id="bar"><div class="hd"></div><div class="gs"></div><div class="msg"></div></div>
+  <div id="bar"><div class="sd B"></div><div class="hd"></div><div class="sd R"></div></div>
   <script src="flbar.js"></script>
 </body>
 </html>
