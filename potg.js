@@ -658,8 +658,16 @@ module.exports = function makePotg(d) {
   // 🖼️ 스킨 일러스트 주소(v0.1.43) — CommunityDragon 챔피언 정보에서 그 스킨(크로마면 원래 스킨)의 가운데 맞춘 일러스트 1280×720 · 못 찾으면 기본 스킨
   const CD = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default';
   const cdPath = p => p ? CD + '/' + String(p).replace(/^\/lol-game-data\/assets\//i, '').toLowerCase() : null;
+  const _splashMemo = new Map();   // 🗳️ 2026-12-06 같은 챔피언·스킨은 그림 주소를 다시 안 받음(성공한 것만 · 앱을 켜 둔 동안)
   async function splashFor(championId, skin, kind) {   // kind 'load' = 로딩 화면 세로 그림(🗳️ 명장면 투표 카드)
     if (!championId) return null;
+    const mk = `${Number(championId)}:${Number(skin) || 0}:${kind || ''}`;
+    if (_splashMemo.has(mk)) return _splashMemo.get(mk);
+    const r = await splashForRaw(championId, skin, kind);
+    if (r) _splashMemo.set(mk, r);
+    return r;
+  }
+  async function splashForRaw(championId, skin, kind) {
     const j = await d.getJson(`${CD}/v1/champions/${Number(championId)}.json`);
     const skins = (j && j.skins) || []; if (!skins.length) return null;
     const want = Number(championId) * 1000 + (Number(skin) || 0);

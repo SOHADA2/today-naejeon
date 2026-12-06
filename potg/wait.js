@@ -73,7 +73,10 @@
     '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL',
     '결승 한타': 'GAME-WINNING FIGHT', '바론 한타': 'BARON FIGHT', 난타전: 'SLUGFEST', '에이스 한타': 'ACE', 한타: 'TEAMFIGHT' };
   const SPL = c => c.art || '';   // main potgWaitStart가 넣은 로딩 화면 그림(그 사람 스킨)
+  const _pre = new Set();   // 🗳️ 카드 그림 미리 받기(카드가 그려질 때 늦게 뜨지 않게 · 받은 주소는 브라우저가 기억)
+  function preload(v) { for (const c of (v && v.cands) || []) for (const u of [c.art].concat((c.ros || []).map(r => r.art))) if (u && !_pre.has(u)) { _pre.add(u); try { const im = new Image(); im.src = u; } catch (_) {} } }
   function vote(v) {
+    preload(v);
     const C = v.cands || [], open = !!v.vote.open, win = v.vote.win;
     const head = open
       ? `<div class="wv-h"><b>명장면 투표</b><span class="wv-sub">다시 보고 싶은 장면을 골라 주세요 · 가장 많이 고른 장면을 리플레이로 찍습니다</span><span class="wv-left" id="wv-left"></span></div>`
@@ -263,7 +266,7 @@
     document.documentElement.classList.remove('cover', 'ended'); document.documentElement.classList.add('wcover');   // v0.1.312 기다림도 롤 클라 전체를 덮음(사장님) · 배치 1280×720
     if (v.meCard && v.meCard.splash) room.style.setProperty('--wsp', `url("${v.meCard.splash}")`); else room.style.removeProperty('--wsp');   // 바탕 = 내 챔피언 일러스트를 아주 흐리게
     if (v.vote) { if (v.vote.open) { voteEnd = Date.now() + (v.vote.left || 0); voteDoneAt = 0; } else if (!voteDoneAt) voteDoneAt = Date.now(); }
-    V = v; room.style.display = '';
+    V = v; try { preload(v); } catch (_) {} room.style.display = '';
     if (first) { room.classList.add('enter'); clearTimeout(room._ent); room._ent = setTimeout(() => room.classList.remove('enter'), 2200); if (typeof coverIn === 'function') coverIn(); }   // v0.1.312 뜰 때 효과(재생과 같은 금빛 닦기)
     if (first) { autoAt = Date.now(); $('wr-steps').innerHTML = STEPS(v).map(s => `<span>${E(s)}</span>`).join(''); }
     $('wr-who').textContent = v.skipped ? '이 창은 닫을 때까지 계속 볼 수 있습니다'   // 🚫 v0.1.240 건너뛴 사람은 아래 알림 줄에
