@@ -1144,11 +1144,12 @@ function renderLobby() {
         box.dataset.sig = sig;
         // 🏟️ v0.1.391(사장님: 머리가 두 개 같음 · 카드가 직관적이지 않음) = 위 제목 줄과 한 장 · 마름모·막대 없앰 → 「입장 3/5명」 글 + 내 팀 표시 · 가운데 = 라운드 / VS(점수) / 판 수
         const bo = Math.max(1, Number(SC.bo) || 1), meK = (((L.members || []).find(x => x.me)) || {}).key, myT = meK && L.tnRoster ? L.tnRoster[meK] : null;
-        const side = (r, c, t, nm) => { const full = r.have >= r.need; return `<div class="tmc-t ${c}${myT === t ? ' me' : ''}"><b class="vs-n ${c}" title="${esc(nm)}">${esc(nm)}</b>`
-          + `<span class="tmc-in${full ? ' full' : ''}">${myT === t ? '<em>내 팀</em>' : ''}${full ? '입장 완료' : '입장'} <b class="num">${r.have}</b><i class="num">/${r.need}</i></span></div>`; };
-        box.innerHTML = `<div class="tmc-row">${side(ra, 't1', 'teamA', SC.a || '1팀')}`
-          + `<div class="tmc-mid"><small class="tmc-rn">${esc(SC.rn || '')}</small><span class="vs-x${S ? ' sc num' : ''}">${S ? serScore(S) : 'VS'}</span><small>${esc(BO_KO(bo) || '단판')}${S && bo > 1 ? ` · ${(Number(S.series.n) || 0) + 1}판째` : ''}</small></div>`
-          + `${side(rb, 't2', 'teamB', SC.b || '2팀')}</div>`;
+        // 🏟️ v0.1.392(사장님: 좌우 대칭은 팀 이름 길이가 다르면 빈 곳이 많음) = 두 팀을 위아래 두 줄(점수판) · 이름은 왼쪽부터 · 오른쪽 = 입장 n/5 · 시리즈 중이면 이긴 판 수
+        const w = (S && S.series && S.series.wins) || {};
+        const row = (r, c, t, nm) => { const full = r.have >= r.need; return `<div class="tmc-r ${c}${myT === t ? ' me' : ''}"><i class="tmc-bar"></i><b class="tmc-nm" title="${esc(nm)}">${esc(nm)}</b>${myT === t ? '<em class="tmc-me">내 팀</em>' : ''}`
+          + `<span class="tmc-in${full ? ' full' : ''}" title="방에 온 선수">${full ? '입장 완료' : '입장'} <b class="num">${r.have}</b><i class="num">/${r.need}</i></span>${S ? `<b class="tmc-w num" title="이긴 판">${Number(w[t]) || 0}</b>` : ''}</div>`; };
+        box.innerHTML = `<div class="tmc-meta"><b>${esc(SC.rn || '대회 경기')}</b><span>${esc(BO_KO(bo) || '단판')}${S && bo > 1 ? ` · ${(Number(S.series.n) || 0) + 1}판째` : ''}</span></div>`
+          + `<div class="tmc-rows">${row(ra, 't1', 'teamA', SC.a || '1팀')}${row(rb, 't2', 'teamB', SC.b || '2팀')}</div>`;
       } else if (box.dataset.sig !== sig) {
         box.dataset.sig = sig;
         box.innerHTML = `<div class="vs-top"><span class="vs-bo">${SC.tid ? '🏆 ' : ''}${serHead(SC, S ? (S.series.n || 0) + 1 : 0)}</span>${SC.tid && myIsHost && !L.tm ? '<button class="vs-x-btn" id="lb-vs-x" title="대회 경기 고른 것을 취소하고 보통 내전으로">취소</button>' : ''}</div>`

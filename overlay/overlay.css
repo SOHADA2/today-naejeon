@@ -987,19 +987,20 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-head.tmh .lb-rrow b { font-size:13px; font-weight:800; color:var(--gold-hi); letter-spacing:0; }
 .lb-head.tmh .tmh-cup { flex:none; font-style:normal; font-size:12px; }
 .lb-head.tmh + .lb-hostmenu { margin-top:0; }
-.lb-vs.tmc { margin-top:0; padding:12px 12px 11px; border-top:1px solid rgba(200,170,110,0.18); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); background:linear-gradient(100deg, rgba(70,130,210,0.16), rgba(70,130,210,0) 38%, rgba(210,70,90,0) 62%, rgba(210,70,90,0.16)), linear-gradient(180deg, #16222d, var(--bg-1)); }
-.lb-vs.tmc .tmc-row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; }
-.lb-vs.tmc .tmc-t { min-width:0; display:flex; flex-direction:column; gap:4px; }
-.lb-vs.tmc .tmc-t.t1 { align-items:flex-end; text-align:right; } .lb-vs.tmc .tmc-t.t2 { align-items:flex-start; text-align:left; }
-.lb-vs.tmc .vs-n { max-width:100%; font-size:19px; }
-.lb-vs.tmc .tmc-in { display:flex; align-items:baseline; gap:3px; font-size:11.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
-.lb-vs.tmc .tmc-in b { font:700 14px var(--f-num); color:var(--ink); } .lb-vs.tmc .tmc-in i { font:600 12px var(--f-num); font-style:normal; color:var(--dim); }
-.lb-vs.tmc .tmc-in.full { color:var(--teal, #5cb3a6); } .lb-vs.tmc .tmc-in.full b, .lb-vs.tmc .tmc-in.full i { color:var(--teal, #5cb3a6); }
-.lb-vs.tmc .tmc-in em { font-style:normal; margin-right:4px; padding:0 5px; font-size:10.5px; font-weight:800; color:#1a1206; background:var(--gold); }
-.lb-vs.tmc .tmc-mid { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:58px; }
-.lb-vs.tmc .tmc-mid small { font-size:10.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
-.lb-vs.tmc .tmc-mid .tmc-rn { color:var(--gold); max-width:90px; overflow:hidden; text-overflow:ellipsis; }
-.lb-vs.tmc .vs-x { font-size:16px; color:var(--ink-soft); } .lb-vs.tmc .vs-x.sc { font-size:24px; color:var(--ink); }
+.lb-vs.tmc { margin-top:0; padding:9px 10px 10px; border-top:1px solid rgba(200,170,110,0.18); clip-path:polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%); background:linear-gradient(100deg, rgba(70,130,210,0.16), rgba(70,130,210,0) 38%, rgba(210,70,90,0) 62%, rgba(210,70,90,0.16)), linear-gradient(180deg, #16222d, var(--bg-1)); }
+.lb-vs.tmc .tmc-meta { display:flex; align-items:baseline; gap:8px; margin-bottom:7px; font-size:11.5px; white-space:nowrap; }   /* 🏟️ v0.1.392 라운드 · 판 수 */
+.lb-vs.tmc .tmc-meta b { font-weight:800; color:var(--gold); } .lb-vs.tmc .tmc-meta span { font-weight:700; color:var(--dim); }
+.lb-vs.tmc .tmc-rows { display:flex; flex-direction:column; gap:4px; }
+.lb-vs.tmc .tmc-r { display:flex; align-items:center; gap:8px; min-width:0; height:34px; padding:0 10px 0 0; background:rgba(255,255,255,0.03); }
+.lb-vs.tmc .tmc-r.t1 { background:linear-gradient(90deg, rgba(70,130,210,0.20), rgba(70,130,210,0.03) 70%); } .lb-vs.tmc .tmc-r.t2 { background:linear-gradient(90deg, rgba(210,70,90,0.20), rgba(210,70,90,0.03) 70%); }
+.lb-vs.tmc .tmc-bar { flex:none; align-self:stretch; width:3px; } .lb-vs.tmc .t1 .tmc-bar { background:var(--t1); } .lb-vs.tmc .t2 .tmc-bar { background:var(--t2); }
+.lb-vs.tmc .tmc-nm { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:900; letter-spacing:-0.01em; }
+.lb-vs.tmc .t1 .tmc-nm { color:#8ec1ff; } .lb-vs.tmc .t2 .tmc-nm { color:#ff97a6; }
+.lb-vs.tmc .tmc-me { flex:none; font-style:normal; padding:0 5px; font-size:10.5px; font-weight:800; color:#1a1206; background:var(--gold); }
+.lb-vs.tmc .tmc-in { flex:none; margin-left:auto; display:flex; align-items:baseline; gap:3px; font-size:11.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
+.lb-vs.tmc .tmc-in b { font:700 15px var(--f-num); color:var(--ink); } .lb-vs.tmc .tmc-in i { font:600 12px var(--f-num); font-style:normal; color:var(--dim); }
+.lb-vs.tmc .tmc-in.full, .lb-vs.tmc .tmc-in.full b, .lb-vs.tmc .tmc-in.full i { color:var(--teal); }
+.lb-vs.tmc .tmc-w { flex:none; min-width:26px; margin-left:4px; padding-left:10px; text-align:right; font:700 22px var(--f-num); color:var(--ink); border-left:1px solid var(--line-2); }
 .lb-vs.tmc .vs-tm { margin-top:10px; }
 .lb-vs .vs-tm .tm-miss b { color:var(--ink); font-weight:700; }
 .lb-vs .vs-tm small { flex-basis:100%; font-size:11px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
