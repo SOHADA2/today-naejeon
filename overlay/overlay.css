@@ -1006,7 +1006,7 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .ta-label .side-tg { margin-left:6px; padding:1px 6px; font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:0.02em; vertical-align:2px; color:#fff; }
 .side-tg.blue { background:var(--t1); } .side-tg.red { background:var(--t2); }
 .tv-band .tv-side { display:block; margin-top:2px; font-size:11px; color:var(--ink-soft); }   /* 🏟️ 진영 */
-@media (max-width:340px) { .lb-vs .vs-tm { flex-wrap:wrap; } .lb-vs .vs-tm .tm-st { flex-basis:100%; } }   /* 🏟️ 좁은 창 = 진영 버튼은 다음 줄 */
+@media (max-width:340px) { .lb-vs .vs-tm:has([data-pick]) { flex-wrap:wrap; } .lb-vs .vs-tm:has([data-pick]) .tm-st { flex-basis:100%; } }   /* 🏟️ 좁은 창 = 진영 버튼(둘)만 다음 줄 · v0.1.384 「멈춤」·「다시」 하나는 같은 줄 */
 /* 🏟️ 2026-12-03 피어리스 */
 .fl-box { margin:6px 0 2px; padding:7px 10px; border:1px solid var(--line-2); background:rgba(3,9,16,0.6); }
 .fl-box.bad { border-color:var(--t2); }

@@ -440,8 +440,8 @@ function tmPop(T) {
   const picking = SDx && !SDx.pick && Date.now() > SDx.at + FP_MS - 200;
   if (T && T.ready && !T.hold && !SDx) {
     key = 'r' + T.ready.until; cd = T.ready.until;
-    h = `<div class="tp-k">모두 모였습니다</div><div class="tp-n num tp-cd"></div><div class="tp-t">초 뒤 진영을 정하고 <b>롤 로비로 이동합니다</b></div>`
-      + '<ul><li>두 팀장이 줄다리기로 진영(블루·레드)을 정합니다</li><li>롤 초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>롤 클라이언트를 켜 둔 채 기다려 주세요</li></ul>';
+    h = `<div class="tp-k">모두 모였습니다</div><div class="tp-n num tp-cd"></div><div class="tp-t">초 뒤 <b>진영을 정하고 시작합니다</b></div>`
+      + '<ul><li>롤 클라이언트를 켜 둔 채 기다려 주세요</li></ul>';   // v0.1.384 사장님: 두 줄로 밀림·같은 말 중복 → 한 줄씩 짧게
   } else if (picking) {   // 🏟️ v0.1.376 진영 고르기를 크게(사장님: 눈에 잘 띄게 — 줄 한 칸의 작은 버튼이라 놓치고 자동 블루가 됐음)
     const me = ((lobbyData && lobbyData.members) || []).find(x => x.me), mine = me && me.key === SDx.k, wnm = SDx.w === 2 ? SDx.tb : SDx.ta;
     cd = SDx.until;
@@ -462,7 +462,7 @@ function tmPop(T) {
       key = pk;
       const wnm = SDx.w === 2 ? SDx.tb : SDx.ta, blue = SDx.pick === 'blue';
       h = `<div class="tp-k">진영이 정해졌습니다</div><div class="tp-t"><b>${esc(wnm)}</b> 팀장의 선택${SDx.auto ? ' · 시간이 지나 자동' : ''}</div><div class="tp-side ${blue ? 'tp-b' : 'tp-r'}">${blue ? '블루 · 1팀 · 선픽' : '레드 · 2팀 · 마지막 픽'}</div>`
-        + '<ul><li>곧 롤 로비가 만들어지고 초대가 옵니다</li><li>초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>모두 들어오면 방장이 롤에서 「게임 시작」을 누릅니다</li></ul>';
+        + '<ul><li>롤 초대가 오면 자동으로 들어갑니다</li><li>자리·라인도 자동으로 옮겨집니다</li><li>방장이 롤 「게임 시작」을 누릅니다</li></ul>';
     }
   }
   if (!key || key === _tmPopOff) { if (p) p.style.display = 'none'; return; }
@@ -488,7 +488,7 @@ function tmLine(box, T, on) {
         : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루(선픽)</small></span>`)
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
       : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
-      : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 진영을 정하고 시작합니다</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
+      : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
       : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
     tmPop(T);
     if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }
@@ -1125,7 +1125,7 @@ function renderLobby() {
     //   [나중에] = 이 방에선 ① 건너뜀(팀이 정해질 때 앱이 방을 만듦 · 이 줄은 「롤 로비는 팀이 정해질 때 만듭니다 [지금 만들기]」)
     const box = el('lb-lol'), TNR = !!(L.tm || (L.series && L.series.tid));   // 🏟️ 2026-12-06 사장님 메모 8: 대회 경기 방은 내전 말투 대신 대회 경기 말투
     const h = G.invite && !myIsHost ? `<span class="lb-lol-t"><b>👑 ${esc(G.invite.from)}</b>님이 롤 ${normal ? '파티' : '방'}에 초대했습니다</span><button class="lb-mini" data-lol="accept">수락</button>`
-      : TMR && myIsHost ? (L.room && lolIdle && G.phase ? (G.inCustom ? lolMissRow(M, G) : '<span class="lb-lol-t"><span class="lb-lol-ic">🎮</span>경기 롤 로비는 두 팀이 모이면 앱이 자동으로 만듭니다</span>') : '')
+      : TMR && myIsHost ? (L.room && lolIdle && G.phase && G.inCustom ? lolMissRow(M, G) : '')   // 롤 로비 안내는 위 대회 줄·아래 상태 카드와 겹쳐 뺌(사장님: 같은 말 중복)
       : roomStep ? '<span class="lb-lol-t" title="롤에 ' + GN + ' 로비(사용자 설정 게임)를 이 방 이름으로 만들고(공개 목록엔 안 뜸) 앱 켠 방 사람들을 초대합니다"><span class="lb-lol-ic">🎮</span>' + (TNR ? '<b>경기 롤 로비</b>를 먼저 만들어 모입니다' : '<b>먼저 롤 로비</b>를 만들어 모입니다') + '</span><button class="lb-mini plain" data-lol="skip" title="' + (TNR ? '두 팀이 다 모이면 앱이 경기 롤 로비를 자동으로 만듭니다' : '롤 로비 없이 팀부터 짜기 · 팀이 정해질 때 앱이 롤 로비를 만듭니다') + '">' + (TNR ? '자동으로' : '나중에') + '</button>'
       : myIsHost && !normal && L.room && lolIdle && G.phase
         ? (G.inCustom ? (G.cmap === 11 || G.cmap === 12) && (G.cmap === 11) !== sr || (sr && G.cmap === 11 && G.cq && SR_PICK_KO[G.cq] && G.cq !== srPick)
@@ -1152,7 +1152,7 @@ function renderLobby() {
   const qState = !normal ? null : GAME_PHASES.includes(G.phase) ? 'game' : G.phase === 'Matchmaking' && P && P.leader ? 'search' : myParty && G.phase === 'Lobby' ? 'party' : 'none';
   { // 방장 안내 한 줄 — 지금 모자란 것·알아 둘 것 하나 + 그 일을 하는 작은 버튼(없으면 줄 자체가 없음)
     const cb = el('lb-caps'); let h = '';
-    if (myIsHost && !roomStep) {
+    if (myIsHost && !roomStep && !TMR) {   // 🏟️ v0.1.384 대회 경기 방 = 팀 인원은 위 대회 줄에 있음(중복)
       if (normal) {
         if (qState === 'party') h = `<span class="lb-hint"><b>롤 파티 ${P.n}/${P.max || 5}명</b> · 다 들어오면 큐를 시작합니다</span><button id="lb-reinv" class="lb-mini">다시 초대</button>`;
         else if (qState === 'none' && n > 5) h = '<span class="lb-hint">롤 파티는 <b>5명까지</b>입니다 · 앞에 앉은 5명만 초대합니다</span>';
@@ -1195,13 +1195,13 @@ function renderLobby() {
     if (noHost) h = `<div class="lb-stat-tx"><b>${L.hostStale ? `방장 ${esc(L.hostStale)}님이 1분 넘게 응답이 없습니다` : '아직 방장이 없습니다'}</b><small>방장이 방식을 고르고 팀을 짜요 · 경기 기록·투표 마감도 방장 앱이 합니다</small></div>`
       + `<button id="lb-hc-go" class="ui-btn-gold lb-hc-go">👑 ${L.hostStale ? '방장 이어받기' : '방장 하기'}</button>`;
     else if (login && (!myIsHost || TMR)) {
-      const sub = TMR ? '두 팀이 다 모이면 30초 뒤 진영을 정하고 자동으로 시작합니다 · 운영진이 진행합니다'
-        : me && me.st === 'spec' ? '관전 중입니다 · 「다시 참가하기」를 누르면 자리에 앉습니다'
+      const sub = me && me.st === 'spec' ? '관전 중입니다 · 「다시 참가하기」를 누르면 자리에 앉습니다'
         : normal ? (qState === 'game' ? '게임 진행 중입니다' : G.phase === 'Matchmaking' ? '큐를 잡는 중입니다' : P ? `롤 파티 ${P.n}/${P.max || 5}명 · 방장이 큐를 시작합니다` : '방장이 초대하면 자동으로 롤 파티에 들어갑니다')
         : TNM2 ? '대회 경기 · 방장이 두 팀을 확인하고 시작합니다'
         : manual ? '방장이 1팀·2팀을 직접 정하고 있습니다'
         : `방장이 시작하면 ${MODE_WAIT[L.mode] || MODE_WAIT.random}`;
-      h = `<div class="lb-stat-tx"><span class="lb-stat-top"><b class="lb-stat-m">${normal ? `<i>🎮</i>일반 · ${QN}` : `<i>⚔</i>${TNM2 ? '대회 경기 · ' + (BO_KO(L.series.bo) || '단판') : (sr ? '협곡 내전' : '내전') + ' · ' + (MODE_KO[L.mode] || '랜덤') + (L.series && L.series.bo > 1 ? ' · ' + BO_KO(L.series.bo) : '')}`}</b><span class="lb-stat-h" title="방장">👑 ${esc(hostNm)}</span></span><small>${sub}</small></div>`;
+      if (TMR) h = `<div class="lb-stat-tx"><span class="lb-stat-top"><b class="lb-stat-m"><i>⚔</i>대회 경기 · 자동 진행</b><span class="lb-stat-h" title="방장">👑 ${esc(hostNm || '')}</span></span></div>`;   // 🏟️ v0.1.384 판 수·인원·기다리는 사람은 위 대회 줄에만(한 줄)
+      else h = `<div class="lb-stat-tx"><span class="lb-stat-top"><b class="lb-stat-m">${normal ? `<i>🎮</i>일반 · ${QN}` : `<i>⚔</i>${TNM2 ? '대회 경기 · ' + (BO_KO(L.series.bo) || '단판') : (sr ? '협곡 내전' : '내전') + ' · ' + (MODE_KO[L.mode] || '랜덤') + (L.series && L.series.bo > 1 ? ' · ' + BO_KO(L.series.bo) : '')}`}</b><span class="lb-stat-h" title="방장">👑 ${esc(hostNm)}</span></span><small>${sub}</small></div>`;
     }
     st.style.display = h ? '' : 'none';
     st.className = 'lb-stat' + (noHost ? ' cta' : '');
