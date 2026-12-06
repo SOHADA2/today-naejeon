@@ -1103,10 +1103,10 @@ function renderLobby() {
     const SC = L.series || { bo: 1 }, box = el('lb-vs'), on = !normal && (SC.bo > 1 || !!SC.tid), S = sessionData && serOn(sessionData) && !sessionData.series.done && (!SC.tid || sessionData.series.mid === SC.mid) ? sessionData : null;
     box.style.display = on ? '' : 'none';
     if (on) {
-      const sig = [SC.bo, SC.a, SC.b, SC.tid, SC.mid, myIsHost, S ? serScore(S) + (S.series.n || 0) : ''].join('|');
+      const sig = [SC.bo, SC.a, SC.b, SC.tid, SC.mid, myIsHost, !!L.tm, S ? serScore(S) + (S.series.n || 0) : ''].join('|');
       if (box.dataset.sig !== sig) {
         box.dataset.sig = sig;
-        box.innerHTML = `<div class="vs-top"><span class="vs-bo">${SC.tid ? '🏆 ' : ''}${serHead(SC, S ? (S.series.n || 0) + 1 : 0)}</span>${SC.tid && myIsHost ? '<button class="vs-x-btn" id="lb-vs-x" title="대회 경기 고른 것을 취소하고 보통 내전으로">취소</button>' : ''}</div>`
+        box.innerHTML = `<div class="vs-top"><span class="vs-bo">${SC.tid ? '🏆 ' : ''}${serHead(SC, S ? (S.series.n || 0) + 1 : 0)}</span>${SC.tid && myIsHost && !L.tm ? '<button class="vs-x-btn" id="lb-vs-x" title="대회 경기 고른 것을 취소하고 보통 내전으로">취소</button>' : ''}</div>`
           + `<div class="vs-row"><b class="vs-n t1">${esc(SC.a || '1팀')}</b><span class="vs-x${S ? ' sc num' : ''}">${S ? serScore(S) : 'VS'}</span><b class="vs-n t2">${esc(SC.b || '2팀')}</b></div>`;
         const x = el('lb-vs-x'); if (x) x.onclick = () => lbAct(() => window.api.tourneyCancel());
       }
@@ -1114,7 +1114,9 @@ function renderLobby() {
     tmLine(box, L.tm, on);   // 🏟️ 대회 경기 방
   }
   const lolIdle = !G.phase || G.phase === 'None' || G.phase === 'Lobby';
-  const roomStep = !!(myIsHost && !normal && L.room && G.phase && lolIdle && !G.inCustom && _roomStepSkip !== L.room.id);   // 🪜 v0.1.216 ① 롤 로비 만들기 단계(롤이 켜져 있고 롤 로비에 없음)
+  // 🏟️ v0.1.383 운영 보드가 연 대회 경기 방(L.tm) = 앱이 다 진행(자동 입장 → 두 팀 모이면 30초 → 진영 → 롤 로비·초대·자리) → 방장(팀장) 수동 버튼(방식 칸 「대회 경기 · n판」·경기 시작·롤 로비 만들기·지금 만들기·취소)을 안 보임(사장님: 갈무리)
+  const TMR = !normal && !!L.tm;
+  const roomStep = !!(myIsHost && !normal && !TMR && L.room && G.phase && lolIdle && !G.inCustom && _roomStepSkip !== L.room.id);   // 🪜 v0.1.216 ① 롤 로비 만들기 단계(롤이 켜져 있고 롤 로비에 없음)
   { // 🎮 롤 초대 수락 = 방장 아님 · 방장 초대가 왔는데 자동 수락을 꺼 둔 사람만
     //   🎮 v0.1.213 방장 · 내전 = 롤 아수라장 로비를 지금 바로 만들고 초대(사장님: 일반 방 만드는 키는 있는데 내전 아수라장 키가 사라짐 — v0.1.193에서 「팀 정해지면 자동」으로 뺐던 것)
     //   팀을 짜기 전에 미리 롤 로비에 모여 있을 때 · 팀이 정해지면 그 판 다리로 다시 만들고 다시 초대하는 건 그대로(v0.1.188)
@@ -1123,6 +1125,7 @@ function renderLobby() {
     //   [나중에] = 이 방에선 ① 건너뜀(팀이 정해질 때 앱이 방을 만듦 · 이 줄은 「롤 로비는 팀이 정해질 때 만듭니다 [지금 만들기]」)
     const box = el('lb-lol'), TNR = !!(L.tm || (L.series && L.series.tid));   // 🏟️ 2026-12-06 사장님 메모 8: 대회 경기 방은 내전 말투 대신 대회 경기 말투
     const h = G.invite && !myIsHost ? `<span class="lb-lol-t"><b>👑 ${esc(G.invite.from)}</b>님이 롤 ${normal ? '파티' : '방'}에 초대했습니다</span><button class="lb-mini" data-lol="accept">수락</button>`
+      : TMR && myIsHost ? (L.room && lolIdle && G.phase ? (G.inCustom ? lolMissRow(M, G) : '<span class="lb-lol-t"><span class="lb-lol-ic">🎮</span>경기 롤 로비는 두 팀이 모이면 앱이 자동으로 만듭니다</span>') : '')
       : roomStep ? '<span class="lb-lol-t" title="롤에 ' + GN + ' 로비(사용자 설정 게임)를 이 방 이름으로 만들고(공개 목록엔 안 뜸) 앱 켠 방 사람들을 초대합니다"><span class="lb-lol-ic">🎮</span>' + (TNR ? '<b>경기 롤 로비</b>를 먼저 만들어 모입니다' : '<b>먼저 롤 로비</b>를 만들어 모입니다') + '</span><button class="lb-mini plain" data-lol="skip" title="' + (TNR ? '두 팀이 다 모이면 앱이 경기 롤 로비를 자동으로 만듭니다' : '롤 로비 없이 팀부터 짜기 · 팀이 정해질 때 앱이 롤 로비를 만듭니다') + '">' + (TNR ? '자동으로' : '나중에') + '</button>'
       : myIsHost && !normal && L.room && lolIdle && G.phase
         ? (G.inCustom ? (G.cmap === 11 || G.cmap === 12) && (G.cmap === 11) !== sr || (sr && G.cmap === 11 && G.cq && SR_PICK_KO[G.cq] && G.cq !== srPick)
@@ -1174,7 +1177,7 @@ function renderLobby() {
     const rb = el('lb-reinv'); if (rb) rb.onclick = async () => { if (rb.disabled) return; rb.disabled = true; rb.textContent = '초대 중…'; try { const r = await lolPartyGo(); rb.textContent = r && r.ok ? (r.total ? `${r.invited}명 초대함` : '초대할 사람 없음') : '다시 초대'; setTimeout(() => { rb.textContent = '다시 초대'; }, 2500); } finally { rb.disabled = false; } };
   }
   { // 방장 = [방식 ▾][시작] — 시작 버튼 글 = 누르면 일어날 일(못 누르면 모자란 것)
-    el('lb-gobar').style.display = myIsHost ? '' : 'none';
+    el('lb-gobar').style.display = myIsHost && !TMR ? '' : 'none';
     const go = el('lb-start');
     go.dataset.q = normal && L.lol ? qState : roomStep ? 'room' : '';   // 🎮 일반판: none 파티 만들고 초대 → party 큐 시작 → search 취소 → game · 🪜 내전 ① room = 롤 로비 만들기
     go.disabled = roomStep ? false : normal ? !go.dataset.q || qState === 'game' : TNM2 ? !sideOk : n < 2 || !capsOk || !sideOk;
@@ -1191,8 +1194,9 @@ function renderLobby() {
     const st = el('lb-stat'); let h = '';
     if (noHost) h = `<div class="lb-stat-tx"><b>${L.hostStale ? `방장 ${esc(L.hostStale)}님이 1분 넘게 응답이 없습니다` : '아직 방장이 없습니다'}</b><small>방장이 방식을 고르고 팀을 짜요 · 경기 기록·투표 마감도 방장 앱이 합니다</small></div>`
       + `<button id="lb-hc-go" class="ui-btn-gold lb-hc-go">👑 ${L.hostStale ? '방장 이어받기' : '방장 하기'}</button>`;
-    else if (login && !myIsHost) {
-      const sub = me && me.st === 'spec' ? '관전 중입니다 · 「다시 참가하기」를 누르면 자리에 앉습니다'
+    else if (login && (!myIsHost || TMR)) {
+      const sub = TMR ? '두 팀이 다 모이면 30초 뒤 진영을 정하고 자동으로 시작합니다 · 운영진이 진행합니다'
+        : me && me.st === 'spec' ? '관전 중입니다 · 「다시 참가하기」를 누르면 자리에 앉습니다'
         : normal ? (qState === 'game' ? '게임 진행 중입니다' : G.phase === 'Matchmaking' ? '큐를 잡는 중입니다' : P ? `롤 파티 ${P.n}/${P.max || 5}명 · 방장이 큐를 시작합니다` : '방장이 초대하면 자동으로 롤 파티에 들어갑니다')
         : TNM2 ? '대회 경기 · 방장이 두 팀을 확인하고 시작합니다'
         : manual ? '방장이 1팀·2팀을 직접 정하고 있습니다'
