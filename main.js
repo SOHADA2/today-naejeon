@@ -3834,7 +3834,7 @@ async function recordPotgClip(card, g) {
   //   → 이미 눌렀으면 녹화를 아예 부르지 않음(record()의 지우기는 부르는 순간 바로 일어나 그 뒤에 누른 건 그대로 먹음)
   if (_potgSkip) _recLog.push(`${new Date().toTimeString().slice(0, 8)} 🚫 녹화 시작 전에 건너뜀 → 리플레이 안 엶`);
   const t0 = Date.now(), recP = _potgSkip ? Promise.resolve(null) : replayRec.record({ gameId: g.id, parts: V ? partsFn : parts });
-  recP.catch(() => {}).finally(() => setTimeout(() => { replayBusy = false; }, 6000));   // 리플레이가 실제로 끝나고(닫히고) 조금 더 지나야 풀림(시간 초과로 먼저 카드를 보여줘도)
+  recP.catch(() => {}).finally(() => { setTimeout(() => { replayBusy = false; }, 6000); restoreClientAfterRec(); });   // 🪟 2026-12-06 사장님 메모 13: 녹화가 끝난 뒤에도 최소화된 롤 클라를 되살림(예전엔 녹화 중에만 되살려 → 끝난 뒤 클라가 최소화로 남음)   // 리플레이가 실제로 끝나고(닫히고) 조금 더 지나야 풀림(시간 초과로 먼저 카드를 보여줘도)
   const metas = [null, null], whys = [], secs = [null, null], ups = [], LIMIT = (H || V ? 260000 : 180000) + (V ? VOTE_MS : 0);
   try {
     const files = await Promise.race([recP, new Promise(r => setTimeout(() => r(null), LIMIT))]);
@@ -4008,6 +4008,15 @@ let _restoreBusy = false, _restoreN = 0, _restoreRec = null;
 function keepClientShown() {   // 도킹 줄이 「클라 없음」으로 바뀔 때 1번 불림(줄은 바뀔 때만 옴) → 최소화 애니메이션이 끝날 때를 놓치지 않게 0.3·1.5·4초 뒤 확인
   if (!replayBusy || process.platform !== 'win32') return;
   for (const ms of [300, 1500, 4000]) setTimeout(restoreClientOnce, ms);
+}
+function restoreClientAfterRec() {   // 녹화 끝 → 1·3.5·8초 뒤 최소화된 롤 클라를 포커스 안 뺏고 되살림(녹화한 판 직후에만 · 사용자가 일부러 내린 클라는 건드리지 않음)
+  if (process.platform !== 'win32') return;
+  for (const ms of [1000, 3500, 8000]) setTimeout(() => {
+    require('child_process').execFile('powershell.exe', psArgs('restore', RESTORE_PS), { windowsHide: true, timeout: 15000 }, (e, out) => {
+      const n = +((/(\d+)\s*$/.exec(String(out || '')) || [])[1] || 0);
+      if (n > 0) console.log('[replay] 녹화 뒤 최소화된 롤 클라 되살림');
+    });
+  }, ms);
 }
 function restoreClientOnce() {   // 녹화 중에만 · 녹화 한 번에 최대 8번(롤이 계속 다시 내리면 그만)
   if (!replayBusy || _restoreBusy) return;
