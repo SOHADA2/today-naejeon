@@ -733,6 +733,7 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .lv-ind{order:2;margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ok);white-space:nowrap;cursor:default}
 .lv-ind:not(.hide) + .who{margin-left:14px}
 .lv-ind i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(47,184,168,.18)}
+.lv-ind i.rx{animation:lvrx .7s ease-out 1}@keyframes lvrx{from{box-shadow:0 0 0 7px rgba(47,184,168,.45)}to{box-shadow:0 0 0 3px rgba(47,184,168,.18)}}
 .lv-ind small{font:600 12px var(--en);color:var(--ink-3);letter-spacing:.02em}
 .lv-ind.bad{color:var(--warn)} .lv-ind.bad i{background:var(--warn);box-shadow:0 0 0 3px rgba(224,162,78,.18)} .lv-ind.off{opacity:.45}
 .lv-card .lv-hint{font-size:12px;margin:-4px 0 6px}
@@ -767,7 +768,7 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 section.wz .tn-hd{padding:14px 18px 12px} section.wz .tn-hd h2{font-size:20px} section.wz .tn-steps{margin-top:10px;padding-top:10px} section.wz .tn-step{padding:7px 11px}
 @media (min-width:901px) and (min-height:620px){
   body:has(section.wz:not(.hide)) .wrap{padding-bottom:12px}
-  section.wz:not(.hide){display:flex;flex-direction:column;height:calc(100vh - var(--wzTop,130px) - 12px);min-height:520px}
+  section.wz:not(.hide){display:flex;flex-direction:column;position:sticky;top:var(--wzStick,64px);height:var(--wzH,calc(100vh - var(--wzTop,130px) - 12px));min-height:520px}   /* 2026-12-06 사장님 메모 3: 스크롤해도 아래 막대가 창 맨 아래에 붙게 높이를 지금 위치로 다시 맞춤(wzFit) */
   section.wz > *{flex:none}
   section.wz #tn-detail{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   section.wz #tn-detail > *{flex:none}
@@ -816,6 +817,10 @@ section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
 #tn-list{min-width:280px}
 #tn-list .tnb.new{margin-top:4px;padding-top:9px;border-top:1px solid var(--rule);color:var(--gold);font-weight:800;justify-content:flex-start}
 .tn-newc{margin-top:14px}
+.tn-adv{margin:10px 0 4px;border-top:1px solid var(--rule);padding-top:8px}.tn-adv>summary{cursor:pointer;color:var(--ink-3,#8b877d);font-size:12.5px;list-style:none}.tn-adv>summary::before{content:'▸ '}.tn-adv[open]>summary::before{content:'▾ '}.tn-adv>summary::-webkit-details-marker{display:none}
+/* 2026-12-06 사장님 메모 2: 점수 계산 방법 = 순서 + 묶음 */
+.tn-flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:10px 0 12px}.tn-flow>span{display:flex;flex-direction:column;gap:2px;padding:7px 11px;border:1px solid var(--rule);background:rgba(255,255,255,.02);font-size:13px;color:var(--ink,#e8e2d2)}.tn-flow>span small{font-size:11px;color:var(--ink-3,#8b877d)}.tn-flow>span i{font-style:normal;font-family:'Barlow Condensed',sans-serif;color:#c8aa6e;margin-right:6px}.tn-flow>span.r{justify-content:center;border-color:#c8aa6e;color:#f0d79a;font-weight:700}.tn-flow>em{align-self:center;font-style:normal;color:var(--ink-3,#8b877d)}
+.tn-pcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.tn-pcb{border:1px solid var(--rule);padding:10px 12px;display:flex;flex-direction:column;gap:8px}.tn-pcb h4{margin:0;font-size:13px;color:#c8aa6e;font-weight:700}.tn-pcb h4 small{margin-left:6px;font-weight:400;font-size:11px;color:var(--ink-3,#8b877d)}.tn-pcb label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.tn-pcb .u{display:inline-flex;align-items:center;gap:4px}.tn-pcb .in{width:72px}.tn-pcb.wide{grid-column:span 2}.tn-pwg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.tn-pwg label{flex-direction:column;align-items:stretch;gap:4px;font-size:12px;text-align:center}.tn-pwg .in{width:100%;padding:6px 4px;text-align:center}.tn-pcf{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}.tn-pcf .tn-help{margin:0}
 </style>
 </head>
 <body>

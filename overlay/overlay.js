@@ -1105,14 +1105,14 @@ function renderLobby() {
     //   🪜 v0.1.216(사장님: 실제 순서 = 방장이 「내가 방 만들게」 → 모이기 → 팀 짜기인데 큰 버튼이 바로 「팀장 2명 필요」라 거꾸로 보임) — 내전 방장 = 단계대로:
     //   ① 롤 로비가 없으면(롤 홈·일반 큐 대기방) 큰 버튼 = 「🎮 롤 로비 만들기」 · 이 줄 = 「먼저 롤 로비를 만들어 모입니다 [나중에]」 ② 방에 있으면 큰 버튼 = 팀 짜기 · 이 줄 = 「롤 로비에 있습니다 [방 사람 초대]」
     //   [나중에] = 이 방에선 ① 건너뜀(팀이 정해질 때 앱이 방을 만듦 · 이 줄은 「롤 로비는 팀이 정해질 때 만듭니다 [지금 만들기]」)
-    const box = el('lb-lol');
+    const box = el('lb-lol'), TNR = !!(L.tm || (L.series && L.series.tid));   // 🏟️ 2026-12-06 사장님 메모 8: 대회 경기 방은 내전 말투 대신 대회 경기 말투
     const h = G.invite && !myIsHost ? `<span class="lb-lol-t"><b>👑 ${esc(G.invite.from)}</b>님이 롤 ${normal ? '파티' : '방'}에 초대했습니다</span><button class="lb-mini" data-lol="accept">수락</button>`
-      : roomStep ? '<span class="lb-lol-t" title="롤에 ' + GN + ' 로비(사용자 설정 게임)를 이 방 이름으로 만들고(공개 목록엔 안 뜸) 앱 켠 방 사람들을 초대합니다"><span class="lb-lol-ic">🎮</span><b>먼저 롤 로비</b>를 만들어 모입니다</span><button class="lb-mini plain" data-lol="skip" title="롤 로비 없이 팀부터 짜기 · 팀이 정해질 때 앱이 롤 로비를 만듭니다">나중에</button>'
+      : roomStep ? '<span class="lb-lol-t" title="롤에 ' + GN + ' 로비(사용자 설정 게임)를 이 방 이름으로 만들고(공개 목록엔 안 뜸) 앱 켠 방 사람들을 초대합니다"><span class="lb-lol-ic">🎮</span>' + (TNR ? '<b>경기 롤 로비</b>를 먼저 만들어 모입니다' : '<b>먼저 롤 로비</b>를 만들어 모입니다') + '</span><button class="lb-mini plain" data-lol="skip" title="' + (TNR ? '두 팀이 다 모이면 앱이 경기 롤 로비를 자동으로 만듭니다' : '롤 로비 없이 팀부터 짜기 · 팀이 정해질 때 앱이 롤 로비를 만듭니다') + '">' + (TNR ? '자동으로' : '나중에') + '</button>'
       : myIsHost && !normal && L.room && lolIdle && G.phase
         ? (G.inCustom ? (G.cmap === 11 || G.cmap === 12) && (G.cmap === 11) !== sr || (sr && G.cmap === 11 && G.cq && SR_PICK_KO[G.cq] && G.cq !== srPick)
             ? `<span class="lb-lol-t" title="롤 로비는 그대로(나가지 않음) · 게임 설정만 바꿔요"><span class="lb-lol-ic">🎮</span>롤 로비가 <b>${G.cmap === 11 ? '협곡' + (SR_PICK_KO[G.cq] ? ' · ' + SR_PICK_KO[G.cq] : '') : '아수라장'}</b>입니다</span><button class="lb-mini" data-lol="make">${sr ? (G.cmap === 11 ? '픽 방식 바꾸기' : '협곡으로 바꾸기') : '아수라장으로 바꾸기'}</button>`
             : lolMissRow(M, G)
-          : '<span class="lb-lol-t"><span class="lb-lol-ic">🎮</span>롤 로비는 팀이 정해질 때 만듭니다</span><button class="lb-mini" data-lol="make">지금 만들기</button>')
+          : '<span class="lb-lol-t"><span class="lb-lol-ic">🎮</span>' + (TNR ? '경기 롤 로비는 두 팀이 모이면 자동으로 만듭니다' : '롤 로비는 팀이 정해질 때 만듭니다') + '</span><button class="lb-mini" data-lol="make">지금 만들기</button>')
         : '';
     box.style.display = h ? '' : 'none';
     if (box.dataset.h !== h) { box.innerHTML = h; box.dataset.h = h; }
@@ -1164,7 +1164,7 @@ function renderLobby() {
     go.disabled = roomStep ? false : normal ? !go.dataset.q || qState === 'game' : TNM2 ? !sideOk : n < 2 || !capsOk || !sideOk;
     go.classList.toggle('normal', normal && (!go.dataset.q || qState === 'game'));
     go.classList.toggle('qcancel', qState === 'search' && !!go.dataset.q);
-    go.textContent = roomStep ? '롤 로비 만들기' : normal ? (!go.dataset.q ? '일반판 진행 중' : qState === 'game' ? '게임 진행 중' : qState === 'search' ? '큐 잡는 중 · 취소' : qState === 'party' ? `큐 시작 · ${P.n}/${P.max || 5}` : '파티 만들고 초대')
+    go.textContent = roomStep ? (TNM2 ? '경기 롤 로비 만들기' : '롤 로비 만들기') : normal ? (!go.dataset.q ? '일반판 진행 중' : qState === 'game' ? '게임 진행 중' : qState === 'search' ? '큐 잡는 중 · 취소' : qState === 'party' ? `큐 시작 · ${P.n}/${P.max || 5}` : '파티 만들고 초대')
       : TNM2 ? (sideOk ? `경기 시작 · ${sA.length} : ${sB.length}` : '두 팀 선수가 필요합니다')
       : n < 2 ? '2명부터 시작' : !capsOk ? '팀장 2명 필요'
       : manual ? (sNone.length ? `팀 미정 ${sNone.length}명` : !sideOk ? '두 팀에 1명 이상' : `시작 · ${sA.length} : ${sB.length}`)
@@ -1237,6 +1237,8 @@ if (window.api.onKicked) window.api.onKicked(d => {   // 🚪 v0.1.217 · 🛡�
 });
 window.api.getHostNotice().then(d => { _hostNote = d || null; renderHostNote(); }).catch(() => {});
 function renderHostNote() {
+  const tnRoom = !!(lobbyData && (lobbyData.tm || (lobbyData.series && lobbyData.series.tid)));   // 🏟️ 2026-12-06 사장님 메모 6: 대회 경기 방은 운영진이 방장(=팀장)을 정해 줌 → 「이제 내가 방장입니다」 안내 안 띄움
+  if (tnRoom && myIsHost && _hostNote) { _hostNote = null; window.api.hostNoticeOk(); }
   const box = el('hn'), n = myIsHost ? _hostNote : null;
   box.style.display = n ? '' : 'none';
   if (!n) { box.innerHTML = ''; delete box.dataset.sig; return; }

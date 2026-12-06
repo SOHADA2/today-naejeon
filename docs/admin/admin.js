@@ -364,7 +364,7 @@ $('reload2').onclick = load;
 //   화면이 보이는 동안만 5초마다 가벼운 칸(접속·방 목록·가입·신고)만 REST로 다시 받음 · 30초마다 계정·운영 기록·대회
 //   ⚠️ 실시간 연결(SSE)은 쓰지 않음 = 서버 동시 접속 100에 셈 → 선수 자리를 뺏고 꽉 차면 보드가 안 열림(2026-11-30 실측)
 //   바뀐 칸만 다시 그림 · 입력 중·끌기 중인 화면은 건드리지 않음 · 경기 기록·방 안 자료(rooms)는 안 받음(크기 때문)
-const LIVE_MS = 5000, LIVE_SLOW = 30000;
+const LIVE_MS = 3000, LIVE_SLOW = 30000;   // 🔴 2026-12-06 사장님 메모 1·4: 접속·방·신고를 3초마다(예전 5초) · 대회 선수 입장도 더 빨리 보이게(전송량: 화면 하나 시간당 ~17MB)
 let _lvT = null, _lvBusy = false, _lvSlowAt = 0, _lvOk = 0, _lvFail = 0, _lvSig = {}, SEEN = null;
 const LEFT = {};   // 나간 사람 {키: {at, name, tag}} — 10분 동안 「나감」으로 보임
 const lvSig = v => JSON.stringify(v == null ? null : v);
@@ -454,7 +454,8 @@ function lvInd() {
   el.classList.remove('hide');
   const s = Math.max(0, Math.round((Date.now() - _lvOk) / 1000)), bad = _lvFail >= 2 || s > 30;
   el.classList.toggle('bad', bad); el.classList.toggle('off', document.hidden);
-  el.innerHTML = `<i></i>${bad ? '연결 확인 중' : '실시간'}<small>${bad ? `${s}초 전 받음` : s < 2 ? '방금' : s + '초 전'}</small>`;
+  el.innerHTML = `<i></i>${bad ? '연결 확인 중' : '실시간'}<small>${bad ? `${s}초 전 받음` : s > 12 ? `${s}초 전` : '연결됨'}</small>`;   // 🔴 매번 「n초 전」이 0으로 되돌아가 3초마다 리셋되는 것처럼 보이던 것 → 정상일 땐 「연결됨」 · 받을 때마다 점만 한 번 빛남
+  if (_lvOk !== el._ok) { el._ok = _lvOk; const d = el.querySelector('i'); if (d) { d.classList.remove('rx'); void d.offsetWidth; d.classList.add('rx'); } }
   el.title = '화면이 보이는 동안 5초마다 접속·방·가입·신고를 다시 받습니다(계정·운영 기록·대회는 30초) · 다른 탭으로 가면 멈춤';
 }
 $('lv-list') && ($('lv-list').onclick = e => { const r = e.target.closest('.lv-row[data-k]'); if (r) openPerson(r.dataset.k); });
@@ -679,10 +680,12 @@ function tnMatchDetail(t, R) {
   const A = m.ta, B = m.tb, cls = x => m.win && x ? (m.win === x.id ? 'win' : 'lose') : '', multi = R.byRound[m.r - 1].matches.length > 1;
   return `<div class="tn-det"><div class="h"><b>${esc(m.rn)}${multi ? ' ' + m.no + '경기' : ''}</b><span>${esc(m.mode || TNC.BO_KO(m.bo))}</span><span class="tag${m.state === 'live' ? ' gold' : ''}">${tnStt(m)}</span></div>`
     + `<div class="vs"><b class="${cls(A)}">${A ? esc(A.name) : '미정'}</b><em>${A && B ? (m.games.length || m.state === 'done' ? m.sa + ' : ' + m.sb : 'VS') : '–'}</em><b class="${cls(B)}">${B ? esc(B.name) : '미정'}</b></div>`
+    + tmRoomHtml(t, m)   // 🛎️ 2026-12-06 사장님 메모 7: 경기 방(지금 시작·멈춤)을 맨 위로 — 아래에 숨어 있었음
     + (m.games.length ? `<ul class="gms">${m.games.map((g, i) => `<li>${i + 1}판 · ${esc((t.teams[g.w] || {}).name || '?')} 승${g.day ? ' · ' + esc(g.day.slice(5)) : ''}</li>`).join('')}</ul>` : `<p class="mute" style="margin:0 0 12px;font-size:12.5px">${A && B ? '아직 기록된 판이 없습니다 · 경기 방을 열면 두 팀 선수 앱이 자동으로 들어가고, 판이 끝나면 결과가 여기에 쌓입니다' : '앞 경기가 끝나면 두 팀이 정해집니다'}</p>`)
+    + (m.how !== 'bye' && m.state !== 'done' && A && B ? '<details class="tn-adv"><summary>경기 시간 · 승자 직접 정하기(보통은 필요 없음)</summary>' : '')
     + (m.how !== 'bye' && m.state !== 'done' ? `<label>경기 시간(대회 페이지에 「남은 시간」으로 보임)</label><div class="row tn-when"><input type="datetime-local" class="in" data-when="${esc(m.id)}" value="${esc(tnLocal((t.matches[m.id] || {}).when))}"><button class="btn sm gold" data-ta="when" data-k="${esc(m.id)}">저장</button>${(t.matches[m.id] || {}).when ? `<button class="btn sm" data-ta="whenclr" data-k="${esc(m.id)}">지우기</button>` : ''}</div><div class="tn-whenq">${[['30', '30분 뒤'], ['60', '1시간 뒤'], ['t20', '오늘 20시'], ['t21', '오늘 21시'], ['n20', '내일 20시']].map(([v, n]) => `<button class="btn sm" data-ta="whenq" data-k="${esc(m.id)}" data-v="${v}">${n}</button>`).join('')}</div>` : '')
     + (A && B && m.how !== 'bye' ? `<label>승자 정하기(기권·몰수일 때 · 「자동」 = 기록된 판으로)</label><select data-tw="${esc(m.id)}"><option value="">자동</option><option value="${esc(A.id)}"${t.matches[m.id].win === A.id ? ' selected' : ''}>${esc(A.name)} 승</option><option value="${esc(B.id)}"${t.matches[m.id].win === B.id ? ' selected' : ''}>${esc(B.name)} 승</option></select>` : '')
-    + tmRoomHtml(t, m)
+    + (m.how !== 'bye' && m.state !== 'done' && A && B ? '</details>' : '')
     + (m.games.length ? `<div class="row"><button class="btn sm red" data-ta="rclr" data-k="${esc(m.id)}">기록된 판 지우기</button></div>` : '') + '</div>';
 }
 // 🏟️ 2026-12-03 대회 경기 방(사장님: 대회 시작 → 경기마다 방 자동 · 선수는 앱이 알아서 그 방으로 · 다 모이면 자동 시작 · 운영 페이지에서도 조정)
@@ -855,6 +858,13 @@ function tnLiveHtml(t, R) {
 }
 // 🧭 2026-12-04 준비 중 대회 = 아래 고정 줄(이전 · 만들기 취소 | 지금 단계 안내 | 다음)
 const WZ_LAB = { pts: '참가자·점수', teams: '팀 등록', ih: '판 짜기', matches: '대진', start: '시작 확인' };
+function wzFit() {   // 🪟 2026-12-06 사장님 메모 3: 단계 화면 높이 = 창 맨 아래까지(스크롤 위치가 바뀌어도 아래 막대가 창 밑에 붙고 빈 공간 없음)
+  const sec = document.querySelector('section.wz:not(.hide)'); if (!sec) return;
+  const hd = document.querySelector('header.top'), stick = hd ? Math.round(hd.getBoundingClientRect().bottom) + 8 : 64;
+  sec.style.setProperty('--wzStick', stick + 'px');
+  sec.style.setProperty('--wzH', Math.max(520, window.innerHeight - Math.max(Math.round(sec.getBoundingClientRect().top), stick) - 12) + 'px');
+}
+{ let _wzr = 0; const q = () => { if (_wzr) return; _wzr = requestAnimationFrame(() => { _wzr = 0; wzFit(); }); }; window.addEventListener('scroll', q, { passive: true }); window.addEventListener('resize', q); }
 function tnWzBar(t, view, WZ, o) {
   const i = Math.max(0, WZ.indexOf(view)), prev = i > 0 ? WZ[i - 1] : null, next = i < WZ.length - 1 ? WZ[i + 1] : null, lab = v => v === 'matches' && t.fmt !== 'se' ? '경기' : WZ_LAB[v];
   const short = o.teams.map(x => ({ x, n: TNC.MAIN_MAX - TNC.rosterCount(x).main })).filter(z => z.n > 0);
@@ -981,7 +991,7 @@ function renderTourDetail() {
   { const pk = $('tn-pick'), home = document.querySelector('.tn-pick'); if (pk && home && box.contains(pk)) home.appendChild(pk); }   // 다시 그리기 전에 「대회 목록」 버튼을 제자리로(지워지지 않게)
   box.innerHTML = h;
   { const slot = box.querySelector('.tn-pk-slot'), pk = $('tn-pick'); if (slot && pk) slot.appendChild(pk); }
-  { const sec = box.closest('section'); if (sec) { sec.classList.toggle('wz', wz); if (wz) { const y = sec.getBoundingClientRect().top + window.scrollY; sec.style.setProperty('--wzTop', Math.round(y) + 'px'); } } }
+  { const sec = box.closest('section'); if (sec) { sec.classList.toggle('wz', wz); if (wz) { const y = sec.getBoundingClientRect().top + window.scrollY; sec.style.setProperty('--wzTop', Math.round(y) + 'px'); } } wzFit(); }
   box.querySelectorAll('[data-wz]').forEach(b => b.onclick = () => { const i = WZ.indexOf(view), go = b.dataset.wz === 'prev' ? WZ[Math.max(0, i - 1)] : WZ[Math.min(WZ.length - 1, i + 1)];
     if (b.dataset.wz === 'next' && !tnWzOk(t, go, { teams, hasM, nPts, IH })) return;
     TVIEW = go; renderTourDetail(); try { window.scrollTo(0, 0); } catch (_) {} });
@@ -1277,12 +1287,15 @@ function tnPtsHtml(t, PC, EV) {
     if (p.src === 'admin') return `<small class="src" title="운영진이 고친 값 · 「앱 랭크로 채우기」에서 빠짐${a ? ' · 앱 랭크: ' + esc(TNC.TIER_KO[a.t || a.ht] || '') : ''}">직접 입력</small>`;
     return a ? '<small class="src">앱 랭크 있음</small>' : (p.t ? '' : `<small class="src no" title="이 사람 앱이 아직 랭크를 올리지 않았습니다(앱 v0.1.338부터 롤 로그인 때 올림) · 직접 넣어 주세요">랭크 미확인</small>`); };
   const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
-    + `<p class="tn-help">대회 점수 = 공식 랭크(현재와 최고를 섞음)${sr ? ' + 포지션(주 0 · 부 · 그 밖 감점)' : ''} + 평가전(이 서버 내전 최근 ${PC.evDays}일 승패 · 최대 ±${PC.evMax}) + 운영진 조정${sr ? ' → × 포지션 가중치' : ''} · 브론즈 30 · 실버 38 · 골드 46 · 플래티넘 54 · 에메랄드 62 · 다이아 70 · 마스터 78(한 단계 2점)</p>`
-    + (sr ? `<div class="tn-pw"><span class="lb">포지션 가중치</span>${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div>`
-      + `<div class="tn-pw"><span class="lb">포지션 감점</span><label>부 포지션<input class="in" type="number" step="1" max="0" min="-30" value="${PC.sub}" data-pc="sub"${dis}></label><label>그 밖<input class="in" type="number" step="1" max="0" min="-30" value="${PC.off}" data-pc="off"${dis}></label>`
-      : `<div class="tn-pw">`) + `<label>최고 티어 반영 %<input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.hi * 100)}" data-pc="hi"${dis}></label><label>평가전 기간(일)<input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}></label><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button></div>`
-    + `<p class="tn-help warn">가중치·감점은 아직 실제 대회 기록이 없어 가정값입니다(멸망전처럼 정글·미드 조금 높게 · 서포터 조금 낮게) · 대회를 치르며 고쳐 주세요</p>`
-    + `<div class="tn-pw"><span class="lb">팀 점수 상한</span><label>상한<input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button><span class="tn-help" style="margin:0">팀장이 고를 때 넘으면 안 되는 5명 합 · 팀 카드에 막대로 보입니다</span></div></div>`;
+    + `<div class="tn-flow" title="선수 한 명의 대회 점수가 만들어지는 순서"><span><i>1</i>공식 랭크<small>현재·최고를 섞음</small></span><em>+</em>${sr ? '<span><i>2</i>포지션 감점<small>주 0 · 부 · 그 밖</small></span><em>+</em>' : ''}<span><i>${sr ? 3 : 2}</i>평가전<small>최근 ${PC.evDays}일 · 최대 ±${PC.evMax}</small></span><em>+</em><span><i>${sr ? 4 : 3}</i>운영진 조정<small>표에서 직접</small></span>${sr ? '<em>×</em><span class="fx"><i>5</i>포지션 가중치<small>아래 표</small></span>' : ''}<em>=</em><span class="r">대회 점수</span></div>`
+    + `<div class="tn-pcg">`
+    + `<div class="tn-pcb"><h4>랭크·평가전</h4><label>최고 티어 반영<span class="u"><input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.hi * 100)}" data-pc="hi"${dis}>%</span></label><label>평가전 기간<span class="u"><input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}>일</span></label></div>`
+    + (sr ? `<div class="tn-pcb wide"><h4>포지션 가중치<small>점수에 곱함</small></h4><div class="tn-pwg">${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div></div>`
+      + `<div class="tn-pcb"><h4>포지션 감점<small>주 포지션이 아닐 때</small></h4><label>부 포지션<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.sub}" data-pc="sub"${dis}>점</span></label><label>그 밖<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.off}" data-pc="off"${dis}>점</span></label></div>` : '')
+    + `<div class="tn-pcb"><h4>팀 점수 상한<small>5명 합</small></h4><label>상한<span class="u"><input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}>점</span></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button></div>`
+    + `</div>`
+    + `<div class="tn-pcf"><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button><span class="tn-help warn">가중치·감점은 실제 대회 기록이 없어 가정값입니다(정글·미드 조금 높게 · 서폿 조금 낮게) · 대회를 치르며 고쳐 주세요</span></div>`
+    + `<details class="tn-adv"><summary>티어별 기본 점수 보기</summary><p class="tn-help">브론즈 30 · 실버 38 · 골드 46 · 플래티넘 54 · 에메랄드 62 · 다이아 70 · 마스터 78(한 단계 2점)</p></details></div>`;
   const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people(true).filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="참가자 더하기 · 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length ? '<span class="mute">찾는 사람이 없습니다(기록 공개 동의한 계정만)</span>' : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
@@ -1458,7 +1471,10 @@ function tnAct(b) {
   if (a === 'rmclose' || a === 'rmdone') { const R2 = TNC.resolve(t), ids = a === 'rmclose' ? [tmRid(TSEL, k)] : Object.keys(S.tmr).filter(id => { const m2 = R2.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
     if (!ids.length) return; if (!confirm(a === 'rmclose' ? '이 경기 방을 닫을까요?\n방에 있는 사람은 「운영자가 방을 닫았습니다」 안내와 함께 나갑니다(진행 중인 판이면 기록이 안 남을 수 있음).' : `끝난 경기 방 ${ids.length}개를 닫을까요?`)) return;
     return tnDo(async () => { await tnDcClose(t, ids).catch(() => {}); for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); } await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); _tmLoadAt = 0; tmLoad(true); }, '경기 방을 닫았습니다'); }
-  if (a === 'rmgo') { if (!confirm('이 경기를 지금 시작할까요?\n방에 있는 등록 선수로 5초 뒤 진영을 정하고 팀을 확정합니다(방장 앱이 방에 있어야 함).')) return;
+  if (a === 'rmgo') {
+    { const st = tnRoomSt(t, TNC.resolve(t).matches[k]);   // 🛑 2026-12-06 사장님 메모 10: 한 팀이 방에 없으면 앱이 조용히 시작을 안 했음 → 먼저 알려 줌
+      if (st && st.A && st.B && (!st.A.n || !st.B.n)) return toast(`${!st.A.n ? '1팀' : '2팀'} 등록 선수가 아직 방에 없습니다 · 두 팀에서 한 명 이상씩 들어와야 시작할 수 있습니다(혼자 시험은 안 됨 · 부계정이나 다른 선수를 같이 넣어 주세요)`, true); }
+    if (!confirm('이 경기를 지금 시작할까요?\n방에 있는 등록 선수로 5초 뒤 진영을 정하고 팀을 확정합니다(방장 앱이 방에 있어야 함).')) return;
     return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, { tgo: Date.now(), thold: null }); _tmLoadAt = 0; }, '시작 신호를 보냈습니다 · 방장 앱이 받으면 5초 뒤 시작'); }
   if (a === 'rmhold') { const on = b.dataset.v === '1';
     return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, on ? { thold: true, tready: null, tside: null } : { thold: null }); _tmLoadAt = 0; }, on ? '자동 시작을 멈췄습니다' : '자동 시작을 다시 켰습니다'); }
