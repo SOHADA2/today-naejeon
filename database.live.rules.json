@@ -2,7 +2,7 @@
   "rules": {
     "on": {
       "$srv": {
-        ".read": "auth != null && auth.token.riot === true",
+        ".read": "auth != null && (auth.token.riot === true || auth.token.ops === '*' || auth.token.ops === $srv)",
         "$uid": {
           ".write": "auth != null && auth.token.riot === true && auth.uid === $uid",
           ".validate": "$srv.matches(/^[a-z0-9_-]{2,24}$/) && $uid.length <= 100 && newData.hasChildren(['n', 'at'])",

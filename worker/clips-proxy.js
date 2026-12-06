@@ -108,18 +108,18 @@ async function verifyRiotToken(tok) {   // 맞으면 puuid · 아니면 null
 // 🏘️ v0.1.259 커뮤니티 전용 서버 = 그 Firebase 프로젝트의 서명 키(비밀값 RIOT_AUTH_SA_{프로젝트 대문자·_}) · 없으면 501 · 기본 = RIOT_AUTH_SA(today-naejeon-sohada)
 const _sas = {};
 const saName = p => p ? 'RIOT_AUTH_SA_' + String(p).toUpperCase().replace(/[^A-Z0-9]/g, '_') : 'RIOT_AUTH_SA';
-async function customToken(env, uid, p) {   // Firebase 커스텀 로그인 증표(1시간 · 앱이 accounts:signInWithCustomToken으로 바꿈)
+async function customToken(env, uid, p, claims) {   // Firebase 커스텀 로그인 증표(1시간 · 앱이 accounts:signInWithCustomToken으로 바꿈) · claims = 기본 {riot:true} · 운영 보드용은 {ops}
   const nm = saName(p); let _sa = _sas[nm];
   if (!_sa) { const c = JSON.parse(env[nm]); const der = Uint8Array.from(atob(String(c.private_key).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), x => x.charCodeAt(0));
     _sa = _sas[nm] = { email: c.client_email, key: await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']) }; }
   const now = Math.floor(Date.now() / 1000), head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-  const pay = b64uStr(JSON.stringify({ iss: _sa.email, sub: _sa.email, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', iat: now, exp: now + 3600, uid, claims: { riot: true } }));
+  const pay = b64uStr(JSON.stringify({ iss: _sa.email, sub: _sa.email, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', iat: now, exp: now + 3600, uid, claims: claims || { riot: true } }));
   const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', _sa.key, new TextEncoder().encode(`${head}.${pay}`)));
   return `${head}.${pay}.${b64uStr(String.fromCharCode(...sig))}`;
 }
 
 // 🏘️ 2026-12-03(앱 v0.1.349 · 옛 시안 v0.1.270) 운영 보드(sohada2.github.io)에서 부르는 경로만 브라우저 허용(CORS) — /discord/invite 하나
-const BOARDS = ['https://sohada2.github.io', 'https://todaynaejeon.pages.dev'], BOARD_PATHS = ['/discord/invite', '/discord/tm'];   // 🛡️ 2026-12-04 운영 보드 주소가 todaynaejeon.pages.dev/admin으로 옮김(옛 주소도 둠)
+const BOARDS = ['https://sohada2.github.io', 'https://todaynaejeon.pages.dev'], BOARD_PATHS = ['/discord/invite', '/discord/tm', '/live/token'];   // 🛡️ 2026-12-04 운영 보드 주소가 todaynaejeon.pages.dev/admin으로 옮김(옛 주소도 둠)
 async function route(req, env) {
   const u0 = new URL(req.url), BOARD = req.headers.get('origin') || '', cors = BOARDS.includes(BOARD) && BOARD_PATHS.includes(u0.pathname);
   if (cors && req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': BOARD, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type, x-tn-app, x-tn-ctok', 'access-control-max-age': '600' } });
@@ -231,6 +231,15 @@ async function route2(req, env) {
     }
     if (r.status === 404) { const j = await r.json().catch(() => ({})); if (j.code !== 10004) return json({ in: false }); }   // 10007 서버에 없음 · 10013 그런 계정 없음 → 없음(10004 = 봇이 그 서버에 없음 → 오류)
     return json({ err: `member ${r.status}` }, 502);
+  }
+  if (req.method === 'POST' && u.pathname === '/live/token') {   // 📡 2026-12-06 운영 보드 실시간 접속 목록 = 접속 중 전용 서버(today-naejeon-live)를 읽을 증표(운영자만 · 그 서버 칸만 · 읽기 전용 · 1시간)
+    if (!uid) return json({ err: 'login required' }, 401);
+    const b = await req.json().catch(() => null) || {}, cid = String(b.c || '');
+    if (!/^[a-z0-9_-]{2,24}$/.test(cid)) return json({ err: 'bad request' }, 400);
+    if (!env[saName('today-naejeon-live')]) return json({ err: 'no signer' }, 501);
+    const glob = !!(await dbGet(DB, `today/admins/${uid}`, tok));   // 전체 운영자 = 모든 서버 칸 · 커뮤니티 운영자 = 그 서버 칸만
+    if (!glob && !(await isOps(tok, uid, req.headers.get('x-tn-ctok') || '', cid))) return json({ err: 'not ops' }, 403);
+    return json({ token: await customToken(env, 'ops_' + uid, 'today-naejeon-live', { ops: glob ? '*' : cid }), srv: cid });
   }
   if (req.method === 'POST' && u.pathname === '/discord/tm') {   // 🏟️ 2026-12-04 대회 디스코드 채널을 그때그때(운영 보드 · 운영자만 · 아래 dcTm)
     if (!uid) return json({ err: 'login required' }, 401);

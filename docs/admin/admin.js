@@ -1,6 +1,6 @@
 // 운영 보드 화면 스크립트(2026-11-28 보안 점검: 페이지 안 인라인 스크립트를 파일로 뺌 = CSP가 인라인 실행을 막게) · 대회 계산은 tourney.js(window.tnTourney)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getAuth, initializeAuth, inMemoryPersistence, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
 const DB = 'https://today-naejeon-sohada-default-rtdb.asia-southeast1.firebasedatabase.app';
 const fb = initializeApp({ apiKey: 'AIzaSyDhVbSzNQ306LUTcPo44Ru9G4_RqV9Dl_E', authDomain: 'today-naejeon-sohada.firebaseapp.com', projectId: 'today-naejeon-sohada' });
@@ -344,7 +344,7 @@ async function load() {
   $('loaded').textContent = '불러오는 중…';
   try {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
-    Object.assign(S, { presence: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
+    Object.assign(S, { presence: presence || {}, presenceR: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
     if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
     PS_NEW = [];
@@ -370,19 +370,118 @@ const LEFT = {};   // 나간 사람 {키: {at, name, tag}} — 10분 동안 「�
 const lvSig = v => JSON.stringify(v == null ? null : v);
 const lvOn = p => p && Date.now() - (p.at || 0) < ONLINE_MS;
 function lvInit() {   // load() 끝에서 = 지금 받은 값을 기준으로
-  _lvSig = { presence: lvSig(S.presence), roomList: lvSig(S.roomList), reports: lvSig(S.reports), members: lvSig(S.members), accounts: lvSig(S.accounts), modlog: lvSig(S.modlog), passes: lvSig(S.passes), inq: lvSig(S.inq) };
+  _lvSig = { presence: psig(lvMergePres()), roomList: lvSig(S.roomList), reports: lvSig(S.reports), members: lvSig(S.members), accounts: lvSig(S.accounts), modlog: lvSig(S.modlog), passes: lvSig(S.passes), inq: lvSig(S.inq) };
   _lvSlowAt = Date.now(); _lvOk = Date.now(); _lvFail = 0;
   if (!SEEN) { SEEN = {}; for (const [k, p] of Object.entries(S.presence || {})) if (PKEY.test(k) && lvOn(p)) SEEN[k] = 0; }   // 0 = 보드를 열기 전부터 접속
-  if (!_lvT) { _lvT = setInterval(liveTick, LIVE_MS); setInterval(lvInd, 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) liveTick(); }); }
-  lvInd(); renderLive();
+  if (!_lvT) { _lvT = setInterval(liveTick, LIVE_MS); setInterval(lvInd, 1000); setInterval(() => { if (LVS.ok) lvApply(); }, 10000); document.addEventListener('visibilitychange', lvVis); }
+  lvInd(); renderLive(); lvStart();
 }
 const busyIn = sel => { const a = document.activeElement, s = document.querySelector(sel); return !!(a && s && s.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== 'q'); };
 const secOn = p => { const s = document.querySelector(`section[data-p="${p}"]`); return !!(s && !s.classList.contains('hide')); };
+// 📡 2026-12-06 접속 목록 = 접속 중 전용 서버(today-naejeon-live) 실시간 연결(사장님: 3초마다 받는 것 말고 들어오고 나가는 걸 바로 · 접속자 완벽 관리)
+//   앱이 이미 `on/{서버}/{롤 계정}` = {n 이름, t 태그, r 방 이름, g 게임 중, at}을 쓰고 지움(v0.1.353+) → 이 보드가 그 칸을 SSE로 받음 = 메인 서버(큐 서버) 연결 수·전송량을 안 씀(접속 중 서버는 따로 100 연결)
+//   읽기 증표 = 중계 /live/token(운영자만 · 그 서버 칸만 읽기) → signInWithCustomToken(메모리에만) → EventSource
+//   연결이 안 되거나 끊기면 예전처럼 3초 REST(S.presenceR)로 자동 복귀 · 새 앱(0.1.353+)은 라이브 칸이 없으면 꺼진 사람 · 옛 앱·손님은 REST 접속 표시 그대로 합침
+const LVD = { url: 'https://today-naejeon-live-default-rtdb.asia-southeast1.firebasedatabase.app', key: 'AIzaSyA3QdsXZnOy9kNZiozRv8uwgmv47At3MWs', proj: 'today-naejeon-live' };
+const LV_APP_MIN = '0.1.353', LV_FRESH = 200000;   // 칸은 3분마다 다시 씀 → 200초 넘게 안 갱신된 칸 = 앱이 비정상 종료된 찌꺼기
+const LVS = { srv: null, es: null, cells: {}, ok: false, gen: 0, fail: 0, t: null, hide: null, paused: false };
+let LVA = null, _lvAT = null;
+function lvClose() { clearTimeout(LVS.t); clearTimeout(_lvAT); if (LVS.es) { try { LVS.es.close(); } catch (_) {} } LVS.es = null; LVS.ok = false; LVS.cells = {}; }
+function lvRetry(gen) { if (gen !== LVS.gen) return; LVS.fail++; LVS.ok = false; LVS.t = setTimeout(() => { if (gen === LVS.gen && !LVS.paused) lvStart(true); }, Math.min(60000, 4000 * 2 ** Math.min(LVS.fail, 4))); lvApply(); }
+async function lvStart(force) {
+  const srv = COMM || '_base';
+  if (!force && LVS.srv === srv && (LVS.es || LVS.t)) return;
+  lvClose(); const gen = ++LVS.gen; LVS.srv = srv; LVS.paused = false;
+  try {
+    if (_tnPx === undefined) { try { _tnPx = (await get('today/config/clipProxy')) || null; } catch (_) { _tnPx = null; } }
+    if (!_tnPx) throw new Error('no relay');
+    const h = { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
+    if (CDB && CAUTH && CAUTH.currentUser) h['x-tn-ctok'] = await CAUTH.currentUser.getIdToken();
+    const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/live/token', { method: 'POST', headers: h, body: JSON.stringify({ c: srv }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.token) throw new Error('token ' + r.status);
+    if (gen !== LVS.gen) return;
+    if (!LVA) LVA = initializeAuth(initializeApp({ apiKey: LVD.key, authDomain: LVD.proj + '.firebaseapp.com', projectId: LVD.proj }, 'live'), { persistence: inMemoryPersistence });
+    await signInWithCustomToken(LVA, j.token);
+    await lvOpen(gen);
+  } catch (e) { lvRetry(gen); }
+}
+async function lvOpen(gen) {
+  if (gen !== LVS.gen) return;
+  let tok; try { tok = await LVA.currentUser.getIdToken(); } catch (_) { return lvRetry(gen); }
+  if (gen !== LVS.gen) return;
+  if (LVS.es) { try { LVS.es.close(); } catch (_) {} }
+  const es = LVS.es = new EventSource(`${LVD.url}/on/${encodeURIComponent(LVS.srv)}.json?auth=${tok}`);
+  const ev = (patch) => e => {
+    if (gen !== LVS.gen || LVS.es !== es) return;
+    let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (!m || typeof m.path !== 'string') return;
+    const parts = m.path.split('/').filter(Boolean);
+    if (!parts.length) { if (patch) { for (const [k, v] of Object.entries(m.data || {})) { if (v == null) delete LVS.cells[k]; else LVS.cells[k] = v; } } else LVS.cells = m.data && typeof m.data === 'object' ? m.data : {}; }
+    else if (parts.length === 1) { if (m.data == null) delete LVS.cells[parts[0]]; else if (patch && LVS.cells[parts[0]]) Object.assign(LVS.cells[parts[0]], m.data); else LVS.cells[parts[0]] = m.data; }
+    else { const c = LVS.cells[parts[0]] || (LVS.cells[parts[0]] = {}); if (m.data == null) delete c[parts[1]]; else c[parts[1]] = m.data; }
+    LVS.fail = 0; _lvOk = Date.now(); if (!LVS.ok) { LVS.ok = true; lvApply(); } else lvApplySoon();
+  };
+  es.addEventListener('put', ev(false)); es.addEventListener('patch', ev(true));
+  es.addEventListener('keep-alive', () => { if (LVS.es === es && gen === LVS.gen) _lvOk = Date.now(); });
+  es.addEventListener('cancel', () => { if (gen === LVS.gen) { try { es.close(); } catch (_) {} LVS.es = null; lvRetry(gen); } });   // 규칙에 막힘 = 운영자 아님 등
+  es.addEventListener('auth_revoked', () => { if (gen === LVS.gen) lvOpen(gen); });   // 증표 만료 → 새 증표로 다시 열기
+  es.onerror = () => { if (gen !== LVS.gen || LVS.es !== es) return; if (es.readyState === 2) { LVS.es = null; lvRetry(gen); } else if (LVS.ok) { LVS.ok = false; lvApply(); } };   // 2 = 닫힘(402 한도·401) · 그 밖 = 브라우저가 알아서 다시 연결(그동안 REST)
+  clearTimeout(_lvAT); _lvAT = setTimeout(() => lvOpen(gen), 50 * 60e3);   // 증표 1시간 → 50분마다 새 증표로 다시
+}
+let _lvAS = null; const lvApplySoon = () => { if (_lvAS) return; _lvAS = setTimeout(() => { _lvAS = null; lvApply(); }, 120); };
+function lvVis() {
+  if (document.hidden) { clearTimeout(LVS.hide); LVS.hide = setTimeout(() => { if (document.hidden && LVS.es) { LVS.paused = true; lvClose(); lvApply(); } }, 5 * 60e3); }   // 5분 넘게 안 보면 연결을 놓음(접속 중 서버 100 연결 한도)
+  else { clearTimeout(LVS.hide); if (LVS.paused) lvStart(true); liveTick(); }
+}
+// 지금 접속 = 라이브 칸(신선한 것) + 옛 앱·손님(REST) · 라이브가 안 되면 REST 그대로
+function lvMergePres() {
+  const R = S.presenceR || S.presence || {}, now = Date.now(), out = {};
+  for (const [k, p] of Object.entries(R)) {
+    if (!p) continue;
+    if (LVS.ok && !k.startsWith('g_') && p.app && vcmp(p.app, LV_APP_MIN) >= 0) continue;   // 새 앱인데 라이브 칸이 없으면 꺼진 사람
+    out[k] = p;
+  }
+  if (LVS.ok) for (const [k, c] of Object.entries(LVS.cells)) {
+    if (!c || !c.n || !PKEY.test(k) || k.startsWith('g_')) continue;
+    const r = R[k];
+    if (!(now - (c.at || 0) < LV_FRESH) && !(r && now - (r.at || 0) < 100000)) continue;
+    let room = r && r.room || null;
+    if (!c.r) room = null; else if (!(room && S.roomList && S.roomList[room] && S.roomList[room].name === c.r)) { room = null; for (const [id, x] of Object.entries(S.roomList || {})) if (x && x.name === c.r) { room = id; break; } }
+    out[k] = Object.assign({}, r || {}, { name: c.n, tag: c.t || (r && r.tag) || '', at: now, room, lv: 1, ig: c.g ? 1 : 0 });
+  }
+  return out;
+}
+const psig = m => LVS.ok ? lvSig(Object.entries(m).map(([k, p]) => [k, p.name, p.tag, p.room, p.app, p.host, p.lv, p.ig]).sort()) : lvSig(m);
+function lvApply() {   // 라이브가 바뀌었거나 연결 상태가 바뀜 → 접속 목록만 다시
+  if (!S.at || !ME) return;
+  const m = lvMergePres(), sg = psig(m), old = S.presence || {};
+  S.presence = m;
+  if (sg === _lvSig.presence) return;
+  _lvSig.presence = sg; lvRender(new Set(['presence']), old); lvInd();
+}
+function lvRender(ch, old) {
+  if (ch.has('presence')) lvArrivals(old, S.presence);
+  else for (const k of Object.keys(SEEN || {})) if (!lvOn(S.presence[k])) { lvLeft(k, S.presence[k] || old[k]); }   // 신호가 끊긴 사람(칸이 남은 채 60초)
+  if (!ch.size) return;
+  const pr = ch.has('presence') || ch.has('accounts') || ch.has('members') || ch.has('roomList');
+  if (pr || ch.has('reports') || ch.has('inq') || ch.has('modlog') || ch.has('tn')) { renderKpis(); renderHome(); }
+  if (ch.has('roomList') || ch.has('presence')) renderRooms();
+  if (pr || ch.has('reports')) renderPeople();
+  if (ch.has('reports')) renderReports();
+  if (ch.has('inq')) renderInq();
+  if (ch.has('modlog')) renderLog();
+  if ((ch.has('members') || ch.has('passes')) && !busyIn('#sec-mem')) renderMembers();
+  if (ch.has('tn')) renderTour();
+  else if (pr && secOn('tour') && TSEL && S.tn && S.tn[TSEL] && !_tnDrag && !_tnPick && $('tn-plist')) tnPoolRender(S.tn[TSEL]);
+  renderLive(); lvDots();
+}
 async function liveTick() {
   if (_lvBusy || document.hidden || !ME || !S.at || !$('app') || $('app').classList.contains('hide')) return;
   _lvBusy = true;
   try {
-    const slow = Date.now() - _lvSlowAt >= LIVE_SLOW - 500, P = [['presence', `${CT}/presence`], ['roomList', `${CT}/roomList`], ['reports', `${CT}/reports`]];
+    const slow = Date.now() - _lvSlowAt >= LIVE_SLOW - 500, P = [['roomList', `${CT}/roomList`], ['reports', `${CT}/reports`]];
+    if (!LVS.ok || slow) P.push(['presenceR', `${CT}/presence`]);   // 📡 라이브가 되는 동안은 접속 표시(메인 서버)를 30초마다만 = 옛 앱·앱 버전·방 번호용
     if (COMM) P.push(['members', `${CT}/members`]);
     if (slow) { P.push(['accounts', 'today/accounts'], ['modlog', `${CT}/modlog`]); if (COMM) P.push(['passes', `${CT}/passes`]); if (ME.global) P.push(['inq', 'today/inquiries']); if (secOn('tour') || secOn('now')) P.push(['tn', tnP()]); }
     const R = await Promise.all(P.map(([, p]) => get(p).then(v => v || {}, () => undefined)));
@@ -391,20 +490,9 @@ async function liveTick() {
     const ch = new Set(), old = S.presence || {};
     P.forEach(([k], i) => { const v = R[i]; if (v === undefined) return; const s = lvSig(v); if (_lvSig[k] === s) return; if (k === 'tn' && (_tnDrag || _tnPick || busyIn('section[data-p="tour"]'))) return; _lvSig[k] = s; S[k] = v; ch.add(k); });
     _lvOk = Date.now(); _lvFail = 0;
-    if (ch.has('presence')) lvArrivals(old, S.presence);
-    else for (const k of Object.keys(SEEN || {})) if (!lvOn(S.presence[k])) { lvLeft(k, S.presence[k] || old[k]); }   // 신호가 끊긴 사람(칸이 남은 채 60초)
-    if (!ch.size) return;
-    const pr = ch.has('presence') || ch.has('accounts') || ch.has('members') || ch.has('roomList');
-    if (pr || ch.has('reports') || ch.has('inq') || ch.has('modlog') || ch.has('tn')) { renderKpis(); renderHome(); }
-    if (ch.has('roomList') || ch.has('presence')) renderRooms();
-    if (pr || ch.has('reports')) renderPeople();
-    if (ch.has('reports')) renderReports();
-    if (ch.has('inq')) renderInq();
-    if (ch.has('modlog')) renderLog();
-    if ((ch.has('members') || ch.has('passes')) && !busyIn('#sec-mem')) renderMembers();
-    if (ch.has('tn')) renderTour();
-    else if (pr && secOn('tour') && TSEL && S.tn && S.tn[TSEL] && !_tnDrag && !_tnPick && $('tn-plist')) tnPoolRender(S.tn[TSEL]);
-    renderLive(); lvDots();
+    ch.delete('presenceR');
+    { const m = lvMergePres(), sg = psig(m); S.presence = m; if (sg !== _lvSig.presence) { _lvSig.presence = sg; ch.add('presence'); } }   // 메인 서버 접속 표시 + 라이브 칸을 합친 것
+    lvRender(ch, old);
   } catch (_) { _lvFail++; } finally { _lvBusy = false; lvInd(); }
 }
 function lvLeft(k, p) { if (!SEEN || !(k in SEEN)) return; delete SEEN[k]; const a = (S.accounts || {})[k] || {}; LEFT[k] = { at: Date.now(), name: (p && p.name) || a.name || '?', tag: (p && p.tag) || a.tag || '' }; }
@@ -454,9 +542,9 @@ function lvInd() {
   el.classList.remove('hide');
   const s = Math.max(0, Math.round((Date.now() - _lvOk) / 1000)), bad = _lvFail >= 2 || s > 30;
   el.classList.toggle('bad', bad); el.classList.toggle('off', document.hidden);
-  el.innerHTML = `<i></i>${bad ? '연결 확인 중' : '실시간'}<small>${bad ? `${s}초 전 받음` : s > 12 ? `${s}초 전` : '연결됨'}</small>`;   // 🔴 매번 「n초 전」이 0으로 되돌아가 3초마다 리셋되는 것처럼 보이던 것 → 정상일 땐 「연결됨」 · 받을 때마다 점만 한 번 빛남
+  el.innerHTML = `<i></i>${bad ? '연결 확인 중' : '실시간'}<small>${bad ? `${s}초 전 받음` : LVS.ok ? '즉시 · 접속 서버' : s > 12 ? `${s}초 전` : '연결됨'}</small>`;   // 🔴 매번 「n초 전」이 0으로 되돌아가 3초마다 리셋되는 것처럼 보이던 것 → 정상일 땐 「연결됨」 · 받을 때마다 점만 한 번 빛남
   if (_lvOk !== el._ok) { el._ok = _lvOk; const d = el.querySelector('i'); if (d) { d.classList.remove('rx'); void d.offsetWidth; d.classList.add('rx'); } }
-  el.title = '화면이 보이는 동안 5초마다 접속·방·가입·신고를 다시 받습니다(계정·운영 기록·대회는 30초) · 다른 탭으로 가면 멈춤';
+  el.title = LVS.ok ? '접속자는 접속 전용 서버에서 들어오고 나가는 즉시 받습니다 · 방·가입·신고는 3초마다(계정·운영 기록·대회는 30초) · 다른 탭으로 5분 넘게 가 있으면 연결을 놓음' : '화면이 보이는 동안 3초마다 접속·방·가입·신고를 다시 받습니다(계정·운영 기록·대회는 30초) · 다른 탭으로 가면 멈춤';
 }
 $('lv-list') && ($('lv-list').onclick = e => { const r = e.target.closest('.lv-row[data-k]'); if (r) openPerson(r.dataset.k); });
 // 🧭 2026-12-04 보던 화면 기억(사장님: 새로고침하면 홈으로 감) = 주소 끝 #t=탭&tn=대회
