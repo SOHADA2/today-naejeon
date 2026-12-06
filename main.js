@@ -2531,6 +2531,10 @@ public static class TnCp {
   [StructLayout(LayoutKind.Sequential)] struct MS { public PT pt; public uint data; public uint flags; public uint time; public IntPtr extra; }
   [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr h; public uint m; public IntPtr w; public IntPtr l; public uint t; public PT p; }
   [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Proc f, IntPtr mod, uint tid);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool PeekMessage(out MSG m, IntPtr h, uint a, uint b, uint r);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int n, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -2560,7 +2564,16 @@ public static class TnCp {
     }
     return CallNextHookEx(hk, n, w, l);
   }
-  public static void Run() { SetProcessDPIAware(); hk = SetWindowsHookEx(14, proc, GetModuleHandle(null), 0); Out("R " + (hk != IntPtr.Zero ? 1 : 0)); MSG msg; while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {} }
+  // v0.1.382 훅은 「on」일 때만(롤 클라·우리 창이 맨 앞) · 「off」면 풀어 둠 = 다른 프로그램을 쓰는 동안 마우스가 이 도우미를 안 거침 · 도우미는 켜 둔 채(다시 띄우면 컴파일 부하)
+  public static void Run() {
+    SetProcessDPIAware(); uint tid = GetCurrentThreadId(); MSG msg; PeekMessage(out msg, IntPtr.Zero, 0, 0, 0);   // 이 스레드 메시지 큐 먼저 만듦
+    var rd = new System.Threading.Thread(() => { string q; while ((q = Console.In.ReadLine()) != null) { q = q.Trim(); if (q == "on") PostThreadMessage(tid, 0x8001, IntPtr.Zero, IntPtr.Zero); else if (q == "off") PostThreadMessage(tid, 0x8002, IntPtr.Zero, IntPtr.Zero); } Environment.Exit(0); });
+    rd.IsBackground = true; rd.Start(); Out("R 1");
+    while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) {
+      if (msg.m == 0x8001 && hk == IntPtr.Zero) { hk = SetWindowsHookEx(14, proc, GetModuleHandle(null), 0); Out("H " + (hk != IntPtr.Zero ? 1 : 0)); }
+      else if (msg.m == 0x8002 && hk != IntPtr.Zero) { UnhookWindowsHookEx(hk); hk = IntPtr.Zero; drag = false; Out("H 0"); }
+    }
+  }
 }
 '@
 [TnCp]::Run()
@@ -2574,10 +2587,19 @@ function cpingHookStart() {
   let buf = '';
   p.stdout.setEncoding('utf8');
   p.stdout.on('data', c => { buf += c; let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); cpingLine(ln); } });
-  p.on('exit', () => { if (_cpProc === p) _cpProc = null; _cpDrag = null; });
+  p.on('exit', () => { if (_cpProc === p) { _cpProc = null; _cpArm = null; } _cpDrag = null; });
   p.on('error', () => { if (_cpProc === p) _cpProc = null; });
 }
-function cpingHookStop() { if (_cpProc) { try { _cpProc.kill(); } catch (_) {} _cpProc = null; } _cpDrag = null; }
+function cpingHookStop() { if (_cpProc) { try { _cpProc.kill(); } catch (_) {} _cpProc = null; } _cpDrag = null; _cpArm = null; }
+// 🖱️ v0.1.382 마우스 훅은 롤 클라(또는 우리 창)가 맨 앞일 때만 걸기(사장님: 마우스 버벅임 류 걱정) — 도우미는 방 안 동안 켜 둔 채 on/off만
+let _cpArm = null;
+function cpingArm() {
+  if (!_cpProc) return;
+  const on = !!_cpDrag || (clientFg && !_floating && !!_lastRect);
+  if (on === _cpArm) return; _cpArm = on;
+  try { _cpProc.stdin.write(on ? 'on\n' : 'off\n'); } catch (_) {}
+}
+setInterval(() => { try { cpingArm(); } catch (_) {} }, 500);
 function createCpingWin() {
   cpingWin = new BrowserWindow({
     width: 640, height: 360, show: false, frame: false, transparent: true, hasShadow: false, backgroundColor: '#00000000',
@@ -2596,7 +2618,7 @@ const CPING_PAD = 240;   // 🩹 v0.1.309 핑 창 = 롤 클라보다 사방 240(
 function cpingK() { const p = _lastRect, sf = screen.getPrimaryDisplay().scaleFactor || 1; return p ? Math.max(0.5, Math.min(3, (p[2] - p[0]) / sf / 1280)) : 1; }
 function cpingSync(p) {   // 클라 창 좌표가 오거나 상태가 바뀔 때마다(updateSlotMarker·hideSlotMarker에서)
   if (!cpingWant()) { cpingHookStop(); cpingHide(); return; }
-  cpingHookStart();
+  cpingHookStart(); cpingArm();
   if (!p || !clientFg || _floating) { cpingHide(); return; }
   if (!cpingWin || cpingWin.isDestroyed()) createCpingWin();
   const sf = screen.getPrimaryDisplay().scaleFactor || 1, k = cpingK();
