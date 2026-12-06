@@ -21,6 +21,9 @@ app.whenReady().then(async () => {
   ajs = `const FAKE = { currentUser: { uid: 'adm1', displayName: '시험 운영자', getIdToken: async () => 'tok' }, authStateReady: async () => {} };
 const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = function () {}, signInWithPopup = async () => {}, signOut = async () => {}, onAuthStateChanged = (a, cb) => setTimeout(() => cb(a.currentUser), 0);
 ` + ajs + `
+window.__tmset = (rid, r, L) => { S.tmr[rid] = r; S.tml[rid] = L; renderTourDetail(); };
+window.__tnDcCfg = () => JSON.stringify([tnDcId(), tnDcCfg() && tnDcCfg().g]);
+window.__comms = c => { COMMS = c; };
 window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign({}, S.roomList, rl); LVS.ok = true; LVS.cells = cells; LVS.srv = '_base'; try { return lvMergePres(); } finally { LVS.ok = false; LVS.cells = {}; S.roomList = o; } };
 `;
   const acc = {}; const NM = ['가람', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함'];
@@ -213,7 +216,13 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     await js(`delete window.__db.today.presence`);
     await js(`document.querySelector('.tn-steps.flow [data-tv="fin"]').click()`); await sleep(300);
     check('🏟️ 마무리 = 점검 줄 + 「대회 끝내기」', await js(`return document.querySelectorAll('.wz-start .wz-ck').length >= 4 && !!document.querySelector('.wz-start [data-ta="st"][data-v="done"]') && !document.querySelector('.tn-next')`));
-    await view('matches'); }
+    await view('matches');
+    // 🚨 2026-12-07 문제 경기 = 멈춤은 알림 줄 + 카드 표시 · 관전 안내 복사 버튼
+    await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 600000, mem: '' }, { thold: true })`); await sleep(400);
+    check('🚨 멈춘 경기 = 알림 줄 + 카드 표시 + 관전 안내 버튼', await js(`return !!document.querySelector('.lv-alert') && !!document.querySelector('.lv-m.prob') && !!document.querySelector('.lv-m [data-ta="spec"]')`));
+    // 🎧 2026-12-07 디스코드 = 기본 서버 화면에서도 큐 커뮤니티에 정한 디스코드를 씀(사장님: 운영 보드는 모두 큐 서버로 통일)
+    await js(`window.__comms({ queue: { name: '큐', discord: { g: '1566809462537322496', n: 'Queue' } } })`);
+    check('🎧 기본 서버 화면에서도 대회 디스코드 = 큐 서버', JSON.parse(await js(`return window.__tnDcCfg()`)).join('|') === 'queue|1566809462537322496'); }
   // 🩹 2026-12-06 서버 메뉴로 서버를 바꾼 뒤(그 자리에서 다시 받음)에도 진행 중 대회 화면이 그려짐 — 예전엔 경기 방 칸이 비워져 대회 탭이 통째로 비었음(기본 → 큐)
   await js(`document.querySelector('#tn-detail .op-grid').dataset.old = '1'; document.getElementById('comm').dispatchEvent(new Event('change'))`); await sleep(450);   // 바꾼 직후(10초마다 도는 경기 방 확인이 화면을 다시 그려 주기 전)
   check('🩹 서버를 바꾼 뒤에도 진행 중 대회 화면이 나옴', await js(`return !!document.querySelector('#tn-detail .tn-steps.flow') && !!document.querySelector('#tn-detail .op-grid:not([data-old])')`), await js(`return document.getElementById('tn-detail').innerText.slice(0, 200)`));
@@ -313,6 +322,12 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     { const tx = await js(`return document.getElementById('tn-detail').innerText`); check('경기 화면 = 개인 순위 · 판별 경기 · 고정 2판 표시', /개인 순위/.test(tx) && /2판째/.test(tx) && /1판째/.test(tx) && /고정 2판/.test(tx), tx.slice(0, 200));
       check('개인 순위 = 이긴 팀 5명 1승', (await js(`return [...document.querySelectorAll('.tn-view table tbody tr')].filter(r => r.children[3] && r.children[3].textContent === '1').length`)) === 5); }
     await shot('ih-matches');
+    check('🏁 대진 단계(준비 중) = 위쪽에 「시작 전 확인」 안내', await js(`return !!document.querySelector('.tn-go [data-tv="start"]')`));
+    await js(`window.__db.today.tourneys[${JSON.stringify(ih)}].st = 'live'; document.getElementById('reload2').click()`); await sleep(900);
+    await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);
+    await js(`const b = document.querySelector('[data-tsel="${ih}"]'); b && b.click()`); await sleep(400);
+    await js(`document.querySelector('[data-tv="matches"]').click()`); await sleep(400);
+    check('🏟️ 운영 내전도 대회 날 화면(경기 카드 · 개인 순위 · 다음 판 짜기)', await js(`return !!document.querySelector('.op-grid .lv-m') && /개인 순위/.test(document.querySelector('.op-over').innerText) && !!document.querySelector('.op-over [data-tv="ih"]') && !!document.querySelector('.op-over [data-ta="ihdel"]')`), await js(`return document.getElementById('tn-detail').innerText.slice(0, 200)`));
     await js(`document.querySelector('[data-ta="ihdel"]').click()`); await sleep(800);
     t3 = await db('today/tourneys/' + ih);
     check('마지막 판 지우기 = 2판째만', !(t3.matches || {}).r2m0 && !(t3.teams || {}).r2m0a && !!(t3.matches || {}).r1m0);

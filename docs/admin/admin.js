@@ -811,7 +811,9 @@ async function tmLoad(force) {
 // 🏟️ 2026-12-04 대회 디스코드 채널 그때그때(사장님: 대회 방을 미리 만들지 말고 · 대강당에 모여 이야기 나누다 경기) — 중계 /discord/tm(운영자만 · 봇 = 채널 관리 + 멤버 이동)
 //   대회 칸 dc = {g, cat, hall}(「🏆 대회 이름」 카테고리 · 대강당 음성 채널 「🏟️ 대회 이름」) · 경기 방 lobby/dch = {g, cat, hall, ch: {대회 팀: 음성 채널}} → 앱 방장이 팀이 정해지면 그 채널로 옮기고 끝나면 대강당으로(중계가 dch를 읽음)
 //   서버 = 이 커뮤니티의 「디스코드 정하기」 서버 · 안 정했거나 봇 권한이 없으면 예전처럼(미리 만든 「경기 n」 카테고리 · 서버의 1팀·2팀)
-const tnDcCfg = () => { const c = COMM ? COMMS[COMM] : BASEC; return c && c.discord && c.discord.g ? c.discord : null; };
+// 🎧 2026-12-06 대회 디스코드는 운영 보드에서 모두 큐(Queue) 서버로 통일(사장님) — 큐 화면 = 큐 커뮤니티 · 기본 서버 화면(시험 대회)도 큐 커뮤니티에 정한 디스코드를 씀(안 정했으면 예전처럼 그 커뮤니티 것)
+const tnDcId = () => { const q = COMMS && COMMS.queue; return COMM || (q && q.discord && q.discord.g ? 'queue' : '_base'); };
+const tnDcCfg = () => { const id = tnDcId(), c = id === '_base' ? BASEC : COMMS[id]; return c && c.discord && c.discord.g ? c.discord : null; };
 let _tnPx;
 async function tnDc(body, quiet) {   // → 중계 답(j) · 실패 = null(안내)
   if (!tnDcCfg()) return null;
@@ -820,7 +822,7 @@ async function tnDc(body, quiet) {   // → 중계 답(j) · 실패 = null(안�
   try {
     const h = { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
     if (CDB && CAUTH && CAUTH.currentUser) h['x-tn-ctok'] = await CAUTH.currentUser.getIdToken();
-    const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/discord/tm', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ c: COMM || '_base' }, body)) });
+    const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/discord/tm', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ c: tnDcId() }, body)) });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || j.err) { if (!quiet) toast(`디스코드 채널을 ${body.act === 'close' || body.act === 'end' ? '정리' : '만들'}지 못했습니다 · ${r.status === 403 ? '운영자 확인 실패' : j && /403/.test(String(j.err)) ? '봇에 「채널 관리」 권한이 없습니다' : (j && j.err) || r.status}`, true); return j && j.cat ? j : null; }
     return j;
@@ -979,17 +981,22 @@ function tnRosterHtml(t, m) {
 function tnOpsHtml(t, R, resN) {
   const list = Object.values(R.matches).filter(m => m.how !== 'bye' && m.state !== 'void');
   const cur = R.byRound.find(rd => rd.matches.some(m => m.how !== 'bye' && m.state !== 'done' && m.state !== 'void')) || R.byRound[R.byRound.length - 1];
-  const nmOf = m => { const multi = R.byRound[m.r - 1].matches.length > 1; return m.rn + (multi ? ` ${m.no}경기` : ''); };
+  const IH = t.fmt === 'ih', rdOf = m => R.byRound.find(rd => rd.matches.indexOf(m) >= 0) || R.byRound[m.r - 1] || { matches: [m] };
+  const nmOf = m => { const multi = rdOf(m).matches.length > 1; return m.rn + (multi ? ` ${m.no}경기` : ''); };
   const ST = {}; for (const m of list) ST[m.id] = tnRoomSt(t, m);
   // ① 알림 줄 = 2분 넘게 다 안 모인 경기
   const alerts = list.filter(m => ST[m.id].k === 'gather' && ST[m.id].age > 120000 && (ST[m.id].A.miss.length || ST[m.id].B.miss.length)).slice(0, 2).map(m => { const s = ST[m.id], miss = s.A.miss.concat(s.B.miss);
     const sh = [s.A.n < TNC.MAIN_MAX ? `${esc(m.ta.name)} ${s.A.n}/${TNC.MAIN_MAX}명` : '', s.B.n < TNC.MAIN_MAX ? `${esc(m.tb.name)} ${s.B.n}/${TNC.MAIN_MAX}명` : ''].filter(Boolean).join(' · ');
     return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))}${sh ? ' · ' + sh : ''}</b> — ${miss.slice(0, 3).map(x => `「${esc(x)}」`).join('·')}${miss.length > 3 ? ` 외 ${miss.length - 3}명` : ''}이 아직 안 들어왔습니다 (${Math.floor(s.age / 60000)}분째)<small>모두 모이면 30초 뒤 자동으로 진영 고르기 → 롤 로비로 넘어갑니다 · 모자라도 시작하려면 「지금 시작」(방에 있는 등록 선수로)</small></div><div class="acts"><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}">지금 시작</button></div></div>`; }).join('');
+  // 🚨 2026-12-07 문제 경기는 위로 = 멈춤으로 둔 경기 · 방이 열린 지 90분 넘게 게임 중인 경기(판이 안 끝나거나 결과가 안 들어옴) → 알림 줄 + 지금 라운드 맨 위
+  const probK = m => { const s = ST[m.id]; return s.k === 'hold' ? 'hold' : s.k === 'game' && s.age > 90 * 60000 ? 'long' : (s.k === 'gather' && s.age > 120000 && (s.A.miss.length || s.B.miss.length)) ? 'gather' : ''; };
+  const alerts2 = list.filter(m => { const k = probK(m); return k === 'hold' || k === 'long'; }).slice(0, 2).map(m => { const s = ST[m.id];
+    return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — ${probK(m) === 'hold' ? '운영진이 멈춰 둔 경기입니다' : `방이 열린 지 ${Math.floor(s.age / 60000)}분째 게임 중입니다`}<small>${probK(m) === 'hold' ? '다시 시작하려면 아래 카드의 「다시(자동 시작)」를 누르세요' : '결과가 안 들어오면 경기를 눌러 오른쪽에서 승자를 직접 정하세요'}</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
   const PILL = (m, s) => ({ done: ['var(--ok)', `끝 · ${esc(((m.win === m.a ? m.ta : m.tb) || {}).name || '')} 승`], wait: ['var(--ink-3)', '앞 경기 기다림'], closed: ['var(--gold)', '방 안 열림'], game: ['var(--t2)', `게임 중 · ${m.games.length + 1}판째`], vote: ['var(--t1)', '투표 중'], hold: ['var(--ink-2)', '멈춤'], ready: ['var(--ok)', '곧 시작'], gather: ['var(--warn)', `모이는 중 · ${s.A ? s.A.n + s.B.n : 0}/${TNC.MAIN_MAX * 2}`] }[s.k] || ['var(--ink-3)', '']);
   // ② 지금 라운드 = 큰 카드(상태 · 점수 · 들어온 사람 · 지금 누를 버튼 하나)
   const card = m => { const s = ST[m.id], A = m.ta, B = m.tb, sc = m.games.length || m.state === 'done', P = PILL(m, s);
     const tcls = x => m.state === 'done' && x ? (m.win === x.id ? ' win' : ' out') : !x ? ' out' : '';
-    const sub = sd => s.k === 'gather' || s.k === 'hold' ? `<small style="color:${s[sd].n >= TNC.MAIN_MAX ? 'var(--ok)' : 'var(--warn)'}">${s[sd].n}/${TNC.MAIN_MAX} 들어옴</small>` : m.state === 'done' ? `<small>${m.win === m[sd === 'A' ? 'a' : 'b'] ? '진출' : '탈락'}</small>` : '<small>&nbsp;</small>';
+    const sub = sd => s.k === 'gather' || s.k === 'hold' ? `<small style="color:${s[sd].n >= TNC.MAIN_MAX ? 'var(--ok)' : 'var(--warn)'}">${s[sd].n}/${TNC.MAIN_MAX} 들어옴</small>` : m.state === 'done' ? `<small>${m.win === m[sd === 'A' ? 'a' : 'b'] ? (IH ? '승' : '진출') : (IH ? '패' : '탈락')}</small>` : '<small>&nbsp;</small>';
     const pips = m.bo > 1 && A && B ? `<div class="lv-pips">${Array.from({ length: m.bo }, (_, i) => { const g = m.games[i]; return `<i class="${g ? (g.w === m.a ? 'a' : 'b') : s.k === 'game' && i === m.games.length ? 'now' : ''}"></i>`; }).join('')}</div>` : '<div class="lv-pips"></div>';
     const seats = s.A ? `<div class="lv-pg"><div class="row1"><span class="seats">${Array.from({ length: TNC.MAIN_MAX }, (_, i) => `<i class="${i < s.A.n ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.MAIN_MAX }, (_, i) => `<i class="${i < s.B.n ? 'on' : ''}"></i>`).join('')}</span><span class="r">방 연 지 ${Math.max(0, Math.floor(s.age / 60000))}분</span></div>${s.A.miss.length || s.B.miss.length ? `<div class="miss">안 들어온 사람 ${s.A.miss.concat(s.B.miss).slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>` : '<div></div>';
     const k = esc(m.id), host = s.host ? `<span class="r">방장 ${esc(s.host)}</span>` : '<span class="r"></span>';
@@ -998,29 +1005,30 @@ function tnOpsHtml(t, R, resN) {
       : s.k === 'hold' ? `<div class="acts"><button class="btn sm gold" data-ta="rmhold" data-k="${k}" data-v="0">다시(자동 시작)</button><button class="btn sm" data-ta="rmgo" data-k="${k}">지금 시작</button>${host}</div>`
       : s.k === 'ready' ? `<div class="acts"><button class="btn sm" data-ta="rmhold" data-k="${k}" data-v="1">멈춤</button><span class="r">곧 진영 고르기 → 롤 로비</span></div>`
       : `<div class="hint">${s.k === 'game' ? '판이 끝나면 결과가 자동으로 들어옵니다' : s.k === 'vote' ? '투표가 끝나면 다음 판으로 이어집니다' : s.k === 'done' ? '누르면 오른쪽에 판 기록 · 승자 고치기' : tmAutoOn() ? '두 팀이 정해지면 경기 방이 자동으로 열립니다' : '두 팀이 정해지면 「경기 방 열기」'}</div>`;
-    return `<div class="card lv-m${['game', 'gather', 'ready', 'vote', 'hold'].includes(s.k) ? ' on' : ''}${TMSEL === m.id ? ' sel' : ''}" data-bm="${k}" style="--s:${P[0]}"><div class="top"><span class="en">${esc(nmOf(m))} · ${esc(m.mode || TNC.BO_KO(m.bo))}</span><span class="pill">${P[1]}</span></div>`
+    return `<div class="card lv-m${['game', 'gather', 'ready', 'vote', 'hold'].includes(s.k) ? ' on' : ''}${probK(m) ? ' prob' : ''}${TMSEL === m.id ? ' sel' : ''}" data-bm="${k}" style="--s:${P[0]}"><div class="top"><span class="en">${esc(nmOf(m))} · ${esc(m.mode || TNC.BO_KO(m.bo))}</span><span class="pill">${P[1]}</span></div>`
       + `<div class="lv-vs"><div class="t${tcls(A)}"><b>${A ? esc(A.name) : '미정'}</b>${sub('A')}</div><div class="sc${A && B && sc ? '' : ' vs'}">${A && B && sc ? `${m.sa}<em>:</em>${m.sb}` : 'VS'}</div><div class="t r${tcls(B)}"><b>${B ? esc(B.name) : '미정'}</b>${sub('B')}</div></div>`
-      + pips + (s.k === 'gather' || s.k === 'hold' ? seats : '<div></div>') + acts + '</div>'; };
+      + pips + (s.k === 'gather' || s.k === 'hold' ? seats : '<div></div>') + acts + (['game', 'vote', 'gather', 'ready', 'hold'].includes(s.k) && s.r && s.r.name ? `<div class="acts spec"><button class="btn sm" data-ta="spec" data-k="${k}" title="관전할 사람에게 보낼 방 이름·관전 방법">관전 안내 복사</button><span class="r">롤 로비 「${esc(String(s.r.name).slice(0, 30))}」</span></div>` : '') + '</div>'; };
   // ③ 끝난 라운드·다음 라운드 = 한 줄씩
   const row = m => { const s = ST[m.id], P = PILL(m, s), c = x => m.win && x ? (m.win === x.id ? 'win' : 'lose') : !x ? 'tbd' : '';
     return `<div class="op-row${TMSEL === m.id ? ' sel' : ''}" data-bm="${esc(m.id)}" style="--s:${P[0]}"><span class="nm">${esc(nmOf(m))}</span><b class="${c(m.ta)}">${m.ta ? esc(m.ta.name) : '미정'}</b><em>${m.ta && m.tb && (m.games.length || m.state === 'done') ? m.sa + ' : ' + m.sb : 'vs'}</em><b class="${c(m.tb)}">${m.tb ? esc(m.tb.name) : '미정'}</b><span class="pill">${P[1]}</span></div>`; };
   const ci = R.byRound.indexOf(cur), rdOrd = [cur].concat(R.byRound.slice(ci + 1), R.byRound.slice(0, ci).reverse());   // 지금 라운드를 맨 위 · 다음 라운드 · 끝난 라운드(최근 먼저)
   const rounds = rdOrd.map(rd => { const ms = rd.matches.filter(m => m.how !== 'bye' && m.state !== 'void'); if (!ms.length) return ''; const dn = ms.filter(m => m.state === 'done').length, isCur = rd === cur, all = dn === ms.length;
     return `<div class="op-rd${isCur ? ' cur' : ''}"><div class="lv-rnd"><b>${esc(rd.name)}</b><span class="en${isCur && !all ? ' now' : ''}">${all ? `${dn} / ${ms.length} COMPLETE` : isCur ? `NOW · ${dn} / ${ms.length}` : R.byRound.indexOf(rd) > ci ? 'NEXT' : `${dn} / ${ms.length}`}</span><div class="bar"><i style="width:${Math.round(dn / ms.length * 100)}%"></i></div></div>`
-      + (isCur ? `<div class="lv-ms">${ms.map(card).join('')}</div>` : `<div class="op-rows">${ms.map(row).join('')}</div>`) + '</div>'; }).join('');
+      + (isCur ? `<div class="lv-ms">${ms.slice().sort((a, b) => (probK(b) ? 1 : 0) - (probK(a) ? 1 : 0)).map(card).join('')}</div>` : `<div class="op-rows">${ms.map(row).join('')}</div>`) + '</div>'; }).join('');
   // ④ 실시간 기록 = 이 대회 운영 기록 + 들어온 판 결과
   const feed = [];
   for (const x of Object.values(S.modlog || {})) if (x && x.at && x.target === TSEL) feed.push({ at: x.at, b: ACT[x.act] || x.act, t: (x.reason || '').slice(0, 60) });
   for (const [mid, gs] of Object.entries(t.res || {})) { const m = R.matches[mid]; if (!m) continue; Object.values(gs || {}).filter(g => g && g.at).sort((a, b) => a.at - b.at).forEach((g, i) => feed.push({ at: g.at, b: nmOf(m), t: `${i + 1}판 · ${((t.teams || {})[g.w] || {}).name || '?'} 승`, ok: 1 })); }
   feed.sort((a, b) => b.at - a.at);
-  const over = t.fmt === 'rr'
+  const over = IH ? tnIhLeft(t, R, true) : t.fmt === 'rr'
     ? `<div class="tw"><table><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${R.standings.map(p2 => `<tr><td>${p2.rank}</td><td>${esc(p2.name)}</td><td>${p2.w}</td><td>${p2.l}</td><td>${p2.gw}-${p2.gl}</td></tr>`).join('')}</tbody></table></div>`
     : tnBracket(t, R, false);
-  return alerts + `<div class="op-grid"><div class="op-main">`
+  return alerts + alerts2 + `<div class="op-grid"><div class="op-main">`
     + `<label class="lv-auto mini${tmAutoOn() ? ' hx-hi' : ''}" title="이 화면이 열려 있는 동안 앞 경기가 끝나 두 팀이 정해지면 다음 경기 방을 자동으로 엶"><input type="checkbox" id="tm-auto"${tmAutoOn() ? ' checked' : ''}><span class="sw"></span><b>자동 진행 ${tmAutoOn() ? '켜짐' : '꺼짐'}</b><small>두 팀이 정해지면 다음 경기 방을 자동으로 엽니다 · 입장·시작·결과는 앱이 알아서</small></label>`
     + rounds
-    + `<div class="card op-over"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '순위'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'STANDINGS'}</span><span class="sp">${t.fmt === 'se' ? '경기를 누르면 오른쪽에 자세히' : ''}</span></div>${over}`
-    + `<div class="tn-foot"><button class="btn sm red" data-ta="mclr">대진 지우고 다시 짜기</button><span>${resN ? '⚠️ 기록된 결과 ' + resN + '판도 대회에서 빠집니다(경기 기록 자체는 남음)' : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다</span></div></div>`
+    + `<div class="card op-over"><div class="sec-h"><h2>${IH ? '개인 순위' : t.fmt === 'se' ? '대진표' : '순위'}</h2><span class="en">${IH ? 'RANKING' : t.fmt === 'se' ? 'BRACKET' : 'STANDINGS'}</span><span class="sp">${t.fmt === 'se' ? '경기를 누르면 오른쪽에 자세히' : ''}</span></div>${over}`
+    + (IH ? `<div class="tn-foot"><button class="btn sm gold" data-tv="ih">다음 판 짜기</button><button class="btn sm red" data-ta="ihdel">마지막 판 지우기</button><span>${resN ? `기록된 결과 ${resN}판` : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다 · 판 수·경기 수는 판마다 정합니다</span></div></div>`
+      : `<div class="tn-foot"><button class="btn sm red" data-ta="mclr">대진 지우고 다시 짜기</button><span>${resN ? '⚠️ 기록된 결과 ' + resN + '판도 대회에서 빠집니다(경기 기록 자체는 남음)' : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다</span></div></div>`)
     + `</div><aside class="op-side">${tnMatchDetail(t, R)}`
     + `<div class="card lv-feed"><div class="sec-h"><h2>실시간 기록</h2><span class="en">FEED</span></div>${feed.length ? feed.slice(0, 8).map(f => `<div class="fe${f.ok ? ' ok' : ''}"><time>${hhmm(f.at)}</time><div><b>${esc(f.b)}</b>${f.t ? ' · ' + esc(f.t) : ''}</div></div>`).join('') : '<div class="empty">아직 기록이 없습니다</div>'}</div></aside></div>`;
 }
@@ -1168,8 +1176,8 @@ function renderTourDetail() {
       ? `<div class="tw"><table><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${R.standings.map(p2 => `<tr><td>${p2.rank}</td><td>${esc(p2.name)}</td><td>${p2.w}</td><td>${p2.l}</td><td>${p2.gw}-${p2.gl}</td></tr>`).join('')}</tbody></table></div>`
         + R.byRound.map(rd => `<p class="tn-sub" style="margin-top:14px">${esc(rd.name)}</p><div class="tn-rows">${rd.matches.map(m => { const c = x => m.win ? (m.win === x.id ? 'win' : 'lose') : ''; return `<div class="tn-row${TMSEL === m.id ? ' sel' : ''}" data-bm="${esc(m.id)}"><b class="${c(m.ta)}">${esc(m.ta.name)}</b><em>${m.games.length || m.state === 'done' ? m.sa + ' : ' + m.sb : 'vs'}</em><b class="${c(m.tb)}">${esc(m.tb.name)}</b></div>`; }).join('')}</div>`).join('')
       : tnBracket(t, R, false);
-    if (t.st === 'live' && !IH) h += tnOpsHtml(t, R, resN);   // 🏟️ 2026-12-06 운영 화면(경기 카드 | 고른 경기 조작 · 아래 대진표)
-    else h += `<div class="sec card"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '경기'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'MATCHES'}</span><span class="sp">경기를 누르면 오른쪽에 판 기록 · 승자 정하기 · 경기 방</span></div><div class="tn-view"><div>${left}</div>${tnMatchDetail(t, R)}</div>`
+    if (t.st === 'live') h += tnOpsHtml(t, R, resN);   // 🏟️ 2026-12-06 운영 화면(경기 카드 | 고른 경기 조작 · 아래 대진표)
+    else h += (wz ? `<div class="sec card tn-go"><div><b>${IH ? '판이 짜였습니다' : '대진이 만들어졌습니다'}</b> · ${nM}경기 · ${TN_FMT[t.fmt]}<small>맞으면 바로 시작 전 확인으로 넘어가 시작합니다</small></div><button class="btn gold" data-tv="start">시작 전 확인 →</button></div>` : '') + `<div class="sec card"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '경기'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'MATCHES'}</span><span class="sp">경기를 누르면 오른쪽에 판 기록 · 승자 정하기 · 경기 방</span></div><div class="tn-view"><div>${left}</div>${tnMatchDetail(t, R)}</div>`
       + `<div class="tn-foot">${IH ? '<button class="btn sm red" data-ta="ihdel">마지막 판 지우기</button>' : '<button class="btn sm red" data-ta="mclr">대진 지우고 다시 짜기</button>'}<span>${resN ? '⚠️ 기록된 결과 ' + resN + '판도 대회에서 빠집니다(경기 기록 자체는 남음)' : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다</span></div></div>`;
   }
   if (wz) h = h.slice(0, hw) + `<div class="wz-work${view === 'teams' ? ' fit' : ''}">` + h.slice(hw) + '</div>' + tnWzBar(t, view, WZ, { teams, hasM, nPts, IH });
@@ -1431,10 +1439,10 @@ function tnIhHtml(t, PC, EV, R) {
 function tnIhInit(box, t) {
   box.querySelectorAll('[data-ih]').forEach(el => el.onchange = () => { const k = el.dataset.ih; IHS[k] = el.type === 'checkbox' ? el.checked : el.value; if (k !== 'n') IHS.pv = null; renderTourDetail(); });
 }
-function tnIhLeft(t, R) {
+function tnIhLeft(t, R, only) {
   const rows = (R.standings || []).slice(0, 40);
-  return `<p class="tn-sub">개인 순위</p><div class="tw"><table><thead><tr><th>#</th><th>선수</th><th>판</th><th>승</th><th>패</th><th>승률</th></tr></thead><tbody>${rows.map(p => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.g}</td><td>${p.w}</td><td>${p.l}</td><td>${p.g ? Math.round(p.w / p.g * 100) + '%' : '-'}</td></tr>`).join('') || '<tr><td colspan="6" class="mute">아직 끝난 판이 없습니다</td></tr>'}</tbody></table></div>`
-    + R.byRound.slice().reverse().map(rd => `<p class="tn-sub" style="margin-top:14px">${esc(rd.name)}</p><div class="tn-rows">${rd.matches.map(m => { const c = x => m.win ? (m.win === x.id ? 'win' : 'lose') : ''; return `<div class="tn-row${TMSEL === m.id ? ' sel' : ''}" data-bm="${esc(m.id)}"><b class="${c(m.ta)}">${esc(m.ta.name)}</b><em>${m.games.length ? m.sa + ' : ' + m.sb : 'vs'}</em><b class="${c(m.tb)}">${esc(m.tb.name)}</b><small>${esc(m.mode)}${m.state === 'done' ? (m.how === 'draw' ? ' · 무승부' : ' · 끝') : m.state === 'live' ? ' · 진행 중' : ''}</small></div>`; }).join('')}</div>`).join('');
+  return (only ? '' : '<p class="tn-sub">개인 순위</p>') + `<div class="tw"><table><thead><tr><th>#</th><th>선수</th><th>판</th><th>승</th><th>패</th><th>승률</th></tr></thead><tbody>${rows.map(p => `<tr><td>${p.rank}</td><td>${esc(p.name)}</td><td>${p.g}</td><td>${p.w}</td><td>${p.l}</td><td>${p.g ? Math.round(p.w / p.g * 100) + '%' : '-'}</td></tr>`).join('') || '<tr><td colspan="6" class="mute">아직 끝난 판이 없습니다</td></tr>'}</tbody></table></div>`
+    + (only ? '' : R.byRound.slice().reverse().map(rd => `<p class="tn-sub" style="margin-top:14px">${esc(rd.name)}</p><div class="tn-rows">${rd.matches.map(m => { const c = x => m.win ? (m.win === x.id ? 'win' : 'lose') : ''; return `<div class="tn-row${TMSEL === m.id ? ' sel' : ''}" data-bm="${esc(m.id)}"><b class="${c(m.ta)}">${esc(m.ta.name)}</b><em>${m.games.length ? m.sa + ' : ' + m.sb : 'vs'}</em><b class="${c(m.tb)}">${esc(m.tb.name)}</b><small>${esc(m.mode)}${m.state === 'done' ? (m.how === 'draw' ? ' · 무승부' : ' · 끝') : m.state === 'live' ? ' · 진행 중' : ''}</small></div>`; }).join('')}</div>`).join(''));
 }
 function tnIhAct(b, t, a) {
   const PC = TNC.ptCfg(t), EV = tnEvs(t) || {};
@@ -1654,6 +1662,10 @@ function tnAct(b) {
   if (a === 'look') { TLOOK = TLOOK === k ? null : k; return renderTourDetail(); }
   if (a === 'ckcopy') { const ck = tnChkData(t), by = {}; for (const x of ck.miss) (by[x.g] = by[x.g] || []).push(x.n); if (!ck.miss.length) return toast('모두 접속했습니다');
     return copyText(`[${t.name}] 아직 접속하지 않은 선수 ${ck.miss.length}명 — 롤과 투데이 내전을 켜 주세요\n` + Object.entries(by).map(([g, L]) => `· ${g}: ${L.join(', ')}`).join('\n')); }
+  if (a === 'spec') { const m = TNC.resolve(t).matches[k], s = m && tnRoomSt(t, m); if (!s || !s.r || !s.r.name) return toast('열린 경기 방이 없습니다', true);
+    return copyText(`[${t.name}] ${m.rn}${m.no > 1 ? ' ' + m.no + '경기' : ''} · ${m.ta.name} vs ${m.tb.name}
+관전 방법: 롤 클라이언트 → 플레이 → 사용자 설정 → 「관전」 탭에서 방 이름 「${String(s.r.name).slice(0, 30)}」 찾기
+(게임이 시작된 뒤에는 친구 목록에서 선수를 눌러 「게임 관전하기」)`); }
   if (a === 'tpage') return copyText(`https://todaynaejeon.pages.dev/t/${COMM}?t=${TSEL}`);
   if (a === 'rmopen') { const m = TNC.resolve(t).matches[k]; return tnDo(async () => { await tmOpen(t, m); _tmLoadAt = 0; tmLoad(true); }, '경기 방을 열었습니다 · 두 팀 선수 앱이 자동으로 들어갑니다'); }
   if (a === 'rmall') { const R2 = TNC.resolve(t), L2 = Object.values(R2.matches).filter(m => m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]);
