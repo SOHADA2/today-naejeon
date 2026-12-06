@@ -327,7 +327,9 @@ function gate(msg, showBtn) {
   $('login2').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => toast('로그인 실패 · ' + (e.code || e.message), true));
 }
 
-$('comm').onchange = () => { setComm($('comm').value || null); S = { tmr: {}, tml: {} }; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; TSEL = null; TVIEW = null; TMSEL = null; TSET = false; TNEW = false; _tmLoadAt = 0; load(); };   // 🩹 2026-12-06 S를 통째로 비우면 경기 방 칸(tmr·tml)이 없어져 진행 중 대회 화면이 통째로 안 그려졌음(기본 → 큐로 바꾸면 대회 탭이 빔) · 고른 대회·화면도 처음으로   // 🏘️ 커뮤니티 바꾸면 다시 받음
+// 🧭 2026-12-06 보던 서버 기억(사장님: 새로고침하면 가끔 기본 서버로 감) = 주소 ?c=서버 — 서버 메뉴로 바꿔도 주소가 그대로라 F5 하면 기본으로 돌아갔음(탭·대회·화면은 #해시로 이미 기억)
+function srvSave() { try { const q = new URLSearchParams(location.search); if (COMM) q.set('c', COMM); else q.delete('c'); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (_) {} }
+$('comm').onchange = () => { setComm($('comm').value || null); srvSave(); S = { tmr: {}, tml: {} }; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; TSEL = null; TVIEW = null; TMSEL = null; TSET = false; TNEW = false; _tmLoadAt = 0; load(); };   // 🩹 2026-12-06 S를 통째로 비우면 경기 방 칸(tmr·tml)이 없어져 진행 중 대회 화면이 통째로 안 그려졌음(기본 → 큐로 바꾸면 대회 탭이 빔) · 고른 대회·화면도 처음으로   // 🏘️ 커뮤니티 바꾸면 다시 받음
 // ── 탭 ──
 $('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; if (window.innerWidth < 900) try { b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}   /* 📱 고른 탭을 가운데로 */ for (const x of $('tabs').querySelectorAll('button[data-t]')) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
 
