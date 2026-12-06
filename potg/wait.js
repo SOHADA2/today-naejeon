@@ -68,29 +68,40 @@
   document.addEventListener('keydown', e => { if (!V || room.style.display === 'none') return; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
 
   // ── 🗳️ 명장면 투표(2026-12-04 · 사장님 A안) — 후보 3~4개(시각 순) · 누르면 한 표(마감 전까지 바꿈) · 가장 많이 고른 장면을 리플레이로 찍음 · 동점·표 없음 = 자동 점수 1위 ──
+  // 사장님(2026-12-04): 정사각형 말고 큰 카드 · 표 수는 안 보여 줌(보고 따라 고르게 됨) · 톤앤매너 = 남색 판·금색 가는 선·잘린 모서리·영문 라벨
+  const VEN = { 처치: 'KILL', 킬: 'KILL', 솔로킬: 'SOLO KILL', 더블킬: 'DOUBLE KILL', 트리플킬: 'TRIPLE KILL', 쿼드라킬: 'QUADRA KILL', 펜타킬: 'PENTA KILL', 셧다운: 'SHUTDOWN',
+    '바론 스틸': 'BARON STEAL', '드래곤 스틸': 'DRAGON STEAL', '전령 스틸': 'HERALD STEAL', '공허 유충 스틸': 'VOIDGRUB STEAL',
+    '결승 한타': 'GAME-WINNING FIGHT', '바론 한타': 'BARON FIGHT', 난타전: 'SLUGFEST', '에이스 한타': 'ACE', 한타: 'TEAMFIGHT' };
+  const SPL = c => c.art || '';   // main potgWaitStart가 넣은 로딩 화면 그림(그 사람 스킨)
   function vote(v) {
-    const C = v.cands || [], cnt = v.counts || {}, open = !!v.vote.open, win = v.vote.win, n = C.reduce((a, c, i) => a + (cnt[i] || 0), 0);
-    const mx = Math.max(1, ...C.map((c, i) => cnt[i] || 0));
-    const head = open ? '<div class="wr-h"><b>명장면 투표</b><span>다시 보고 싶은 장면을 골라 주세요 · 가장 많이 고른 장면을 리플레이로 찍습니다 · <em class="num" id="wv-left"></em></span></div>'
-      : `<div class="wr-h"><b>명장면 투표 끝</b><span>${n ? `${n}표` : '표가 없어 자동으로 골랐습니다'}${win != null && C[win] ? ` · 「${E(C[win].label)}」 장면을 찍는 중` : ''}</span></div>`;
+    const C = v.cands || [], open = !!v.vote.open, win = v.vote.win;
+    const head = open
+      ? `<div class="wv-h"><b>명장면 투표</b><span class="wv-sub">다시 보고 싶은 장면을 골라 주세요 · 가장 많이 고른 장면을 리플레이로 찍습니다</span><span class="wv-left" id="wv-left"></span></div>`
+      : `<div class="wv-h"><b>투표 끝</b><span class="wv-sub">${win != null && C[win] ? `「${E(C[win].label)}」 장면을 찍는 중` : '자동으로 고른 장면을 찍는 중'}</span></div>`;
     const cards = C.map((c, i) => {
-      const tm = c.team === 'teamB' ? 2 : c.team === 'teamA' ? 1 : 0, k = cnt[i] || 0, me = v.mine === i, won = !open && win === i;
-      const badge = won ? '<span class="wv-bd win">선정</span>' : me ? '<span class="wv-bd me">내 표</span>' : `<span class="wv-kd">${c.kind === 'fight' ? '한타' : '플레이'}</span>`;
-      return `<button class="wv tm${tm}${me ? ' mine' : ''}${won ? ' win' : ''}${!open && !won ? ' lose' : ''}" data-vi="${i}"${open ? '' : ' disabled'}>
-        <span class="wv-top"><b class="num">${mmss(c.t)}</b>${badge}</span>
-        ${face(c.championId, 'big', c.champ)}
-        <strong class="wv-l">${E(c.label)}</strong>
-        <span class="wv-n">${E(c.name)}${c.champ && c.champ !== c.name ? ` · ${E(c.champ)}` : ''}</span>
-        <span class="wv-tags">${(c.tags || []).map(t => `<i>${E(t)}</i>`).join('')}</span>
-        <span class="wv-v"><span class="bar"><i style="width:${k ? Math.max(6, k / mx * 100).toFixed(0) : 0}%"></i></span><b class="num">${k}</b>표</span>
+      const tm = c.team === 'teamB' ? 2 : c.team === 'teamA' ? 1 : 0, me = v.mine === i, won = !open && win === i, sp = SPL(c);
+      const side = c.team === 'teamB' ? '2팀' : c.team === 'teamA' ? '1팀' : '';
+      const fr = c.kind === 'fight' && Array.isArray(c.ros) && c.ros.length ? c.ros : null;   // 🗳️ 2026-12-06 한타 카드 = 한 명 그림 대신 이긴 팀 아이콘 5개 + 「4킬 0데스 · 완승」
+      const verdict = fr && Number.isFinite(c.fk) && Number.isFinite(c.fd) ? `${c.fk}킬 ${c.fd}데스 · ${c.fd === 0 ? '완승' : c.fk - c.fd <= 1 ? '접전' : '승리'}` : '';
+      const who = c.kind === 'fight' ? (fr ? `MVP · ${E(c.name)}${c.champ && c.champ !== c.name ? ` (${E(c.champ)})` : ''}` : `${side} · MVP ${E(c.name)}`) : `${E(c.name)}${c.champ && c.champ !== c.name ? ` · ${E(c.champ)}` : ''}`;
+      const mark = won ? '<span class="wv-mk win">선정</span>' : me ? '<span class="wv-mk me">내 선택</span>' : '';
+      return `<button class="wv tm${tm}${me ? ' mine' : ''}${won ? ' win' : ''}${!open && !won ? ' lose' : ''}" data-vi="${i}"${open ? '' : ' disabled'} style="--i:${i}">
+        ${fr ? `<span class="wv-ros">${fr.map(r => `<span class="wv-ri${r.mvp ? ' mvp' : ''}" title="${E(r.champ || '')}" style="--a:url('${E(r.art || ('https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/' + (Number(r.id) || 0) + '.png'))}')"></span>`).join('')}</span>` : `<span class="wv-art"${sp ? ` style="--sp:url('${E(sp)}')"` : ''}></span>`}
+        <span class="wv-top"><b class="num">${mmss(c.t)}</b><i>${c.kind === 'fight' ? '한타' : '플레이'}</i>${mark}</span>
+        <span class="wv-bot">
+          <strong class="wv-l">${E(c.label)}</strong>
+          ${verdict ? `<span class="wv-vd"><b>${side}</b>${E(verdict)}</span>` : ''}
+          <span class="wv-n">${who}</span>
+          <span class="wv-tags">${(c.tags || []).map(t => `<i>${E(t)}</i>`).join('')}</span>
+        </span>
       </button>`;
     }).join('');
-    return head + `<div class="wv-grid n${C.length}">${cards}</div>` + (open ? `<p class="wv-foot">${v.mine == null ? '카드를 누르면 한 표 · 마감 전까지 바꿀 수 있습니다' : '다른 카드를 누르면 표를 옮깁니다'} · 동점이거나 표가 없으면 자동 점수가 높은 장면</p>` : '');
+    return head + `<div class="wv-grid n${C.length}">${cards}</div>` + (open ? `<p class="wv-foot">${v.mine == null ? '카드를 누르면 선택 · 마감 전까지 바꿀 수 있습니다' : '다른 카드를 누르면 선택이 바뀝니다'} · 결과는 마감 뒤에 공개</p>` : '');
   }
   function voteTick() {   // 남은 초만 바꿈(카드는 안 다시 그림)
     const el = $('wv-left'); if (!el || !V || !V.vote) return;
     const s = Math.ceil((voteEnd - Date.now()) / 1000);
-    el.textContent = s > 0 ? `${s}초 남음` : '마감 중…';
+    el.innerHTML = s > 0 ? `<b class="num">${s}</b>초 남음` : '마감 중';
   }
   $('wr-body').addEventListener('click', e => { const b = e.target.closest('[data-vi]'); if (!b || b.disabled || !V || !V.vote || !V.vote.open) return; try { window.api.potgGuess(+b.dataset.vi); } catch (_) {} });
 

@@ -836,30 +836,51 @@ html.wcover .wr-top { min-height:50px; align-items:center; }
 .pg-fk.ka .pg-av.vic, .pg-fk.kb .pg-av.vic { filter:grayscale(0.85) brightness(0.65); }
 .pg-fk.ka .pg-av.vic::after, .pg-fk.kb .pg-av.vic::after { content:''; position:absolute; left:-2px; right:-2px; top:50%; height:1.5px; background:rgba(255,255,255,0.75); transform:rotate(-35deg); }
 .pg-fk.ka .sw, .pg-fk.kb .sw { width:22px; height:12px; }
-/* 🗳️ 명장면 투표(2026-12-04) — 후보 카드 3~4개 · 팀 색 왼쪽 선 · 비스듬히 자른 모서리 · 한 번만 움직임 */
-.wv-grid { flex:none; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; align-content:start; }
-.wv { --tc:var(--line-2); position:relative; display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; padding:10px 10px 12px; font:inherit; color:var(--ink); text-align:center; cursor:pointer;
-  background:linear-gradient(180deg, rgba(20,32,48,0.92), rgba(8,14,22,0.92)); border:1px solid var(--line); border-left:3px solid var(--tc); clip-path:var(--cut); transition:border-color .15s, transform .15s, filter .2s; }
+/* 🗳️ 명장면 투표(2026-12-04 · 시안 2 = 큰 카드 · 표 수 안 보임) — 남색 판 · 금색 가는 선 · 잘린 모서리 · 팀 색 위 선 · 일러스트 · 무한 애니메이션 없음 */
+.wv-h { flex:none; display:flex; align-items:baseline; gap:12px; min-width:0; }
+.wv-en { align-self:center; font:700 12px var(--f-num); letter-spacing:0.24em; color:var(--gold); white-space:nowrap; }
+.wv-h > b { font-size:20px; font-weight:900; color:var(--ink); white-space:nowrap; }
+.wv-sub { min-width:0; font-size:13px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wv-left { margin-left:auto; flex:none; padding:3px 14px 4px; font-size:13px; color:var(--ink-soft); border:1px solid var(--gold-line, rgba(200,170,110,0.45)); clip-path:var(--cut-sm); background:rgba(10,18,26,0.85); }
+.wv-left b { font:700 22px/1 var(--f-num); color:var(--gold-hi); margin-right:2px; }
+.wv-grid { flex:1; min-height:0; display:grid; grid-auto-columns:minmax(0, 1fr); grid-auto-flow:column; gap:14px; }
+.wv { --tc:var(--line-2); position:relative; overflow:hidden; min-width:0; min-height:0; display:flex; flex-direction:column; justify-content:space-between; padding:0; font:inherit; color:var(--ink); text-align:left; cursor:pointer;
+  background:#0a1219; border:1px solid var(--line-2); clip-path:var(--cut); transition:border-color .18s, filter .25s, transform .18s; }
+.wv::before { content:''; position:absolute; left:0; right:0; top:0; height:3px; z-index:3; background:var(--tc); }
 .wv.tm1 { --tc:var(--t1); } .wv.tm2 { --tc:var(--t2); }
-.wv:not([disabled]):hover { border-color:var(--gold); transform:translateY(-2px); }
+.wv-art { position:absolute; inset:0; z-index:0; background:var(--sp, none) 50% 20% / cover no-repeat; transition:transform .5s cubic-bezier(.2,.8,.2,1); }
+.wv::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:linear-gradient(0deg, rgba(6,11,16,0.98) 0%, rgba(6,11,16,0.86) 30%, rgba(6,11,16,0.2) 62%, rgba(6,11,16,0.55) 100%); }
+.wv > span:not(.wv-art) { position:relative; z-index:2; }
+.wv:not([disabled]):hover { border-color:var(--gold); transform:translateY(-3px); }
+.wv:not([disabled]):hover .wv-art { transform:scale(1.04); }
 .wv[disabled] { cursor:default; }
-.wv.mine { border-color:var(--gold); box-shadow:inset 0 0 0 1px rgba(200,170,110,0.45); }
-.wv.win { border-color:var(--gold-hi, #f0d79a); background:linear-gradient(180deg, rgba(60,48,22,0.9), rgba(12,14,18,0.92)); }
-.wv.lose { filter:saturate(0.4) brightness(0.7); }
-.wv-top { align-self:stretch; display:flex; justify-content:space-between; align-items:center; gap:6px; }
-.wv-top b { font-family:var(--f-num); font-size:16px; color:var(--ink-soft); }
-.wv-kd { font-size:11px; color:var(--dim); }
-.wv-bd { font-size:11px; font-weight:800; padding:1px 7px; color:#1a1408; background:var(--gold); }
-.wv-bd.win { background:var(--gold-hi, #f0d79a); }
-.wv-l { font-size:15px; font-weight:900; color:var(--gold); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.wv-n { font-size:12px; color:var(--ink-soft); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.wv-tags { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; min-height:18px; }
-.wv-tags i { font-style:normal; font-size:10.5px; padding:1px 6px; color:var(--ink-soft); border:1px solid var(--line-2); }
-.wv-v { align-self:stretch; display:flex; align-items:center; gap:6px; margin-top:auto; font-size:11px; color:var(--dim); }
-.wv-v .bar { flex:1; height:6px; background:rgba(255,255,255,0.06); overflow:hidden; }
-.wv-v .bar i { display:block; height:100%; background:var(--tc); transition:width .35s; }
-.wv.win .wv-v .bar i, .wv.mine .wv-v .bar i { background:var(--gold); }
-.wv-v b { font-family:var(--f-num); font-size:15px; color:var(--ink); }
-.wv-foot { flex:none; margin:8px 0 0; font-size:11.5px; color:var(--dim); text-align:center; }
-#wv-left { color:var(--gold); font-weight:800; }
-@media (max-height:470px) { .wv { padding:6px 8px 8px; gap:3px; } .wv .wr-av.big { width:44px; height:44px; } .wv-l { font-size:13px; } .wv-foot { display:none; } }
+.wv-top { display:flex; align-items:center; gap:8px; padding:14px 14px 0; }
+.wv-top b { font:700 20px/1 var(--f-num); color:#fff; text-shadow:0 1px 6px rgba(0,0,0,0.8); }
+.wv-top i { font-style:normal; font-size:11.5px; font-weight:700; color:var(--ink-soft); padding:1px 8px; background:rgba(6,11,16,0.7); border:1px solid var(--line-2); clip-path:var(--cut-sm); }
+.wv-mk { margin-left:auto; padding:3px 11px; font-size:12px; font-weight:900; color:#1a1206; background:linear-gradient(180deg, var(--gold-hi), var(--gold)); clip-path:var(--cut-sm); }
+.wv-bot { display:flex; flex-direction:column; gap:5px; padding:0 16px 16px; min-width:0; }
+.wv-en2 { font:italic 700 clamp(22px, 2.6vw, 34px)/0.95 var(--f-num); letter-spacing:0.01em; padding-right:0.08em; background:linear-gradient(180deg, #fff 35%, #f0d79a); -webkit-background-clip:text; background-clip:text; color:transparent; white-space:nowrap; overflow:hidden; text-overflow:clip; }
+.wv-l { font-size:17px; font-weight:900; color:var(--gold-hi); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wv-n { font-size:13px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wv-tags { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; min-height:21px; }
+.wv-tags i { font-style:normal; font-size:11.5px; font-weight:700; padding:2px 8px; color:var(--ink); background:rgba(10,20,30,0.85); border:1px solid var(--line-2); clip-path:var(--cut-sm); }
+/* 내 선택 = 금색 틀 · 선정 = 금색 틀 + 밝게 · 나머지 = 흐리게 */
+.wv.mine { border-color:var(--gold); box-shadow:inset 0 0 0 1px var(--gold), inset 0 0 36px rgba(200,170,110,0.18); }
+.wv.win { border-color:var(--gold-hi); box-shadow:inset 0 0 0 2px var(--gold-hi), inset 0 0 44px rgba(240,215,154,0.22); }
+.wv.lose { filter:grayscale(0.85) brightness(0.55); }
+.wv-foot { flex:none; margin:0; font-size:12px; color:var(--dim); text-align:center; }
+.wr-body.fresh .wv { animation:wrRise .5s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 70ms); }
+@media (max-height:470px) { .wv-top { padding:10px 10px 0; } .wv-bot { padding:0 10px 10px; gap:3px; } .wv-en2 { font-size:20px; } .wv-l { font-size:14px; } .wv-tags i:nth-child(n+3) { display:none; } .wv-foot { display:none; } .wv-sub { display:none; } }
+.wv-en2.long { font-size:clamp(17px, 1.9vw, 25px); }
+/* 🗳️ 한타 카드(2026-12-06 · 시안 2) = 이긴 팀 5명의 로딩 화면 그림을 비스듬한 세로 조각으로 카드 전체에 가득 · MVP 조각만 넓고 밝게 + 금색 선 */
+.wv > .wv-ros { position:absolute !important; inset:0; z-index:0 !important; display:flex; padding:0; gap:0; background:linear-gradient(180deg, color-mix(in srgb, var(--tc) 30%, #0a1219), #0a1219); overflow:hidden; }
+.wv-ri { position:relative; flex:1 1 0; min-width:0; margin-left:-12px; background:var(--a) 50% 16% / cover no-repeat; filter:brightness(0.72) saturate(0.9); clip-path:polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition:transform .5s cubic-bezier(.2,.8,.2,1), filter .25s; }
+.wv-ri:first-child { margin-left:-6px; }
+.wv-ri.mvp { box-shadow:inset 0 -3px 0 var(--gold-hi); }
+.wv:not([disabled]):hover .wv-ri { transform:scale(1.04); }
+.wv-vd { display:flex; align-items:baseline; gap:8px; font-size:14px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wv-vd b { font-weight:900; color:var(--tc); }
+.wv:has(.wv-ros)::after { background:linear-gradient(0deg, rgba(6,11,16,0.99) 0%, rgba(6,11,16,0.9) 28%, rgba(6,11,16,0.5) 52%, rgba(6,11,16,0.08) 74%, rgba(6,11,16,0.45) 100%); }
+.wv-l { font-size:clamp(24px, 2.8vw, 34px); font-weight:900; line-height:1.05; letter-spacing:-0.01em; background:linear-gradient(180deg, #fff 30%, #f0d79a); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:none; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.7)); }
+@media (max-height:470px) { .wv-l { font-size:20px; } }

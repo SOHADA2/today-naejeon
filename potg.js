@@ -658,13 +658,13 @@ module.exports = function makePotg(d) {
   // 🖼️ 스킨 일러스트 주소(v0.1.43) — CommunityDragon 챔피언 정보에서 그 스킨(크로마면 원래 스킨)의 가운데 맞춘 일러스트 1280×720 · 못 찾으면 기본 스킨
   const CD = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default';
   const cdPath = p => p ? CD + '/' + String(p).replace(/^\/lol-game-data\/assets\//i, '').toLowerCase() : null;
-  async function splashFor(championId, skin) {
+  async function splashFor(championId, skin, kind) {   // kind 'load' = 로딩 화면 세로 그림(🗳️ 명장면 투표 카드)
     if (!championId) return null;
     const j = await d.getJson(`${CD}/v1/champions/${Number(championId)}.json`);
     const skins = (j && j.skins) || []; if (!skins.length) return null;
     const want = Number(championId) * 1000 + (Number(skin) || 0);
     const s = skins.find(x => x.id === want) || skins.find(x => (x.chromas || []).some(cr => cr.id === want)) || skins.find(x => x.isBase) || skins[0];
-    return cdPath(s.splashPath || s.uncenteredSplashPath);
+    return cdPath(kind === 'load' ? (s.loadScreenPath || s.splashPath) : (s.splashPath || s.uncenteredSplashPath));
   }
 
   return { myFinal: gid => lastFinal && String(lastFinal.gameId) === String(gid) ? lastFinal : null, splashFor, startCollect, stopCollect, pickPotg, pickFight, pickCands, pickHero, heroStats, readRaws, uploadClip, uploadFinal, getFinal, getClip, prepUpload, cleanup, extOf, pxJson, _pick: pickPotg };

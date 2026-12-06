@@ -3282,9 +3282,17 @@ async function killTimeline(gameId) { const r = await tlInfo(gameId); return r ?
 const tlGold = async gameId => { const r = await Promise.race([tlInfo(gameId), new Promise(res => setTimeout(() => res(null), 6000))]); return r && r.gold ? r.gold : null; };
 // 🗳️ 2026-12-04 명장면 투표(사장님 A안) — 후보 카드 = 시각 순 · 이름·챔피언·이름표·시각·태그 3개 · 표 = 예전 예측과 같은 칸 guess/{키}:{i} · vote = {until, done?, win?, n?}
 const VOTE_MS = 20000;
-const voteCand = c => ({ name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null, t: Math.round(c.t0 || 0), kind: c.kind === 'fight' ? 'fight' : 'kills', tags: (c.tags || []).slice(0, 3) });
+const _voteArt = new WeakMap();   // 🗳️ 후보 카드 그림(기록 카드에 안 섞이게 따로)
+const _rosArt = new WeakMap();   // 🗳️ 한타 카드 이긴 팀 5명 로딩 화면 그림
+const fightRoster = c => (c.kind === 'fight' && c.fight && c.fight.teams && c.team ? (c.fight.teams[c.team] || []) : []).slice(0, 5);
+const voteCand = c => { const o = { name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null, t: Math.round(c.t0 || 0), kind: c.kind === 'fight' ? 'fight' : 'kills', tags: (c.tags || []).slice(0, 3), art: _voteArt.get(c) || null };
+  const ros = fightRoster(c);   // 🗳️ 2026-12-06 한타 카드 = 이긴 팀 5명 그림 + 「n킬 n데스」(사장님: 한 사람 말고 팀으로)
+  if (ros.length >= 2 && c.fight) { const A = c.team === 'teamA'; o.ros = ros.map(r => ({ id: r.championId || 0, champ: r.champ || '', mvp: r.name === c.name, art: _rosArt.get(r) || null })); o.fk = A ? c.fight.sa : c.fight.sb; o.fd = A ? c.fight.sb : c.fight.sa; }
+  return o; };
 async function potgWaitStart(card, g, V) {   // 녹화하는 앱(방장) — 녹화 시작 때
   const players = card.normal ? (card.normal.us || []) : [...((sessionData && sessionData.teamA) || []), ...((sessionData && sessionData.teamB) || []), ...((sessionData && sessionData.spectators) || [])];
+  if (V && potg) await Promise.all(V.list.map(async c => { if (_voteArt.has(c)) return; _voteArt.set(c, null); try { _voteArt.set(c, await Promise.race([potg.splashFor(c.championId, c.skin, 'load'), new Promise(r => setTimeout(() => r(null), 3000))])); } catch (_) {} }));   // 🗳️ 카드 그림 = 그 사람 스킨 로딩 화면(3초 안 · 못 받으면 그림 없이)
+  if (V && potg) await Promise.all(V.list.flatMap(fightRoster).map(async r => { if (_rosArt.has(r)) return; _rosArt.set(r, null); try { _rosArt.set(r, await Promise.race([potg.splashFor(r.championId, r.skin, 'load'), new Promise(x => setTimeout(() => x(null), 3000))])); } catch (_) {} }));   // 🗳️ 한타 카드 5명 그림(3초 안)
   const cands = V ? V.order.map(i => voteCand(V.list[i]))
     : [card].concat(card.alts || []).map(c => ({ name: c.name, champ: c.champ || '', championId: c.championId || 0, label: c.label || '', team: c.team || null }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'));   // 이름순 = 정답 위치를 안 드러냄
@@ -4009,7 +4017,7 @@ function keepClientShown() {   // 도킹 줄이 「클라 없음」으로 바뀔
   if (!replayBusy || process.platform !== 'win32') return;
   for (const ms of [300, 1500, 4000]) setTimeout(restoreClientOnce, ms);
 }
-function restoreClientAfterRec() {   // 녹화 끝 → 1·3.5·8초 뒤 최소화된 롤 클라를 포커스 안 뺏고 되살림(녹화한 판 직후에만 · 사용자가 일부러 내린 클라는 건드리지 않음)
+function restoreClientAfterRec() {   // 녹화 끝 → 1·3.5·8초 뒤 최소화된 롤 클라를 포커스 안 뺏고 되살림(1~3번 · 사용자가 일부러 내린 클라는 건드리지 않게 녹화한 판 직후에만)
   if (process.platform !== 'win32') return;
   for (const ms of [1000, 3500, 8000]) setTimeout(() => {
     require('child_process').execFile('powershell.exe', psArgs('restore', RESTORE_PS), { windowsHide: true, timeout: 15000 }, (e, out) => {
