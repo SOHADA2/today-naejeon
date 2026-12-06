@@ -1046,10 +1046,18 @@ function renderLobby() {
   if (waitL.length) others.push(`<div class="lb-others wait"><span class="lb-ol" title="${normal ? '롤 파티는 5명까지 · 자리가 나면 앞사람부터 들어갑니다' : '한 판 10명까지 · 시작하면 이번 판은 관전 · 자리가 나면 앞사람부터 들어갑니다'}">대기 <b>${waitL.length}</b></span><span class="lb-oc">${waitL.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
     + (myIsHost && !m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button><button class="seat-btn kick" data-kick="${esc(m.key)}" title="방에서 내보내기">✕</button>` : '') + '</span>').join('')}</span></div>`);
   const TR = L.series && L.series.tid ? (L.tnRoster || {}) : null;   // 🏆 v0.1.292 대회 경기 = 등록 선수만 자기 팀으로 · 나머지는 「이번 판 관전」
-  if (manual && sNone.length) others.push(`<div class="lb-others none"><span class="lb-ol">${TR ? '출전 안 함' : '팀 미정'} <b>${sNone.length}</b></span><span class="lb-oc">${sNone.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
-    + (TR ? (TR[m.key] ? (myIsHost ? `<button class="seat-btn ${TR[m.key] === 'teamA' ? 't1' : 't2'}" data-side="${esc(m.name)}" data-t="${TR[m.key]}" title="${esc(L.series[TR[m.key] === 'teamA' ? 'a' : 'b'])} 팀으로 출전">출전</button>` : '<em class="chip-tag">후보</em>') : '<em class="chip-tag">관전</em>')
-      : myIsHost ? `<button class="seat-btn t1" data-side="${esc(m.name)}" data-t="teamA" title="1팀에 넣기">1팀</button><button class="seat-btn t2" data-side="${esc(m.name)}" data-t="teamB" title="2팀에 넣기">2팀</button>` + (!m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button>` : '') : '') + '</span>').join('')}</span></div>`);
-  if (specs.length) others.push(`<div class="lb-others"><span class="lb-ol">관전 <b>${specs.length}</b></span><span class="lb-oc">${specs.map(chip).join('')}</span></div>`);
+  // 🏟️ v0.1.389 대회 경기 = 자리 밖 사람을 「후보」(그 경기 두 팀에 등록됐지만 5명 밖)와 「관전」(등록 안 된 사람 · 방 목록에서 들어온 운영진·구경꾼)으로 나눔(예전 = 둘 다 「출전 안 함」)
+  const tnNone = TR && manual ? sNone : [], tnSub = tnNone.filter(m => TR[m.key]), tnSpec = TR ? [...tnNone.filter(m => !TR[m.key]), ...specs] : [];
+  const subTeam = m => String(L.series[TR[m.key] === 'teamA' ? 'a' : 'b'] || '');
+  if (tnSub.length) others.push(`<div class="lb-others none"><span class="lb-ol" title="이 경기 두 팀에 등록된 선수 중 자리 밖 사람 · 팀에 빈자리가 생기면 자동으로 들어갑니다">후보 <b>${tnSub.length}</b></span><span class="lb-oc">${tnSub.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
+    + `<em class="chip-tag tn-sub ${TR[m.key] === 'teamA' ? 't1' : 't2'}" title="${esc(subTeam(m))} 후보">${esc(subTeam(m).slice(0, 6))}</em>`
+    + (myIsHost ? `<button class="seat-btn ${TR[m.key] === 'teamA' ? 't1' : 't2'}" data-side="${esc(m.name)}" data-t="${TR[m.key]}" title="${esc(subTeam(m))} 팀으로 출전">출전</button>` : '') + '</span>').join('')}</span></div>`);
+  if (manual && !TR && sNone.length) others.push(`<div class="lb-others none"><span class="lb-ol">팀 미정 <b>${sNone.length}</b></span><span class="lb-oc">${sNone.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
+    + (myIsHost ? `<button class="seat-btn t1" data-side="${esc(m.name)}" data-t="teamA" title="1팀에 넣기">1팀</button><button class="seat-btn t2" data-side="${esc(m.name)}" data-t="teamB" title="2팀에 넣기">2팀</button>` + (!m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button>` : '') : '') + '</span>').join('')}</span></div>`);
+  const specChip = m => TR && !TR[m.key] ? `<span class="lb-chip spec${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`   // 대회 = 등록 안 된 사람은 「참가로」 없음(출전 못 함)
+    + (myIsHost && !m.me ? `<button class="seat-btn kick" data-kick="${esc(m.key)}" title="방에서 내보내기">✕</button>` : '') + '</span>' : chip(m);
+  const specL = TR ? tnSpec : specs;
+  if (specL.length) others.push(`<div class="lb-others"><span class="lb-ol"${TR ? ' title="이 경기 선수가 아닌 사람(운영진·구경) · 게임이 시작되면 「게임 관전하기」로 볼 수 있습니다"' : ''}>관전 <b>${specL.length}</b></span><span class="lb-oc">${specL.map(specChip).join('')}</span></div>`);
   el('lb-list').style.display = login && others.length ? '' : 'none';
   el('lb-list').innerHTML = others.join('');
 

@@ -954,6 +954,7 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-vs .vs-x { font:800 13px var(--f-num); letter-spacing:0.12em; color:var(--dim); }
 .lb-vs .vs-x.sc { font-size:22px; letter-spacing:0.04em; color:var(--ink); }
 .lb-chip .chip-tag { flex:none; margin-left:2px; padding:0 5px; font-style:normal; font-size:10.5px; font-weight:700; color:var(--dim); border:1px solid var(--hair); }
+.lb-chip .chip-tag.tn-sub.t1 { color:var(--t1); border-color:color-mix(in srgb, var(--t1) 55%, transparent); } .lb-chip .chip-tag.tn-sub.t2 { color:var(--t2); border-color:color-mix(in srgb, var(--t2) 55%, transparent); }   /* 🏟️ v0.1.389 대회 후보 = 팀 이름 · 팀 색 */
 .lb-mchip.fixed { cursor:default; } .lb-mchip.fixed:hover { filter:none; }
 .tv-band.sb { display:flex; flex-direction:column; align-items:center; gap:3px; }
 .tv-band.sb .sb-tn { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:800; color:var(--gold-hi); }
