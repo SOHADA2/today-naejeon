@@ -327,7 +327,7 @@ function gate(msg, showBtn) {
   $('login2').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => toast('로그인 실패 · ' + (e.code || e.message), true));
 }
 
-$('comm').onchange = () => { setComm($('comm').value || null); S = {}; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; load(); };   // 🏘️ 커뮤니티 바꾸면 다시 받음
+$('comm').onchange = () => { setComm($('comm').value || null); S = { tmr: {}, tml: {} }; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; TSEL = null; TVIEW = null; TMSEL = null; TSET = false; TNEW = false; _tmLoadAt = 0; load(); };   // 🩹 2026-12-06 S를 통째로 비우면 경기 방 칸(tmr·tml)이 없어져 진행 중 대회 화면이 통째로 안 그려졌음(기본 → 큐로 바꾸면 대회 탭이 빔) · 고른 대회·화면도 처음으로   // 🏘️ 커뮤니티 바꾸면 다시 받음
 // ── 탭 ──
 $('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; if (window.innerWidth < 900) try { b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}   /* 📱 고른 탭을 가운데로 */ for (const x of $('tabs').querySelectorAll('button[data-t]')) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
 
@@ -722,7 +722,8 @@ const TN_ST = { draft: '준비 중', live: '진행 중', done: '끝남' }, TN_FM
 const tnP = (id, rest) => `${CT}/tourneys${id ? '/' + id : ''}${rest ? '/' + rest : ''}`;
 const rid = pre => pre + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const tnErr = e => /permission/i.test(e.message || '') ? '서버가 거절했습니다 · 대회 규칙이 아직 서버에 적용되지 않았을 수 있습니다' : (e.message || '실패');
-async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) { S.tn = {}; } renderTour(); }
+async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) { S.tn = {}; } if (!S.tmr) S.tmr = {}; if (!S.tml) S.tml = {};
+  try { renderTour(); } catch (e) { console.error('대회 화면', e); const d = $('tn-detail'); if (d) d.innerHTML = `<div class="sec card"><div class="empty">대회 화면을 그리지 못했습니다 · 새로고침해 주세요<br><small class="mute">${esc(String(e && e.message || e).slice(0, 160))}</small></div></div>`; } }   // 🩹 조용히 빈 화면이 되지 않게
 async function tnDo(fn, okMsg) { try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(tnErr(e), true); } await loadTour(); }
 let TVIEW = null, TMSEL = null, TNEW = false, TSET = false;   // TSET = 「대회 설정」 칸 열림   // v0.1.292 화면 = 'teams' | 'matches'(안 고르면 대진이 있으면 대진) · 고른 경기 · 새 대회 칸 열림
 function renderTour() {

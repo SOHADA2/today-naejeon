@@ -212,6 +212,10 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
     await js(`document.querySelector('.tn-steps.flow [data-tv="fin"]').click()`); await sleep(300);
     check('🏟️ 마무리 = 점검 줄 + 「대회 끝내기」', await js(`return document.querySelectorAll('.wz-start .wz-ck').length >= 4 && !!document.querySelector('.wz-start [data-ta="st"][data-v="done"]') && !document.querySelector('.tn-next')`));
     await view('matches'); }
+  // 🩹 2026-12-06 서버 메뉴로 서버를 바꾼 뒤(그 자리에서 다시 받음)에도 진행 중 대회 화면이 그려짐 — 예전엔 경기 방 칸이 비워져 대회 탭이 통째로 비었음(기본 → 큐)
+  await js(`document.querySelector('#tn-detail .op-grid').dataset.old = '1'; document.getElementById('comm').dispatchEvent(new Event('change'))`); await sleep(450);   // 바꾼 직후(10초마다 도는 경기 방 확인이 화면을 다시 그려 주기 전)
+  check('🩹 서버를 바꾼 뒤에도 진행 중 대회 화면이 나옴', await js(`return !!document.querySelector('#tn-detail .tn-steps.flow') && !!document.querySelector('#tn-detail .op-grid:not([data-old])')`), await js(`return document.getElementById('tn-detail').innerText.slice(0, 200)`));
+  await sleep(1500); await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(500);
   // 방장 앱이 넣는 결과 흉내: 1경기 2:0
   await js(`window.__db.today.tourneys[${JSON.stringify(tid)}].res = { r1m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 1 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 2 } } }; document.getElementById('reload2').click()`); await sleep(900);
   await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);
