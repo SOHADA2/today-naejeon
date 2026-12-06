@@ -11,7 +11,7 @@ function fit() {   // 아이콘 크기 = 양쪽 칸 중 좁은 쪽에 맞춰 같
 }
 function grp(g, d, hard, vset, i0) {
   let i = i0;
-  return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
+  return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${!hard && d.mine ? (g.mine ? ' · 우리 팀 못 씀' : ' · 상대 팀만 못 씀') : g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
     + `<div class="ics">${g.list.map(c => `<span class="ic${Number(c) === Number(d.warn) || vset.has(Number(c)) ? ' hot' + (Number(c) !== _warn ? ' new' : '') : ''}" style="--i:${i++}"><img src="${ICON(c)}" alt=""></span>`).join('')}</div></div>`;
 }
 function draw(d) {
