@@ -20,7 +20,9 @@ app.whenReady().then(async () => {
   ajs = ajs.replace(imp, '');
   ajs = `const FAKE = { currentUser: { uid: 'adm1', displayName: '시험 운영자', getIdToken: async () => 'tok' }, authStateReady: async () => {} };
 const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = function () {}, signInWithPopup = async () => {}, signOut = async () => {}, onAuthStateChanged = (a, cb) => setTimeout(() => cb(a.currentUser), 0);
-` + ajs;
+` + ajs + `
+window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign({}, S.roomList, rl); LVS.ok = true; LVS.cells = cells; LVS.srv = '_base'; try { return lvMergePres(); } finally { LVS.ok = false; LVS.cells = {}; S.roomList = o; } };
+`;
   const acc = {}; const NM = ['가람', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함'];
   NM.forEach((n, i) => { acc['p' + i] = Object.assign({ name: n, tag: 'KR1', lastSeen: Date.now() - i * 60000 }, n === '동의안함' ? {} : { pub: 1 }); });
   const boot = `window.__db = ${JSON.stringify({ today: { admins: { adm1: { name: '시험', owner: true } }, accounts: acc, ratings: { p1: { at: Date.now() - 3600e3, solo: { tier: 'PLATINUM', div: 'II', lp: 50, q: 'solo', ht: 'EMERALD', hd: 'IV' } }, p10: { at: Date.now(), solo: { tier: 'EMERALD', div: 'I', lp: 10, q: 'flex' } } } } })}; window.__prompts = []; window.__toasts = [];
@@ -216,6 +218,10 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await js(`document.querySelector('#tn-detail .op-grid').dataset.old = '1'; document.getElementById('comm').dispatchEvent(new Event('change'))`); await sleep(450);   // 바꾼 직후(10초마다 도는 경기 방 확인이 화면을 다시 그려 주기 전)
   check('🩹 서버를 바꾼 뒤에도 진행 중 대회 화면이 나옴', await js(`return !!document.querySelector('#tn-detail .tn-steps.flow') && !!document.querySelector('#tn-detail .op-grid:not([data-old])')`), await js(`return document.getElementById('tn-detail').innerText.slice(0, 200)`));
   await sleep(1500); await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(500);
+  // 🩹 라이브 서버 방 이름은 앱이 30자로 자름 — 대회 방 이름(최대 40자)도 방으로 찾아짐
+  { const LN = '8강 1경기 · 아주긴팀이름열두자 vs 다른긴팀이름열두자', k = Object.keys(JSON.parse(await js(`return JSON.stringify(window.__db.today.accounts)`)))[0];
+    const out = await js(`const m = window.__lvt({ tm_long_1: { name: ${JSON.stringify(LN)}, at: Date.now() } }, { ${JSON.stringify(k)}: { n: 'x', t: 'KR1', r: ${JSON.stringify(LN.slice(0, 30))}, at: Date.now() } }); return JSON.stringify([${LN.length}, (m[${JSON.stringify(k)}] || {}).room])`);
+    check('🩹 30자로 잘린 방 이름도 방을 찾음(긴 대회 방 이름)', JSON.parse(out)[0] > 30 && JSON.parse(out)[1] === 'tm_long_1', out); }
   // 🩹 자동 진행 켜기 = 이 서버·이 대회에만(예전엔 전체 한 칸)
   await js(`const c = document.getElementById('tm-auto'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(500);
   check('🩹 자동 진행은 대회마다 저장(다른 대회로는 안 번짐)', await js(`return localStorage.getItem('tn-tmauto:_:${tid}') === '1' && localStorage.getItem('tn-tmauto') === null`));

@@ -453,7 +453,8 @@ function lvMergePres() {
     const r = R[k];
     if (!(now - (c.at || 0) < LV_FRESH) && !(r && now - (r.at || 0) < 100000)) continue;
     let room = r && r.room || null;
-    if (!c.r) room = null; else if (!(room && S.roomList && S.roomList[room] && S.roomList[room].name === c.r)) { room = null; for (const [id, x] of Object.entries(S.roomList || {})) if (x && x.name === c.r) { room = id; break; } }
+    const rn30 = x => String(x && x.name || '').slice(0, 30);   // 🩹 앱이 라이브 서버에 올리는 방 이름은 30자로 잘림 — 대회 방 이름(최대 40자)은 글자 그대로 비교하면 못 찾았음
+    if (!c.r) room = null; else if (!(room && S.roomList && S.roomList[room] && rn30(S.roomList[room]) === c.r)) { room = null; for (const [id, x] of Object.entries(S.roomList || {})) if (x && rn30(x) === c.r) { room = id; break; } }
     out[k] = Object.assign({}, r || {}, { name: c.n, tag: c.t || (r && r.tag) || '', at: now, room, lv: 1, ig: c.g ? 1 : 0 });
   }
   return out;
