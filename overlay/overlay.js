@@ -436,26 +436,42 @@ const TM_PICK_POP = 6000;
 function tmPop(T) {
   let p = document.getElementById('tm-pop');
   const SDx = T && T.side;
-  let key = null, h = '';
+  let key = null, h = '', cd = 0, ok = true;
+  const picking = SDx && !SDx.pick && Date.now() > SDx.at + FP_MS - 200;
   if (T && T.ready && !T.hold && !SDx) {
-    key = 'r' + T.ready.until;
-    const left = Math.max(0, Math.ceil((T.ready.until - Date.now()) / 1000));
-    h = `<div class="tp-k">모두 모였습니다</div><div class="tp-n num">${left}</div><div class="tp-t">초 뒤 진영을 정하고 <b>롤 로비로 이동합니다</b></div>`
+    key = 'r' + T.ready.until; cd = T.ready.until;
+    h = `<div class="tp-k">모두 모였습니다</div><div class="tp-n num tp-cd"></div><div class="tp-t">초 뒤 진영을 정하고 <b>롤 로비로 이동합니다</b></div>`
       + '<ul><li>두 팀장이 줄다리기로 진영(블루·레드)을 정합니다</li><li>롤 초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>롤 클라이언트를 켜 둔 채 기다려 주세요</li></ul>';
+  } else if (picking) {   // 🏟️ v0.1.376 진영 고르기를 크게(사장님: 눈에 잘 띄게 — 줄 한 칸의 작은 버튼이라 놓치고 자동 블루가 됐음)
+    const me = ((lobbyData && lobbyData.members) || []).find(x => x.me), mine = me && me.key === SDx.k, wnm = SDx.w === 2 ? SDx.tb : SDx.ta;
+    cd = SDx.until;
+    if (mine) {   // 이긴 팀장 = 닫기 없이 두 버튼(안 고르면 시간이 지나 블루)
+      key = 'k' + SDx.at; ok = false;
+      h = `<div class="tp-k">⚔ 줄다리기 승리</div><div class="tp-t tp-big">진영을 골라 주세요</div>`
+        + `<div class="tp-pick"><button class="tp-pb blue" type="button" data-pick="blue"><b>블루</b><span>1팀 · 선픽</span><small>롤 로비 왼쪽 칸</small></button>`
+        + `<button class="tp-pb red" type="button" data-pick="red"><b>레드</b><span>2팀 · 마지막 픽</span><small>롤 로비 오른쪽 칸</small></button></div>`
+        + `<div class="tp-left"><b class="num tp-cd"></b>초 안에 안 고르면 <b>블루</b>로 정해집니다</div>`;
+    } else {
+      key = 'w' + SDx.at;
+      h = `<div class="tp-k">진영 고르는 중</div><div class="tp-t"><b>${esc(wnm)}</b> 팀장이 진영을 고르고 있습니다</div><div class="tp-n num tp-cd"></div><div class="tp-t tp-sm">안 고르면 블루(선픽)로 정해집니다</div>`;
+    }
   } else if (SDx && SDx.pick) {
     const pk = 'p' + SDx.at;
     if (!_tmPickSeen[pk]) { _tmPickSeen[pk] = Date.now(); setTimeout(() => tmPop(lobbyData && lobbyData.tm), TM_PICK_POP + 100); }
     if (Date.now() - _tmPickSeen[pk] < TM_PICK_POP) {
       key = pk;
       const wnm = SDx.w === 2 ? SDx.tb : SDx.ta, blue = SDx.pick === 'blue';
-      h = `<div class="tp-k">진영이 정해졌습니다</div><div class="tp-t"><b>${esc(wnm)}</b> 팀장의 선택</div><div class="tp-side ${blue ? 'tp-b' : 'tp-r'}">${blue ? '블루 · 1팀 · 선픽' : '레드 · 2팀 · 마지막 픽'}</div>`
+      h = `<div class="tp-k">진영이 정해졌습니다</div><div class="tp-t"><b>${esc(wnm)}</b> 팀장의 선택${SDx.auto ? ' · 시간이 지나 자동' : ''}</div><div class="tp-side ${blue ? 'tp-b' : 'tp-r'}">${blue ? '블루 · 1팀 · 선픽' : '레드 · 2팀 · 마지막 픽'}</div>`
         + '<ul><li>곧 롤 로비가 만들어지고 초대가 옵니다</li><li>초대는 자동으로 수락되고, 내 팀 자리·라인으로 옮겨집니다</li><li>모두 들어오면 방장이 롤에서 「게임 시작」을 누릅니다</li></ul>';
     }
   }
   if (!key || key === _tmPopOff) { if (p) p.style.display = 'none'; return; }
   if (!p) { p = document.createElement('div'); p.id = 'tm-pop'; document.body.appendChild(p); }
-  const full = `<div class="tp">${h}<button class="tp-ok" type="button">확인</button></div>`;
-  if (p.dataset.h !== full) { p.dataset.h = full; p.innerHTML = full; p.querySelector('.tp-ok').onclick = () => { _tmPopOff = key; p.style.display = 'none'; }; }
+  const full = `<div class="tp${ok ? '' : ' tp-must'}">${h}${ok ? '<button class="tp-ok" type="button">확인</button>' : ''}</div>`;   // 글은 단계가 바뀔 때만 다시 씀(남은 초만 따로 · 버튼 누르는 중에 다시 그려 눌림이 사라지지 않게)
+  if (p.dataset.h !== full) { p.dataset.h = full; p.innerHTML = full;
+    const okb = p.querySelector('.tp-ok'); if (okb) okb.onclick = () => { _tmPopOff = key; p.style.display = 'none'; };
+    p.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { p.querySelectorAll('[data-pick]').forEach(x => { x.disabled = true; }); b.classList.add('on'); lbAct(() => window.api.tmPick(b.dataset.pick)); }); }
+  const c = p.querySelector('.tp-cd'); if (c && cd) c.textContent = Math.max(0, Math.ceil((cd - Date.now()) / 1000));
   if (p.style.display === 'none' || p.dataset.k !== key) { p.dataset.k = key; p.style.display = ''; p.querySelector('.tp').animate([{ opacity: 0, transform: 'translateY(10px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
 }
 function tmLine(box, T, on) {

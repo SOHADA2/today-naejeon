@@ -987,6 +987,19 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 #tm-pop ul { margin:12px 0 0; padding:10px 0 0; list-style:none; text-align:left; border-top:1px solid var(--line); }
 #tm-pop li { position:relative; padding-left:12px; margin-bottom:5px; font-size:12px; line-height:1.45; color:var(--ink-soft); word-break:keep-all; }
 #tm-pop li::before { content:''; position:absolute; left:2px; top:7px; width:4px; height:4px; background:var(--gold); transform:rotate(45deg); }
+#tm-pop .tp-big { font-size:18px; font-weight:800; margin-top:4px; }
+#tm-pop .tp-sm { font-size:12px; font-weight:600; color:var(--dim); }
+#tm-pop .tp-must { border-color:var(--gold-hi); box-shadow:0 0 0 1px rgba(240,215,154,.35); }
+#tm-pop .tp-pick { display:flex; gap:8px; margin-top:12px; }
+#tm-pop .tp-pb { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; padding:12px 6px 10px; border:1px solid; cursor:pointer; clip-path:var(--cut); color:var(--ink); font-family:inherit; }
+#tm-pop .tp-pb b { font-size:22px; font-weight:800; line-height:1.1; }
+#tm-pop .tp-pb span { font-size:12px; font-weight:700; }
+#tm-pop .tp-pb small { font-size:10.5px; color:var(--dim); white-space:nowrap; }
+#tm-pop .tp-pb.blue { border-color:var(--t1); background:linear-gradient(180deg, rgba(40,90,150,.55), rgba(14,30,52,.9)); } #tm-pop .tp-pb.blue b { color:#9cc8ff; }
+#tm-pop .tp-pb.red { border-color:var(--t2); background:linear-gradient(180deg, rgba(150,40,55,.55), rgba(52,14,22,.9)); } #tm-pop .tp-pb.red b { color:#ffadb8; }
+#tm-pop .tp-pb:hover:not(:disabled) { filter:brightness(1.25); }
+#tm-pop .tp-pb:disabled { cursor:default; opacity:.45; } #tm-pop .tp-pb.on:disabled { opacity:1; box-shadow:inset 0 0 0 2px var(--gold-hi); }
+#tm-pop .tp-left { margin-top:10px; font-size:12px; color:var(--ink-soft); } #tm-pop .tp-left .tp-cd { font-size:16px; color:#F0D79A; margin-right:2px; }
 #tm-pop .tp-ok { margin-top:10px; width:100%; padding:9px; border:0; font-size:13px; font-weight:800; cursor:pointer; color:#1a1206; background:linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-btn2) 100%); clip-path:var(--cut); }
 #tm-note { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:60; max-width:92%; padding:8px 14px; font-size:12.5px; font-weight:700; color:var(--ink); background:rgba(3,9,16,0.94); border:1px solid rgba(200,170,110,0.6); pointer-events:none; }
 .lb-vs .vs-tm .tm-blue { color:#fff; background:var(--t1); border-color:var(--t1); } .lb-vs .vs-tm .tm-red { color:#fff; background:var(--t2); border-color:var(--t2); }   /* 🏟️ 진영 고르기 */

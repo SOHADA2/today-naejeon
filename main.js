@@ -3045,6 +3045,9 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
   } finally { _tmStartBusy = false; }
 }
 const TM_PICK_MS = 20000;   // 🏟️ 진영 고르기 시간(줄다리기 끝난 뒤)
+// 🏟️ v0.1.376 진영 줄다리기가 시작되면 왼쪽 창을 펼쳐 보여 줌(접어 두면 이긴 팀장이 고르기 창을 못 보고 자동 블루가 됨) · 줄다리기마다 한 번
+let _tmNudge = 0;
+setInterval(() => { try { const T = (lobbyRaw || {}).tside; if (!T || !T.at || T.at === _tmNudge || inGame || !account || !tmRoomOn() || Date.now() - T.at > FP_MS + TM_PICK_MS) return; _tmNudge = T.at; userHid = false; unfoldL(); showOverlay(); } catch (_) {} }, 1000);
 ipcMain.handle('tm-pick', async (_e, side) => {   // 🏟️ 줄다리기 이긴 팀장 = 블루(1팀)/레드(2팀) 고르기
   const L = lobbyRaw || {}, T = L.tside;
   if (!tmRoomOn() || !account || !T || !T.at) return { ok: false, err: '진영을 고를 때가 아닙니다' };
