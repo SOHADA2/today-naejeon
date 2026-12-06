@@ -11,7 +11,7 @@ function fit() {   // 아이콘 크기 = 양쪽 칸 중 좁은 쪽에 맞춰 같
 }
 function grp(g, d, hard, vset, i0) {
   let i = i0;
-  return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${!hard && d.mine ? (g.mine ? ' · 우리 팀 못 씀' : ' · 상대 팀만 못 씀') : g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
+  return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${!hard && d.mine ? ' · 우리 팀 못 씀' : !hard ? (g.side === 'R' ? ' · 레드만 못 씀' : ' · 블루만 못 씀') : g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
     + `<div class="ics">${g.list.map(c => `<span class="ic${Number(c) === Number(d.warn) || vset.has(Number(c)) ? ' hot' + (Number(c) !== _warn ? ' new' : '') : ''}" style="--i:${i++}"><img src="${ICON(c)}" alt=""></span>`).join('')}</div></div>`;
 }
 function draw(d) {
@@ -23,13 +23,16 @@ function draw(d) {
   if (sig !== _sig) {
     _sig = sig;
     const G = d.groups || [], gB = G.find(g => g.side !== 'R'), gR = G.find(g => g.side === 'R');
-    sB.innerHTML = gB ? grp(gB, d, hard, vset, 0) : '';
-    sR.innerHTML = gR ? grp(gR, d, hard, vset, gB ? gB.list.length : 0) : '';
+    // v0.1.379 소프트 + 내 팀 있음 = 우리 팀이 못 고르는 것만 아이콘 · 상대 쪽은 「써도 됩니다」 글(사장님: 두 팀 것이 다 떠 있어 헷갈림)
+    const note = side => `<div class="g-note ${side}"><b>상대 팀</b>이 쓴 챔피언은<br><em>우리가 써도 됩니다</em></div>`;
+    const soloMine = !hard && (d.mine === 'B' || d.mine === 'R');
+    sB.innerHTML = soloMine && d.mine !== 'B' ? note('B') : gB ? grp(gB, d, hard, vset, 0) : '';
+    sR.innerHTML = soloMine && d.mine !== 'R' ? note('R') : gR ? grp(gR, d, hard, vset, gB ? gB.list.length : 0) : '';
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
     hd.className = 'hd' + (d.warn || viol.length ? ' bad' : '');
     hd.innerHTML = d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
       : viol.length ? `<em>VIOLATION</em><b>피어리스 위반</b><small title="${vt}">${vt} · 운영진에게 기록됩니다</small>`
-      : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : '쓴 팀만 못 씀'}</small>`;
+      : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : d.mine ? '우리 팀이 쓴 챔피언만 못 씀' : '쓴 팀만 못 씀'}</small>`;
     _warn = Number(d.warn) || 0;
     fit();
   }
