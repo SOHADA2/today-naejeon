@@ -1025,13 +1025,13 @@ function renderLobby() {
   const others = [];
   // 🪑 v0.1.264 자리 밖 = 「대기」(방식마다 자리만 제한 · 사장님) — 일반 6번째부터(롤 파티 5명) · 내전 11번째부터(10명 · 시작하면 이번 판 관전) · 앉은 순서 = 들어온 순서 · 방장이 앉은 사람을 ↓(관전)로 빼면 대기 첫 사람이 자리로
   const waitL = manual ? [] : ins.slice(seatCap);
-  if (waitL.length) others.push(`<div class="lb-others wait"><span class="lb-ol" title="${normal ? '롤 파티는 5명까지 · 자리가 나면 앞사람부터 들어갑니다' : '한 판 10명까지 · 시작하면 이번 판은 관전 · 자리가 나면 앞사람부터 들어갑니다'}">대기 <b>${waitL.length}</b></span>${waitL.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
-    + (myIsHost && !m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button><button class="seat-btn kick" data-kick="${esc(m.key)}" title="방에서 내보내기">✕</button>` : '') + '</span>').join('')}</div>`);
+  if (waitL.length) others.push(`<div class="lb-others wait"><span class="lb-ol" title="${normal ? '롤 파티는 5명까지 · 자리가 나면 앞사람부터 들어갑니다' : '한 판 10명까지 · 시작하면 이번 판은 관전 · 자리가 나면 앞사람부터 들어갑니다'}">대기 <b>${waitL.length}</b></span><span class="lb-oc">${waitL.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
+    + (myIsHost && !m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button><button class="seat-btn kick" data-kick="${esc(m.key)}" title="방에서 내보내기">✕</button>` : '') + '</span>').join('')}</span></div>`);
   const TR = L.series && L.series.tid ? (L.tnRoster || {}) : null;   // 🏆 v0.1.292 대회 경기 = 등록 선수만 자기 팀으로 · 나머지는 「이번 판 관전」
-  if (manual && sNone.length) others.push(`<div class="lb-others none"><span class="lb-ol">${TR ? '출전 안 함' : '팀 미정'} <b>${sNone.length}</b></span>${sNone.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
+  if (manual && sNone.length) others.push(`<div class="lb-others none"><span class="lb-ol">${TR ? '출전 안 함' : '팀 미정'} <b>${sNone.length}</b></span><span class="lb-oc">${sNone.map(m => `<span class="lb-chip in${m.me ? ' me' : ''}">${avatar(m, 'chip-av')}<b class="lb-nm" data-pk="${esc(m.key)}">${esc(m.name)}</b>`
     + (TR ? (TR[m.key] ? (myIsHost ? `<button class="seat-btn ${TR[m.key] === 'teamA' ? 't1' : 't2'}" data-side="${esc(m.name)}" data-t="${TR[m.key]}" title="${esc(L.series[TR[m.key] === 'teamA' ? 'a' : 'b'])} 팀으로 출전">출전</button>` : '<em class="chip-tag">후보</em>') : '<em class="chip-tag">관전</em>')
-      : myIsHost ? `<button class="seat-btn t1" data-side="${esc(m.name)}" data-t="teamA" title="1팀에 넣기">1팀</button><button class="seat-btn t2" data-side="${esc(m.name)}" data-t="teamB" title="2팀에 넣기">2팀</button>` + (!m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button>` : '') : '') + '</span>').join('')}</div>`);
-  if (specs.length) others.push(`<div class="lb-others"><span class="lb-ol">관전 <b>${specs.length}</b></span>${specs.map(chip).join('')}</div>`);
+      : myIsHost ? `<button class="seat-btn t1" data-side="${esc(m.name)}" data-t="teamA" title="1팀에 넣기">1팀</button><button class="seat-btn t2" data-side="${esc(m.name)}" data-t="teamB" title="2팀에 넣기">2팀</button>` + (!m.me ? `<button class="seat-btn out" data-out="${esc(m.key)}" title="관전으로 보내기">↓</button>` : '') : '') + '</span>').join('')}</span></div>`);
+  if (specs.length) others.push(`<div class="lb-others"><span class="lb-ol">관전 <b>${specs.length}</b></span><span class="lb-oc">${specs.map(chip).join('')}</span></div>`);
   el('lb-list').style.display = login && others.length ? '' : 'none';
   el('lb-list').innerHTML = others.join('');
 

@@ -136,8 +136,12 @@ footer { padding:7px 12px; font-size:10px; color:var(--mute); border-top:1px sol
 .lb-mebtn span { font-weight:900; }
 
 .lb-list { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
-.lb-others { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
-.lb-ol { font-size:11.5px; font-weight:700; color:var(--dim); margin-right:3px; }
+/* v0.1.385 줄 이름표(대기·출전 안 함·관전)는 왼쪽 고정 칸 · 사람 칸은 오른쪽 한 열로 감겨 줄 시작이 늘 같음(예전 = 두 번째 줄부터 이름표 밑으로 들어가 들쭉날쭉) */
+.lb-others { display:flex; align-items:flex-start; gap:6px; }
+.lb-ol { flex:none; min-width:62px; line-height:28px; white-space:nowrap; font-size:11.5px; font-weight:700; color:var(--dim); }
+.lb-oc { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:5px; }
+.lb-oc .lb-chip { box-sizing:border-box; height:28px; max-width:100%; }
+.lb-oc .lb-chip b { min-width:0; flex:0 1 auto; } .lb-oc .lb-chip .seat-btn, .lb-oc .lb-chip .chip-tag, .lb-oc .lb-chip .chip-av { flex:none; white-space:nowrap; }
 .lb-ol b { font-family:var(--f-num); color:var(--ink-soft); }
 .lb-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 6px 3px 3px; font-size:12px; background:var(--bg-2); border:1px solid var(--hair); }
 .lb-chip b { font-weight:600; max-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
