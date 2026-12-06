@@ -199,6 +199,19 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
     check('🏟️ 경기 방 모두 열기 = 디스코드 칸 번호 1·2(겹치지 않음)', ids.length === 2 && ds.slice().sort().join() === '1,2', [ids, ds]); }
   await js(`const b = [...document.querySelectorAll('[data-bm]')][0]; b && b.click()`); await sleep(500);
   check('🏟️ 경기 상세에 「디스코드 경기 n」', /디스코드 경기 [12]/.test(await js(`return document.getElementById('tn-detail').textContent`)));
+  // 🏟️ 2026-12-06 대회 날 화면 = 흐름 막대(준비 → 체크인 → 경기 진행 → 마무리) · 체크인(팀별 출석) · 경기 진행(경기 카드 | 고른 경기) · 마무리
+  check('🏟️ 진행 중 = 흐름 막대(체크인·경기 진행·마무리) + 경기 진행 화면', await js(`const f = document.querySelector('.tn-steps.flow'); return !!f && !!f.querySelector('[data-tv="chk"]') && !!f.querySelector('[data-tv="fin"]') && f.querySelector('.tn-step.on')?.dataset.tv === 'matches' && !!document.querySelector('.op-grid .op-side .tn-det') && document.querySelectorAll('.op-rd.cur .lv-m[data-bm]').length === 2`));
+  check('🏟️ 고른 경기 = 두 팀 출석 칸', await js(`return document.querySelectorAll('.op-side .ro .ro-t').length === 2`));
+  { const T2 = await db('today/tourneys/' + tid), tm0 = Object.entries(T2.teams).find(([, x]) => Object.keys(x.mem || {}).length), pk = tm0 && Object.keys(tm0[1].mem)[0], rid = Object.keys((await db('today/roomList')) || {}).find(k => k.startsWith('tm_' + tid + '_'));
+    const nAll = Object.values(T2.teams).reduce((n, x) => n + Object.values(x.mem || {}).filter(m => m && m.r !== 'sub').length, 0);
+    await js(`document.querySelector('.tn-steps.flow [data-tv="chk"]').click()`); await sleep(300);
+    check('🏟️ 체크인 = 팀 카드 4 · 접속 0/' + nAll + ' · 미접속 명단 복사', await js(`return document.querySelectorAll('.ck-team').length === 4 && document.querySelector('.ck-big .n').textContent.replace(/[^0-9/]/g, '') === '0/${nAll}' && !!document.querySelector('[data-ta="ckcopy"]')`), await js(`return [document.querySelectorAll('.ck-team').length, document.querySelector('.ck-big .n').textContent.replace(/[^0-9/]/g, ''), !!document.querySelector('[data-ta="ckcopy"]')]`));
+    await js(`window.__db.today.presence = { ${JSON.stringify(pk)}: { name: 'x', tag: 'KR1', at: Date.now() + 60000, room: ${JSON.stringify(rid)}, app: '0.1.371' } }`); await sleep(4500);
+    check('🏟️ 선수가 접속하면 체크인에 바로(접속 1 · 경기 방 안)', await js(`return document.querySelector('.ck-big .n b').textContent === '1' && document.querySelectorAll('.ck-p.rin').length === 1 && document.querySelector('.tn-steps.flow [data-tv="chk"] small').textContent.includes('1/')`), await js(`return document.querySelector('.ck-big')?.innerText`));
+    await js(`delete window.__db.today.presence`);
+    await js(`document.querySelector('.tn-steps.flow [data-tv="fin"]').click()`); await sleep(300);
+    check('🏟️ 마무리 = 점검 줄 + 「대회 끝내기」', await js(`return document.querySelectorAll('.wz-start .wz-ck').length >= 4 && !!document.querySelector('.wz-start [data-ta="st"][data-v="done"]') && !document.querySelector('.tn-next')`));
+    await view('matches'); }
   // 방장 앱이 넣는 결과 흉내: 1경기 2:0
   await js(`window.__db.today.tourneys[${JSON.stringify(tid)}].res = { r1m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 1 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 2 } } }; document.getElementById('reload2').click()`); await sleep(900);
   await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);
