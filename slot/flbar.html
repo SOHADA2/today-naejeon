@@ -37,6 +37,7 @@
     .hd.bad { background:linear-gradient(180deg, rgba(200,50,70,.95), rgba(140,28,46,.95)); clip-path:polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%); animation:msgIn .3s ease-out both; }
     .hd.bad::before, .hd.bad::after { display:none; }
     .hd.bad em, .hd.bad small { color:#fff; opacity:.9; } .hd.bad b { color:#fff; }
+    .hd.bad { width:300px; } .hd.bad b { overflow:hidden; text-overflow:ellipsis; }
     @keyframes msgIn { from { opacity:.2; transform:translateY(4px); } }
 
     .sd { min-width:0; display:flex; align-items:center; padding:0 16px; }

@@ -31,7 +31,7 @@ function draw(d) {
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
     hd.className = 'hd' + (d.warn || viol.length ? ' bad' : '');
     hd.innerHTML = d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
-      : viol.length ? `<em>VIOLATION</em><b>피어리스 위반</b><small title="${vt}">${vt} · 운영진에게 기록됩니다</small>`
+      : viol.length ? `<em>VIOLATION</em><b title="${vt}">피어리스 위반 · ${vt}</b><small>실수라면 「종료」를 눌러 다시 · 기록에 남습니다</small>`   // v0.1.380 사장님: 실수하면 종료 → 다시 시작 안내(롤 「종료」 = 방장 아니어도 · 다시 한 밴픽의 위반도 기록)
       : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : d.mine ? '우리 팀이 쓴 챔피언만 못 씀' : '쓴 팀만 못 씀'}</small>`;
     _warn = Number(d.warn) || 0;
     fit();

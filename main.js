@@ -855,11 +855,19 @@ function autoSeat() {
 //   라인 = 운영 보드 팀 등록의 그 팀 포지션(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 둘째 = 부 포지션(pts.p2) 또는 FILL
 //   실측(2026-12-03): 사용자 설정 협곡 로비는 라인 고르는 화면이 없지만(showPositionSelector false) PUT position-preferences가 그 사람 칸 first/secondPositionPreference를 바꿈(기본 TOP/FILL)
 //   · 봇 시험(v0.1.326) = 게임 안 포지션이 로비 칸을 따름(안 정한 사람 = TOP) → 판마다(팀 결성·다리 바꿈 키) 한 번 · 실패하면 다음 자리 확인 때 다시
-function draftSave(next) {   // 챔피언 선택이 끝남 → 게임으로 넘어가면 방에 기록(로비로 돌아가면 = 닷지 · 안 씀)
+const _flX = { tf: 0, list: [] };   // 🏟️ v0.1.380 다시 한 밴픽(종료로 로비 복귀)에서 확정된 피어리스 위반 — 이번 팀 결성 동안 모아 게임이 시작될 때 기록 draft.vx로
+function draftSave(next) {   // 챔피언 선택이 끝남 → 게임으로 넘어가면 방에 기록(로비로 돌아가면 = 닷지 · 밴픽은 안 씀 · 위반만 모아 둠)
   const d = _csDraft, s = sessionData; _csDraft = null;
-  if (!room || !d || !s || !s.teamsFormedAt || !['GameStart', 'InProgress'].includes(next)) return;
-  const fv = flView(), c = draftClean(Object.assign({}, d, { viol: fv && fv.viol.length ? fv.viol : null, fl: fv ? fv.mode : null })); if (!c) return;
-  fbSet(`${RP()}/bridge/draft`, Object.assign({ tf: s.teamsFormedAt, at: Date.now() }, c)).then(r => console.log('[draft] 밴픽 기록', c.seq.length, '칸', r && r.ok ? '' : '못 씀')).catch(() => {});
+  if (!room || !d || !s || !s.teamsFormedAt) return;
+  if (_flX.tf !== s.teamsFormedAt) { _flX.tf = s.teamsFormedAt; _flX.list = []; }
+  const viol = flViolOf(d);   // ⚠️ v0.1.380 전에는 _csDraft를 비운 뒤 flView()로 셈 → 위반이 늘 빈 값으로 기록됐음
+  if (!['GameStart', 'InProgress'].includes(next)) {
+    if (viol.length) { _flX.list = _flX.list.concat(viol.map(v => Object.assign({ at: Date.now() }, v))).slice(-10); console.log('[fearless] 다시 한 밴픽의 위반', viol.length); }
+    return;
+  }
+  const fv = flView(), c = draftClean(Object.assign({}, d, { viol: viol.length ? viol : null, vx: _flX.list.length ? _flX.list : null, fl: fv ? fv.mode : null })); if (!c) return;
+  _flX.list = [];
+  fbSet(`${RP()}/bridge/draft`, Object.assign({ tf: s.teamsFormedAt, at: Date.now() }, c)).then(r => console.log('[draft] 밴픽 기록', c.seq.length, '칸', c.viol ? '위반 ' + c.viol.length : '', c.vx ? '다시 한 밴픽 위반 ' + c.vx.length : '', r && r.ok ? '' : '못 씀')).catch(() => {});
 }
 let _laneDone = null;
 async function tmLanePick(key) {
@@ -4614,18 +4622,22 @@ function flBan(side) {   // 그 쪽(B|R)이 못 쓰는 챔피언 번호
   const v = _fl.val, S = sessionData && sessionData.series; if (!v || !S) return [];
   return v.mode === 'hard' ? v.all : (v.byTeam[side === 'B' ? S.ta : S.tb] || []);
 }
+function flViolOf(d) {   // 그 밴픽에서 확정된 픽 중 못 쓰는 챔피언 = 위반 [{s 진영, c 챔피언, n 이름}]
+  return d && _fl.val ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
+}
 function flView() {   // 대기실·팀 화면용
   const v = _fl.val, s = sessionData; if (!v || !s || !s.series || !s.series.tid || !v.games) return null;
   const me = normName(config.myName || ''), mySide = (s.teamA || []).some(n => normName(n) === me) ? 'B' : (s.teamB || []).some(n => normName(n) === me) ? 'R' : null;
   const ban = mySide ? flBan(mySide) : v.all, d = lobbyPhase === 'ChampSelect' && _csDraft ? _csDraft : null;
-  const viol = d ? (d.seq || []).filter(x => x[0] === 'p' && flBan(x[1]).includes(Number(x[2]))).map(x => ({ s: x[1], c: Number(x[2]), n: x[3] })) : [];
+  const viol = flViolOf(d);
   const warn = d && mySide && [d.hover, d.mine].find(c => c > 0 && ban.includes(c) && !viol.some(v => v.s === mySide && v.c === c)) || 0;   // 이미 확정한 챔피언 = 경고 말고 위반으로(v0.1.363 · 롤 실기)
   return { mode: v.mode, games: v.games, ban, all: v.all, warn, viol, mySide, bar: _flOn || config.flbar !== false };   // 🏟️ v0.1.360 bar = 클라 위 가로줄이 보이는 중(왼쪽 창 칸은 숨김)
 }
 function draftClean(d) {   // 기록에 넣을 모양(작게)
   if (!d || !Array.isArray(d.seq)) return null;
   const seq = d.seq.filter(x => Array.isArray(x) && (x[0] === 'b' || x[0] === 'p') && (x[1] === 'B' || x[1] === 'R') && Number(x[2]) > 0).slice(0, 30).map(x => [x[0], x[1], Number(x[2]), String(x[3] || '').slice(0, 24), String(x[4] || '').slice(0, 8)]);
-  return seq.some(x => x[0] === 'p') ? { seq, viol: Array.isArray(d.viol) ? d.viol.slice(0, 10) : null, fl: d.fl || null } : null;
+  const vx = Array.isArray(d.vx) ? d.vx.filter(v => v && (v.s === 'B' || v.s === 'R') && Number(v.c) > 0).slice(0, 10).map(v => ({ s: v.s, c: Number(v.c), n: String(v.n || '').slice(0, 24), at: Number(v.at) || 0 })) : [];
+  return seq.some(x => x[0] === 'p') ? { seq, viol: Array.isArray(d.viol) ? d.viol.slice(0, 10) : null, vx: vx.length ? vx : null, fl: d.fl || null } : null;
 }
 function onChampSelect(d) {
   if (d && d.draft) { const nd = d.draft, ch = JSON.stringify([nd.seq, nd.hover, nd.mine]) !== JSON.stringify(_csDraft && [_csDraft.seq, _csDraft.hover, _csDraft.mine]); _csDraft = Object.assign({ at: Date.now() }, nd); if (ch && _fl.val) { try { broadcast('lobby', lobbyView()); } catch (_) {} } }   // 🏟️ 밴픽 기록 · 피어리스 경고
