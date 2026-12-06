@@ -1017,3 +1017,11 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .fl-box .fl-h { display:flex; align-items:baseline; gap:8px; font-size:11.5px; color:var(--ink-soft); } .fl-box .fl-h b { color:var(--gold); font-size:12px; }
 .fl-box .fl-list { display:flex; flex-wrap:wrap; gap:3px; margin-top:5px; } .fl-box .fl-ic { width:22px; height:22px; filter:grayscale(0.85) brightness(0.75); border:1px solid var(--line-2); }
 .fl-box .fl-warn { word-break:keep-all; margin-bottom:5px; padding:4px 8px; font-size:12px; font-weight:700; color:#fff; background:rgba(200,50,70,0.85); }
+
+/* 👁️ v0.1.386 팀 화면 관전하기(이번 판에 안 뛰는 사람) */
+.tv-spec { display:flex; align-items:center; gap:10px; margin:8px 0; padding:8px 10px; background:var(--bg-2); border:1px solid var(--hair); border-left:2px solid var(--gold); }
+.tv-spec-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.tv-spec-t b { font-size:12.5px; font-weight:800; color:var(--ink); }
+.tv-spec-t small { font-size:11px; color:var(--dim); word-break:keep-all; }
+.tv-spec-go { flex:none; padding:6px 14px; font-size:12px; font-weight:800; cursor:pointer; color:#1a1206; border:none; background:linear-gradient(180deg, var(--gold-hi), var(--gold)); clip-path:var(--cut-sm); white-space:nowrap; }
+.tv-spec-go:disabled { opacity:0.6; cursor:default; }

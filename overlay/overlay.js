@@ -211,6 +211,23 @@ function flBox(s) {
     + `<div class="fl-h"><b>피어리스 · ${F.mode === 'hard' ? '하드' : '소프트'}</b><span>${F.mode === 'hard' ? '앞 판에서 두 팀이 쓴 챔피언' : '앞 판에서 우리 팀이 쓴 챔피언'}은 못 씁니다 · ${F.ban.length}</span></div><div class="fl-list">${F.ban.map(ic).join('')}</div>`;
   if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; b.className = 'fl-box' + (F.warn || (F.viol && F.viol.length) ? ' bad' : ''); }
 }
+// 👁️ v0.1.386 관전하기(사장님) — 이번 판에 안 뛰는 사람(관전·대기)이 팀 화면에서 방 게임을 롤 관전으로 엶 · 게임 중인 사람 앱이 올린 관전 정보로(main spectateGo)
+function specBox(s, mt) {
+  const band = el('tv-band'); let b = document.getElementById('tv-spec');
+  if (mt || !s || s.mode === 'normal' || !myName) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('div'); b.id = 'tv-spec'; b.className = 'tv-spec';
+    b.innerHTML = '<div class="tv-spec-t"><b>게임 관전하기</b><small>게임 시작 2~3분 뒤부터 열립니다</small></div><button class="tv-spec-go">관전</button>';
+    (document.getElementById('tv-fl') || band).insertAdjacentElement('afterend', b);
+    const go = b.querySelector('.tv-spec-go');
+    go.onclick = async () => {
+      if (go.disabled) return; go.disabled = true; go.textContent = '여는 중';
+      const r = await window.api.spectate({ mine: true }).catch(() => null);
+      go.disabled = false; go.textContent = '관전';
+      if (!r || !r.ok) window.tnAlert((r && r.err) || '관전을 열지 못했습니다');
+    };
+  }
+}
 function myTeam() {
   const s = sessionData; if (!s) return 0;
   const me = nn(myName); if (!me) return 0;
@@ -242,6 +259,7 @@ function renderTeam() {
   if (serOn(s)) { band.className = 'tv-band sb' + (mt === 1 ? ' t1' : mt === 2 ? ' t2' : ''); band.innerHTML = serBoard(s, mt); }   // 🏆 시리즈 = 점수판 한 장
   el('t1-label').innerHTML = `${esc(TN(s, 'teamA'))}<em class="side-tg blue" title="${SIDE_TIP('teamA')}">${SIDE('teamA', s)}</em>`; el('t2-label').innerHTML = `${esc(TN(s, 'teamB'))}<em class="side-tg red" title="${SIDE_TIP('teamB')}">${SIDE('teamB', s)}</em>`;   // 🏟️ 진영
   flBox(s);   // 🏟️ 피어리스
+  specBox(s, mt);   // 👁️ v0.1.386 관전하기
   el('t1-count').textContent = A.length + '명';
   el('t2-count').textContent = B.length + '명';
   el('t1-players').innerHTML = A.map(playerRow).join('');

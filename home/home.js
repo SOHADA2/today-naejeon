@@ -51,7 +51,7 @@ function render(d) {
     : rooms.length ? `<div class="rm-grid">${rooms.map(r => `<div class="rm${r.mine ? ' mine' : ''}${canJoin ? ' go' : ''}"${canJoin ? ` data-rid="${esc(r.id)}"` : ''}>
         <div class="rm-top"><span class="rm-nm">${esc(r.name)}</span>${r.mine ? '<span class="rm-tag me">내 방</span>' : ''}${r.priv ? '<span class="rm-tag">비공개</span>' : ''}</div>
         <div class="rm-host">${r.host ? `방장 <b>${esc(r.host)}</b>` : '방장 없음'}</div>
-        <div class="rm-mid"><span class="rm-seats" aria-hidden="true">${seats(r.n)}</span><span class="rm-n"><b>${Number(r.n) || 0}</b>/10</span>${canJoin ? '<button class="rm-join">들어가기</button>' : ''}</div>
+        <div class="rm-mid"><span class="rm-seats" aria-hidden="true">${seats(r.n)}</span><span class="rm-n"><b>${Number(r.n) || 0}</b>/10</span>${r.spec && d.me && !r.mine ? `<button class="rm-spec" data-spec-room="${esc(r.name)}" title="이 방 게임을 롤 관전으로 엽니다">관전</button>` : ''}${canJoin ? '<button class="rm-join">들어가기</button>' : ''}</div>
         <div class="rm-mem">${(r.members || []).length ? (r.members || []).map(m => `<span>${esc(m)}</span>`).join(' · ') : '아직 아무도 없습니다'}</div>
       </div>`).join('')}</div>`
     : `<div class="empty big"><b>아직 만들어진 방이 없습니다</b><small>${canJoin ? '방을 만들면 같은 서버 사람들이 이 목록에서 보고 들어옵니다' : d.me ? '' : '롤 클라이언트에 로그인하면 방을 만들 수 있습니다'}</small>${canJoin ? '<button class="ui-btn-gold" id="rm-make">방 만들기</button>' : ''}</div>`;
@@ -66,7 +66,17 @@ function render(d) {
     $('online').innerHTML = !d.me ? '<div class="empty">롤에 로그인하면 지금 접속한 사람이 보입니다</div>'
       : !O.ready ? '<div class="empty">불러오는 중입니다</div>'
       : L.map(p => `<div class="on${p.game ? ' ig' : ''}"><i class="dot"></i><span class="nm">${esc(p.name)}${p.tag ? `<small>#${esc(p.tag)}</small>` : ''}</span>`
-        + (p.me ? '<span class="me-tag">나</span>' : `<span class="where">${p.game ? '게임 중' : p.room ? esc(p.room) : '방 밖'}</span>`) + '</div>').join(''); }
+        + (p.me ? '<span class="me-tag">나</span>' : `<span class="where">${p.game ? '게임 중' : p.room ? esc(p.room) : '방 밖'}</span>`)
+        + (!p.me && p.spec ? `<button class="on-spec" data-spec-key="${esc(p.key || '')}" title="이 사람 게임을 롤 관전으로 엽니다">관전</button>` : '') + '</div>').join(''); }
+  // 👁️ v0.1.386 관전하기 — 롤 관전 창이 열림(롤 클라이언트가 게임 화면을 띄움)
+  const specGo = async (btn, arg) => {
+    if (btn.disabled) return; const t = btn.textContent; btn.disabled = true; btn.textContent = '여는 중';
+    const r = await window.api.spectate(arg).catch(() => null);
+    btn.disabled = false; btn.textContent = t;
+    if (!r || !r.ok) window.tnAlert((r && r.err) || '관전을 열지 못했습니다');
+  };
+  document.querySelectorAll('[data-spec-room]').forEach(b => b.onclick = e => { e.stopPropagation(); specGo(b, { room: b.dataset.specRoom }); });
+  document.querySelectorAll('[data-spec-key]').forEach(b => b.onclick = e => { e.stopPropagation(); specGo(b, { key: b.dataset.specKey }); });
   const mk = $('rm-make'); if (mk) mk.onclick = () => window.api.homeJoin('+new');
   // 아래 줄
   $('foot').innerHTML = d.me

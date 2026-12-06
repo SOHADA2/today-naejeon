@@ -39,6 +39,10 @@ const scenes = [
   S('m-online-load', { me: { name: '테스터씨', tag: 'KR1' }, rooms, online: { on: true, ready: false, list: [] }, start: { lol: 'ok' } }),
   S('m-online-many', { me: { name: '테스터씨', tag: 'KR1' }, rooms: many, online: ONL, start: { lol: 'ok' } }),
   S('m-online-narrow', { me: { name: '테스터씨', tag: 'KR1' }, rooms: many, online: ONL, start: { lol: 'ok' } }, 620),
+  // 👁️ v0.1.386 관전 — 게임 중인 사람 줄 「관전」 · 게임 중인 방 카드 「관전」(들어가기 옆)
+  ...(() => { const ON2 = Object.assign({}, ONL, { list: ONL.list.map((p, k) => p.game ? Object.assign({}, p, { spec: true, key: '00000000-0000-0000-0000-0000000000' + String(10 + k) }) : p) });
+    const R2 = many.map(r => r.id === 'r1' || r.id === 'r3' ? Object.assign({}, r, { spec: true }) : r);
+    return [S('m-spec', { me: { name: '테스터씨', tag: 'KR1' }, rooms: R2, online: ON2, start: { lol: 'ok' } }), S('m-spec-narrow', { me: { name: '테스터씨', tag: 'KR1' }, rooms: R2, online: ON2, start: { lol: 'ok' } }, 620)]; })(),
 ];
 fs.writeFileSync(out, JSON.stringify(scenes));
 console.log('장면', scenes.length, '개 →', out);

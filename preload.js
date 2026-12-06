@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   homeMin: () => ipcRenderer.send('home-min'),
   homeClose: () => ipcRenderer.send('home-close'),
   homePanels: () => ipcRenderer.send('home-panels'),
+  spectate: (a) => ipcRenderer.invoke('spectate', a),               // 👁️ v0.1.386 관전하기 {key 롤 계정 | room 방 이름 | mine 내 방}
   homeJoin: (id) => ipcRenderer.send('home-join', id),              // 🚀 v0.1.227 홈 방 목록 「들어가기」 → 대기실 창이 열리고 그 방으로
   onRoomPick: (cb) => ipcRenderer.on('room-pick', (_e, id) => cb(id)),
   getStart: () => ipcRenderer.invoke('start-state'),                // 🚀 롤 로그인 전: {lol:'ok'|'login'|'off', launch, launching}

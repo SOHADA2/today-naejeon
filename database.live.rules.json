@@ -10,6 +10,13 @@
           "t": { ".validate": "newData.isString() && newData.val().length <= 10" },
           "r": { ".validate": "newData.isString() && newData.val().length <= 30" },
           "g": { ".validate": "newData.isBoolean()" },
+          "s": {
+            ".validate": "newData.hasChildren(['k'])",
+            "k": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 400" },
+            "q": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "o": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "$other": { ".validate": false }
+          },
           "at": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
           "$other": { ".validate": false }
         }

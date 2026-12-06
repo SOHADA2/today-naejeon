@@ -1571,7 +1571,7 @@ function homeView() {
   // 🎬 v0.1.177 게임 시작 화면에 이번 판 두 팀(내전 · 팀이 짜인 판만) + 오늘 몇 번째 판인지
   const sd = sessionData, match = _homeMode === 'logo' && sd && sd.phase === 'teams' && sd.mode !== 'normal' && Array.isArray(sd.teamA) && Array.isArray(sd.teamB) && sd.teamA.length && sd.teamB.length
     ? { n: _todayGames != null ? _todayGames + 1 : 0 } : null;
-  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, online: liveList(), rooms: rv.rooms, room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
+  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, online: liveList(), rooms: (() => { const sp = liveSpecRooms(); return rv.rooms.map(r => sp.has(String(r.name || '').slice(0, 30)) ? Object.assign({}, r, { spec: true }) : r); })(), room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
 async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다 · 📉 v0.1.328 「접속 중」 칸을 빼서 접속 표시 전체(presence) 읽기 없앰(사장님: 홈을 띄운 사람마다 서버 전체 명단 · 95명이면 시간당 ~1.4MB · 운영진은 운영 보드 현황) — 방 안일 때 방 목록만
@@ -2204,7 +2204,7 @@ function liveBeat() {
   const path = account && !banOn() && PUUID_RE.test(account.puuid || '') ? `on/${liveSrv()}/${account.puuid}` : null;
   if (_liveSent.path && _liveSent.path !== path) { fbSet(_liveSent.path, null).catch(() => {}); _liveSent = { path: null, sig: '', at: 0 }; }   // 계정이 바뀜·정지·롤 꺼짐 = 내 칸 지움
   if (!path) return;
-  const v = { n: String(account.gameName || '').slice(0, 30), t: String(account.tagLine || '').slice(0, 10) || null, r: room ? String(room.name || '방').slice(0, 30) : null, g: inGame ? true : null };
+  const v = { n: String(account.gameName || '').slice(0, 30), t: String(account.tagLine || '').slice(0, 10) || null, r: room ? String(room.name || '방').slice(0, 30) : null, g: inGame ? true : null, s: inGame && room && _spec ? _spec : null };   // 👁️ v0.1.386 s = 내 게임 관전 정보(사용자 설정 게임만)
   const sig = JSON.stringify(v), now = Date.now();
   if (sig === _liveSent.sig && now - _liveSent.at < LIVE_EVERY) return;
   _liveSent = { path, sig, at: now };
@@ -2221,13 +2221,61 @@ function liveList() {   // 나 → 이름순 · 6분 넘은 칸 빼고 · 80명�
   const now = Date.now(), out = [], myKey = account ? account.puuid : null;
   for (const [k, p] of Object.entries((_liveMir && _liveMir.data) || {})) {
     if (!p || !p.n || !(now - (p.at || 0) < LIVE_STALE) || k === myKey) continue;
-    out.push({ name: p.n, tag: p.t || '', room: p.r || null, game: !!p.g, me: false });
+    out.push({ name: p.n, tag: p.t || '', room: p.r || null, game: !!p.g, me: false, key: k, spec: specOk(p) });
   }
   out.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
   if (account) out.unshift({ name: account.gameName, tag: account.tagLine || '', room: room ? room.name : null, game: !!inGame, me: true });
   return { on: !!_liveMir, ready: !!(_liveMir && _liveMir.ready), list: out.slice(0, 80) };
 }
+// 👁️ v0.1.386 관전하기(사장님: 「관전하기를 하나 만들어 줘」) — 롤 공식 = 게임 중 관전은 친구 목록 「게임 관전하기」뿐(친구 필요 · 챔피언 선택 시작 2분 30초 뒤부터)
+//   롤 클라이언트 친구 관전(rcp-fe-lol-social)이 보내는 요청 그대로 = POST /lol-spectator/v1/spectate/launch {dropInSpectateGameId 이름, gameQueueType, allowObserveMode, puuid, spectatorKey}
+//   spectatorKey는 게임 중인 본인 채팅 상태(/lol-chat/v1/me lol.spectatorKey)에만 있음 → 게임 중인 앱이 접속 중 서버 내 칸 s = {k, q, o}로 올림(방 안 · 사용자 설정 게임만)
+//   보는 쪽 = 접속 중 서버에서 그 사람(또는 그 방 이름) 칸을 읽어 같은 요청 · 먼저 GET /lol-spectator/v3/buddy/can-spectate/{puuid}/{key}(롤 화면도 이걸로 버튼을 켬)
+//   ⚠️ 친구가 아닌 사람의 게임이 열리는지는 사람 2명 실기 전(우리 롤 로비 = spectatorPolicy AllAllowed)
+const SPEC_Q = new Set([3100, 3110, 3120, 3130, 3270]);
+let _spec = null, _specAt = 0;
+const specOk = p => !!(p && p.g && p.s && p.s.k && p.s.o !== 'NONE');
+async function specTick() {
+  if (!inGame || !room || !account || !bridge || !bridge.lcuRaw) { _spec = null; return; }
+  if (_spec || Date.now() - _specAt < 15000) return;
+  _specAt = Date.now();
+  const r = await bridge.lcuRaw('GET', '/lol-chat/v1/me').catch(() => null);
+  const l = r && r.data && r.data.lol; if (!l || !inGame) return;
+  const k = String(l.spectatorKey || ''), q = Number(l.queueId) || 0;
+  if (!k || k.length > 400 || !(SPEC_Q.has(q) || ['NONE', 'PRACTICE_GAME'].includes(l.gameQueueType))) return;
+  _spec = { k, q: String(l.gameQueueType || '').slice(0, 40), o: String(l.isObservable || '').slice(0, 20) };
+  console.log('[spectate] 내 게임 관전 정보 올림', q, _spec.o);
+  liveBeat();
+}
+function liveSpecRooms() {   // 홈 방 카드 「관전」 = 그 방 이름으로 게임 중인 사람이 관전 정보를 올렸을 때
+  const now = Date.now(), set = new Set();
+  for (const p of Object.values((_liveMir && _liveMir.data) || {})) if (specOk(p) && p.r && now - (p.at || 0) < LIVE_STALE) set.add(p.r);
+  return set;
+}
+async function spectateGo(a) {
+  a = a || {};
+  if (!account || !bridge || !bridge.lcuRaw) return { ok: false, err: '롤 클라이언트에 로그인해 주세요' };
+  if (inGame) return { ok: false, err: '게임 중에는 관전할 수 없습니다' };
+  if (['Matchmaking', 'ReadyCheck', 'ChampSelect', 'GameStart', 'InProgress', 'Reconnect'].includes(lobbyPhase)) return { ok: false, err: '큐를 잡는 중이나 챔피언 선택 중에는 관전할 수 없습니다' };
+  const p = `on/${liveSrv()}`, tok = await tokFor(p).catch(() => null);
+  const all = await getJsonRaw(withAuth(`${LIVE.url}/${p}.json`, tok)).catch(() => null) || {};
+  const now = Date.now(), rn = a.room ? String(a.room).slice(0, 30) : a.mine && room ? String(room.name || '방').slice(0, 30) : null;
+  const cands = Object.entries(all && typeof all === 'object' ? all : {}).filter(([k, v]) => PUUID_RE.test(k) && k !== account.puuid && specOk(v) && now - (v.at || 0) < LIVE_STALE
+    && (a.key ? k === a.key : rn ? v.r === rn : false));
+  if (!cands.length) return { ok: false, err: '관전할 게임을 아직 찾지 못했습니다 · 챔피언 선택 시작 2분 30초쯤 뒤부터 됩니다(게임 중인 사람 앱이 0.1.386 이상이어야 함)' };
+  let last = '';
+  for (const [k, v] of cands.slice(0, 3)) {
+    const c = await bridge.lcuRaw('GET', `/lol-spectator/v3/buddy/can-spectate/${k}/${encodeURIComponent(v.s.k)}`).catch(() => null);
+    if (c && c.data && c.data.availableForWatching === false) { last = String(c.data.reason || '관전 불가'); console.log('[spectate] 관전 안 됨', last); continue; }
+    const r = await bridge.lcuRaw('POST', '/lol-spectator/v1/spectate/launch', { dropInSpectateGameId: String(v.n || ''), gameQueueType: v.s.q || '', allowObserveMode: v.s.o || 'ALL', puuid: k, spectatorKey: v.s.k }).catch(() => null);
+    console.log('[spectate] 관전 열기', r && r.status, r && r.blocked ? '(원격 끄기)' : '');
+    if (lolOk(r)) return { ok: true, who: String(v.n || '') };
+    last = String((r && r.data && (r.data.message || r.data.errorCode)) || ('HTTP ' + (r && r.status)));
+  }
+  return { ok: false, err: `롤이 관전을 열지 않았습니다(${last.slice(0, 80)}) · 롤 친구 목록의 「게임 관전하기」로도 해 보세요` };
+}
 async function beatPresence() {
+  specTick().catch(() => {});   // 👁️ v0.1.386
   liveBeat();
   if (!account) {   // 클라 잠깐 꺼짐 — 방장 자리만 살아있게(2분)
     if (_away && config.isHost && room) fbCas(`${RP()}/host`, cur => cur && cur.puuid === _away.puuid ? { value: { puuid: cur.puuid, name: cur.name, at: Date.now() } } : { err: 'not mine' }).catch(() => {});
@@ -5820,6 +5868,7 @@ ipcMain.handle('host-info', () => hostView());
 // 🚪 대기실
 ipcMain.handle('lobby-data', () => lobbyView());
 ipcMain.handle('lobby-me', (_e, { st }) => lobbySetMine(st));
+ipcMain.handle('spectate', (_e, a) => spectateGo(a && typeof a === 'object' ? { key: typeof a.key === 'string' ? a.key : null, room: typeof a.room === 'string' ? a.room : null, mine: !!a.mine } : {}));   // 👁️ v0.1.386 관전하기
 ipcMain.handle('lobby-set', (_e, { key, st }) => lobbySetFor(key, st));
 ipcMain.handle('lobby-guest-rm', (_e, { key }) => lobbyRemoveGuest(key));
 ipcMain.handle('lobby-kick', (_e, { key }) => lobbyKick(key));   // 🚪 v0.1.217 방장 강퇴
