@@ -216,6 +216,11 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
   await js(`document.querySelector('#tn-detail .op-grid').dataset.old = '1'; document.getElementById('comm').dispatchEvent(new Event('change'))`); await sleep(450);   // 바꾼 직후(10초마다 도는 경기 방 확인이 화면을 다시 그려 주기 전)
   check('🩹 서버를 바꾼 뒤에도 진행 중 대회 화면이 나옴', await js(`return !!document.querySelector('#tn-detail .tn-steps.flow') && !!document.querySelector('#tn-detail .op-grid:not([data-old])')`), await js(`return document.getElementById('tn-detail').innerText.slice(0, 200)`));
   await sleep(1500); await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(500);
+  // 🩹 자동 진행 켜기 = 이 서버·이 대회에만(예전엔 전체 한 칸)
+  await js(`const c = document.getElementById('tm-auto'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(500);
+  check('🩹 자동 진행은 대회마다 저장(다른 대회로는 안 번짐)', await js(`return localStorage.getItem('tn-tmauto:_:${tid}') === '1' && localStorage.getItem('tn-tmauto') === null`));
+  await js(`const c = document.getElementById('tm-auto'); c.checked = false; c.dispatchEvent(new Event('change'))`); await sleep(400);
+  check('🩹 자동 진행 끄면 저장도 꺼짐', await js(`return localStorage.getItem('tn-tmauto:_:${tid}') === '0' && !document.getElementById('tm-auto').checked`));
   // 방장 앱이 넣는 결과 흉내: 1경기 2:0
   await js(`window.__db.today.tourneys[${JSON.stringify(tid)}].res = { r1m0: { g1: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 1 }, g2: { w: ${JSON.stringify(teamIds[1])}, day: '2026-11-28', at: 2 } } }; document.getElementById('reload2').click()`); await sleep(900);
   await js(`document.querySelector('nav.tabs button[data-t="tour"]').click()`); await sleep(300);

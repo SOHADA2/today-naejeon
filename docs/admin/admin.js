@@ -334,7 +334,9 @@ $('comm').onchange = () => { setComm($('comm').value || null); srvSave(); S = { 
 $('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; if (window.innerWidth < 900) try { b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}   /* 📱 고른 탭을 가운데로 */ for (const x of $('tabs').querySelectorAll('button[data-t]')) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
 
 // ── 자료 받기 ──
+let _loadGen = 0;   // 🩹 서버를 빠르게 바꾸면 늦게 온 옛 서버 자료가 새 서버 화면을 덮어쓰던 것 막음(마지막 load만 반영)
 async function load() {
+  const _g = ++_loadGen;
   if (CDB) {   // 🏘️ 전용 서버 = 그 서버 로그인 · 그 서버 운영자인지
     await CAUTH.authStateReady();
     if (!CAUTH.currentUser) { cGate((COMMS[COMM] || {}).name || COMM, () => { $('gate').classList.add('hide'); $('app').classList.remove('hide'); $('tabs').classList.remove('hide'); load(); }); return; }
@@ -346,6 +348,7 @@ async function load() {
   $('loaded').textContent = '불러오는 중…';
   try {
     const [presence, accounts, roomList, rooms, bans, modlog, reports, warns, mutes, notice, conns, connCap, admins] = await Promise.all([`${CT}/presence`, 'today/accounts', `${CT}/roomList`, `${CT}/rooms`, `${CT}/bans`, `${CT}/modlog`, `${CT}/reports`, `${CT}/warns`, `${CT}/mutes`, `${CT}/notice`, 'today/conns', 'today/config/connCap', ADM()].map(p => get(p).catch(() => null)));
+    if (_g !== _loadGen) return;
     Object.assign(S, { presence: presence || {}, presenceR: presence || {}, accounts: accounts || {}, roomList: roomList || {}, rooms: rooms || {}, bans: bans || {}, modlog: modlog || {}, reports: reports || {}, warns: warns || {}, mutes: mutes || {}, notice: notice || null, conns: conns || {}, connCap: Number.isInteger(connCap) ? connCap : null, admins: admins || {} });
     S.allDays = null;   // 경기 기록은 다시 받음
     if (COMM) { const [gt, mb, ps] = await Promise.all([`${CT}/gate`, `${CT}/members`, `${CT}/passes`].map(p => get(p).catch(() => null))); S.gate = gt || null; S.members = mb || {}; S.passes = ps || {}; } else { S.gate = null; S.members = {}; S.passes = {}; }   // 🛂🎟️ v0.1.298·299
@@ -353,6 +356,7 @@ async function load() {
     S.inq = ME && ME.global ? ((await get('today/inquiries').catch(() => null)) || {}) : {};   // 💬 v0.1.306
     S.errs = ME && ME.global ? await loadErrs() : {};   // 🩺 v0.1.329
     S.flags = ME && ME.global ? ((await get('today/config/flags').catch(() => null)) || {}) : {};   // 🛑 v0.1.330
+    if (_g !== _loadGen) return;
     S.at = Date.now();
     renderAll(); navRestore();
     $('loaded').textContent = `불러온 시각 ${fmt(S.at)} · `;
@@ -481,7 +485,7 @@ function lvRender(ch, old) {
 }
 async function liveTick() {
   if (_lvBusy || document.hidden || !ME || !S.at || !$('app') || $('app').classList.contains('hide')) return;
-  _lvBusy = true;
+  _lvBusy = true; const _ct = CT;
   try {
     const slow = Date.now() - _lvSlowAt >= LIVE_SLOW - 500, P = [['roomList', `${CT}/roomList`], ['reports', `${CT}/reports`]];
     if (!LVS.ok || slow) P.push(['presenceR', `${CT}/presence`]);   // 📡 라이브가 되는 동안은 접속 표시(메인 서버)를 30초마다만 = 옛 앱·앱 버전·방 번호용
@@ -489,13 +493,14 @@ async function liveTick() {
     if (slow) { P.push(['accounts', 'today/accounts'], ['modlog', `${CT}/modlog`]); if (COMM) P.push(['passes', `${CT}/passes`]); if (ME.global) P.push(['inq', 'today/inquiries']); if (secOn('tour') || secOn('now')) P.push(['tn', tnP()]); }
     const R = await Promise.all(P.map(([, p]) => get(p).then(v => v || {}, () => undefined)));
     if (R.every(v => v === undefined)) throw new Error('fail');
+    if (_ct !== CT) return;   // 받는 사이 서버를 바꿈 → 옛 서버 자료는 버림
     if (slow) _lvSlowAt = Date.now();
     const ch = new Set(), old = S.presence || {};
     P.forEach(([k], i) => { const v = R[i]; if (v === undefined) return; const s = lvSig(v); if (_lvSig[k] === s) return; if (k === 'tn' && (_tnDrag || _tnPick || busyIn('section[data-p="tour"]'))) return; _lvSig[k] = s; S[k] = v; ch.add(k); });
     _lvOk = Date.now(); _lvFail = 0;
     ch.delete('presenceR');
     { const m = lvMergePres(), sg = psig(m); S.presence = m; if (sg !== _lvSig.presence) { _lvSig.presence = sg; ch.add('presence'); } }   // 메인 서버 접속 표시 + 라이브 칸을 합친 것
-    lvRender(ch, old);
+    try { lvRender(ch, old); } catch (e) { console.error('실시간 화면 갱신', e); }   // 🩹 화면 그리기 오류가 「연결 확인 중」으로 보이고 흔적도 안 남던 것
   } catch (_) { _lvFail++; } finally { _lvBusy = false; lvInd(); }
 }
 function lvLeft(k, p) { if (!SEEN || !(k in SEEN)) return; delete SEEN[k]; const a = (S.accounts || {})[k] || {}; LEFT[k] = { at: Date.now(), name: (p && p.name) || a.name || '?', tag: (p && p.tag) || a.tag || '' }; }
@@ -792,10 +797,12 @@ let _tmLoadAt = 0, _tmTimer = null;
 async function tmLoad(force) {
   const t = TSEL && S.tn[TSEL]; if (!t || t.st !== 'live') return;
   if (!force && Date.now() - _tmLoadAt < 8000) return; _tmLoadAt = Date.now();
+  const _ct = CT, _ts = TSEL;
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   const mine = {}; for (const [id, r] of Object.entries(rl)) if (r && r.tm && String(r.tm).startsWith(TSEL + '|')) mine[id] = r;
   const lob = {};
   await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, phase: ph, host: h }; } catch (_) {} }));
+  if (_ct !== CT || _ts !== TSEL) return;   // 받는 사이 서버·대회를 바꿈
   S.tmr = mine; S.tml = lob;
   if ($('tn-detail') && TVIEW !== 'teams' && TVIEW !== 'pts' && !busyIn('section[data-p="tour"]')) renderTourDetail();   // 입력 중이면 안 건드림(경기 시간·방장 고르기)
   tmAutoOpen().catch(() => {});
@@ -834,7 +841,8 @@ async function tnDcClose(t, ids) {   // 경기 방을 지우기 전 = 그 방 �
     await tnDc({ act: 'close', cat: x.cat || t.dc.cat, hall: x.hall || t.dc.hall, chans, who: Object.values(dcs || {}).map(v => v && v.id ? String(v.id) : '').filter(Boolean).slice(0, 12) }, true);
   }
 }
-function tmAutoOn() { try { return localStorage.getItem('tn-tmauto') === '1'; } catch (_) { return false; } }
+const tmAutoKey = () => 'tn-tmauto:' + (COMM || '_') + ':' + (TSEL || '');   // 🩹 2026-12-06 서버·대회마다 따로(예전엔 한 칸이라 켜 둔 채 다른 대회·서버로 가면 거기서도 경기 방을 저절로 열었음)
+function tmAutoOn() { try { return !!TSEL && localStorage.getItem(tmAutoKey()) === '1'; } catch (_) { return false; } }
 async function tmOpen(t, m, quiet) {   // 경기 방 하나 열기
   const R = TNC.resolve(t), M = R.matches[m.id] || m; if (!M.a || !M.b || M.state === 'done') return false;
   const multi = R.byRound[M.r - 1].matches.length > 1, rn = M.rn + (multi ? ` ${M.no}경기` : ''), id = tmRid(TSEL, M.id), now = Date.now();
@@ -1186,7 +1194,7 @@ function renderTourDetail() {
   { const fl = box.querySelector('select[data-tfl]'); if (fl) fl.onchange = () => { const v = fl.value || null; tnDo(async () => { await api('PUT', tnP(TSEL, 'fearless'), v); await logIt({ act: 'tfl', target: TSEL, name: t.name, reason: v || '끔' }); }, v ? `피어리스 ${v === 'hard' ? '하드' : '소프트'}로 바꿨습니다 · 앱은 다음 챔피언 선택부터` : '피어리스를 껐습니다'); }; }   // 🏟️ 피어리스
   box.querySelectorAll('select[data-tmhost]').forEach(sel => sel.onchange = () => { const mid = sel.dataset.tmhost, v = sel.value || null;
     tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, mid)}/lobby`, { thost: v }); _tmLoadAt = 0; }, v ? '방장을 정했습니다 · 그 사람이 방에 있으면 바로 넘어갑니다' : '방장 = 자동(1팀 팀장)'); });
-  { const au = $('tm-auto'); if (au) au.onchange = () => { try { localStorage.setItem('tn-tmauto', au.checked ? '1' : '0'); } catch (_) {} if (au.checked) { toast('이 화면이 열려 있는 동안 두 팀이 정해진 경기 방을 자동으로 엽니다'); _tmLoadAt = 0; tmLoad(true); } renderTourDetail(); }; }
+  { const au = $('tm-auto'); if (au) au.onchange = () => { try { localStorage.setItem(tmAutoKey(), au.checked ? '1' : '0'); } catch (_) {} if (au.checked) { toast('이 화면이 열려 있는 동안 두 팀이 정해진 경기 방을 자동으로 엽니다'); _tmLoadAt = 0; tmLoad(true); } renderTourDetail(); }; }
   if (t.st === 'live' && hasM && (view === 'matches' || view === 'chk' || view === 'fin')) { if (!_tmTimer) _tmTimer = setInterval(() => { if (document.hidden) return; if (!$('tn-detail') || !TSEL || !S.tn[TSEL] || S.tn[TSEL].st !== 'live') { clearInterval(_tmTimer); _tmTimer = null; return; } tmLoad(false); }, 10000); tmLoad(false); }
   if (view === 'teams') tnRegInit(box, t);
   if (view === 'pts') tnPtsInit(box, t);
