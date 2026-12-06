@@ -201,20 +201,29 @@ function startHeartbeat() {
 }
 
 // ── 챔피언 선택 수집 (EOG 이름 보완용) ───────────────────────────────────────
-async function handleChampSelect() {
+// ⚡ v0.1.381 챔피언 선택 중엔 0.6초마다 롤 클라에서만 읽어 앱에 알림(사장님: 피어리스 경고가 늦게 뜸 — 예전 = 3초 폴링 + 서버 쓰기 뒤에 알림)
+//   서버(Firebase) 쓰기는 예전처럼 3초 폴링 때만 · 화면은 값이 바뀔 때만 다시 그림(main onChampSelect) → 버벅임 없음
+let _csFastT = null, _csFastBusy = false;
+function csFast(on) {
+  if (!on) { if (_csFastT) { clearInterval(_csFastT); _csFastT = null; } return; }
+  if (_csFastT) return;
+  _csFastT = setInterval(() => { if (_csFastBusy) return; _csFastBusy = true; handleChampSelect(true).finally(() => { _csFastBusy = false; }); }, 600);
+}
+async function handleChampSelect(fast = false) {
   try {
     const session = await lcu('/lol-champ-select/v1/session');
+    if (!session || !Array.isArray(session.myTeam)) return;
     const mapPlayer = p => ({
       cellId: p.cellId, champId: p.championId,
       name: p.riotIdGameName || p.summonerName || '',
       position: p.assignedPosition || '', rerolls: p.allowedRerolls ?? 2, isSelf: !!p.isSelf,
     });
-    await fbSet(`${BRIDGE_ROOT}/champSelect`, {
+    if (!fast) fbSet(`${BRIDGE_ROOT}/champSelect`, {
       myTeam: (session.myTeam || []).map(mapPlayer),
       theirTeam: (session.theirTeam || []).map(mapPlayer),
       benchChampions: (session.benchChampions || []).map(c => ({ champId: c.championId })),
       timerPhase: session.timer?.phase || '', updatedAt: Date.now(),
-    });
+    }).catch(() => {});   // v0.1.381 기다리지 않음(예전 = 서버 쓰기가 끝나야 앱에 알림)
     const me = (session.myTeam || []).find(p => p.cellId === session.localPlayerCellId) || (session.myTeam || []).find(p => p.isSelf);
     // 🏟️ 2026-12-03 밴픽 기록(대회 페이지 드래프트 · 피어리스) — 끝난 밴·픽 순서 [b|p, B(블루 = 팀 1 = 로비 왼쪽 팀 100)|R, 챔피언, 이름, 포지션] · 지금 내 차례에 올려 둔 챔피언(hover)
     let draft = null;
@@ -635,12 +644,13 @@ async function poll() {
       }
     }
     if (phase === 'ChampSelect') await handleChampSelect();
+    csFast(phase === 'ChampSelect');
     if (gameInProgress && !eogSaved && ['EndOfGame', 'PreEndOfGame', 'WaitingForStats', 'Reconnect'].includes(phase))
       await handleEndOfGame(phase === 'Reconnect');
     if (gameInProgress && !inGamePlayersFilled && (phase === 'InProgress' || phase === 'GameStart'))
       await updateInGamePlayers(false);
   } catch (_) {
-    _pollFailCount++;
+    _pollFailCount++; csFast(false);
     if (_pollFailCount >= 4) { _pollFailCount = 0; log('⚠️ LCU 응답 없음(연속) — 연결 재설정'); connector.forceReset(); }
   }
 }
@@ -739,7 +749,7 @@ connector.on('disconnect', async () => {
   basePort = null; baseAuth = null; lastPhase = null; eogSaved = false;
   pollAccount();   // 클라 종료 → 계정 없음
   gameInProgress = false; activeGameId = null; activeIsCustom = null;
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } csFast(false);
   if (_seatTimer) { clearInterval(_seatTimer); _seatTimer = null; } pollSeat();   // 클라 종료 → 자리 없음
   await fbSet(`${BRIDGE_ROOT}/inGame`, null);
 });
@@ -770,7 +780,7 @@ function stop() {
   if (!_running) return;
   _running = false;
   connector.stop();
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } csFast(false);
   stopEogWatch();
   if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
   if (_acctTimer) { clearInterval(_acctTimer); _acctTimer = null; }

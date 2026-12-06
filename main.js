@@ -4640,7 +4640,7 @@ function draftClean(d) {   // 기록에 넣을 모양(작게)
   return seq.some(x => x[0] === 'p') ? { seq, viol: Array.isArray(d.viol) ? d.viol.slice(0, 10) : null, vx: vx.length ? vx : null, fl: d.fl || null } : null;
 }
 function onChampSelect(d) {
-  if (d && d.draft) { const nd = d.draft, ch = JSON.stringify([nd.seq, nd.hover, nd.mine]) !== JSON.stringify(_csDraft && [_csDraft.seq, _csDraft.hover, _csDraft.mine]); _csDraft = Object.assign({ at: Date.now() }, nd); if (ch && _fl.val) { try { broadcast('lobby', lobbyView()); } catch (_) {} } }   // 🏟️ 밴픽 기록 · 피어리스 경고
+  if (d && d.draft) { const nd = d.draft, ch = JSON.stringify([nd.seq, nd.hover, nd.mine]) !== JSON.stringify(_csDraft && [_csDraft.seq, _csDraft.hover, _csDraft.mine]); _csDraft = Object.assign({ at: Date.now() }, nd); if (ch && _fl.val) { try { broadcast('lobby', lobbyView()); } catch (_) {} try { if (_lastRect) updateFlBar(_lastRect); } catch (_) {} } }   // 🏟️ 밴픽 기록 · 피어리스 경고 · v0.1.381 가로줄도 바로(예전 = 1초 박자)
   const sig = d ? JSON.stringify([d.mine, d.bench]) : '';
   if (sig === _champSelSig) return;
   _champSelSig = sig; champSel = d;
