@@ -3,7 +3,12 @@
 const ICON = id => `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id)}.png`;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bar = document.getElementById('bar'), hd = bar.querySelector('.hd'), sB = bar.querySelector('.sd.B'), sR = bar.querySelector('.sd.R');
-let _sig = '', _warn = 0;
+let _sig = '', _warn = 0, _ntK = '', _cdT = null;
+function cdTick(until) {   // 📢 v0.1.394 공지 남은 초(글자만 바꿈 · 공지가 바뀌거나 사라지면 멈춤)
+  clearInterval(_cdT); _cdT = null; if (!until) return;
+  const f = () => { const c = hd.querySelector('.cd'); if (!c) { clearInterval(_cdT); _cdT = null; return; } c.textContent = Math.max(0, Math.ceil((until - Date.now()) / 1000)); };
+  f(); _cdT = setInterval(f, 250);
+}
 function fit() {   // 아이콘 크기 = 양쪽 칸 중 좁은 쪽에 맞춰 같은 크기(최대 34 · 최소 18)
   let s = 34;
   for (const sd of [sB, sR]) { const n = sd.querySelectorAll('.ic').length; if (!n) continue; const gl = sd.querySelector('.gl'); const avail = sd.clientWidth - 32 - (gl ? gl.offsetWidth + 8 : 0) - 3 * n; s = Math.min(s, Math.floor(avail / n)); }
@@ -16,10 +21,10 @@ function grp(g, d, hard, vset, i0) {
 }
 function draw(d) {
   d = d || {};
-  if (!d.show) { bar.classList.remove('on', 'pop'); _sig = ''; return; }
+  if (!d.show) { bar.classList.remove('on', 'pop'); _sig = ''; _ntK = ''; cdTick(0); return; }
   document.body.classList.toggle('inside', !!d.inside);
   const hard = d.mode === 'hard', viol = Array.isArray(d.viol) ? d.viol : [], vset = new Set(viol.map(v => Number(v.c)));
-  const sig = JSON.stringify([d.mode, d.rn, d.n, d.groups, d.warn, viol]);
+  const nt = d.note || null, sig = JSON.stringify([d.mode, d.rn, d.n, d.groups, d.warn, viol, nt]);
   if (sig !== _sig) {
     _sig = sig;
     const G = d.groups || [], gB = G.find(g => g.side !== 'R'), gR = G.find(g => g.side === 'R');
@@ -29,11 +34,15 @@ function draw(d) {
     sB.innerHTML = soloMine && d.mine !== 'B' ? note('B') : gB ? grp(gB, d, hard, vset, 0) : '';
     sR.innerHTML = soloMine && d.mine !== 'R' ? note('R') : gR ? grp(gR, d, hard, vset, gB ? gB.list.length : 0) : '';
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
-    hd.className = 'hd' + (d.warn || viol.length ? ' bad' : '');
-    hd.innerHTML = d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
+    const bad = !!(d.warn || viol.length), showNt = nt && !bad;   // 📢 공지 = 가운데 칸(피어리스 경고·위반이 먼저)
+    hd.className = 'hd' + (bad ? ' bad' : showNt ? ' note' + (nt.side ? ' ' + nt.side : '') + (nt.k !== _ntK ? ' new' : '') : '');
+    hd.innerHTML = showNt ? `<em>${esc(nt.em || 'NOTICE')}</em><b title="${esc(nt.t)}">${esc(nt.t)}</b>`
+        + (nt.cd ? `<small><i class="cd num"></i>${esc(nt.cdt || '초')}${nt.s ? ' · ' + esc(nt.s) : ''}</small>` : nt.s ? `<small title="${esc(nt.s)}">${esc(nt.s)}</small>` : '')
+      : d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
       : viol.length ? `<em>VIOLATION</em><b title="${vt}">피어리스 위반 · ${vt}</b><small>실수라면 「종료」를 눌러 다시 · 기록에 남습니다</small>`   // v0.1.380 사장님: 실수하면 종료 → 다시 시작 안내(롤 「종료」 = 방장 아니어도 · 다시 한 밴픽의 위반도 기록)
       : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : d.mine ? '우리 팀이 쓴 챔피언만 못 씀' : '쓴 팀만 못 씀'}</small>`;
-    _warn = Number(d.warn) || 0;
+    _warn = Number(d.warn) || 0; _ntK = showNt ? nt.k : '';
+    cdTick(showNt && nt.cd ? Number(nt.cd) : 0);
     fit();
   }
   if (!bar.classList.contains('on')) { bar.classList.add('pop'); void bar.offsetWidth; bar.classList.add('on'); }

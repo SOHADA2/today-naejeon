@@ -39,6 +39,13 @@
     .hd.bad em, .hd.bad small { color:#fff; opacity:.9; } .hd.bad b { color:#fff; }
     .hd.bad { width:300px; } .hd.bad b { overflow:hidden; text-overflow:ellipsis; }
     @keyframes msgIn { from { opacity:.2; transform:translateY(4px); } }
+    /* 📢 v0.1.394 공지 = 가운데 칸을 넓혀 한 줄 제목 + 작은 글(남은 초) · 진영 공지는 팀 색 라벨 */
+    .hd.note { width:auto; min-width:300px; max-width:640px; padding:8px 26px 0; }
+    .hd.note b { overflow:hidden; text-overflow:ellipsis; }
+    .hd.note small { color:var(--ink-soft); }
+    .hd.note .cd { font-style:normal; font-weight:700; font-size:12px; color:var(--gold-hi); margin-right:2px; }
+    .hd.note.B em { color:#7fbfff; } .hd.note.R em { color:#ff8f9d; }
+    .hd.note.new { animation:msgIn .3s ease-out both; }
 
     .sd { min-width:0; display:flex; align-items:center; padding:0 16px; }
     .sd.B { justify-content:flex-end; }

@@ -1059,3 +1059,29 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-seats.tm .seat.empty .seat-av { visibility:hidden; }
 .lb-seats.tm .seat.empty .seat-main b, .lb-seats.tm .seat.empty.side1 .seat-main b, .lb-seats.tm .seat.empty.side2 .seat-main b { font-size:11.5px; font-weight:500; color:var(--mute); opacity:1; }
 .lb-seats.tm .seat.empty .seat-no { opacity:0.5; }
+/* 🏟️ v0.1.394 대회 경기 방 자리(사장님: 왼쪽·오른쪽 팀이 나뉜 느낌이 약함 · 01~05 대신 라인 · 라인을 이름 카드 뒤 배경처럼 · 디스코드 아이콘 때문에 행간이 안 맞음)
+   = 열 머리(팀 색 선 + 팀 이름) · 가운데 가는 금색 세로선 · 2팀 열은 좌우 대칭(얼굴·이름이 가운데 쪽 바깥) · 줄 = 탑·정글·미드·원딜·서폿(두 팀이 같은 줄에서 마주 봄) · 라인 영문 큰 글자를 카드 뒤에 아주 옅게 */
+.lb-seats.tm { position:relative; column-gap:14px; }
+.lb-seats.tm::before { content:''; position:absolute; left:50%; top:26px; bottom:2px; width:1px; transform:translateX(-0.5px); background:linear-gradient(180deg, transparent, var(--gold-line) 18%, var(--gold-line) 82%, transparent); opacity:0.55; pointer-events:none; }
+.seat-hd { display:flex; align-items:center; gap:6px; min-width:0; height:20px; padding:0 2px; }
+.seat-hd i { flex:none; width:14px; height:2px; background:var(--t1); }
+.seat-hd.t2 { justify-content:flex-end; } .seat-hd.t2 i { background:var(--t2); }
+.seat-hd b { min-width:0; font-size:12px; font-weight:800; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.seat-hd small { flex:none; font:700 10px/1 var(--f-num); letter-spacing:1px; color:var(--mute); }
+.lb-seats.tm .seat.side2 { flex-direction:row-reverse; padding:0 6px 0 8px; box-shadow:inset -2px 0 0 color-mix(in srgb, var(--t2) 70%, transparent); }
+.lb-seats.tm .seat.side2 .seat-main { text-align:right; }
+.lb-seats.tm .seat.side2 .seat-nmrow { flex-direction:row-reverse; width:100%; }   /* 긴 이름 = 오른쪽부터 · 넘치면 끝을 … (align-items:flex-end면 앞이 잘려 보임) */
+.lb-seats.tm .seat.side2 .seat-main small { justify-content:flex-end; }
+.lb-seats.tm .seat.me.side2 { background:linear-gradient(270deg, rgba(200,170,110,0.07), var(--bg-2) 60%); }
+.lb-seats.tm .seat-no.ln { width:26px; font-family:var(--f-body); font-size:10.5px; font-weight:700; color:var(--ink-soft); letter-spacing:0; }
+.lb-seats.tm .seat.empty .seat-no.ln { color:var(--mute); opacity:0.8; }
+.lb-seats.tm .seat[data-ln]::after { content:attr(data-ln); position:absolute; right:6px; top:50%; transform:translateY(-50%) skewX(-10deg); font:800 31px/1 var(--f-num); letter-spacing:1px; color:rgba(255,255,255,0.05); pointer-events:none; }
+.lb-seats.tm .seat.side2[data-ln]::after { right:auto; left:6px; }
+.lb-seats.tm .seat.empty[data-ln]::after { color:rgba(255,255,255,0.03); }
+.lb-seats.tm .seat > * { position:relative; z-index:1; }
+/* 🏟️ v0.1.394 대회 경기 방 디스코드 안내 줄(상태 카드 안 · 자리 아이콘 대신) */
+.lb-stat-dc { display:flex; align-items:center; gap:7px; margin-top:7px; padding-top:7px; border-top:1px solid var(--hair); font-size:11.5px; color:var(--ink-soft); min-width:0; }
+.lb-stat-dc .dc-logo { flex:none; width:15px; height:15px; color:#8b9cf5; }
+.lb-stat-dc > span { flex:1; min-width:0; line-height:1.35; }
+.lb-stat-dc .lb-mini { flex:none; }
+.lb-seats.tm .seat { height:46px; } .lb-seats.tm .seat-av { width:30px; height:30px; }   /* 열 머리·디스코드 줄이 들어간 만큼 줄 높이를 줄임(낮은 창에서도 5줄) */

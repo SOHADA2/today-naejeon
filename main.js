@@ -1031,8 +1031,38 @@ function flBarData() {
   return groups.length ? { mode: f.mode, rn: String(S.rn || '').slice(0, 12), n: (Number(f.games) || 0) + 1, groups, mine: f.mySide, warn: Number(f.warn) || 0, viol: (f.viol || []).slice(0, 4) } : null;
 }
 function flBarSet(on) { if (_flOn === on) return; _flOn = on; try { broadcast('lobby', lobbyView()); } catch (_) {} }
+// 📢 v0.1.394 공지도 이 가로줄 가운데에(사장님: 떠다니는 안내 말고 피어리스 줄 자리를 써서) — 대회 경기 방 자동 입장 안내 · 모두 모였습니다(남은 초) · 진영 고르는 중 · 진영 정해짐(6초)
+//   가로줄을 띄울 수 없을 때(롤 클라가 앞에 없음·떨어져 있음·게임 중)만 예전처럼 왼쪽 창 안내(tm-note · 안내창 tmPop)
+let _barNote = null, _flNoteOn = false; const _tmPickSeenM = {}, TM_PICK_POP_M = 6000;
+function barShowable(p) { return !!(p && !_floating && clientFg && !inGame && !replayBusy); }
+function barNote(em, t, sub, ms) {   // 짧은 공지(7초) — 가로줄에 띄웠으면 true
+  const until = Date.now() + (ms || 7000); _barNote = { em, t, s: sub, until };
+  setTimeout(() => { try { if (_lastRect) updateFlBar(_lastRect); else hideFlBar(); } catch (_) {} }, until - Date.now() + 60);
+  const ok = barShowable(_lastRect); if (ok) try { updateFlBar(_lastRect); } catch (_) {}
+  return ok;
+}
+function barNoteView() {
+  const now = Date.now(); let T = null; try { T = room ? tmView() : null; } catch (_) {}
+  if (T && !T.hold) {
+    const S = T.side;
+    if (T.ready && !S) return { k: 'r' + T.ready.until, em: 'TOURNAMENT', t: '모두 모였습니다', cd: T.ready.until, cdt: '초 뒤 진영을 정하고 시작합니다', s: '롤 클라이언트를 켜 둔 채 기다려 주세요' };
+    if (S && !S.pick && now > S.at + FP_MS - 200) {
+      const wnm = S.w === 2 ? S.tb : S.ta, mine = !!(account && S.k && S.k === account.puuid);
+      return mine ? { k: 'k' + S.at, em: 'SIDE SELECT', t: '줄다리기 승리 · 진영을 골라 주세요', cd: S.until, cdt: '초 안에 왼쪽 창에서 블루 또는 레드', s: '안 고르면 블루(선픽)로 정해집니다' }
+        : { k: 'w' + S.at, em: 'SIDE SELECT', t: `${String(wnm || '').slice(0, 16)} 팀장이 진영을 고르는 중`, cd: S.until, cdt: '초 · 안 고르면 블루(선픽)', s: '' };
+    }
+    if (S && S.pick) {
+      const k = 'p' + S.at; if (!_tmPickSeenM[k]) _tmPickSeenM[k] = now;
+      if (now - _tmPickSeenM[k] < TM_PICK_POP_M) { const wnm = S.w === 2 ? S.tb : S.ta, blue = S.pick === 'blue';
+        return { k, em: 'SIDE', side: blue ? 'B' : 'R', t: `${String(wnm || '').slice(0, 16)} · ${blue ? '블루 · 1팀 · 선픽' : '레드 · 2팀 · 마지막 픽'}`, s: `${S.auto ? '시간이 지나 자동 · ' : ''}롤 초대가 오면 자동으로 들어갑니다 · 방장이 「게임 시작」` }; }
+    }
+  }
+  if (_barNote && _barNote.until > now) return { k: 'n' + _barNote.until, em: _barNote.em, t: _barNote.t, s: _barNote.s || '' };
+  return null;
+}
+function noteSet(on) { if (_flNoteOn === on) return; _flNoteOn = on; try { broadcast('lobby', lobbyView()); } catch (_) {} }
 function hideFlBar(now) {
-  flBarSet(false); _flSig = ''; _flMsg = '';
+  flBarSet(false); noteSet(false); _flSig = ''; _flMsg = '';
   if (!flWin || flWin.isDestroyed() || !flWin.isVisible()) return;
   if (now) { clearTimeout(_flHideT); flWin.hide(); return; }
   try { flWin.webContents.send('fl-bar', { show: false }); } catch (_) {}
@@ -1040,8 +1070,9 @@ function hideFlBar(now) {
 }
 function updateFlBar(p) {
   const okPh = (lobbyPhase === 'Lobby' && lobbyCustom === true) || lobbyPhase === 'ChampSelect' || !!(sessionData && sessionData.phase === 'teams');   // 🏟️ v0.1.374 팀이 정해지면 바로(사장님: 처음부터 클라 위 가로줄로 · 왼쪽 창 칸 안 씀)
-  const d = config.flbar !== false && p && !_floating && clientFg && room && !inGame && !replayBusy && okPh ? flBarData() : null;
-  if (!d) { hideFlBar(); return; }
+  const ok = barShowable(p), d = ok && config.flbar !== false && room && okPh ? flBarData() : null, nt = ok ? barNoteView() : null;
+  if (!d && !nt) { hideFlBar(); return; }
+  noteSet(!!nt);
   if (!flWin || flWin.isDestroyed()) createFlWin();
   const sf = (screen.getPrimaryDisplay().scaleFactor) || 1, cx = p[0] / sf, cy = p[1] / sf, cw = (p[2] - p[0]) / sf;
   const k = Math.max(0.6, Math.min(2.4, cw / 1280)), h = Math.round(58 * k);
@@ -1051,10 +1082,10 @@ function updateFlBar(p) {
   if (sig !== _flSig) { _flSig = sig; flWin.setBounds({ x, y, width: w, height: h }); try { flWin.webContents.setZoomFactor(k); } catch (_) {} }
   if (!_flReady) return;
   clearTimeout(_flHideT);
-  const show = !flWin.isVisible(), m = JSON.stringify(Object.assign({ inside }, d));
-  if (show || m !== _flMsg) { _flMsg = m; try { flWin.webContents.send('fl-bar', Object.assign({ show: true, inside }, d)); } catch (_) {} }
+  const msg = Object.assign({ inside, groups: [] }, d || {}, { note: nt }), show = !flWin.isVisible(), m = JSON.stringify(msg);
+  if (show || m !== _flMsg) { _flMsg = m; try { flWin.webContents.send('fl-bar', Object.assign({ show: true }, msg)); } catch (_) {} }
   if (show) { flWin.showInactive(); try { flWin.setAlwaysOnTop(true, 'screen-saver'); } catch (_) {} try { const b = flWin.getBounds(); flWin.setBounds({ x: b.x, y: b.y, width: b.width + 1, height: b.height }); flWin.setBounds(b); } catch (_) {} }
-  flBarSet(true);
+  flBarSet(!!d);
 }
 setInterval(() => { try { if (_lastRect) updateFlBar(_lastRect); else hideFlBar(); } catch (_) {} }, 1000);
 // 🪟 클라와 같은 층위 — 롤 클라(또는 우리 패널)가 활성일 때만 패널을 위로, 아니면 뒤로(다른 앱에 안 가림)
@@ -2768,7 +2799,11 @@ function lobbyView() {
   for (const n of inNames) { const t = sd[fbKeyOf(n)]; if (t === 'teamA' || t === 'teamB') sides[n] = t; }
   const _sc = serCfg(L.series), _tt = _sc.tid && _tn.raw && _tn.raw[_sc.tid] && _tn.raw[_sc.tid].teams, tnRoster = {};   // 🏆 v0.1.292 대회 경기 = 방 사람마다 등록된 팀(없으면 관전만)
   if (_tt) for (const m of members) { if (_tt[_sc.ta] && (_tt[_sc.ta].mem || {})[m.key]) tnRoster[m.key] = 'teamA'; else if (_tt[_sc.tb] && (_tt[_sc.tb].mem || {})[m.key]) tnRoster[m.key] = 'teamB'; }
-  return { fl: flView(), tm: tmView(), tnRoster: _tt ? tnRoster : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
+  const tnPos = {};   // 🏟️ v0.1.394 자리 = 라인 순서(사장님: 01~05 대신 라인 정보) · 운영 보드 팀 등록 라인(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 한 팀에 같은 라인이 둘이면 팀장 → 선수 → 후보 순으로 먼저 온 사람만
+  if (_tt) { const P = tourney.POS || ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'], pts = (_tn.raw[_sc.tid].pts) || {}, inRoom = new Set(members.map(m => m.key));
+    for (const tk of [_sc.ta, _sc.tb]) { const mem = (_tt[tk] && _tt[tk].mem) || {}, used = {};
+      for (const k of Object.keys(mem).sort((x, y) => (TN_ROLE[(mem[x] || {}).r || ''] ?? 1) - (TN_ROLE[(mem[y] || {}).r || ''] ?? 1))) { const v = mem[k] || {}, pp = pts[k] || {}, p = P.includes(v.pos) ? v.pos : P.includes(pp.p1) ? pp.p1 : null; if (p && !used[p]) { used[p] = 1; if (inRoom.has(k)) tnPos[k] = p; } } } }
+  return { fl: flView(), tm: tmView(), nbar: _flNoteOn, tnRoster: _tt ? tnRoster : null, tnPos: _tt ? tnPos : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
     dcGuild: dcRoomGuild(members), dcInv: !!((dcRoomInfo(members) || {}).inv), dcJoin: dcJoinView(members), hostName: hostRec && hostAlive(hostRec) ? hostRec.name : null, hostStale: hostRec && !hostAlive(hostRec) ? hostRec.name : null, isHost: !!config.isHost, latest: latestVer(members), room: room ? { id: room.id, name: room.name, priv: room.priv } : null, lol: room ? { inCustom: lobbyPhase === 'Lobby' && lobbyCustom === true, phase: lobbyPhase || null, invite: _lolInv, party: lobbyCustom === false ? lobbyParty : null, ids: lobbyCustom === true && lobbyCust ? lobbyCust.ids : null, invs: lobbyCustom === true && lobbyCust ? lobbyCust.inv : null, cmap: lobbyCustom === true && lobbyCust ? lobbyCust.map : null, cq: lobbyCustom === true && lobbyCust ? lobbyCust.q : null, nq: LOL_NQ.includes(config.lolNormalQ) ? config.lolNormalQ : 2400 } : null, game: lobbyGame().game, srPick: lobbyGame().pick };   // 🎮 v0.1.185 롤 로비
 }
 // 🔄 버전 비교(v0.1.56) — 대기실 내 자리 「업데이트 필요」·내 안내 줄
@@ -3036,10 +3071,10 @@ async function tmJoinTick() {
     if (ids && !ids.includes(want.rid)) continue;   // 아직 안 열림
     const r = live ? (roomListRaw || {})[want.rid] : await getJson(`${FIREBASE_DB}/${CT}/roomList/${want.rid}.json`).catch(() => null);
     if (!r || !r.name || !r.tm) continue;
-    if (room && (inGame || (sessionData && ['draft', 'teams', 'vote'].includes(sessionData.phase)))) { if (_tmLeft['n' + want.rid] !== room.id) { _tmLeft['n' + want.rid] = room.id; broadcast('tm-note', { text: `대회 경기 방 「${r.name}」이 열렸습니다 · 이 판이 끝나면 옮겨 갑니다` }); } return; }
+    if (room && (inGame || (sessionData && ['draft', 'teams', 'vote'].includes(sessionData.phase)))) { if (_tmLeft['n' + want.rid] !== room.id) { _tmLeft['n' + want.rid] = room.id; if (!barNote('TOURNAMENT', '대회 경기 방이 열렸습니다', `${r.name} · 이 판이 끝나면 옮겨 갑니다`)) broadcast('tm-note', { text: `대회 경기 방 「${r.name}」이 열렸습니다 · 이 판이 끝나면 옮겨 갑니다` }); } return; }
     console.log('[tm] 대회 경기 방으로 자동 입장 →', r.name, room ? `(있던 방 ${room.name}에서 나옴)` : '');
     _tmAuto = true;
-    try { if (room) await roomLeave(true); const j = await roomJoin(want.rid, null, r.pw); if (!j.ok) console.log('[tm] 자동 입장 실패', j.err); else broadcast('tm-note', { text: `대회 경기 방 「${r.name}」에 들어왔습니다 · 두 팀이 다 모이면 자동으로 시작합니다` }); }
+    try { if (room) await roomLeave(true); const j = await roomJoin(want.rid, null, r.pw); if (!j.ok) console.log('[tm] 자동 입장 실패', j.err); else if (!barNote('TOURNAMENT', '대회 경기 방에 들어왔습니다', `${r.name} · 두 팀이 다 모이면 자동으로 시작합니다`)) broadcast('tm-note', { text: `대회 경기 방 「${r.name}」에 들어왔습니다 · 두 팀이 다 모이면 자동으로 시작합니다` }); }
     finally { _tmAuto = false; }
     return;
   }
