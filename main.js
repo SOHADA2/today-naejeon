@@ -2856,8 +2856,8 @@ async function tnLoad(force) {
       return;
     }
     if (st === 'live' && now - c.lt >= TN_LIVE_MS) {
-      const [res, matches] = await Promise.all([getJson(`${B}/${tid}/res.json`), getJson(`${B}/${tid}/matches.json`)]);
-      if (!tnBad(res) && !tnBad(matches)) { const t = Object.assign({}, c.t); if (res) t.res = res; else delete t.res; if (matches) t.matches = matches; else delete t.matches; c.t = t; c.lt = now; }
+      const [res, matches, fl] = await Promise.all([getJson(`${B}/${tid}/res.json`), getJson(`${B}/${tid}/matches.json`), getJson(`${B}/${tid}/fearless.json`)]);   // 🏟️ v0.1.377 피어리스도(운영 보드에서 바꾸면 2분 안 · 예전 = 10분마다 통째로 받을 때만)
+      if (!tnBad(res) && !tnBad(matches) && !tnBad(fl)) { const t = Object.assign({}, c.t); if (res) t.res = res; else delete t.res; if (matches) t.matches = matches; else delete t.matches; if (fl) t.fearless = fl; else delete t.fearless; c.t = t; c.lt = now; }
     }
     out[tid] = c.t;
   }));
@@ -4590,6 +4590,7 @@ const _fl = { key: '', val: null, busy: false, rc: {} };
 function flTeamOfSide(rec, side) { const S = rec && rec.series; return S ? (side === 'B' ? S.a : S.b) : null; }
 async function flCompute() {   // → {mode, games, byTeam: {팀: [챔피언]}, all: [챔피언]} | null
   const s = sessionData, S = s && s.series; if (!S || !S.tid || !S.mid || !room) { _fl.key = ''; _fl.val = null; return; }
+  if (s.teamsFormedAt && s.teamsFormedAt !== _fl.tf) { _fl.tf = s.teamsFormedAt; await tnFetch(true).catch(() => null); }   // 🏟️ v0.1.377 팀이 정해진 판마다 대회 자료를 새로(운영 보드에서 방금 바꾼 피어리스·앞 판 결과)
   const t = _tn.raw && _tn.raw[S.tid], mode = t && (t.fearless === 'hard' || t.fearless === 'soft') ? t.fearless : null;
   const res = (t && t.res && t.res[S.mid]) || {}, gids = Object.keys(res).sort((a, b) => ((res[a] || {}).at || 0) - ((res[b] || {}).at || 0));
   const key = [S.tid, S.mid, mode, gids.join(',')].join('|'); if (key === _fl.key || _fl.busy) return; _fl.busy = true;
