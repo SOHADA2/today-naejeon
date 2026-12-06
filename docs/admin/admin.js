@@ -946,7 +946,7 @@ function tnChkData(t) {
 function tnChkHtml(t, CK) {
   const pct = CK.tot ? Math.round(CK.on / CK.tot * 100) : 0, okAll = CK.tot > 0 && CK.on >= CK.tot, dc = tnDcCfg(), hall = t.dc && t.dc.hall;
   const by = {}; for (const x of CK.miss) (by[x.g] = by[x.g] || []).push(x.n);
-  const row = m => { const s = m.s, st = s.tm ? ['rin', s.ig ? '경기 중' : '경기 방 안'] : s.on ? ['ron', s.ig ? '다른 게임 중' : s.room ? `방 「${esc(s.room)}」` : '접속 · 방 밖'] : ['roff', '미접속'];
+  const row = m => { const s = m.s, st = s.tm ? ['rin', s.ig ? '경기 중' : '경기 방 안'] : s.on ? ['ron', s.ig ? '다른 게임 중' : s.room ? `다른 방 「${esc(s.room)}」` : '앱 켬 · 경기 방 밖'] : ['roff', '미접속'];   // 🩹 2026-12-07 「접속」이 방 안으로 읽혀 헷갈림(사장님) → 앱만 켠 것임을 글로
     return `<div class="ck-p ${st[0]}${m.r === 'sub' ? ' sub' : ''}" data-pk="${esc(m.k)}" title="${esc(m.n || '')} · 누르면 사람 카드"><i></i><b>${esc(tnShort(m.n))}</b>${m.r === 'cap' ? '<em>팀장</em>' : m.r === 'sub' ? '<em>후보</em>' : ''}<span class="st">${st[1]}</span>${!s.pub ? '<u class="w" title="기록 공개 동의 전 = 대회 경기에 못 나갑니다">동의 전</u>' : ''}${s.old ? `<u title="가장 최신 앱보다 낮은 버전 · 앱을 껐다 켜면 업데이트됩니다">v${esc(s.app)}</u>` : ''}</div>`; };
   return `<div class="sec card ck-top${okAll ? ' ok' : ''}"><div class="ck-big"><span class="en">CHECK-IN</span><div class="n"><b>${CK.on}</b><i>/ ${CK.tot}</i></div><small>선수 접속${t.fmt === 'ih' ? '' : ' · 후보 제외'}</small></div>`
     + `<div class="ck-mid"><div class="ck-bar"><i style="width:${pct}%"></i></div>`
