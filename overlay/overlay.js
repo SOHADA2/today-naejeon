@@ -507,8 +507,9 @@ function tmLine(box, T, on) {
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
       : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
-      : `<span class="tm-st">${team(T.a, 't1')}${team(T.b, 't2')}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}${miss.length ? `<small>기다리는 사람 ${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}`;
+      : (miss.length || T.dc || myIsHost) ? `<span class="tm-st">${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : '<small class="tm-miss">두 팀이 다 모이면 자동으로 시작합니다</small>'}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}` : '';   // 🏟️ v0.1.390 팀별 인원은 위 경기 카드 칸으로 → 여기엔 안 온 선수만
     tmPop(T);
+    n.style.display = h ? '' : 'none';
     if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }
   };
   draw();
@@ -981,10 +982,15 @@ function renderLobby() {
   const head = el('lb-head');
   head.style.display = login ? '' : 'none';
   const cntTip = normal ? '롤 파티에 들어갈 사람 · 5명까지(6번째부터는 초대 안 합니다)' : '참가 인원(관전은 빼고) · 한 판에 10명까지';
+  // 🏟️ v0.1.390 대회 경기 방(사장님: 방 이름 = 대회 경기 이름이라 정보가 겹침 · 큐 서버는 대회 전용 → 방이 아니라 대회의 한 경기로) = 머리 [TOURNAMENT 대회 이름 ▾] [MATCH 4강 2경기] · 인원은 아래 경기 카드의 팀별 칸
+  const TMH = !normal && !!L.tm, SCH = L.series || {};
+  const dcBtn = dcKind ? `<button id="lb-dci" class="lb-dci-b ${dcKind}" title="${esc(dcTip)}" aria-label="${esc(dcTip)}">${DC_LOGO}${dcKind === 'act' ? '<i class="lb-dci-dot"></i>' : ''}</button>` : '';
+  head.classList.toggle('tmh', TMH);
   head.innerHTML = !login ? ''
-    : `<button id="lb-rbtn" class="lb-rbtn${_rmenu ? ' open' : ''}" title="방 메뉴 열기 · ${myIsHost ? '방장 넘겨주기·신고·나가기' : '신고·나가기'}"><span class="lb-en">${L.room && L.room.priv ? 'PRIVATE ROOM' : 'ROOM'}</span><span class="lb-rrow"><b class="lb-rname">${esc(L.room ? L.room.name : '대기실')}</b><i>▾</i></span></button>`
+    : `<button id="lb-rbtn" class="lb-rbtn${_rmenu ? ' open' : ''}" title="방 메뉴 열기 · ${myIsHost ? '방장 넘겨주기·신고·나가기' : '신고·나가기'}"><span class="lb-en">${TMH ? 'TOURNAMENT' : L.room && L.room.priv ? 'PRIVATE ROOM' : 'ROOM'}</span><span class="lb-rrow"><b class="lb-rname">${esc(TMH && SCH.tn ? SCH.tn : L.room ? L.room.name : '대기실')}</b><i>▾</i></span></button>`
       + (dcHint ? '<span class="lb-dci-hint" title="디스코드 대기 채널 화면에서 「음성 채널 참가하기」를 눌러 주세요">디스코드 「참가하기」</span>'
-        : `<span class="lb-cnt"><span class="lb-en" title="${cntTip}">${normal ? 'PARTY' : 'PLAYERS'}</span><span class="lb-cnt-n">${dcKind ? `<button id="lb-dci" class="lb-dci-b ${dcKind}" title="${esc(dcTip)}" aria-label="${esc(dcTip)}">${DC_LOGO}${dcKind === 'act' ? '<i class="lb-dci-dot"></i>' : ''}</button>` : ''}<span class="lb-cnt-v" title="${cntTip}"><b>${Math.min(n, seatCap)}</b><i>/${seatCap}</i>${n > seatCap ? `<em>+${n - seatCap}</em>` : ''}</span></span></span>`);
+        : TMH ? `<span class="lb-cnt tm"><span class="lb-en">MATCH</span><span class="lb-cnt-n">${dcBtn}<span class="lb-cnt-v tm-rn">${esc(SCH.rn || '대회 경기')}</span></span></span>`
+        : `<span class="lb-cnt"><span class="lb-en" title="${cntTip}">${normal ? 'PARTY' : 'PLAYERS'}</span><span class="lb-cnt-n">${dcBtn}<span class="lb-cnt-v" title="${cntTip}"><b>${Math.min(n, seatCap)}</b><i>/${seatCap}</i>${n > seatCap ? `<em>+${n - seatCap}</em>` : ''}</span></span></span>`);
   { const rb = el('lb-rbtn'); if (rb) rb.onclick = e => { e.stopPropagation(); toggleRoomMenu(L); };
     const db = el('lb-dci'); if (db) db.onclick = e => { e.stopPropagation(); if (dcGo) dcGo(); };
     if (!login) closeRoomMenu(); else if (_rmenu) fillRoomMenu(L); }
@@ -1128,9 +1134,20 @@ function renderLobby() {
   { // 🏆 대회 경기 띠(v0.1.292 · 대기실 맨 위) = 「가을 멸망전 · 4강 2경기 · 3판 2선승」[취소] / 불꽃 VS 번개 — 방장이 「대회」 탭에서 경기를 고르면 뜸 · 진행 중이면 VS 대신 점수
     const SC = L.series || { bo: 1 }, box = el('lb-vs'), on = !normal && (SC.bo > 1 || !!SC.tid), S = sessionData && serOn(sessionData) && !sessionData.series.done && (!SC.tid || sessionData.series.mid === SC.mid) ? sessionData : null;
     box.style.display = on ? '' : 'none';
+    const T0 = !normal && L.tm && L.tm.a && L.tm.b ? L.tm : null;   // 🏟️ v0.1.390 대회 경기 방 = 경기 카드(대회 이름·경기는 머리 줄에 → 여기엔 팀·점수·판·인원만)
+    box.classList.toggle('tmc', !!(on && T0));
     if (on) {
-      const sig = [SC.bo, SC.a, SC.b, SC.tid, SC.mid, myIsHost, !!L.tm, S ? serScore(S) + (S.series.n || 0) : ''].join('|');
-      if (box.dataset.sig !== sig) {
+      const fl = T0 && T0.a.name === SC.b && T0.b.name === SC.a, ra = T0 ? (fl ? T0.b : T0.a) : null, rb = T0 ? (fl ? T0.a : T0.b) : null;   // 진영 줄다리기 뒤 대기실 1팀이 경기 b팀일 수 있음
+      const sig = [SC.bo, SC.a, SC.b, SC.tid, SC.mid, myIsHost, !!L.tm, S ? serScore(S) + (S.series.n || 0) : '', ra ? ra.have + '/' + ra.need + ':' + rb.have + '/' + rb.need : ''].join('|');
+      if (box.dataset.sig !== sig && T0) {
+        box.dataset.sig = sig;
+        const w = (S && S.series && S.series.wins) || {}, wa = Number(w.teamA) || 0, wb = Number(w.teamB) || 0, bo = Math.max(1, Number(SC.bo) || 1);
+        const pips = Array.from({ length: bo }, (_, i) => `<i class="${i < wa ? 'w1' : i < wa + wb ? 'w2' : ''}"></i>`).join('');
+        const rdy = (r, c) => `<span class="tmc-rd ${c}" title="방에 온 선수 ${r.have} / ${r.need}명"><em class="num">${r.have}/${r.need}</em>${Array.from({ length: r.need }, (_, i) => `<i${i < r.have ? ' class="on"' : ''}></i>`).join('')}</span>`;
+        box.innerHTML = `<div class="tmc-row"><div class="tmc-t t1"><b class="vs-n t1" title="${esc(SC.a || '')}">${esc(SC.a || '1팀')}</b>${rdy(ra, 't1')}</div>`
+          + `<div class="tmc-mid"><span class="vs-x${S ? ' sc num' : ''}">${S ? serScore(S) : 'VS'}</span>${bo > 1 ? `<span class="tmc-bo">${pips}</span>` : ''}<small>${esc(BO_KO(bo) || '단판')}${S && bo > 1 ? ` · ${(Number(S.series.n) || 0) + 1}번째 판` : ''}</small></div>`
+          + `<div class="tmc-t t2"><b class="vs-n t2" title="${esc(SC.b || '')}">${esc(SC.b || '2팀')}</b>${rdy(rb, 't2')}</div></div>`;
+      } else if (box.dataset.sig !== sig) {
         box.dataset.sig = sig;
         box.innerHTML = `<div class="vs-top"><span class="vs-bo">${SC.tid ? '🏆 ' : ''}${serHead(SC, S ? (S.series.n || 0) + 1 : 0)}</span>${SC.tid && myIsHost && !L.tm ? '<button class="vs-x-btn" id="lb-vs-x" title="대회 경기 고른 것을 취소하고 보통 내전으로">취소</button>' : ''}</div>`
           + `<div class="vs-row"><b class="vs-n t1">${esc(SC.a || '1팀')}</b><span class="vs-x${S ? ' sc num' : ''}">${S ? serScore(S) : 'VS'}</span><b class="vs-n t2">${esc(SC.b || '2팀')}</b></div>`;

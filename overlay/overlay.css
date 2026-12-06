@@ -979,6 +979,28 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-vs .vs-tm .tm-st.go { color:var(--gold); font-weight:700; } .lb-vs .vs-tm .tm-st.hold { color:var(--ink-soft); }
 .lb-vs .vs-tm .tm-t b { color:var(--ink); font-weight:700; } .lb-vs .vs-tm .tm-t i { font-style:normal; font-weight:700; }
 .lb-vs .vs-tm .tm-t.t1 i { color:var(--t1); } .lb-vs .vs-tm .tm-t.t2 i { color:var(--t2); }
+/* 🏟️ v0.1.390 대회 경기 방 = 머리 줄 [TOURNAMENT 대회 이름 ▾][MATCH 4강 2경기] + 경기 카드(두 팀 · 점수 · 판 마름모 · 팀별 인원 칸) */
+.lb-cnt.tm { max-width:46%; }
+.lb-cnt-v.tm-rn { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:800 14px var(--f-body); letter-spacing:-0.01em; color:var(--ink); }
+.lb-head.tmh .lb-rrow b { color:var(--gold-hi); font-size:15px; }
+.lb-vs.tmc { padding:12px 12px 10px; background:linear-gradient(100deg, rgba(70,130,210,0.18), rgba(70,130,210,0) 36%, rgba(210,70,90,0) 64%, rgba(210,70,90,0.18)), linear-gradient(180deg, #16222d, var(--bg-1)); }
+.lb-vs.tmc .tmc-row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; }
+.lb-vs.tmc .tmc-t { min-width:0; display:flex; flex-direction:column; gap:6px; }
+.lb-vs.tmc .tmc-t.t1 { align-items:flex-end; } .lb-vs.tmc .tmc-t.t2 { align-items:flex-start; }
+.lb-vs.tmc .vs-n { max-width:100%; font-size:19px; }
+.lb-vs.tmc .tmc-rd { display:flex; align-items:center; gap:3px; }
+.lb-vs.tmc .tmc-rd i { width:9px; height:5px; background:rgba(255,255,255,0.09); transform:skewX(-24deg); }
+.lb-vs.tmc .tmc-rd.t1 i.on { background:var(--t1); } .lb-vs.tmc .tmc-rd.t2 i.on { background:var(--t2); }
+.lb-vs.tmc .tmc-rd em { font-style:normal; font-size:11px; font-weight:700; color:var(--dim); margin:0 4px 0 0; }
+.lb-vs.tmc .tmc-rd.t2 em { order:9; margin:0 0 0 4px; }
+.lb-vs.tmc .tmc-mid { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.lb-vs.tmc .vs-x { font-size:15px; color:var(--gold); } .lb-vs.tmc .vs-x.sc { font-size:24px; color:var(--ink); }
+.lb-vs.tmc .tmc-bo { display:flex; gap:5px; }
+.lb-vs.tmc .tmc-bo i { width:7px; height:7px; border:1px solid var(--gold-line); transform:rotate(45deg); }
+.lb-vs.tmc .tmc-bo i.w1 { background:var(--t1); border-color:var(--t1); } .lb-vs.tmc .tmc-bo i.w2 { background:var(--t2); border-color:var(--t2); }
+.lb-vs.tmc .tmc-mid small { font-size:10.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
+.lb-vs.tmc .vs-tm { margin-top:8px; }
+.lb-vs .vs-tm .tm-miss b { color:var(--ink); font-weight:700; }
 .lb-vs .vs-tm small { flex-basis:100%; font-size:11px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* 🏟️ v0.1.350 대회 경기 안내창(모두 모임 카운트다운 · 진영 정해짐) — 창 전체를 살짝 어둡게 · 가운데 카드 · 「확인」으로 닫음 */
 #tm-pop { position:fixed; inset:0; z-index:55; display:flex; align-items:center; justify-content:center; padding:16px 14px; background:rgba(3,7,12,0.58); }
