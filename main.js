@@ -5667,7 +5667,7 @@ function serverList() {
   if (community && community.id && !S[community.id]) { S[community.id] = Object.assign({}, community); saveConfig(); }   // 예전에 들어간 커뮤니티도 목록에
   return Object.values(S).filter(s => s && s.id).map(s => ({ id: s.id, name: String(s.name || s.id).slice(0, 20) }));
 }
-function communityView() { return { name: community ? community.name : null, id: community ? community.id : null, ask: !config.commAsked, base: BASE_SERVER, list: serverList() }; }
+function communityView() { return { name: community ? community.name : null, id: community ? community.id : null, ask: !config.commAsked, base: BASE_SERVER, hideBase: !!community && !config.baseUsed, list: serverList() }; }   // 🖧 v0.1.387 hideBase = 입장 코드로만 들어온 사람(투데이 내전 서버를 쓴 적 없음) → 서버 메뉴에서 투데이 내전 서버 숨김
 async function communityJoin(code) {
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   let next = null, pass = null;   // 🩹 v0.1.307 pass를 블록 밖에(v0.1.300~306 = 입장 코드로 들어갈 때 「pass is not defined」 오류)
@@ -5702,7 +5702,7 @@ async function communitySwitch(id) {
   return communityApply(next);
 }
 function communityApply(next) {
-  config.community = next; config.commAsked = true; saveConfig();
+  config.community = next; config.commAsked = true; if (!next) config.baseUsed = true; saveConfig();
   const same = (next ? next.id : null) === (community ? community.id : null) && JSON.stringify((next && next.db) || null) === JSON.stringify((community && community.db) || null);
   console.log(`[community] ${next ? next.name + '(' + next.id + ')' : '기본(투데이 내전 서버)'}${same ? ' · 그대로' : ' · 다시 켬'}`);
   if (same) { broadcastRooms(); sendHome(); try { broadcastSettings(); } catch (_) {} return { ok: true, community: next, restart: false }; }
@@ -6114,6 +6114,10 @@ else {
     { const cp = path.join(app.getPath('userData'), 'today-naejeon-config.json'); config = await loadConfig(cp); CONFIG_PATH = cp; }   // 🔧 다 읽은 뒤에 경로를 정함(읽는 사이 누가 saveConfig를 불러 빈 설정으로 덮어쓰지 않게)
     if (_secPlain) saveConfig();   // 🛡️ 예전 파일의 증표를 암호화해 다시 씀
     if (config.commAsked == null) { config.commAsked = !!(config.deviceId || config.tutorialSeen); }   // 🏘️ 이미 쓰던 사람 = 기본 커뮤니티 그대로(묻지 않음) · 새로 설치 = 방 목록에서 한 번 물음
+    if (config.baseUsed == null) {   // 🖧 v0.1.387 투데이 내전 서버를 쓰던 사람인지(사장님: 큐 입장 코드로 새로 들어온 사람에겐 서버 메뉴에 투데이 내전 서버를 안 보임)
+      let old = false; try { const t = fs.statSync(app.getPath('userData')).birthtimeMs; old = t > 0 && t < Date.parse('2026-11-29T00:00:00+09:00'); } catch (_) {}   // 입장 코드(v0.1.299) 전에 깐 PC = 기존 사용자
+      config.baseUsed = !config.community || old; saveConfig();
+    }
     setCommunity(config.community);
     setTimeout(() => communityRefresh().catch(() => {}), 2500);
     // 🧪 개발용: TN_HIDDEN=1 → 창을 화면에 한 번도 안 띄우고 테스트(CDP로만 조작 · 배포본에선 무시)

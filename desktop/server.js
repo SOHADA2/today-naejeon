@@ -14,7 +14,7 @@
 
   // 서버 목록(작은 창·처음 카드 공용)
   function rows(C, first) {
-    const cur = C && C.id ? C.id : null, list = [{ id: null, name: (C && C.base) || '투데이 내전', base: true }].concat((C && C.list) || []);
+    const cur = C && C.id ? C.id : null, list = (!first && C && C.hideBase ? [] : [{ id: null, name: (C && C.base) || '투데이 내전', base: true }]).concat((C && C.list) || []);   // 🖧 v0.1.387 입장 코드로만 들어온 사람 = 투데이 내전 서버 안 보임
     return list.map(s => {
       const on = !first && (s.id || null) === cur;
       return `<button class="tn-srv-row${on ? ' on' : ''}" type="button" data-id="${esc(s.id || '')}"><i class="tn-srv-dot"></i>`
