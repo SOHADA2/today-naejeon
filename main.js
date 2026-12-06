@@ -4086,7 +4086,8 @@ async function recordGame(winner, eog) {
       // 🛡️ v0.1.293 pa·pb = 두 팀에서 지금 이 방에 있는 등록 선수 한 명씩(계정 번호) — 서버 규칙이 「두 팀 등록 선수가 실제로 이 방에 같이 있었던 판」만 대회 결과로 받음(혼자 만든 가짜 기록 차단)
       const TT = (((_tn.raw || {})[S.tid] || {}).teams) || {}, P = presenceRaw || {};
       const pick = (team, id) => { const M = (TT[id] && TT[id].mem) || {}, c = (s[team] || []).map(n => (s.ids || {})[fbKeyOf(n)]).filter(p => p && M[p]);
-        return c.find(p => account && p === account.puuid) || c.find(p => P[p]) || c[0] || null; };
+        const here = p => P[p] && room && String(P[p].room || '') === String(room.id);   // 🩹 v0.1.374 규칙은 이 방 uids를 봄 → 지금 이 방에 있는 사람 먼저(다른 방으로 간 사람을 고르면 401)
+        return c.find(p => account && p === account.puuid) || c.find(here) || c.find(p => P[p]) || c[0] || null; };
       Object.assign(rec.series, { a: S.ta, b: S.tb, w: winner === 'teamA' ? S.ta : S.tb, tn: S.tn || null, rn: S.rn || null, pa: pick('teamA', S.ta), pb: pick('teamB', S.tb) });
     }
   }
