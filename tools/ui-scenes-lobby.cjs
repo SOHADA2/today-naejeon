@@ -117,6 +117,14 @@ for (const w of [302, 402]) {
   for (const k of [2, 4, 6, 7]) S.push({ name: 'x-tut-g' + (k + 1) + '-short-' + w, page: 'overlay', w, h: 576, audit: 1, js: TUT + "window.tnTutorial(" + k + ");" + wait + wait });
   S.push({ name: 'x-tut-g8-picked-' + w, page: 'overlay', w, h: 720, audit: 1, js: TUT + "window.tnTutorial(7);" + wait + "document.querySelector('#vt-body .vt-cand.mvp').click();" + wait + wait });   // 투표 후보를 누른 뒤 = 끝 카드
   S.push({ name: 'x-tut-end-' + w, page: 'overlay', w, h: 720, audit: 1, js: TUT + "window.tnTutorial(7);" + wait + "document.querySelector('.tg-next').click();" + wait + wait });
+  // 🏆 2026-12-07 큐 서버 전용 사용법(settings.locked · 방 목록 대회 안내 tn · 내 포지션 pub.pos)
+  const QPRE = "__emit('settings'," + JSON.stringify(Object.assign({}, set, { locked: true, tutorialQ: true })) + "); __emit('myName'," + JSON.stringify(NM[0]) + "); __emit('rooms', " + JSON.stringify({ rooms: [], room: null, ready: true, tn: { ready: true, list: [{ id: 't1', name: '겨울 멸망전', st: 'live', team: '불꽃' }] }, comm: { name: '큐', id: 'queue' }, pub: { need: false, pos: 'JUNGLE MIDDLE', posAsk: true } }) + ");" + wait;
+  S.push({ name: 'x-qstart-' + w, page: 'overlay', w, h: 720, audit: 1, js: "__emit('settings'," + JSON.stringify(Object.assign({}, set, { locked: true, tutorialQ: true })) + "); __emit('myName',''); " + wait });   // 롤 로그인 전 시작 안내(큐 서버)
+  for (let k = 0; k < 8; k++) S.push({ name: 'x-qtut-g' + (k + 1) + '-' + w, page: 'overlay', w, h: 720, audit: 1, js: QPRE + "window.tnTutorial(" + k + ");" + wait + wait });
+  for (const k of [1, 4, 5, 6]) S.push({ name: 'x-qtut-g' + (k + 1) + '-short-' + w, page: 'overlay', w, h: 576, audit: 1, js: QPRE + "window.tnTutorial(" + k + ");" + wait + wait });
+  S.push({ name: 'x-qtut-g6-picked-' + w, page: 'overlay', w, h: 720, audit: 1, js: QPRE + "window.tnTutorial(5);" + wait + "document.querySelector('#tm-pop .tp-pb.blue').click();" + wait + wait });   // 진영 고르기를 누른 뒤 = 다음 단계
+  S.push({ name: 'x-qtut-end-' + w, page: 'overlay', w, h: 720, audit: 1, js: QPRE + "window.tnTutorial(7);" + wait + "document.querySelector('.tg-next').click();" + wait + wait });
+  for (let k = 0; k < 7; k++) S.push({ name: 'x-qtut-more' + (k + 1) + '-' + w, page: 'overlay', w, h: 576, audit: 1, js: QPRE + "window.tnTutorial(" + k + ", 'more');" + wait });
   for (let k = 0; k < 7; k++) S.push({ name: 'x-tut-more' + (k + 1) + '-' + w, page: 'overlay', w, h: k === 2 ? 576 : 720, audit: 1, js: pre + "__emit('myName'," + JSON.stringify(NM[0]) + "); __emit('rooms', " + JSON.stringify({ rooms, room: null, ready: true }) + ");" + wait + "window.tnTutorial(" + k + ", 'more');" + wait });   // 가장 긴 쪽(MODE)은 낮은 창(576)으로
   S.push(sc('x-short-' + w, w, 10, 0, 'draft', '', { captains: { teamA: NM[0], teamB: NM[2] } }, false, 576));          // 낮은 창(576 = 롤 클라 최소 크기 1024×576 옆)에서 10명 드래프트 = 한 화면
   // 💬 채팅(v0.1.202) — 글 = 입력 칸 위 「최근 말」 줄 · 이모티콘 = 그 사람 얼굴 자리에서 뜸(⚠️ 얼굴 글자와 겹치는 게 정상 → 겹침 검사에 걸림) · 접기

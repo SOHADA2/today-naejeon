@@ -1039,14 +1039,16 @@ function renderLobby() {
   // ② 롤 로그인 전 = 빈 자리 대신 시작하는 법 3단계(처음 온 사람)
   const lg = el('lb-login');
   lg.style.display = login ? 'none' : '';
-  const stSig = login ? '' : JSON.stringify(_start || 0);
+  const QS = !!(_set && _set.locked), stSig = login ? '' : JSON.stringify([_start || 0, QS]);   // 🏆 2026-12-07 큐 서버 = 대회 순서
   if (!login && lg.dataset.h !== stSig) {   // v0.1.227 롤이 꺼져 있고 라이엇 클라이언트를 찾았으면 「롤 클라이언트 켜기」 버튼(main startView)
     lg.dataset.h = stSig;
     const st = _start || {};
     lg.innerHTML = '<span class="lb-en">START</span><b class="lb-lg-t">이렇게 시작합니다</b>'
       + '<ol class="lb-lg-steps"><li class="now"><i>1</i><span><b>롤 클라이언트에 로그인</b><small>그 계정으로 자동 입장합니다</small></span></li>'
-      + '<li><i>2</i><span><b>방을 만들거나 들어가기</b><small>만든 사람이 방장입니다</small></span></li>'
-      + '<li><i>3</i><span><b>방장이 팀을 짜면 게임 시작</b><small>결과 기록·투표·하이라이트는 자동입니다</small></span></li></ol>'
+      + (QS ? '<li><i>2</i><span><b>기록 공개 동의 · 내 포지션</b><small>대회 팀에 들어가려면 필요합니다</small></span></li>'
+        + '<li><i>3</i><span><b>경기 방에 자동 입장</b><small>운영진이 경기 방을 열면 앱이 들어갑니다 · 결과 기록·투표는 자동입니다</small></span></li></ol>'
+      : '<li><i>2</i><span><b>방을 만들거나 들어가기</b><small>만든 사람이 방장입니다</small></span></li>'
+      + '<li><i>3</i><span><b>방장이 팀을 짜면 게임 시작</b><small>결과 기록·투표·하이라이트는 자동입니다</small></span></li></ol>')
       + (st.launching ? '<button class="ui-btn-gold lb-lg-go" disabled>롤 클라이언트를 켜는 중</button>'
         : st.launch ? '<button class="ui-btn-gold lb-lg-go" id="lb-lg-go">롤 클라이언트 켜기</button>'
         : `<span class="lb-wait"><span class="lobby-pulse"></span>${st.lol === 'login' ? '롤 계정을 확인하는 중' : '롤 로그인을 기다리는 중'}</span>`);
