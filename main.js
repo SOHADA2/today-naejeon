@@ -1058,8 +1058,16 @@ function barNoteView() {
     }
   }
   if (_barNote && _barNote.until > now) return { k: 'n' + _barNote.until, em: _barNote.em, t: _barNote.t, s: _barNote.s || '' };
+  // 📢 v0.1.403 운영 보드 공지도 가로줄에(사장님: 「공지도 클라이언트 상단에 들어가는 곳에」) — 대회 안내·7초 안내가 먼저
+  //   처음 가로줄에 보인 때부터 일반 30초 · 중요 60초(공지는 몇 시간씩이라 계속 두면 클라 위·안쪽 맨 위를 오래 가림) · 그 뒤·전체 글·닫기 = 왼쪽 창 NOTICE 띠
+  const N = _notice;
+  if (N && N.until > now) {
+    const st = _ntBarAt[N.id] || (_ntBarAt[N.id] = now);
+    if (now - st < (N.lv === 'warn' ? 60000 : 30000)) return { k: 'o' + N.id, em: N.lv === 'warn' ? 'NOTICE · IMPORTANT' : 'NOTICE', t: N.text, op: true, lv: N.lv };
+  }
   return null;
 }
+const _ntBarAt = {};
 function noteSet(on) { if (_flNoteOn === on) return; _flNoteOn = on; try { broadcast('lobby', lobbyView()); } catch (_) {} }
 function hideFlBar(now) {
   flBarSet(false); noteSet(false); _flSig = ''; _flMsg = '';

@@ -35,8 +35,9 @@ function draw(d) {
     sR.innerHTML = soloMine && d.mine !== 'R' ? note('R') : gR ? grp(gR, d, hard, vset, gB ? gB.list.length : 0) : '';
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
     const bad = !!(d.warn || viol.length), showNt = nt && !bad;   // 📢 공지 = 가운데 칸(피어리스 경고·위반이 먼저)
-    hd.className = 'hd' + (bad ? ' bad' : showNt ? ' note' + (nt.side ? ' ' + nt.side : '') + (nt.k !== _ntK ? ' new' : '') : '');
-    hd.innerHTML = showNt ? `<em>${esc(nt.em || 'NOTICE')}</em><b title="${esc(nt.t)}">${esc(nt.t)}</b>`
+    hd.className = 'hd' + (bad ? ' bad' : showNt ? ' note' + (nt.side ? ' ' + nt.side : '') + (nt.op ? ' op' + (nt.lv === 'warn' ? ' warn' : '') : '') + (nt.k !== _ntK ? ' new' : '') : '');
+    hd.innerHTML = showNt && nt.op ? `<em>${esc(nt.em || 'NOTICE')}</em><b>${esc(nt.t)}</b>`   // 📢 v0.1.403 운영 보드 공지 = 두 줄까지
+      : showNt ? `<em>${esc(nt.em || 'NOTICE')}</em><b title="${esc(nt.t)}">${esc(nt.t)}</b>`
         + (nt.cd ? `<small><i class="cd num"></i>${esc(nt.cdt || '초')}${nt.s ? ' · ' + esc(nt.s) : ''}</small>` : nt.s ? `<small title="${esc(nt.s)}">${esc(nt.s)}</small>` : '')
       : d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
       : viol.length ? `<em>VIOLATION</em><b title="${vt}">피어리스 위반 · ${vt}</b><small>실수라면 「종료」를 눌러 다시 · 기록에 남습니다</small>`   // v0.1.380 사장님: 실수하면 종료 → 다시 시작 안내(롤 「종료」 = 방장 아니어도 · 다시 한 밴픽의 위반도 기록)
