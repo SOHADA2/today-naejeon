@@ -28,7 +28,8 @@
     const nstrip = $(`<div class="tn-notice" style="display:none;"><span class="tn-nt-en">NOTICE</span><span class="tn-nt-tx"></span><button class="tn-nt-x" title="닫기(이 공지는 다시 안 떠요)">✕</button></div>`);
     strip.insertAdjacentElement('afterend', nstrip);
     let N = null;
-    const drawNotice = n => { N = n; nstrip.style.display = n ? '' : 'none'; nstrip.classList.toggle('warn', !!(n && n.lv === 'warn')); nstrip.querySelector('.tn-nt-tx').textContent = n ? n.text : ''; };
+    const drawNotice = n => { N = n; nstrip.style.display = n && !n.bar ? '' : 'none';   // v0.1.408 n.bar = 롤 클라 위 가로줄에 떠 있는 동안(겹치지 않게)
+      nstrip.classList.toggle('warn', !!(n && n.lv === 'warn')); nstrip.querySelector('.tn-nt-tx').textContent = n ? n.text : ''; };
     nstrip.querySelector('.tn-nt-x').onclick = () => { if (N) api.noticeDismiss(N.id); drawNotice(null); };
     if (api.onNotice) { api.onNotice(drawNotice); api.getNotice().then(drawNotice).catch(() => {}); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });

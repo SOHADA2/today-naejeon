@@ -1071,7 +1071,7 @@ function barNoteView() {
 const _ntBarAt = {};
 function noteSet(on) { if (_flNoteOn === on) return; _flNoteOn = on; try { broadcast('lobby', lobbyView()); } catch (_) {} }
 function hideFlBar(now) {
-  flBarSet(false); noteSet(false); _flSig = ''; _flMsg = '';
+  flBarSet(false); noteSet(false); ntBarSet(false); _flSig = ''; _flMsg = '';
   if (!flWin || flWin.isDestroyed() || !flWin.isVisible()) return;
   if (now) { clearTimeout(_flHideT); flWin.hide(); return; }
   try { flWin.webContents.send('fl-bar', { show: false }); } catch (_) {}
@@ -1081,7 +1081,7 @@ function updateFlBar(p) {
   const okPh = (lobbyPhase === 'Lobby' && lobbyCustom === true) || lobbyPhase === 'ChampSelect' || !!(sessionData && sessionData.phase === 'teams');   // 🏟️ v0.1.374 팀이 정해지면 바로(사장님: 처음부터 클라 위 가로줄로 · 왼쪽 창 칸 안 씀)
   const ok = barShowable(p), d = ok && config.flbar !== false && room && okPh ? flBarData() : null, nt = ok ? barNoteView() : null;
   if (!d && !nt) { hideFlBar(); return; }
-  noteSet(!!nt);
+  noteSet(!!nt); ntBarSet(!!(nt && nt.op && !(d && (d.warn || (d.viol || []).length))));   // 피어리스 경고·위반이 가운데 칸을 차지하면 공지는 띠로
   if (!flWin || flWin.isDestroyed()) createFlWin();
   const sf = (screen.getPrimaryDisplay().scaleFactor) || 1, cx = p[0] / sf, cy = p[1] / sf, cw = (p[2] - p[0]) / sf;
   const k = Math.max(0.6, Math.min(2.4, cw / 1280)), h = Math.round(58 * k);
@@ -2204,9 +2204,14 @@ async function noticeCheck() {
   if (x === undefined) return;
   const n = x && typeof x === 'object' && x.id && x.text && Number(x.until) > Date.now() && x.id !== config.noticeSeen ? { id: String(x.id), text: String(x.text).slice(0, 200), lv: x.lv === 'warn' ? 'warn' : 'info', until: Number(x.until) } : null;
   if (JSON.stringify(n) === JSON.stringify(_notice)) return;
-  _notice = n; for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) try { w.webContents.send('notice', n); } catch (_) {}
+  _notice = n; noticeSend();
 }
-ipcMain.handle('notice-get', () => _notice);
+// 📢 v0.1.408 가로줄에 공지가 떠 있는 동안은 왼쪽·오른쪽 창 NOTICE 띠를 숨김(사장님: 같은 공지가 두 군데 겹침) · 가로줄이 들어가면 띠로
+let _ntBarOn = false;
+const noticeOut = () => _notice ? (_ntBarOn ? Object.assign({ bar: true }, _notice) : _notice) : null;
+function noticeSend() { const n = noticeOut(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) try { w.webContents.send('notice', n); } catch (_) {} }
+function ntBarSet(on) { if (_ntBarOn === on) return; _ntBarOn = on; noticeSend(); }
+ipcMain.handle('notice-get', () => noticeOut());
 ipcMain.handle('notice-dismiss', (_e, id) => { if (id) { config.noticeSeen = String(id); saveConfig(); } _notice = null; for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) try { w.webContents.send('notice', null); } catch (_) {} return { ok: true }; });
 setTimeout(() => noticeCheck().catch(() => {}), 6000); setInterval(() => noticeCheck().catch(() => {}), 60000);
 async function banCheck() {
