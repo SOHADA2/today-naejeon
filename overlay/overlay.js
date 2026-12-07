@@ -315,6 +315,16 @@ function renderTeam() {
       + (Q.n - Q.known > 0 ? `<small data-tip="${esc((Q.miss || []).join(', '))}">${Q.sr ? '랭크 티어·협곡 기록 없는' : '점수 없는'} ${Q.n - Q.known}명은 50점으로 계산</small>` : '');
   }
   hostSpecNote(el('tv-hspec'), myIsHost && !mt, [...A, ...B], false);
+  { // 🩹 v0.1.411 팀 확정 뒤 롤 로비를 자동으로 못 만들었으면(90초 동안 다시 해 봄) 방장에게 다시 만들기 버튼 — 대회 경기 방은 대기실 「롤 로비 만들기」 버튼이 없음
+    const lf = el('tv-lol'), on = !!(myIsHost && lobbyData && lobbyData.lol && lobbyData.lol.fail);
+    lf.style.display = on ? '' : 'none';
+    if (!on) { if (lf.dataset.on) { delete lf.dataset.on; lf.innerHTML = ''; } }
+    else if (!lf.dataset.on) {
+      lf.dataset.on = '1';
+      lf.innerHTML = '<span><b>롤 로비를 자동으로 만들지 못했습니다</b></span><small>롤 클라이언트가 켜져 있는지 확인하고 눌러 주세요 · 이번 판 사람들을 다시 초대합니다</small><div class="hs-row"><button class="lb-mini" data-lolre="1">롤 로비 다시 만들기</button></div>';
+      lf.querySelector('[data-lolre]').onclick = async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; const r = await window.api.lolRemake().catch(() => null); b.disabled = false; if (!r || !r.ok) tnAlert((r && r.err) || '롤 로비를 만들지 못했습니다'); };
+    }
+  }
   const pend = el('tv-pending');
   if (s.pendingEog) { pend.style.display = ''; pend.textContent = '경기가 끝났습니다 · 방장이 승리팀을 확인하는 중'; }
   else if (_gamePlayed) { pend.style.display = ''; pend.textContent = '경기 결과 기록 대기 중…'; }
@@ -547,6 +557,7 @@ function tmLine(box, T, on) {
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
       : T.hold ? `<span class="tm-st hold">⏸ 운영진이 자동 시작을 멈춰 두었습니다</span>`   // 🏟️ v0.1.396 멈춤·다시 = 운영 보드에서만(방장 버튼 뺌 · 사장님)
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>`
+      : T.resFail ? `<span class="tm-st hold">⚠ 지난 판 결과가 대진표에 안 들어갔습니다 · 운영진에게 알려 주세요${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : ''}</span>`   // 🩹 v0.1.411
       : (miss.length || T.dc || myIsHost) ? `<span class="tm-st">${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : '<small class="tm-miss">두 팀이 다 모이면 자동으로 시작합니다</small>'}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}</span>` : '';   // 🏟️ v0.1.390 팀별 인원은 위 경기 카드 칸으로 → 여기엔 안 온 선수만
     tmPop(T);
     n.style.display = h ? '' : 'none';

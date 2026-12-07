@@ -689,7 +689,7 @@ async function lolInvTick() {
 // 🎮 v0.1.188 팀이 정해지면 롤 로비를 그 판 다리로 다시 만들고 그 판 사람 전원 초대(사장님: 팀 정할 때 맵도 · 방 하나로 계속하면 다리가 안 바뀜)
 //   방장 앱만 · 방장이 롤 로비(사용자 설정 게임)에 있을 때만(직접 만든 방이어도 · 일반 큐 대기방·롤 로비 없음 = 안 함) · 일반판 방식 X · 팀 결성 90초 안 · 결성마다 한 번 · ⚙ 설정 「팀 정할 때 롤 로비 다시 만들기」(기본 켬)
 //   초대 대상 = 판 상태 ids(팀 결성 때 이름 → puuid)에 있는 1팀·2팀·관전 · 친구 앱은 방장 초대 자동 수락(lolInvTick) → 자리 자동 이동(autoSeat)을 새 방에서 다시
-let _lolMadeFor = null;
+let _lolMadeFor = null, _lolBusy = false, _lolTry = { key: null, n: 0, at: 0, until: 0 }, _lolFail = null, _lolRe = { key: null, n: 0, at: 0 };
 // 🗺️ v0.1.214 롤 로비 번호(partyId) ↔ 앱이 만든 다리 — config.lolMade {partyId, map, at} (앱을 다시 켜도 기억)
 async function lolCurLobby() { const r = await bridge.lcuRaw('GET', '/lol-lobby/v2/lobby').catch(() => null); const d = lolOk(r) && r.data; return d ? { partyId: d.partyId || null, name: d.gameConfig && d.gameConfig.customLobbyName || null, custom: !!(d.gameConfig && d.gameConfig.isCustom), mapId: d.gameConfig && d.gameConfig.mapId != null ? Number(d.gameConfig.mapId) : null, queueId: d.gameConfig && d.gameConfig.queueId != null ? Number(d.gameConfig.queueId) : null, ids: (d.members || []).map(m => m && m.puuid).filter(Boolean) } : null; }
 async function lolRememberMade(map) { const cur = await lolCurLobby().catch(() => null); if (cur && cur.partyId && LOL_MAPS.includes(map)) { config.lolMade = { partyId: cur.partyId, map, at: Date.now() }; saveConfig(); } }
@@ -698,14 +698,56 @@ async function lolRemakeTick() {
   const s = sessionData;
   if (!config.isHost || !room || inGame || (config.lolRemake === false && !lolLocked()) || !bridge || !bridge.lcuRaw) return;
   if (!s || s.phase !== 'teams' || !s.teamsFormedAt || s.mode === 'normal') return;
-  const key = String(s.teamsFormedAt); if (_lolMadeFor === key) return;
-  if (Date.now() - s.teamsFormedAt > 90000) { _lolMadeFor = key; return; }
+  const key = String(s.teamsFormedAt);
+  if (_lolFail && _lolFail !== key) lolFailSet(null);
+  if (_lolMadeFor === key) return lolReinvite(s, key);
+  if (_lolBusy) return;
+  // 🩹 v0.1.411 만들기 실패 = 8초마다 다시(팀 결성 90초 안 · 예전 = 시도 전에 「했음」으로 찍어 한 번 실패하면 로그만 남고 끝 → 대회 경기 방은 만들기 버튼도 없어 방장이 롤에서 직접 만들어야 했음)
+  //   끝내 못 만들면 _lolFail → 방장 팀 화면에 「롤 로비를 만들지 못했습니다 [다시 만들기]」(IPC lol-remake)
+  if (_lolTry.key !== key) _lolTry = { key, n: 0, at: 0, until: s.teamsFormedAt + 90000 };
+  if (Date.now() > _lolTry.until) { _lolMadeFor = key; lolFailSet(key); console.log('[lol] 팀 확정 뒤 롤 로비 못 만듦 · 시도', _lolTry.n, '· 롤', lobbyPhase); return; }
   // v0.1.193(사장님: 대기실 「롤 로비 만들고 초대」 줄을 빼고 자동으로) — 롤 로비가 없거나(None) 일반 큐 대기방이어도 만듦 · 큐 잡는 중·챔피언 선택·게임 중엔 안 건드림
   if (!(lobbyPhase === 'None' || lobbyPhase === 'Lobby')) return;
-  _lolMadeFor = key;
+  if (Date.now() - _lolTry.at < 8000) return;
+  _lolBusy = true; _lolTry.n++; _lolTry.at = Date.now();
+  try {
+    if (await lolRemakeDo(s)) { _lolMadeFor = key; _lolRe = { key, n: 0, at: Date.now() }; lolFailSet(null); }
+  } finally { _lolBusy = false; }
+}
+// 이번 판 사람(1팀·2팀·관전) 중 나 말고 = 롤 초대 대상(판 상태 ids = 이름 → 계정 번호)
+function lolWant(s) {
   const ids = s.ids || {}, me = account && account.puuid;
   const want = new Set([...(s.teamA || []), ...(s.teamB || []), ...(s.spectators || [])].map(n => fbKeyOf(n)));
-  const puuids = [...new Set(Object.entries(ids).filter(([k, p]) => want.has(k) && p && p !== me && /^[0-9a-f-]{30,}$/i.test(p)).map(([, p]) => p))];
+  return [...new Set(Object.entries(ids).filter(([k, p]) => want.has(k) && p && p !== me && /^[0-9a-f-]{30,}$/i.test(p)).map(([, p]) => p))];
+}
+function lolFailSet(k) { if (_lolFail === k) return; _lolFail = k; try { broadcast('lobby', lobbyView()); } catch (_) {} }
+const lolFailOn = () => !!(_lolFail && config.isHost && sessionData && sessionData.phase === 'teams' && String(sessionData.teamsFormedAt) === _lolFail && !inGame && !(lobbyPhase === 'Lobby' && lobbyCustom === true) && (!lobbyPhase || lobbyPhase === 'None' || lobbyPhase === 'Lobby'));
+// 🩹 v0.1.411 초대를 못 받은 사람 다시 초대(대회 경기 방·커뮤니티 서버만 · 롤 로비를 만든 뒤 25초·55초 = 두 번) — 예전 = 초대 한 번(그때 롤이 덜 켜졌거나 다른 대기방에 있던 사람은 방장이 「초대」를 눌러야 했음)
+//   롤 로비에 없고 초대 중(Pending)도 아닌 사람만 · 방장이 롤 사용자 설정 대기방에 있을 때만
+async function lolReinvite(s, key) {
+  if (!lolLocked() || _lolRe.key !== key || _lolRe.n >= 2 || _lolBusy || lobbyPhase !== 'Lobby' || lobbyCustom !== true || !lobbyCust || !Array.isArray(lobbyCust.ids)) return;
+  if (Date.now() - _lolRe.at < (_lolRe.n ? 30000 : 25000)) return;
+  _lolRe.n++; _lolRe.at = Date.now();
+  const inv = lobbyCust.inv || {}, miss = lolWant(s).filter(p => !lobbyCust.ids.includes(p) && inv[p] !== 'Pending');
+  if (!miss.length) return;
+  _lolBusy = true;
+  try { const n = await lolInvite(miss); console.log('[lol] 롤 로비에 없는 사람 다시 초대', n, '/', miss.length, `(${_lolRe.n}번째)`); } finally { _lolBusy = false; }
+}
+ipcMain.handle('lol-remake', async () => {   // 방장: 팀 확정 뒤 롤 로비 다시 만들기(자동으로 못 만들었을 때)
+  const s = sessionData;
+  if (!config.isHost || !room) return { ok: false, err: '방장만 만들 수 있습니다' };
+  if (!s || s.phase !== 'teams' || !s.teamsFormedAt) return { ok: false, err: '팀이 정해진 뒤에만 만들 수 있습니다' };
+  if (!bridge || !bridge.lcuRaw || !(lobbyPhase === 'None' || lobbyPhase === 'Lobby')) return { ok: false, err: '롤 클라이언트가 켜져 있고 대기 화면일 때 다시 눌러 주세요' };
+  if (_lolBusy) return { ok: false, err: '만드는 중입니다' };
+  const key = String(s.teamsFormedAt);
+  _lolMadeFor = null; _lolTry = { key, n: 0, at: 0, until: Date.now() + 60000 };
+  await lolRemakeTick().catch(() => {});
+  if (_lolMadeFor === key) return { ok: true };
+  _lolTry.until = 0; _lolMadeFor = key; lolFailSet(key);   // 한 번 눌러 한 번만(자동으로 되풀이하지 않음)
+  return { ok: false, err: '롤 로비를 만들지 못했습니다 · 롤에서 사용자 설정 게임을 직접 만들어도 됩니다' };
+});
+async function lolRemakeDo(s) {   // true = 롤 로비 있음(만들었거나 이미 있어 맞춤) · false = 못 만듦
+  const puuids = lolWant(s);
   // 🗺️ v0.1.215(사장님 실기 2026-11-19: 롤 화면은 대기방 안에서 뒤로가기 → 설정 수정이 됨 → 들어가 있는 방에서 다리만 바꾸면 되지 않나)
   //   확인: 들어가 있는 롤 로비에 방 만들기 요청(POST /lol-lobby/v2/lobby · 롤 화면 changeQueueToCustom과 같음)을 다시 보내면 **방 번호(partyId) 그대로 다리만 바뀜**
   //   (고고욥 방 도살자의 다리 → 코신 다리로 보내고 사장님이 혼자 게임 시작 = 벚꽃 맵) → 방을 닫지 않음 = 아무도 안 나가짐 · 판마다 다리 바뀜(v0.1.188의 원래 뜻)
@@ -725,7 +767,7 @@ async function lolRemakeTick() {
       const miss = puuids.filter(p => !cur.ids.includes(p));
       const n = miss.length ? await lolInvite(miss) : 0;
       console.log('[lol] 팀 확정 → 롤 로비', did, '· 협곡', SR_PICKS[sg.pick], '· 방에 없는 사람 초대', n, '/', miss.length);
-      return;
+      return true;
     }
     if (cur && cur.custom) {
       const have = lolMadeMap(cur) || (cur.mapId === 11 ? '협곡' : null), target = LOL_MAPS.includes(s.lolMap) ? s.lolMap : null;
@@ -746,18 +788,19 @@ async function lolRemakeTick() {
       const miss = puuids.filter(p => !cur.ids.includes(p));
       const n = miss.length ? await lolInvite(miss) : 0;
       console.log('[lol] 팀 확정 → 롤 로비', did, '·', target ? LOL_MAP_KO[target] : '다리 정함 없음', '(전', have ? LOL_MAP_KO[have] || have : '모름', ') · 방에 없는 사람 초대', n, '/', miss.length);
-      return;
+      return true;
     }
   }
   if (lobbyPhase === 'Lobby') await bridge.lcuRaw('DELETE', '/lol-lobby/v2/lobby').catch(() => null);
   const sg = sessGame(s), map = LOL_MAPS.includes(s.lolMap) ? s.lolMap : lolRandMap(), name = String(room.name || '투데이 내전').slice(0, 24);
   let r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody(name, map, sg)).catch(() => null);
   if (!lolOk(r)) r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody('TODAY IN-HOUSE', map, sg)).catch(() => null);
-  if (!lolOk(r)) { console.log('[lol] 팀 확정 뒤 롤 로비 다시 만들기 실패', sg.game, r && r.status); return; }
+  if (!lolOk(r)) { console.log('[lol] 팀 확정 뒤 롤 로비 다시 만들기 실패', sg.game, r && r.status, r && JSON.stringify(r.data || '').slice(0, 160)); return false; }
   lobbyPhase = 'Lobby'; lobbyCustom = true; _seatDone = null; _seatTries = 0; _seatKey = null;
   if (sg.game !== 'sr') await lolRememberMade(map);
   const n = puuids.length ? await lolInvite(puuids) : 0;
   console.log('[lol] 팀 확정 → 롤 로비 다시 만듦 ·', sg.game === 'sr' ? '협곡 ' + SR_PICKS[sg.pick] : LOL_MAP_KO[map], '· 초대', n, '/', puuids.length);
+  return true;
 }
 const LOL_MAP_KO = { NONE: '칼바람 나락', MapSkin_Map12_Bloom: '코신 다리', MapSkin_HA_Bilgewater: '도살자의 다리' };
 // 드래프트 = 선픽이 아닌 팀장(session.mapBy)이 다리를 고름(사장님) · 방장도 대신 고를 수 있음 · 다 뽑을 때까지 안 고르면 무작위(draftPick)
@@ -2088,7 +2131,7 @@ async function roomLeave(quiet) {
       if (closed) { roomStreams(); await beatPresence(); broadcastRooms(); if (!quiet) try { showMainPanel(); } catch (_) {} return { ok: true, closed: true }; }
     }
   }
-  const next = rest.slice().sort((a, b) => a.key.localeCompare(b.key))[0], wasHost = !!config.isHost;
+  const next = hostNext(rest), wasHost = !!config.isHost;   // 🩹 v0.1.411 대회 경기 방 = 등록 선수 먼저
   if (wasHost) {   // 👑 남은 사람에게 넘김(없으면 비움)
     if (next) await handHost(next.key).catch(() => {}); else await releaseHost().catch(() => {});
   }
@@ -2106,10 +2149,20 @@ async function roomLeave(quiet) {
   if (!quiet) try { showMainPanel(); } catch (_) {}
   return { ok: true };
 }
+// 🩹 v0.1.411 방장을 이어받을 사람 — 보통 방 = 계정 번호순 첫째(예전 그대로)
+//   대회 경기 방 = 정해진 방장 → 1팀 등록 선수(팀장 → 선수 → 후보) → 2팀 등록 선수 → 그 밖(관전·운영진)
+//   (예전 = 정해진 방장이 없으면 방 사람 전체에서 계정 번호순 → 관전자·운영진이 방장 = 롤 로비 주인이 되고, 팀·관전 명단에 없어 롤 로비 팀 칸에 그대로 앉을 수 있었음)
+const tmOnRoster = (x, k) => ['a', 'b'].some(sd => !!(((x.t.teams[x.m[sd]] || {}).mem || {})[k]));
+function hostNext(mems) {
+  const list = (mems || []).slice().sort((a, b) => a.key.localeCompare(b.key)); if (!list.length) return null;
+  const x = tmMatch(); if (!x) return list[0];
+  const tw = tmHostWant();
+  const rank = k => { if (k === tw) return 0; const sd = ['a', 'b'].findIndex(q => !!(((x.t.teams[x.m[q]] || {}).mem || {})[k])); if (sd < 0) return 9; return 1 + sd * 3 + (TN_ROLE[(x.t.teams[x.m[sd ? 'b' : 'a']].mem[k] || {}).r || ''] ?? 1); };
+  return list.map(m => [rank(m.key), m]).sort((p, q) => p[0] - q[0] || p[1].key.localeCompare(q[1].key))[0][1];
+}
 function roomAutoHost() {   // 👑 방장이 없거나 1분 넘게 응답 없으면 → 방에 남은 사람 중 첫째(계정 번호순)가 자동으로 이어받음(사장님: 방장이 나가면 남은 사람에게)
   if (!room || !account || config.isHost || (hostRec && hostAlive(hostRec)) || Date.now() - _autoHostAt < 10000) return;
-  const tw = tmHostWant(), tmems = roomMembers(room.id);   // 🏟️ 대회 경기 방 = 정해진 방장(운영진 지정 · 1팀 팀장)이 방에 있으면 그 사람만
-  const first = tw && tmems.some(m => m.key === tw) ? tmems.find(m => m.key === tw) : tmems.sort((a, b) => a.key.localeCompare(b.key))[0];
+  const tw = tmHostWant(), first = hostNext(roomMembers(room.id));   // 🏟️ 대회 경기 방 = 정해진 방장(운영진 지정 · 1팀 팀장) → 등록 선수 먼저(hostNext)
   if (first && first.key === account.puuid) {
     _autoHostAt = Date.now();
     const prev = _lastHost && _lastHost.puuid !== account.puuid ? _lastHost : null;
@@ -2819,7 +2872,7 @@ function lobbyView() {
     for (const tk of [_sc.ta, _sc.tb]) { const mem = (_tt[tk] && _tt[tk].mem) || {}, used = {};
       for (const k of Object.keys(mem).sort((x, y) => (TN_ROLE[(mem[x] || {}).r || ''] ?? 1) - (TN_ROLE[(mem[y] || {}).r || ''] ?? 1))) { const v = mem[k] || {}, pp = pts[k] || {}, ap = accPosOf(k), p = P.includes(v.pos) ? v.pos : P.includes(pp.p1) ? pp.p1 : P.includes(ap) ? ap : null; if (p && !used[p]) { used[p] = 1; if (inRoom.has(k)) tnPos[k] = p; } } } }
   return { fl: flView(), tm: tmView(), nbar: _flNoteOn, tnRoster: _tt ? tnRoster : null, tnPos: _tt ? tnPos : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
-    dcGuild: dcRoomGuild(members), dcInv: !!((dcRoomInfo(members) || {}).inv), dcJoin: dcJoinView(members), hostName: hostRec && hostAlive(hostRec) ? hostRec.name : null, hostStale: hostRec && !hostAlive(hostRec) ? hostRec.name : null, isHost: !!config.isHost, latest: latestVer(members), room: room ? { id: room.id, name: room.name, priv: room.priv } : null, lol: room ? { inCustom: lobbyPhase === 'Lobby' && lobbyCustom === true, phase: lobbyPhase || null, invite: _lolInv, party: lobbyCustom === false ? lobbyParty : null, ids: lobbyCustom === true && lobbyCust ? lobbyCust.ids : null, invs: lobbyCustom === true && lobbyCust ? lobbyCust.inv : null, cmap: lobbyCustom === true && lobbyCust ? lobbyCust.map : null, cq: lobbyCustom === true && lobbyCust ? lobbyCust.q : null, nq: LOL_NQ.includes(config.lolNormalQ) ? config.lolNormalQ : 2400 } : null, game: lobbyGame().game, srPick: lobbyGame().pick };   // 🎮 v0.1.185 롤 로비
+    dcGuild: dcRoomGuild(members), dcInv: !!((dcRoomInfo(members) || {}).inv), dcJoin: dcJoinView(members), hostName: hostRec && hostAlive(hostRec) ? hostRec.name : null, hostStale: hostRec && !hostAlive(hostRec) ? hostRec.name : null, isHost: !!config.isHost, latest: latestVer(members), room: room ? { id: room.id, name: room.name, priv: room.priv } : null, lol: room ? { inCustom: lobbyPhase === 'Lobby' && lobbyCustom === true, phase: lobbyPhase || null, invite: _lolInv, party: lobbyCustom === false ? lobbyParty : null, ids: lobbyCustom === true && lobbyCust ? lobbyCust.ids : null, invs: lobbyCustom === true && lobbyCust ? lobbyCust.inv : null, fail: lolFailOn(), cmap: lobbyCustom === true && lobbyCust ? lobbyCust.map : null, cq: lobbyCustom === true && lobbyCust ? lobbyCust.q : null, nq: LOL_NQ.includes(config.lolNormalQ) ? config.lolNormalQ : 2400 } : null, game: lobbyGame().game, srPick: lobbyGame().pick };   // 🎮 v0.1.185 롤 로비
 }
 // 🔄 버전 비교(v0.1.56) — 대기실 내 자리 「업데이트 필요」·내 안내 줄
 const verCmp = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
@@ -3147,7 +3200,7 @@ function tmHostWant() {   // 이 방 방장이 될 사람(계정 번호)
 function tmView() {   // 대기실 화면용(대회 경기 방만)
   const x = tmMatch(); if (!x) return null;
   const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m);
-  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'red' || L.tpick.side === 'blue') ? L.tpick.side : null, auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold,
+  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: tpickSide(L), auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold, resFail: !!(L.tresFail && L.tresFail.gid),
     a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) },
     dc: _dcMember && _dcMember.cat && (_dcMember.isHall || (dcSlot() && _dcMember.slot === dcSlot())) ? _dcMember.cat : null };   // 🏟️ 2026-12-04 대강당이면 「대강당」   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
 }
@@ -3156,6 +3209,7 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
   const x = tmMatch(); if (!x) return;
   const me = account && account.puuid, want = tmHostWant();
   if (want && want !== me && room && roomMembers(room.id).some(m => m.key === want)) { console.log('[tm] 정해진 방장에게 넘김'); handHost(want).catch(() => {}); return; }
+  if (want !== me && me && !tmOnRoster(x, me)) { const nx = hostNext(roomMembers(room.id)); if (nx && nx.key !== me && tmOnRoster(x, nx.key)) { console.log('[tm] 등록 선수에게 방장 넘김'); handHost(nx.key).catch(() => {}); return; } }   // 🩹 v0.1.411 관전·운영진이 방장이 됐으면 등록 선수에게
   const s = sessionData, L = lobbyRaw || {}, now = Date.now();
   if (s && s.phase === 'vote' && s.game && s.game.at && now - s.game.at > 90000 && now - _tmVoteAt > 20000) { _tmVoteAt = now; console.log('[tm] 투표 90초 → 자동 마감'); closeVote().catch(() => {}); return; }
   if (inGame || (s && ['draft', 'teams', 'vote'].includes(s.phase)) || x.m.state === 'done' || (lobbyPhase && !['None', 'Lobby'].includes(lobbyPhase))) return;
@@ -3181,8 +3235,8 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
       console.log('[tm] 진영 줄다리기 →', w === 1 ? R.a.name : R.b.name, '승리(진영 선택권)'); return;
     }
     if (now < L.tside.at + FP_MS + 400) return;
-    const pk = L.tpick && L.tpick.at >= L.tside.at && (L.tpick.side === 'blue' || L.tpick.side === 'red') ? L.tpick.side : null;   // 🏟️ 2026-12-03 사장님: 진영은 줄다리기 이긴 팀장이 고름
-    if (!pk) { if (now < L.tside.at + FP_MS + TM_PICK_MS) return; await up({ tpick: { side: 'blue', at: now, auto: true } }); console.log('[tm] 진영 안 고름 → 블루'); return; }
+    const pk = tpickSide(L);   // 🏟️ 2026-12-03 사장님: 진영은 줄다리기 이긴 팀장이 고름
+    if (!pk) { if (now < L.tside.at + FP_MS + TM_PICK_MS) return; await up({ tpick: { side: 'blue', at: now, auto: true, for: L.tside.at } }); console.log('[tm] 진영 안 고름 → 블루'); return; }
     const win = L.tside.w === 2 ? 'b' : 'a', blue = pk === 'blue' ? win : (win === 'a' ? 'b' : 'a'), red = blue === 'a' ? 'b' : 'a', multi = Object.values(x.t.matches || {}).filter(q => q.r === x.m.r).length > 1;
     const c = serCfg({ bo: x.m.bo, a: R[blue].name, b: R[red].name, tid: x.tid, mid: x.mid, ta: x.m[blue], tb: x.m[red], tn: x.t.name, rn: x.m.rn + (multi ? ` ${x.m.no}경기` : '') });
     const sides = {}; R[blue].play.forEach(p => { sides[fbKeyOf(p.name)] = 'teamA'; }); R[red].play.forEach(p => { sides[fbKeyOf(p.name)] = 'teamB'; });
@@ -3194,6 +3248,8 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
     if (!r || !r.ok) await up({ thold: true });   // 계속 다시 시도하지 않게 멈춤(운영진·방장이 확인)
   } finally { _tmStartBusy = false; }
 }
+// 🩹 v0.1.411 고른 진영 = 그 줄다리기(tside.at)에 묶음(for) — 예전엔 고른 사람 PC 시각(at)이 방장 PC의 줄다리기 시각보다 뒤인지로 봐서 두 PC 시계가 몇 초 어긋나면 고른 게 무시되고 자동 블루(옛 앱이 쓴 칸 = for 없음 → 예전처럼 시각으로)
+const tpickSide = L => { const T = L && L.tside, P = L && L.tpick; if (!T || !T.at || !P || (P.side !== 'blue' && P.side !== 'red')) return null; return (P.for != null ? Number(P.for) === Number(T.at) : P.at >= T.at) ? P.side : null; };
 const TM_PICK_MS = 20000;   // 🏟️ 진영 고르기 시간(줄다리기 끝난 뒤)
 // 🏟️ v0.1.376 진영 줄다리기가 시작되면 왼쪽 창을 펼쳐 보여 줌(접어 두면 이긴 팀장이 고르기 창을 못 보고 자동 블루가 됨) · 줄다리기마다 한 번
 let _tmNudge = 0;
@@ -3202,8 +3258,8 @@ ipcMain.handle('tm-pick', async (_e, side) => {   // 🏟️ 줄다리기 이긴
   const L = lobbyRaw || {}, T = L.tside;
   if (!tmRoomOn() || !account || !T || !T.at) return { ok: false, err: '진영을 고를 때가 아닙니다' };
   if (String(T.k || '') !== account.puuid) return { ok: false, err: '줄다리기에서 이긴 팀장만 고를 수 있습니다' };
-  if (L.tpick && L.tpick.at >= T.at) return { ok: false, err: '이미 골랐습니다' };
-  const v = { side: side === 'red' ? 'red' : 'blue', by: account.puuid, at: Date.now() };
+  if (tpickSide(L)) return { ok: false, err: '이미 골랐습니다' };
+  const v = { side: side === 'red' ? 'red' : 'blue', by: account.puuid, at: Date.now(), for: T.at };
   lobbyLocal(Lx => { Lx.tpick = v; });
   return lobbyWrite(fbUpdate(`${RP()}/lobby`, { tpick: v }));
 });
@@ -4222,6 +4278,21 @@ function matchWinner(s, eog) {
   return null;
 }
 
+// 🩹 v0.1.411 대회 결과 칸(대진표가 이걸로 넘어감) = 실패하면 다시(4·15·45초 뒤) — 예전 = 한 번 쓰고 실패는 로그만(대진이 조용히 안 넘어감)
+//   끝내 안 되면 그 경기 방 대기실 칸 tresFail {gid, mid, w, at} → 방 사람 안내(대회 줄) + 운영 보드 알림(「승자 직접 정하기」로) · 나중에 되면 지움
+async function tnResPut(tid, mid, gid, val, rp) {
+  const path = `${CT}/tourneys/${tid}/res/${mid}/${gid}`;
+  for (const wait of [0, 4000, 15000, 45000]) {
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    const r = await fbPutIfAbsent(path, val).catch(() => null);
+    if (r && (r.ok || r.conflict)) { _tn.at = 0; if (wait) { console.log('[tourney] 결과 칸 다시 써서 됨'); fbSet(`${rp}/lobby/tresFail`, null).catch(() => {}); } return true; }
+    console.log('[tourney] 결과 칸 쓰기 실패', r && r.err, wait === 45000 ? '→ 운영진 확인 필요' : '→ 다시 시도');
+  }
+  _tn.at = 0;
+  await fbSet(`${rp}/lobby/tresFail`, { gid: String(gid), mid: String(mid), w: String(val.w || ''), at: Date.now() }).catch(() => {});
+  try { if (room && RP() === rp && !barNote('TOURNAMENT', '경기 결과가 대진표에 안 들어갔습니다', '운영진에게 알려 주세요')) broadcast('tm-note', { text: '경기 결과가 대진표에 안 들어갔습니다 · 운영진에게 알려 주세요' }); } catch (_) {}
+  return false;
+}
 // 경기 기록 저장(오늘 날짜) → 투표 단계로. eog 없으면 수동 기록.
 async function recordGame(winner, eog) {
   const s = sessionData;
@@ -4260,7 +4331,7 @@ async function recordGame(winner, eog) {
   _profIdx = null;
   if (!w.ok && !w.conflict) return { ok: false, err: w.err };
   if (ser && ser.tid) {   // 🏆 대회 결과 칸(대진표가 이걸로 점수·진출을 계산) · 시리즈가 끝나면 대기실의 대회 경기 표시를 내림
-    fbPutIfAbsent(`${CT}/tourneys/${ser.tid}/res/${ser.mid}/${gid}`, { w: rec.series.w, day, at: Date.now(), n: ser.n }).then(r => { if (!r.ok && !r.conflict) console.log('[tourney] 결과 칸 쓰기 실패', r.err); _tn.at = 0; }).catch(() => {});
+    tnResPut(ser.tid, ser.mid, gid, { w: rec.series.w, day, at: Date.now(), n: ser.n }, RP()).catch(() => {});
     if (ser.done) { lobbyLocal(L => { L.series = null; }); fbSet(`${RP()}/lobby/series`, null).catch(() => {}); }
   }
   const u = await fbUpdate(`${RP()}/session`, Object.assign({ phase: 'vote', game: { id: gid, day, winner, at: Date.now() }, votes: null, result: null, lastGameId: gid, pendingEog: null, potg: null }, ser ? { series: ser } : {}));
@@ -6011,6 +6082,8 @@ ipcMain.handle('host-result', async (_e, { winner }) => {   // 🏁 방장 수�
   if (!config.isHost) return { ok: false, err: '방장만 결과를 기록할 수 있습니다' };
   const s = sessionData;
   if (!s || s.phase !== 'teams') return { ok: false, err: '팀이 정해진 상태에서만 기록할 수 있습니다' };
+  // 🩹 v0.1.411 대회 경기 = 게임이 끝난 뒤에만 손으로 기록(예전 = 방장인 1팀 팀장이 게임 전에도 「○○ 승리 기록」으로 대진을 넘길 수 있었음) · 끝난 게 확인된 때 = 승자 고르기 대기(pendingEog) 또는 이 PC에서 게임이 끝남(recState)
+  if (s.series && s.series.tid && !s.pendingEog && !recState) return { ok: false, err: '대회 경기는 게임이 끝난 뒤에만 기록할 수 있습니다 · 결과가 안 들어가면 운영진에게 알려 주세요' };
   let eog = null;
   if (s.pendingEog) { const e = await fetchEog(); if (e && String(e.gameId) === String(s.pendingEog.gameId)) eog = e; }
   return recordGame(winner, eog);

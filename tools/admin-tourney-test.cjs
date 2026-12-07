@@ -230,6 +230,12 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     // 🚨 2026-12-07 문제 경기 = 멈춤은 알림 줄 + 카드 표시 · 관전 안내 복사 버튼
     await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 600000, mem: '' }, { thold: true })`); await sleep(400);
     check('🚨 멈춘 경기 = 알림 줄 + 카드 표시 + 관전 안내 버튼', await js(`return !!document.querySelector('.lv-alert') && !!document.querySelector('.lv-m.prob') && !!document.querySelector('.lv-m [data-ta="spec"]')`));
+    // 🩹 2026-12-08 앱(0.1.411+)이 판 결과를 대회 결과 칸에 못 넣음(대기실 tresFail) = 알림 줄 「대진표에 안 들어왔습니다」 · 표시가 없으면 안 뜸
+    await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 600000, mem: '' }, { tres: { gid: 'G999', mid: 'x', w: '', at: Date.now() } })`); await sleep(400);
+    const rf1 = await js(`return [...document.querySelectorAll('.lv-alert')].filter(e => e.textContent.includes('대진표에 안 들어왔습니다')).length`);
+    await js(`window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 600000, mem: '' }, {})`); await sleep(400);
+    const rf0 = await js(`return [...document.querySelectorAll('.lv-alert')].filter(e => e.textContent.includes('대진표에 안 들어왔습니다')).length`);
+    check('🩹 결과가 대진표에 안 들어간 경기 = 알림 줄(표시 없으면 안 뜸)', rf1 === 1 && rf0 === 0, [rf1, rf0]);
     // 🩹 2026-12-07 방에서 나간 사람 = 방 목록 칸(n·mem)이 그대로 남아도 「방 안」으로 안 보임(사장님 지적 · 대회 방은 비어도 안 지워져 마지막 사람이 나가면 아무도 안 고침)
     { const mid = rid.slice(('tm_' + tid + '_').length), MM = (T2.matches || {})[mid] || {}, tmM = [MM.a, MM.b].map(x => T2.teams[x]).find(x => x && Object.keys(x.mem || {}).length) || tm0[1], pk = Object.keys(tmM.mem)[0], pn = tmM.mem[pk].n;
       await js(`window.__db.today.presence = { ${JSON.stringify(pk)}: { name: 'x', tag: 'KR1', at: Date.now() + 60000, app: '0.1.372' } }; window.__tmset(${JSON.stringify(rid)}, { name: '8강 1경기 · 가 vs 나', at: Date.now() - 900000, seen: Date.now() - 360000, n: 1, mem: ${JSON.stringify(pn)} }, {})`); await sleep(4500);

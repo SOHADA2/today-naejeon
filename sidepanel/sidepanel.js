@@ -178,7 +178,7 @@ function hmNow() {
       alert = true; title = '이긴 팀을 골라 주세요';
       note = _isHost ? `게임 속 이름이 달라 자동으로 판정하지 못했습니다${s.pendingEog.winSide ? ` · 게임상 승리 <b>${s.pendingEog.winSide === 'blue' ? '블루' : '레드'}</b> 진영` : ''}` : '방장이 이긴 팀을 고르면 기록됩니다';
     } else { title = '이번 판 진행 중'; note = '게임이 끝나면 자동으로 기록됩니다'; }
-    if (_isHost) acts = `<div class="hm-acts"><button class="ui-btn-ghost" data-act="win" data-w="teamA" data-wn="${escH(TNm(s, 'teamA'))}"${dis}>${escH(TNm(s, 'teamA'))} 승리 기록</button><button class="ui-btn-ghost" data-act="win" data-w="teamB" data-wn="${escH(TNm(s, 'teamB'))}"${dis}>${escH(TNm(s, 'teamB'))} 승리 기록</button></div>`;
+    if (_isHost && (!(s.series && s.series.tid) || s.pendingEog)) acts = `<div class="hm-acts"><button class="ui-btn-ghost" data-act="win" data-w="teamA" data-wn="${escH(TNm(s, 'teamA'))}"${dis}>${escH(TNm(s, 'teamA'))} 승리 기록</button><button class="ui-btn-ghost" data-act="win" data-w="teamB" data-wn="${escH(TNm(s, 'teamB'))}"${dis}>${escH(TNm(s, 'teamB'))} 승리 기록</button></div>`;
   } else if (s.phase === 'vote') {
     const voters = [...s.teamA, ...s.teamB], votes = s.votes || {};
     const done = voters.filter(n => votes[nn(n).replace(/\s+/g, '_').replace(/[.#$\[\]\/]/g, '_')]).length;

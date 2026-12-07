@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('api', {
   lolParty: (o) => ipcRenderer.invoke('lol-party', o),      // 🎮 v0.1.191 일반판 = 롤 일반 큐 파티 만들기 + 초대(5명까지)
   lolQueue: (on) => ipcRenderer.invoke('lol-queue', { on: !!on }),   // 큐 시작 / 취소
   lolNormalQ: (q) => ipcRenderer.send('lol-normal-q', q),   // 일반판 큐 고르기(아수라장 2400 · 칼바람 450)
+  lolRemake: () => ipcRenderer.invoke('lol-remake'),        // 🩹 v0.1.411 팀 확정 뒤 롤 로비 다시 만들기(자동으로 못 만들었을 때 · 방장)
   lolAccept: () => ipcRenderer.invoke('lol-accept'),        // 🎮 방장 롤 초대 수락
   onSettings: (cb) => ipcRenderer.on('settings', (_e, d) => cb(d)),
   quitApp: () => ipcRenderer.send('app-quit'),
