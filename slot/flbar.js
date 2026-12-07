@@ -36,7 +36,7 @@ function draw(d) {
     const vt = viol.map(v => `${esc(v.n || (v.s === 'B' ? '블루' : '레드'))}(${v.s === 'B' ? '블루' : '레드'})`).join(', ');
     const bad = !!(d.warn || viol.length), showNt = nt && !bad;   // 📢 공지 = 가운데 칸(피어리스 경고·위반이 먼저)
     hd.className = 'hd' + (bad ? ' bad' : showNt ? ' note' + (nt.side ? ' ' + nt.side : '') + (nt.op ? ' op' + (nt.lv === 'warn' ? ' warn' : '') : '') + (nt.k !== _ntK ? ' new' : '') : '');
-    hd.innerHTML = showNt && nt.op ? `<em>${esc(nt.em || 'NOTICE')}</em><b>${esc(nt.t)}</b>`   // 📢 v0.1.403 운영 보드 공지 = 두 줄까지
+    hd.innerHTML = showNt && nt.op ? `<em>${esc(nt.em || 'NOTICE')}</em><b><span>${esc(nt.t)}</span></b>`   // 📢 v0.1.403 운영 보드 공지 · v0.1.409 한 줄 + 길면 흐름(mqFit)
       : showNt ? `<em>${esc(nt.em || 'NOTICE')}</em><b title="${esc(nt.t)}">${esc(nt.t)}</b>`
         + (nt.cd ? `<small><i class="cd num"></i>${esc(nt.cdt || '초')}${nt.s ? ' · ' + esc(nt.s) : ''}</small>` : nt.s ? `<small title="${esc(nt.s)}">${esc(nt.s)}</small>` : '')
       : d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
@@ -44,11 +44,19 @@ function draw(d) {
       : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : d.mine ? '우리 팀이 쓴 챔피언만 못 씀' : '쓴 팀만 못 씀'}</small>`;
     _warn = Number(d.warn) || 0; _ntK = showNt ? nt.k : '';
     cdTick(showNt && nt.cd ? Number(nt.cd) : 0);
-    fit();
+    fit(); mqFit(showNt && nt.op ? nt : null);
   }
   if (!bar.classList.contains('on')) { bar.classList.add('pop'); void bar.offsetWidth; bar.classList.add('on'); }
 }
-window.addEventListener('resize', fit);
+let _mqNt = null;
+function mqFit(nt) {   // 📢 v0.1.409 운영 공지가 칸보다 길면 흐르게 · 횟수 = 가로줄에 떠 있는 시간(일반 30초 · 중요 60초)만큼
+  _mqNt = nt; const b = nt && hd.querySelector('b'), sp = b && b.querySelector('span'); if (!sp) return;
+  b.classList.add('mq'); const ov = sp.offsetWidth - b.clientWidth;
+  if (ov <= 2) { b.classList.remove('mq'); return; }
+  const d = 3 + ov / 45, n = Math.max(2, Math.round((nt.lv === 'warn' ? 60 : 30) / d / 2) * 2);   // 짝수 = 끝나면 처음 자리(글 앞부분)로
+  b.style.setProperty('--mq', -ov + 'px'); b.style.setProperty('--mqd', d.toFixed(2) + 's'); b.style.setProperty('--mqn', String(n));
+}
+window.addEventListener('resize', () => { fit(); if (_mqNt) mqFit(_mqNt); });
 if (window.api && window.api.onFlBar) window.api.onFlBar(draw);
 else {   // 🎨 브라우저로 직접 열어 보기
   const L = [157, 238, 64, 222, 412, 103, 86, 145, 117, 119];
