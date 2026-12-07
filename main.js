@@ -4949,7 +4949,7 @@ function pubView() { return account ? { need: !pubOk(), at: _myPub || pubLocal()
 //   기록 공개 동의 바로 뒤 창(desktop/tip.js tnPubFlow) · 이미 동의한 사람 = 방 목록 카드·⚙ 설정 · 운영 보드가 참가자를 더할 때 이 값을 씀 · 대회 롤 로비 라인도(운영 보드에서 따로 안 정했으면)
 const POS5 = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 let _myPos = null;   // null = 아직 서버에서 안 읽음 · '' = 안 정함
-const posClean = v => { const a = String(v || '').trim().split(/s+/).filter(Boolean); if (!POS5.includes(a[0])) return ''; return a[1] && POS5.includes(a[1]) && a[1] !== a[0] ? a[0] + ' ' + a[1] : a[0]; };
+const posClean = v => { const a = String(v || '').trim().split(' ').filter(Boolean); if (!POS5.includes(a[0])) return ''; return a[1] && POS5.includes(a[1]) && a[1] !== a[0] ? a[0] + ' ' + a[1] : a[0]; };
 function myPos() { if (!account) return ''; const l = (config.posOf || {})[account.puuid]; return posClean(_myPos != null ? _myPos : l); }
 async function posSet(v) {
   if (!account) return { ok: false, err: '롤에 로그인하면 정할 수 있습니다' };

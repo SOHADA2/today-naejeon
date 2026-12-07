@@ -125,7 +125,7 @@ window.tnPubAsk = () => window.tnConfirm('내전에 참가하려면 기록 공�
     document.addEventListener('keydown', key, true);
     paint(); (document.body || document.documentElement).appendChild(wrap);
   });
-  window.tnPosEdit = async (cur, o) => { const api = window.api; if (!api || !api.posSet) return null; const v = await window.tnPosAsk(cur, o); if (!v) return null; const w = await api.posSet(v).catch(() => null); return w && w.ok ? v : null; };
+  window.tnPosEdit = async (cur, o) => { const api = window.api; if (!api || !api.posSet) return null; const v = await window.tnPosAsk(cur, o); if (!v) return null; const w = await api.posSet(v).catch(() => null); if (w && w.ok) return v; if (window.tnAlert) await window.tnAlert((w && w.err) || '포지션을 저장하지 못했습니다 · 잠시 뒤 다시 해 주세요'); return null; };   // 🩹 2026-12-07 실패하면 알림(전엔 조용히 닫힘)
   window.tnPubFlow = async () => {
     const api = window.api; if (!api || !api.pubSet) return false;
     if (!(await window.tnPubAsk())) return false;
