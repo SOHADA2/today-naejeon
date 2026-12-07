@@ -1199,7 +1199,8 @@ function renderTourDetail() {
   box.querySelectorAll('[data-bm]').forEach(b => b.onclick = e => { if (e.target.closest('label,input,select')) return; TMSEL = b.dataset.bm; renderTourDetail(); });
   box.querySelectorAll('[data-ta]').forEach(b => b.onclick = e => { e.stopPropagation(); tnAct(b); });
   box.querySelectorAll('[data-pk]').forEach(el => el.onclick = e => { e.stopPropagation(); openPerson(el.dataset.pk); });   // 출석 줄 = 사람 카드
-  box.querySelectorAll('details.tn-adv').forEach(d => { d.open = !!TADV; d.ontoggle = () => { TADV = d.open; }; });   // 다시 그려도 펼친 채로
+  box.querySelectorAll('details.tn-adv').forEach(d => { d.open = !!TADV; d.ontoggle = () => { TADV = d.open; }; });
+  box.querySelectorAll('details.tn-cset').forEach(d => { d.ontoggle = () => { TCSET = d.open; }; });   // 다시 그려도 펼친 채로
   box.querySelectorAll('select[data-tw]').forEach(sel => sel.onchange = () => { const mid = sel.dataset.tw, v = sel.value || null, nm = v ? (t.teams[v] || {}).name : '자동';
     if (!confirm(`이 경기 승자를 「${nm}」(으)로 정할까요?`)) { renderTourDetail(); return; }
     tnDo(async () => { await api('PUT', tnP(TSEL, `matches/${mid}/win`), v); await logIt({ act: 'twin', target: TSEL, name: t.name, reason: `${mid} → ${nm}`.slice(0, 200) }); }, '승자를 정했습니다'); });
@@ -1475,6 +1476,22 @@ function tnIhAct(b, t, a) {
     const up = {}; for (const id of ids) { up[`matches/${id}`] = null; up[`teams/${id}a`] = null; up[`teams/${id}b`] = null; }
     return tnDo(async () => { await api('PATCH', tnP(TSEL), up); await logIt({ act: 'ihround', target: TSEL, name: t.name, reason: `${H.last}판째 지움` }); TMSEL = null; }, `${H.last}판째를 지웠습니다`); }
 }
+// 📖 2026-12-07 점수 계산 쉬운 설명(사장님: 「계산법이 적혀 있긴 한데 어려움」) — 말 + 지금 설정으로 계산한 예시 한 사람
+let TCSET = false;   // 「계산 방법 바꾸기」 펼침(다시 그려도 유지)
+function tnCalcEasy(PC, sr) {
+  const ex = { t: 'GOLD', d: 2, ht: 'PLATINUM', hd: 3 }, ev = { w: 7, l: 3 };
+  const cur = TNC.tierPts('GOLD', 2), hi = TNC.tierPts('PLATINUM', 3), b = TNC.basePts(ex, PC), ea = TNC.evAdj(ev, PC), b2 = Math.round((b + ea) * 10) / 10;
+  const jw = PC.w.JUNGLE, fin = TNC.playerPts(ex, 'JUNGLE', PC, ev), hiPct = Math.round(PC.hi * 100);
+  const sg = v => (v > 0 ? '+' : '') + v;
+  const li = (n, h, tx, e) => `<li><i>${n}</i><div><b>${h}</b><p>${tx}</p>${e ? `<span class="ex">${e}</span>` : ''}</div></li>`;
+  return `<div class="tn-easy"><p class="lead"><b>대회 점수</b> = 그 사람 실력을 숫자 하나로 나타낸 것입니다 · 아이언 22점 ~ 챌린저 90점대(티어 하나에 8점) · <b>높을수록 잘하는 사람</b></p>`
+    + `<ol>`
+    + li(1, '랭크로 기본 점수', `티어마다 점수가 정해져 있습니다(한 단계 오를 때마다 +2 · 마스터부터는 LP로 조금 더). 지금 티어와 최고 티어를 ${hiPct === 50 ? '반씩' : `최고 ${hiPct}%만큼`} 섞습니다 = 지금 잠깐 떨어진 사람을 너무 낮게 보지 않으려고${PC.game === 'aram' ? ' · 아수라장 대회는 앱의 아수라장 점수가 있으면 그것을 씀' : ''}`, `예) 지금 골드 2 = ${cur}점 · 최고 플래티넘 3 = ${hi}점 → <b>${b}점</b>`)
+    + li(2, '우리 서버 내전 성적', `최근 ${PC.evDays}일 동안 이 서버 내전에서 많이 이겼으면 조금 올리고, 많이 졌으면 조금 내립니다(아무리 많아도 ±${PC.evMax}점 안)`, `예) 7승 3패 → ${sg(ea)}점 → <b>${b2}점</b>`)
+    + li(3, '운영진 조정', '아래 표 「조정」 칸에 직접 ± 점수와 사유를 적습니다(예: 랭크보다 실제 실력이 높음)', '안 적으면 그대로')
+    + (sr ? li(4, '포지션', `주 포지션이 아니면 깎고(부 포지션 ${PC.sub} · 그 밖 ${PC.off}), 라인마다 무게를 곱합니다(정글 ×${PC.w.JUNGLE} · 미드 ×${PC.w.MIDDLE} · 탑 ×${PC.w.TOP} · 원딜 ×${PC.w.BOTTOM} · 서폿 ×${PC.w.UTILITY}) = 같은 티어라도 게임에 영향이 큰 라인을 조금 높게`, `예) 주 포지션 정글로 뛰면 ${b2} × ${jw} = <b>${fin}점</b>`) : '')
+    + `</ol><p class="team"><b>팀 점수</b> = 선수 5명 점수를 더한 것(후보 빼고) · 팀끼리 이 합이 비슷하면 실력이 비슷한 팀입니다 · 「팀 점수 상한」을 정하면 넘는 팀을 알려 줍니다(아래 「계산 방법 바꾸기」)</p></div>`;
+}
 function tnPtsHtml(t, PC, EV) {
   const PP = t.pts || {}, lock = !!(t.pcfg && t.pcfg.lock), dis = lock ? ' disabled' : '', sr = PC.game === 'sr', teamOf = {};
   for (const tm of tnTeams(t)) for (const k of Object.keys(tm.mem || {})) teamOf[k] = tm.name;
@@ -1489,7 +1506,8 @@ function tnPtsHtml(t, PC, EV) {
     if (p.src === 'admin') return `<small class="src" title="운영진이 고친 값 · 「앱 랭크로 채우기」에서 빠짐${a ? ' · 앱 랭크: ' + esc(TNC.TIER_KO[a.t || a.ht] || '') : ''}">직접 입력</small>`;
     return a ? '<small class="src">앱 랭크 있음</small>' : (p.t ? '' : `<small class="src no" title="이 사람 앱이 아직 랭크를 올리지 않았습니다(앱 v0.1.338부터 롤 로그인 때 올림) · 직접 넣어 주세요">랭크 미확인</small>`); };
   const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
-    + `<div class="tn-flow" title="선수 한 명의 대회 점수가 만들어지는 순서"><span><i>1</i>공식 랭크<small>현재·최고를 섞음</small></span><em>+</em>${sr ? '<span><i>2</i>포지션 감점<small>주 0 · 부 · 그 밖</small></span><em>+</em>' : ''}<span><i>${sr ? 3 : 2}</i>평가전<small>최근 ${PC.evDays}일 · 최대 ±${PC.evMax}</small></span><em>+</em><span><i>${sr ? 4 : 3}</i>운영진 조정<small>표에서 직접</small></span>${sr ? '<em>×</em><span class="fx"><i>5</i>포지션 가중치<small>아래 표</small></span>' : ''}<em>=</em><span class="r">대회 점수</span></div>`
+    + tnCalcEasy(PC, sr)
+    + `<details class="tn-cset"${TCSET ? ' open' : ''}><summary>계산 방법 바꾸기 <small>보통은 그대로 두세요</small></summary>`
     + `<div class="tn-pcg">`
     + `<div class="tn-pcb"><h4>랭크·평가전</h4><label>최고 티어 반영<span class="u"><input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.hi * 100)}" data-pc="hi"${dis}>%</span></label><label>평가전 기간<span class="u"><input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}>일</span></label></div>`
     + (sr ? `<div class="tn-pcb wide"><h4>포지션 가중치<small>점수에 곱함</small></h4><div class="tn-pwg">${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div></div>`
@@ -1497,7 +1515,7 @@ function tnPtsHtml(t, PC, EV) {
     + `<div class="tn-pcb"><h4>팀 점수 상한<small>5명 합</small></h4><label>상한<span class="u"><input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}>점</span></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button></div>`
     + `</div>`
     + `<div class="tn-pcf"><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button><span class="tn-help warn">가중치·감점은 실제 대회 기록이 없어 가정값입니다(정글·미드 조금 높게 · 서폿 조금 낮게) · 대회를 치르며 고쳐 주세요</span></div>`
-    + `<details class="tn-adv"><summary>티어별 기본 점수 보기</summary><p class="tn-help">브론즈 30 · 실버 38 · 골드 46 · 플래티넘 54 · 에메랄드 62 · 다이아 70 · 마스터 78(한 단계 2점)</p></details></div>`;
+    + `</details></div>`;
   const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people(true).filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="참가자 더하기 · 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length ? '<span class="mute">찾는 사람이 없습니다(기록 공개 동의한 계정만)</span>' : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
@@ -1513,8 +1531,17 @@ function tnPtsHtml(t, PC, EV) {
         + `<td class="ev">${ev && ev.w + ev.l ? `${ev.w}승 ${ev.l}패 <b class="${ea > 0 ? 'up' : ea < 0 ? 'dn' : ''}">${ea > 0 ? '+' : ''}${ea}</b>` : '<span class="mute">기록 없음</span>'}</td>`
         + `<td><div class="tn-adj"><input class="in" type="number" step="0.5" min="-30" max="30" value="${p.adj ? esc(p.adj) : ''}" placeholder="±" data-pf="adj" data-k="${esc(k)}"${dis}><input class="in" maxlength="40" placeholder="사유" value="${esc(p.why || '')}" data-pf="why" data-k="${esc(k)}"${dis}></div></td>`
         + `<td><button class="tn-ib" title="참가자에서 빼기" data-ta="pdel" data-k="${esc(k)}"${dis}>✕</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">참가자를 더하면 여기에서 티어·포지션을 넣고 대회 점수를 봅니다</div>';
-  return cfgRow + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 평가전 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span><span class="sp"></span>${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}</div>`
-    + `<p class="tn-help">티어는 참가자 앱이 롤 로그인 때 올린 공식 랭크(현재 · 이번·지난 시즌 최고)로 자동으로 채워집니다(앱 v0.1.338부터) · 앱을 아직 안 쓴 사람은 「랭크 미확인」 = 직접 넣어 주세요 · 직접 고치면 「직접 입력」으로 남습니다</p>${add}${table}</div>`;
+  // 📖 2026-12-07 이 단계 설명(사장님: 「설명이 하나도 없어서 이해하기 힘듦」) — 맨 위 · 참가자 표 → 점수 계산 방법(고칠 때만) 순서
+  const IHp = t.fmt === 'ih';
+  const intro = `<div class="sec card tn-intro"><h3>참가자·점수는 무엇을 하는 단계인가요?</h3>`
+    + `<p>이 대회에 나올 사람을 모아 한 명씩 <b>대회 점수</b>(실력 점수)를 매기는 곳입니다. ${IHp ? '운영 내전은 <b>여기 넣은 사람으로 판마다 팀을 짭니다</b>(2명 이상 필요).' : '이 점수는 다음 단계 「팀 등록」에서 <b>팀마다 합계</b>로 보이고, 팀끼리 실력 차이가 크면 알려 주고, 「자동 배치」로 팀을 고르게 짜는 데 씁니다.'} 점수는 운영진만 봅니다(선수 앱·대회 페이지에는 안 나옴).</p>`
+    + (IHp ? '' : `<div class="two"><div><b>이럴 때 쓰세요</b>신청을 받아 운영진이 팀을 새로 짤 때 · 팀끼리 실력을 비슷하게 맞추고 싶을 때</div><div class="skip"><b>건너뛰어도 됩니다</b>팀이 이미 정해져 왔으면 비워 두고 아래 「다음」 → 「팀 등록」에서 바로 팀에 넣으면 됩니다</div></div>`)
+    + `<ol><li><b>사람 더하기</b> · 이름 검색 또는 「신청 명단 붙여넣기」(디스코드·카톡 신청 글 그대로 · 기록 공개에 동의한 앱 계정만 찾음)</li>`
+    + `<li><b>티어</b> · 그 사람 앱이 올린 공식 랭크로 저절로 채워집니다 · 앱을 아직 안 쓴 사람만 「랭크 미확인」 → 직접 고르기</li>`
+    + (sr ? `<li><b>포지션</b> · 주·부 포지션 · 주 포지션은 팀 등록에서 라인 칸에 저절로 들어가고 롤 로비 라인 선택에도 쓰입니다</li>` : '')
+    + `<li><b>점수 확정</b> · 다 넣었으면 아래 「점수 계산 방법」 칸의 「점수 확정」(계산 방법은 그대로 둬도 됩니다 · 확정하면 실수로 바뀌지 않게 잠김)</li></ol></div>`;
+  return intro + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 평가전 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span><span class="sp"></span>${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}</div>`
+    + `<p class="tn-help">티어는 참가자 앱이 롤 로그인 때 올린 공식 랭크(현재 · 이번·지난 시즌 최고)로 자동으로 채워집니다(앱 v0.1.338부터) · 앱을 아직 안 쓴 사람은 「랭크 미확인」 = 직접 넣어 주세요 · 직접 고치면 「직접 입력」으로 남습니다</p>${add}${table}</div>` + cfgRow;
 }
 // 🏆 2026-12-02 2단계 = 공식 랭크 자동 채우기(사장님: 대회는 참가자가 정해진 뒤에 열림 → 신청 단계 없이 · 최고 티어도) — 앱 v0.1.338부터 롤 로그인 때 today/ratings/{계정}/solo = {tier, div, lp, q, ht, hd}
 //   참가자를 더할 때 그 값으로 티어를 채움(src 'app' · sa = 앱이 올린 시각) · 운영진이 티어를 고치면 src 'admin'(다시 채우기에서 빠짐) · 「앱 랭크로 채우기」 = 앱 값이 있고 직접 고치지 않은 사람 전부

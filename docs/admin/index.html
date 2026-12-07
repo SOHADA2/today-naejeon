@@ -226,6 +226,26 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tnb .tag{margin:0}
 .tn-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 .tn-help{margin:8px 0 0;font-size:12.5px;color:var(--ink-3)}
+/* 📖 2026-12-07 참가자·점수 설명 카드 · 쉬운 계산 설명(사장님: 설명이 없어 이해하기 힘듦 · 계산법이 어려움) */
+.tn-intro h3{margin:0 0 8px;font-size:16px;color:var(--ink)}
+.tn-intro p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink-2)}.tn-intro p b{color:var(--ink)}
+.tn-intro .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tn-intro .two>div{border:1px solid var(--rule);border-left:2px solid var(--gold);padding:10px 14px;font-size:13px;line-height:1.6;color:var(--ink-2)}
+.tn-intro .two>div.skip{border-left-color:var(--ok)}
+.tn-intro .two b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:3px}
+.tn-intro ol{margin:12px 0 0;padding-left:20px;font-size:13px;line-height:1.85;color:var(--ink-2)}.tn-intro ol b{color:var(--ink)}
+.tn-easy .lead{margin:10px 0 12px;font-size:14px;line-height:1.7;color:var(--ink-2)}.tn-easy .lead b{color:var(--ink)}
+.tn-easy ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tn-easy li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--rule)}
+.tn-easy li>i{font-style:normal;font:700 15px/26px var(--f-num,inherit);text-align:center;color:var(--gold);border:1px solid var(--gold);height:26px}
+.tn-easy li b{font-size:14px;color:var(--ink)}
+.tn-easy li p{margin:2px 0 0;font-size:13px;line-height:1.65;color:var(--ink-2)}
+.tn-easy li .ex{display:inline-block;margin-top:6px;padding:3px 9px;font-size:12.5px;color:var(--ink-2);background:rgba(200,170,110,.08);border:1px dashed rgba(200,170,110,.35)}.tn-easy li .ex b{color:var(--gold);font-size:13px}
+.tn-easy .team{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--ink-2)}.tn-easy .team b{color:var(--ink)}
+.tn-cset{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
+.tn-cset>summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--gold)}.tn-cset>summary small{font-weight:500;color:var(--ink-3);margin-left:6px}
+.tn-cset[open]>summary{margin-bottom:10px}
+@media(max-width:760px){.tn-intro .two{grid-template-columns:1fr}}
 /* 🎲 v0.1.353 운영 내전 판 짜기 · 📋 신청 명단 붙여넣기 */
 .tn-paste{margin-top:10px} .tn-paste summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--gold)} .tn-paste textarea{width:100%;margin-top:8px;resize:vertical;font:inherit;font-size:13px} .tn-paste .row{margin-top:6px}
 .ih-set .ih-h,.ih-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px} .ih-h b{font-size:15px}
@@ -1077,6 +1097,6 @@ section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612041000"></script>
-<script type="module" src="admin.js?v=202612070230"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612072130"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
