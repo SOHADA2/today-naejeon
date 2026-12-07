@@ -96,8 +96,8 @@
       : row(D.guild ? `서버 · ${esc(D.guild)}` : '디스코드 서버', D.guild ? '팀이 정해지면 1팀·2팀 채널로' : '봇을 우리 서버에 넣고 연결', `<button class="tn-btn" data-act="dcgo" ${D.connecting ? 'disabled' : ''}>${D.connecting ? '고르는 중' : D.guild ? '바꾸기' : '서버 연결'}</button>`)
       + (invEdit ? `<div class="tn-row tn-row-act"><input class="tn-inv-in" placeholder="https://discord.gg/…  (비우면 지움)" value="${D.invite ? 'https://discord.gg/' + esc(D.invite) : ''}" maxlength="80"><button class="tn-btn" data-act="dcinvsave">저장</button></div>`
         : row('초대 링크', D.invite ? `discord.gg/${esc(D.invite)}` : '서버에 없는 방 사람에게 「들어가기」', `<button class="tn-btn" data-act="dcinv">${D.invite ? '바꾸기' : '넣기'}</button>`, '', D.invite ? '서버에 없는 방 사람에게 「들어가기」 버튼이 보입니다' : '')))
-      + tog('discordMove', '음성 채널 자동 나누기', '팀이 정해지면 1팀·2팀 채널로',
-          '내가 방장일 때 팀이 정해지면 디스코드 음성 채널 「1팀」「2팀」으로 옮기고, 게임이 끝나면 원래 채널로 모읍니다. 서버에 투데이 내전 봇과 「1팀」「2팀」 음성 채널이 있어야 하고, 음성 채널에 들어와 있고 디스코드 앱을 켠 사람만 옮깁니다.') : '';
+      + (D && D.fixed ? '' : tog('discordMove', '음성 채널 자동 나누기', '팀이 정해지면 1팀·2팀 채널로',
+          '내가 방장일 때 팀이 정해지면 디스코드 음성 채널 「1팀」「2팀」으로 옮기고, 게임이 끝나면 원래 채널로 모읍니다. 서버에 투데이 내전 봇과 「1팀」「2팀」 음성 채널이 있어야 하고, 음성 채널에 들어와 있고 디스코드 앱을 켠 사람만 옮깁니다.')) : '';
     return st + grp('지금 방', room)
       + grp('내 디스코드', tog('discordRpc', '내 상태 보이기', '디스코드 프로필에 대기실·내전 중',
           '디스코드 프로필에 「투데이 내전 · 대기실 · 방 이름 · 6명 모임」처럼 지금 하고 있는 것을 보여 줍니다(디스코드 설정 「활동 상태」가 켜져 있어야 보입니다).'))

@@ -5568,8 +5568,10 @@ async function dcMove(moves, label, guild) {
   return j || null;
 }
 const DC_WHY = { 'not in voice': '음성 채널에 없음', 'not near': '다른 채널에 있음', 'no team channel': '1팀·2팀 채널 없음', 'no lobby channel': '대기 채널 없음', 'not in team channel': null };
+// 🎧 v0.1.400 운영자가 디스코드 서버를 정한 커뮤니티(큐 등 · 디스코드 필수) · 대회 경기 방 = 방장 설정 「음성 채널 자동 나누기」를 안 봄(1팀 팀장이 예전에 꺼 뒀어도 늘 옮김) · 설정 칸도 숨김
+const dcMoveForced = () => !!_commDc || tmRoomOn();
 async function dcVoiceTick() {   // 방장 앱만 · pollSession마다
-  if (_dcBusy || !config.isHost || config.discordMove === false || !room || !potg) return;
+  if (_dcBusy || !config.isHost || (config.discordMove === false && !dcMoveForced()) || !room || !potg) return;
   const s = sessionData; if (!s) return;
   const formed = s.teamsFormedAt || 0;
   _dcBusy = true;
