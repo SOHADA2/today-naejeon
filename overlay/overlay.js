@@ -1005,7 +1005,7 @@ function renderLobby() {
   const S = _set || {}, J = L.dcJoin;
   let dcKind = '', dcTip = '', dcGo = null;
   if (L.room && J && J.kind === 'voice') {
-    dcKind = 'act'; dcTip = J.hall ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 대회 「${J.cat || '대강당'}」이 열립니다 · 팀이 정해지면 팀 채널로 옮겨집니다` : J.cat ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 「${J.cat}」 대기 채널이 열립니다` : `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;   // 🏟️ v0.1.349 대회 경기 = 그 경기 카테고리
+    dcKind = 'act'; dcTip = J.hall ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 대회 채널 「${J.cat || '대회'}」이 열립니다 · 팀이 정해지면 팀 채널로 옮겨집니다` : J.cat ? `디스코드 음성 채널 참가 · 「${J.name}」 서버 「${J.cat}」 대기 채널이 열립니다` : `디스코드 음성 채널 참가 · 「${J.name}」 대기 채널이 열립니다`;   // 🏟️ v0.1.349 대회 경기 = 그 경기 카테고리
     dcGo = () => { window.api.discordJoin({ gid: J.gid, ch: J.ch }); _dcHintUntil = Date.now() + 9000; setTimeout(() => { if (lobbyData) render(); }, 9100); if (lobbyData) render(); };
   } else if (L.room && J) {
     dcKind = 'act'; dcTip = `디스코드 「${J.name}」 서버 들어가기`;
@@ -1307,7 +1307,7 @@ function renderLobby() {
         : manual ? '방장이 1팀·2팀을 직접 정하고 있습니다'
         : `방장이 시작하면 ${MODE_WAIT[L.mode] || MODE_WAIT.random}`;
       if (TMR) h = `<div class="lb-stat-tx"><span class="lb-stat-top"><b class="lb-stat-m"><i>⚔</i>대회 경기 · 자동 진행</b><span class="lb-stat-h" title="방장">👑 ${esc(hostNm || '')}</span></span>`
-        + (dcKind === 'act' && J ? `<span class="lb-stat-dc">${DC_LOGO}<span title="${J.kind === 'voice' ? '팀이 정해지면 팀 음성 채널로 자동으로 옮겨집니다' : '서버에 들어온 뒤 음성 채널에 참가해 주세요'}">${J.kind === 'voice' ? `디스코드 ${J.hall ? '대강당' : '대기 채널'}에 들어와 주세요` : '디스코드 서버에 먼저 들어와 주세요'}</span><button id="lb-stat-dcgo" class="lb-mini" type="button">${J.kind === 'voice' ? '참가하기' : '서버 들어가기'}</button></span>` : '') + '</div>';   // 🏟️ v0.1.394 디스코드 안내를 따로(사장님: 자리 아이콘은 빼고 들어오라는 안내를 따로)   // 🏟️ v0.1.384 판 수·인원·기다리는 사람은 위 대회 줄에만(한 줄)
+        + (dcKind === 'act' && J ? `<span class="lb-stat-dc">${DC_LOGO}<span title="${J.kind === 'voice' ? '팀이 정해지면 팀 음성 채널로 자동으로 옮겨집니다' : '서버에 들어온 뒤 음성 채널에 참가해 주세요'}">${J.kind === 'voice' ? `디스코드 ${J.hall ? '대회 채널' : '대기 채널'}에 들어와 주세요` : '디스코드 서버에 먼저 들어와 주세요'}</span><button id="lb-stat-dcgo" class="lb-mini" type="button">${J.kind === 'voice' ? '참가하기' : '서버 들어가기'}</button></span>` : '') + '</div>';   // 🏟️ v0.1.394 디스코드 안내를 따로(사장님: 자리 아이콘은 빼고 들어오라는 안내를 따로)   // 🏟️ v0.1.384 판 수·인원·기다리는 사람은 위 대회 줄에만(한 줄)
       else h = `<div class="lb-stat-tx"><span class="lb-stat-top"><b class="lb-stat-m">${normal ? `<i>🎮</i>일반 · ${QN}` : `<i>⚔</i>${TNM2 ? '대회 경기 · ' + (BO_KO(L.series.bo) || '단판') : (sr ? '협곡 내전' : '내전') + ' · ' + (MODE_KO[L.mode] || '랜덤') + (L.series && L.series.bo > 1 ? ' · ' + BO_KO(L.series.bo) : '')}`}</b><span class="lb-stat-h" title="방장">👑 ${esc(hostNm)}</span></span><small>${sub}</small></div>`;
     }
     st.style.display = h ? '' : 'none';
