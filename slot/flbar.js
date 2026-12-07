@@ -19,9 +19,12 @@ function grp(g, d, hard, vset, i0) {
   return `<div class="g ${g.side === 'R' ? 'R' : 'B'}${!hard && d.mine && !g.mine ? ' dim' : ''}"><div class="gl"><b>${esc(g.name)}</b><small>${g.side === 'R' ? 'RED' : 'BLUE'}${!hard && d.mine ? ' · 우리 팀 못 씀' : !hard ? (g.side === 'R' ? ' · 레드만 못 씀' : ' · 블루만 못 씀') : g.mine ? ' · 내 팀' : ''} · ${g.list.length}</small></div>`
     + `<div class="ics">${g.list.map(c => `<span class="ic${Number(c) === Number(d.warn) || vset.has(Number(c)) ? ' hot' + (Number(c) !== _warn ? ' new' : '') : ''}" style="--i:${i++}"><img src="${ICON(c)}" alt=""></span>`).join('')}</div></div>`;
 }
+function sweep(red) {   // ✨ v0.1.410 테두리 빛 한 번(다시 걸면 처음부터)
+  bar.classList.remove('sweep', 'red'); void bar.offsetWidth; bar.classList.add('sweep'); if (red) bar.classList.add('red');
+}
 function draw(d) {
   d = d || {};
-  if (!d.show) { bar.classList.remove('on', 'pop'); _sig = ''; _ntK = ''; cdTick(0); return; }
+  if (!d.show) { bar.classList.remove('on', 'pop', 'sweep', 'red'); _sig = ''; _ntK = ''; cdTick(0); return; }
   document.body.classList.toggle('inside', !!d.inside);
   const hard = d.mode === 'hard', viol = Array.isArray(d.viol) ? d.viol : [], vset = new Set(viol.map(v => Number(v.c)));
   const nt = d.note || null, sig = JSON.stringify([d.mode, d.rn, d.n, d.groups, d.warn, viol, nt]);
@@ -42,11 +45,12 @@ function draw(d) {
       : d.warn ? '<em>BLOCKED</em><b>못 쓰는 챔피언입니다</b><small>피어리스 · 다른 챔피언을 골라 주세요</small>'
       : viol.length ? `<em>VIOLATION</em><b title="${vt}">피어리스 위반 · ${vt}</b><small>실수라면 「종료」를 눌러 다시 · 기록에 남습니다</small>`   // v0.1.380 사장님: 실수하면 종료 → 다시 시작 안내(롤 「종료」 = 방장 아니어도 · 다시 한 밴픽의 위반도 기록)
       : `<em>FEARLESS</em><b>피어리스 · <i>${hard ? '하드' : '소프트'}</i></b><small>${esc(d.rn ? d.rn + ' · ' : '')}${Number(d.n) || 1}판째 · ${hard ? '두 팀 모두 못 씀' : d.mine ? '우리 팀이 쓴 챔피언만 못 씀' : '쓴 팀만 못 씀'}</small>`;
+    if (showNt && nt.k !== _ntK && bar.classList.contains('on')) sweep(nt.op && nt.lv === 'warn');   // ✨ 떠 있는 동안 새 공지
     _warn = Number(d.warn) || 0; _ntK = showNt ? nt.k : '';
     cdTick(showNt && nt.cd ? Number(nt.cd) : 0);
     fit(); mqFit(showNt && nt.op ? nt : null);
   }
-  if (!bar.classList.contains('on')) { bar.classList.add('pop'); void bar.offsetWidth; bar.classList.add('on'); }
+  if (!bar.classList.contains('on')) { bar.classList.add('pop'); void bar.offsetWidth; bar.classList.add('on'); sweep(!!(nt && nt.op && nt.lv === 'warn' && !(d.warn || viol.length))); }
 }
 let _mqNt = null;
 function mqFit(nt) {   // 📢 v0.1.409 운영 공지가 칸보다 길면 흐르게 · 횟수 = 가로줄에 떠 있는 시간(일반 30초 · 중요 60초)만큼
