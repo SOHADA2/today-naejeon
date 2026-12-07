@@ -513,9 +513,9 @@ function tmLine(box, T, on) {
     const h = picking ? (me && me.key === SDx.k ? `<span class="tm-st go">⚔ 줄다리기 승리 · 진영을 고르세요 <b class="num">${pleft}</b>초</span><button class="lb-mini tm-blue" data-pick="blue" title="블루 = 1팀 · 롤 로비 왼쪽 칸 · 아래 왼쪽 기지 · 밴·픽을 먼저(선픽)">블루 · 선픽</button><button class="lb-mini tm-red" data-pick="red" title="레드 = 2팀 · 롤 로비 오른쪽 칸 · 위 오른쪽 기지 · 마지막 픽">레드 · 마지막 픽</button>`
         : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루(선픽)</small></span>`)
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
-      : T.hold ? `<span class="tm-st hold">⏸ 자동 시작을 멈춰 두었습니다</span>${myIsHost ? '<button class="lb-mini" data-tm="go">다시</button>' : ''}`
-      : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold">멈춤</button>' : ''}`
-      : (miss.length || T.dc || myIsHost) ? `<span class="tm-st">${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : '<small class="tm-miss">두 팀이 다 모이면 자동으로 시작합니다</small>'}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}</span>${myIsHost ? '<button class="lb-mini plain" data-tm="hold" title="다 모여도 자동으로 시작하지 않음">멈춤</button>' : ''}` : '';   // 🏟️ v0.1.390 팀별 인원은 위 경기 카드 칸으로 → 여기엔 안 온 선수만
+      : T.hold ? `<span class="tm-st hold">⏸ 운영진이 자동 시작을 멈춰 두었습니다</span>`   // 🏟️ v0.1.396 멈춤·다시 = 운영 보드에서만(방장 버튼 뺌 · 사장님)
+      : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>`
+      : (miss.length || T.dc || myIsHost) ? `<span class="tm-st">${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : '<small class="tm-miss">두 팀이 다 모이면 자동으로 시작합니다</small>'}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}</span>` : '';   // 🏟️ v0.1.390 팀별 인원은 위 경기 카드 칸으로 → 여기엔 안 온 선수만
     tmPop(T);
     n.style.display = h ? '' : 'none';
     if (n.dataset.h !== h) { n.dataset.h = h; n.innerHTML = h; n.querySelectorAll('[data-tm]').forEach(b => b.onclick = () => lbAct(() => window.api.tmHold(b.dataset.tm === 'hold'))); n.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lbAct(() => window.api.tmPick(b.dataset.pick))); }

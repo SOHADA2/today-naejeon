@@ -22,14 +22,14 @@ function sctPicks(p) {   // → [{c, ih, rk, ms}] 최대 3
 }
 function sctRow(p, cn) {
   const pos = `<span class="sc-pos${p.pos && SCT_POS[p.pos] ? '' : ' none'}">${p.pos && SCT_POS[p.pos] ? SCT_POS[p.pos] : '-'}</span>`;
-  if (!p.pub) return `<div class="sc-r off">${pos}<span class="sc-who"><b class="sc-nm">${escH(p.name)}</b><span class="sc-tl dim">기록 비공개</span></span><span class="sc-chs"></span></div>`;
+  if (!p.pub) return `<div class="sc-r off">${pos}<span class="sc-who"><b class="sc-nm"><span class="sc-nt">${escH(p.name)}</span></b><span class="sc-tl dim">기록 비공개</span></span><span class="sc-chs"></span></div>`;
   const cur = p.cur && p.cur.t ? `<span class="sc-tc t-${String(p.cur.t).toLowerCase()}">${escH(sctTierTx(p.cur))}</span>` : '<span class="sc-tc t-unranked">-</span>';
   const prev = p.prev && p.prev.t ? `<span class="sc-tp" title="지난 시즌 최고 ${escH(sctTierTx(p.prev))}">전 시즌 ${escH(sctTierTx(p.prev, true))}</span>` : '';
   const chs = sctPicks(p).map(x => {
     const tip = [(cn && cn[x.c]) || '', x.ih ? `내전 ${x.ih}판` : '', x.rk ? `랭크 ${x.rk}판` : '', x.ms && !x.rk ? '숙련도 상위' : ''].filter(Boolean).join(' · ');
     return `<img class="sc-ci${x.ih ? ' ih' : ''}" src="${sctIc(x.c)}" alt="" title="${escH(tip)}" data-err="hide">`;
   }).join('');
-  return `<div class="sc-r">${pos}<span class="sc-who"><b class="sc-nm">${escH(p.name)}</b><span class="sc-tl">${cur}${prev}</span></span><span class="sc-chs">${chs || '<span class="sc-none">기록 없음</span>'}</span></div>`;
+  return `<div class="sc-r">${pos}<span class="sc-who"><b class="sc-nm"><span class="sc-nt">${escH(p.name)}</span></b><span class="sc-tl">${cur}${prev}</span></span><span class="sc-chs">${chs || '<span class="sc-none">기록 없음</span>'}</span></div>`;
 }
 function renderScout() {
   const body = $('sc-body'); if (!body) return;
@@ -40,6 +40,16 @@ function renderScout() {
       ${(t.players || []).map(p => sctRow(p, v.cn)).join('')}
     </div>`).join('') +
     `<div class="sc-foot"><span class="sc-key"></span>금색 테두리 = 우리 내전에서 고른 챔피언 · 나머지 = 랭크에서 많이 한 챔피언(없으면 숙련도) · 아이콘에 마우스를 올리면 판 수</div>`;
+  setTimeout(sctMarquee, 30);
+}
+// v0.1.396 긴 닉네임 = 잘린 만큼 왼쪽으로 흘려 보여 줌(사장님) · 칸 폭을 재서 넘친 이름만 .mq + 흘릴 거리
+function sctMarquee() {
+  document.querySelectorAll('#sc-body .sc-nm').forEach(el => {
+    const t = el.firstElementChild; if (!t) return;
+    const over = el.scrollWidth - el.clientWidth, on = over > 2 && el.clientWidth > 0;   // ⚠️ 안쪽 인라인 칸의 scrollWidth는 0 → 바깥 칸의 넘친 폭으로
+    el.classList.toggle('mq', on);
+    if (on) { el.style.setProperty('--mq', `-${over + 6}px`); el.style.setProperty('--mqd', `${(2.6 + over / 45).toFixed(2)}s`); el.title = t.textContent; }
+  });
 }
 function applyScout(d) {
   const was = !!(SCT.v && SCT.v.active), now = !!(d && d.active);
@@ -50,5 +60,6 @@ function applyScout(d) {
   if (_curCat === 'scout') renderScout();
 }
 window.renderScout = renderScout;
+let _sctRz = 0; window.addEventListener('resize', () => { clearTimeout(_sctRz); _sctRz = setTimeout(() => { if (_curCat === 'scout') sctMarquee(); }, 150); });   // 도킹 폭(300~400)이 바뀌면 다시 잼
 window.api.getScout().then(applyScout).catch(() => {});
 window.api.onScout(applyScout);

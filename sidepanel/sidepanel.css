@@ -368,28 +368,35 @@ button.sp-card:hover { border-color:var(--gold-line); }
 
 /* 🔎 v0.1.364 상대 팀 정보(협곡 내전 챔피언 선택 · scout.js) · v0.1.365 한 사람 = 한 줄 */
 #sc-body { display:flex; flex-direction:column; gap:10px; }
-.sc-team { display:flex; flex-direction:column; padding:10px 12px 4px; background:var(--bg-2); border:1px solid var(--line); border-top:3px solid var(--line); clip-path:var(--cut); }
+.sc-team { display:flex; flex-direction:column; padding:9px 12px 3px; background:var(--bg-2); border:1px solid var(--line); border-top:2px solid var(--line); clip-path:var(--cut); }
 .sc-team.blue { border-top-color:var(--t1); } .sc-team.red { border-top-color:var(--t2); }
-.sc-hd { display:flex; align-items:baseline; gap:7px; padding-bottom:6px; min-width:0; }
-.sc-hd b { font-size:16px; font-weight:800; letter-spacing:-0.02em; white-space:nowrap; }
-.sc-side { font-size:11.5px; font-weight:700; color:var(--dim); white-space:nowrap; }
+.sc-hd { display:flex; align-items:baseline; gap:7px; padding-bottom:5px; min-width:0; }
+.sc-hd b { font-size:15px; font-weight:700; letter-spacing:-0.01em; white-space:nowrap; }
+.sc-side { font-size:11.5px; font-weight:600; color:var(--dim); white-space:nowrap; }
 .sc-team.blue .sc-side { color:var(--t1); } .sc-team.red .sc-side { color:var(--t2); }
-.sc-r { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; column-gap:9px; padding:8px 0; border-top:1px solid var(--hair); }
+/* v0.1.396 가볍게(사장님: 두껍고 통통함) — 포지션 = 테두리 없는 작은 글자 · 글자 한 단계 얇게 · 아이콘 26 */
+.sc-r { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; column-gap:8px; padding:7px 0; border-top:1px solid var(--hair); }
 .sc-r.off { opacity:.5; }
-.sc-pos { display:flex; align-items:center; justify-content:center; height:22px; font-size:11.5px; font-weight:800; color:var(--gold-hi); background:var(--gold-soft); border:1px solid var(--gold-line); }
-.sc-pos.none { color:var(--dim); background:none; border-color:var(--hair); }
-.sc-who { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.sc-nm { font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sc-pos { font-size:11.5px; font-weight:600; color:var(--gold-hi); white-space:nowrap; }
+.sc-pos.none { color:var(--dim); }
+.sc-who { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.sc-nm { display:block; min-width:0; font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* 긴 닉네임 = 끝을 흐리게 + 왼쪽으로 흘러가며 보여 줌(탭을 열 때 두 번 · 그 뒤엔 마우스를 올렸을 때만 = 무한 애니메이션 금지 규칙) · 흘릴 거리 --mq · 걸리는 시간 --mqd */
+.sc-nm.mq { text-overflow:clip; -webkit-mask-image:linear-gradient(90deg,#000 82%,transparent); mask-image:linear-gradient(90deg,#000 82%,transparent); }
+.sc-nm.mq .sc-nt { display:inline-block; animation:sc-mq var(--mqd,4s) ease-in-out 2; }
+.sc-r:hover .sc-nm.mq .sc-nt { animation:sc-mq var(--mqd,4s) ease-in-out infinite; }
+.sc-r:hover .sc-nm.mq { -webkit-mask-image:none; mask-image:none; }
+@keyframes sc-mq { 0%, 18% { transform:translateX(0); } 62%, 82% { transform:translateX(var(--mq,0px)); } 100% { transform:translateX(0); } }
 .sc-tl { display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
 .sc-tl.dim { color:var(--dim); font-size:11.5px; }
-.sc-tc { font-weight:800; }
-.sc-tp { margin-left:6px; font-size:11px; font-weight:600; color:var(--dim); }
+.sc-tc { font-weight:600; }
+.sc-tp { margin-left:6px; font-size:11px; font-weight:500; color:var(--dim); }
 .t-iron { color:#9a8d84; } .t-bronze { color:#c08a6a; } .t-silver { color:#b4c0ca; } .t-gold { color:#e6c46a; }
 .t-platinum { color:#4fc0b4; } .t-emerald { color:#45c98a; } .t-diamond { color:#7d9bff; } .t-master { color:#c07ef0; }
 .t-grandmaster { color:#ef6a6f; } .t-challenger { color:#f4dd9c; } .t-unranked { color:var(--dim); font-weight:600; }
-.sc-chs { display:flex; gap:4px; }
-.sc-ci { width:30px; height:30px; border:1px solid var(--line); }
-.sc-ci.ih { border:2px solid var(--gold); }
+.sc-chs { display:flex; gap:3px; }
+.sc-ci { width:26px; height:26px; border:1px solid var(--line); }
+.sc-ci.ih { border:1px solid var(--gold); box-shadow:0 0 0 1px var(--gold-soft); }
 .sc-none { font-size:11px; color:var(--dim); }
 .sc-foot { display:flex; align-items:flex-start; gap:6px; padding:0 2px; font-size:11px; line-height:1.5; color:var(--dim); word-break:keep-all; }
 .sc-key { flex:none; width:10px; height:10px; margin-top:3px; border:2px solid var(--gold); }
