@@ -54,8 +54,9 @@ function render(d) {
         <div class="rm-mid"><span class="rm-seats" aria-hidden="true">${seats(r.n)}</span><span class="rm-n"><b>${Number(r.n) || 0}</b>/10</span>${r.spec && d.me && !r.mine ? `<button class="rm-spec" data-spec-room="${esc(r.name)}" title="이 방 게임을 롤 관전으로 엽니다">관전</button>` : ''}${canJoin ? '<button class="rm-join">들어가기</button>' : ''}</div>
         <div class="rm-mem">${(r.members || []).length ? (r.members || []).map(m => `<span>${esc(m)}</span>`).join(' · ') : '아직 아무도 없습니다'}</div>
       </div>`).join('')}</div>`
+    : d.tn && d.me ? tnHomeEmpty(d.tn)
     : `<div class="empty big"><b>아직 만들어진 방이 없습니다</b><small>${canJoin ? '방을 만들면 같은 서버 사람들이 이 목록에서 보고 들어옵니다' : d.me ? '' : '롤 클라이언트에 로그인하면 방을 만들 수 있습니다'}</small>${canJoin ? '<button class="ui-btn-gold" id="rm-make">방 만들기</button>' : ''}</div>`;
-  { const nb = $('rm-new'); if (nb) nb.hidden = !(canJoin && d.ready && rooms.length && !d.ban); }   // 방이 있을 때도 홈에서 만들기(예전 = 빈 목록일 때만)
+  { const nb = $('rm-new'); if (nb) nb.hidden = !(canJoin && d.ready && rooms.length && !d.ban && !d.tn); }   // 🏆 v0.1.402 큐 서버 = 방 만들기 없음   // 방이 있을 때도 홈에서 만들기(예전 = 빈 목록일 때만)
   if (d.pub && d.pub.need && d.me && !d.ban) $('rooms').insertAdjacentHTML('afterbegin', '<div class="empty pub">내전 기록 공개 동의가 필요합니다<small>방에 들어가면 동의 창이 뜹니다 · 동의하지 않으면 보기만 할 수 있습니다</small></div>');   // 🔒 v0.1.253
   if (window.tnGateMount) window.tnGateMount($('h-gate'), d.ban ? null : d.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸
   $('rooms').querySelectorAll('.rm.go').forEach(el => el.onclick = () => window.api.homeJoin(el.dataset.rid));
@@ -78,6 +79,7 @@ function render(d) {
   document.querySelectorAll('[data-spec-room]').forEach(b => b.onclick = e => { e.stopPropagation(); specGo(b, { room: b.dataset.specRoom }); });
   document.querySelectorAll('[data-spec-key]').forEach(b => b.onclick = e => { e.stopPropagation(); specGo(b, { key: b.dataset.specKey }); });
   const mk = $('rm-make'); if (mk) mk.onclick = () => window.api.homeJoin('+new');
+  const tp = $('rm-tnpage'); if (tp) tp.onclick = () => window.api.openTourneyPage && window.api.openTourneyPage(tp.dataset.tid);
   // 아래 줄
   $('foot').innerHTML = d.me
     ? `<span>롤 클라이언트를 켜면 창이 좌우로 붙습니다.</span><button class="ui-btn-ghost" id="f-panels">대기실 창 열기</button>`
@@ -131,6 +133,16 @@ function intro(mode) {
 $('rm-new').onclick = () => window.api.homeJoin('+new');
 $('h-min').onclick = () => window.api.homeMin();
 $('h-close').onclick = () => window.api.homeClose();
+// 🏆 v0.1.402 큐 서버 방 목록이 비었을 때 = 대회 안내(왼쪽 창 overlay.js tnEmptyText와 같은 문구)
+function tnHomeEmpty(T) {
+  const x = T && T.list && T.list[0];
+  let t, sub, tid = null;
+  if (!x) { t = T && T.ready === false ? '대회 정보를 불러오는 중입니다' : '열린 대회가 없습니다'; sub = '운영진이 대회를 열면 이곳에 안내됩니다 · 경기 방에는 앱이 자동으로 들어갑니다'; }
+  else if (x.st === 'live') { t = '대회 진행 중 · ' + x.name; sub = x.team ? `내 팀 「${x.team}」 · 경기 방이 열리면 앱이 자동으로 들어갑니다 · 롤 클라이언트와 앱을 켜 두세요` : '참가 명단에 없으면 경기 방에 자동으로 들어가지 않습니다 · 참가자라면 운영진에게 알려 주세요'; tid = x.id; }
+  else { t = '대회 준비 중 · ' + x.name; sub = '운영진이 팀과 대진을 준비하고 있습니다 · 경기가 시작되면 앱이 자동으로 경기 방에 들어갑니다'; }
+  if (x && T.list.length > 1) sub += ` · 다른 대회 ${T.list.length - 1}개도 있습니다`;
+  return `<div class="empty big"><b>${esc(t)}</b><small>${esc(sub)}</small>${tid ? `<button class="ui-btn-gold" id="rm-tnpage" data-tid="${esc(tid)}">대진표 보기</button>` : ''}</div>`;
+}
 window.api.onHome(render);
 window.api.onHomeIntro(intro);
 window.api.getHome().then(render);

@@ -1602,7 +1602,7 @@ function homeView() {
   // 🎬 v0.1.177 게임 시작 화면에 이번 판 두 팀(내전 · 팀이 짜인 판만) + 오늘 몇 번째 판인지
   const sd = sessionData, match = _homeMode === 'logo' && sd && sd.phase === 'teams' && sd.mode !== 'normal' && Array.isArray(sd.teamA) && Array.isArray(sd.teamB) && sd.teamA.length && sd.teamB.length
     ? { n: _todayGames != null ? _todayGames + 1 : 0 } : null;
-  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, online: liveList(), rooms: (() => { const sp = liveSpecRooms(); return rv.rooms.map(r => sp.has(String(r.name || '').slice(0, 30)) ? Object.assign({}, r, { spec: true }) : r); })(), room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
+  return { mode: _homeMode, match, day: dayKey(), me: account ? { name: account.gameName, tag: account.tagLine || '' } : null, online: liveList(), rooms: (() => { const sp = liveSpecRooms(); return rv.rooms.map(r => sp.has(String(r.name || '').slice(0, 30)) ? Object.assign({}, r, { spec: true }) : r); })(), room: rv.room, full: rv.full, ban: rv.ban, pub: rv.pub, gate: rv.gate, comm: rv.comm, tn: rv.tn, ready: rv.ready || !!room, slow: rv.slow, start: startView(), ver: app.getVersion() };
 }
 function sendHome() { if (homeWin && !homeWin.isDestroyed() && _homeLoaded) try { homeWin.webContents.send('home', homeView()); } catch (_) {} }
 async function homeRefresh() {   // 홈이 떠 있을 때만 30초마다 · 📉 v0.1.328 「접속 중」 칸을 빼서 접속 표시 전체(presence) 읽기 없앰(사장님: 홈을 띄운 사람마다 서버 전체 명단 · 95명이면 시간당 ~1.4MB · 운영진은 운영 보드 현황) — 방 안일 때 방 목록만
@@ -1941,7 +1941,7 @@ function roomsView() {
     rooms.push({ id, name: r.name, priv: !!r.priv, host: r.host || null, n: mine ? mem.length : (Number(r.n) || mem.length), members: mem.slice(0, 10), at: r.at || 0, mine, tm: !!r.tm });
   }
   rooms.sort((a, b) => b.mine - a.mine || b.n - a.n || b.at - a.at);
-  return { rooms, room: room ? { id: room.id, name: room.name, priv: room.priv } : null, me: config.myName || '', ready: !!(MIR.roomList && MIR.roomList.ready), slow: !room && _live && !(MIR.roomList && MIR.roomList.ready) && now - _liveAt > SLOW_MS, ban: banOn() ? { until: _ban.until, reason: _ban.reason, perm: _ban.until > 9e14 } : null, full: seatFull, pub: pubView(), gate: gateView(), comm: communityView() };
+  return { tn: tnBrief(), rooms, room: room ? { id: room.id, name: room.name, priv: room.priv } : null, me: config.myName || '', ready: !!(MIR.roomList && MIR.roomList.ready), slow: !room && _live && !(MIR.roomList && MIR.roomList.ready) && now - _liveAt > SLOW_MS, ban: banOn() ? { until: _ban.until, reason: _ban.reason, perm: _ban.until > 9e14 } : null, full: seatFull, pub: pubView(), gate: gateView(), comm: communityView() };
 }
 const broadcastRooms = () => broadcast('rooms', roomsView());
 // ⚡ v0.1.95: 방 노드 스트림 7개(session·lobby·host·normalLive·potgWait·potgRec·eogStats) → **방 하나에 스트림 1개**(rooms/{방})
@@ -2961,7 +2961,11 @@ async function tnLoad(force) {
     const st = await getJson(`${B}/${tid}/st.json`);
     if (tnBad(st)) throw new Error('st');
     const c = _tn.c[tid];
-    if (st !== 'live' && st !== 'done') { _tn.c[tid] = { t: { st }, at: now, lt: now }; out[tid] = { st }; return; }   // 준비 중 = 상태만
+    if (st !== 'live' && st !== 'done') {   // 준비 중 = 상태 + 이름만(🏆 v0.1.402 큐 서버 방 목록 「대회 준비 중 · 이름」)
+      let nm = c && c.t.st === st && typeof c.t.name === 'string' ? c.t.name : null;
+      if (nm == null) { const n = await getJson(`${B}/${tid}/name.json`).catch(() => null); nm = tnBad(n) ? '' : String(n || '').slice(0, 40); }
+      _tn.c[tid] = { t: { st, name: nm }, at: now, lt: now }; out[tid] = { st, name: nm }; return;
+    }
     if (!c || c.t.st !== st || (st === 'live' && (force || now - c.at >= TN_FULL_MS))) {
       const t = await getJson(`${B}/${tid}.json`);
       if (tnBad(t)) throw new Error('t');
@@ -2983,10 +2987,26 @@ function tnFetch(force) {
   if (_tn.fixed) return Promise.resolve(_tn.raw = _tn.fixed);   // 🧪 개발용(배포본엔 없음 · global.__tnDev.fix) = 서버 대신 정해 둔 대회 자료
   if (!force && _tn.at && Date.now() - _tn.at < 20000) return Promise.resolve(_tn.raw);
   if (_tn.busy) return _tn.busy;
-  _tn.busy = (async () => { try { _tn.raw = await tnLoad(force); _tn.at = Date.now(); } catch (_) {} finally { _tn.busy = null; } return _tn.raw; })();
+  _tn.busy = (async () => { try { _tn.raw = await tnLoad(force); _tn.at = Date.now(); } catch (_) {} finally { _tn.busy = null; } tnBriefPush(); return _tn.raw; })();
   return _tn.busy;
 }
 if (!app.isPackaged) global.__tnDev = { fix: raw => { _tn.fixed = raw || null; _tn.at = 0; } };
+// 🏆 v0.1.402 큐 서버(커뮤니티 서버 = 대회 중심) 방 목록이 비었을 때 「방 만들기」 대신 대회 안내(사장님: 운영진이 대회를 열고 앱이 자동으로 경기 방에 넣으니 「방이 없습니다 · 방 만들기」는 안 맞음)
+//   진행 중 → 준비 중 · 내 팀 있는 대회 먼저 · 이름·내 팀 이름만(준비 중 대회는 팀 명단을 안 받아 내 팀 모름)
+function tnBrief() {
+  if (!community) return null;
+  const me = account && account.puuid, L = [];
+  for (const [id, t] of Object.entries(_tn.raw || {})) {
+    if (!t || (t.st !== 'live' && t.st !== 'draft')) continue;
+    let team = null;
+    if (me && t.teams) for (const tm of Object.values(t.teams)) if (tm && tm.mem && tm.mem[me]) { team = String(tm.name || '').slice(0, 30) || '내 팀'; break; }
+    L.push({ id, name: String(t.name || '').slice(0, 40) || '대회', st: t.st, team });
+  }
+  L.sort((a, b) => (a.st === 'live' ? 0 : 1) - (b.st === 'live' ? 0 : 1) || (b.team ? 1 : 0) - (a.team ? 1 : 0) || a.name.localeCompare(b.name));
+  return { ready: !!_tn.at, list: L.slice(0, 3) };
+}
+let _tnBriefSig = '';
+function tnBriefPush() { const s = JSON.stringify(tnBrief()); if (s === _tnBriefSig) return; _tnBriefSig = s; try { if (!room) broadcastRooms(); sendHome(); } catch (_) {} }
 const TN_ROLE = { cap: 0, '': 1, sub: 2 };
 async function tourneyView(force) {
   const raw = (await tnFetch(force)) || {}, me = account ? account.puuid : null, cur = serCfg(lobbyRaw && lobbyRaw.series);

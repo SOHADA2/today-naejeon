@@ -151,13 +151,28 @@ function pubCard() {   // 🔒 v0.1.253 내전 기록 공개 동의 안 함 = �
     + '<span>동의하면 내전 전적이 앱을 쓰는 다른 사람에게 보이고 내전에 참가할 수 있습니다 · 지금은 보기만</span><button class="ui-btn-gold" id="rm-pubgo">동의하고 참가하기</button></div>');
   el('rm-pubgo').onclick = async () => { if (await window.tnPubAsk()) { const w = await window.api.pubSet(true).catch(() => null); if (!w || !w.ok) rmErr('동의를 저장하지 못했습니다 · 잠시 뒤 다시 눌러 주세요'); } };
 }
+// 🏆 v0.1.402 큐 서버 방 목록이 비었을 때 = 대회 안내(진행 중 · 준비 중 · 없음) — 방 만들기 버튼 없음 · 홈 창(home.js)도 같은 문구
+function tnEmptyText(T) {
+  const x = T && T.list && T.list[0];
+  if (!x) return { en: 'TOURNAMENT', t: T && T.ready === false ? '대회 정보를 불러오는 중입니다' : '열린 대회가 없습니다', s: ['운영진이 대회를 열면 이곳에 안내됩니다', '경기 방에는 앱이 자동으로 들어갑니다'] };
+  const live = x.st === 'live', more = T.list.length > 1 ? `다른 대회 ${T.list.length - 1}개도 있습니다` : null;
+  const s = live
+    ? (x.team ? [`내 팀 「${x.team}」 · 경기 방이 열리면 앱이 자동으로 들어갑니다`, '롤 클라이언트와 앱을 켜 두세요'] : ['참가 명단에 없으면 경기 방에 자동으로 들어가지 않습니다', '참가자라면 운영진에게 알려 주세요'])
+    : ['운영진이 팀과 대진을 준비하고 있습니다', '경기가 시작되면 앱이 자동으로 경기 방에 들어갑니다'];
+  if (more) s.push(more);
+  return { en: live ? 'TOURNAMENT · LIVE' : 'TOURNAMENT', t: `${live ? '대회 진행 중' : '대회 준비 중'} · ${x.name}`, s, tid: live ? x.id : null };
+}
+function tnEmptyHtml(T) {
+  const v = tnEmptyText(T);
+  return `<div class="rm-empty rm-tn"><span class="rm-pub-en">${v.en}</span><b class="rm-empty-t">${esc(v.t)}</b><span>${v.s.map(esc).join('<br>')}</span>${v.tid ? `<button id="rm-tnpage" class="ui-btn-gold" data-tid="${esc(v.tid)}">대진표 보기</button>` : ''}</div>`;
+}
 function renderRooms() {
   const D = roomData || { rooms: [] }, R = D.rooms || [];
-  el('rm-new').style.display = myName && R.length ? '' : 'none';
+  el('rm-new').style.display = myName && R.length && !D.tn ? '' : 'none';   // 🏆 v0.1.402 큐 서버(D.tn) = 방 만들기 없음(경기 방은 운영진이 열고 앱이 자동으로 넣음)
   const needPub = !!(myName && D.pub && D.pub.need), C = D.comm || null;
   if (window.tnGateMount) window.tnGateMount(el('rm-gate'), D.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸(목록이 다시 그려져도 넣던 코드 그대로)
   _commC = C; commHead(C);
-  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C]);
+  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C, D.tn || null]);
   if (sig === _rmSig) return;   // 같은 내용이면 다시 안 그림(입력 중인 비밀번호가 지워지지 않게)
   _rmSig = sig;
   const list = el('rm-list');
@@ -166,8 +181,10 @@ function renderRooms() {
   if (!myName) { list.innerHTML = '<div class="rm-empty"><span class="lb-wait">롤 클라이언트에 로그인하면 방에 들어갈 수 있습니다</span></div>'; return; }
   if (!R.length) {
     list.innerHTML = D.ready === false ? (D.slow ? '<div class="rm-empty"><b class="rm-empty-t">서버에 연결하지 못했습니다</b><span>인터넷 연결을 확인해 주세요<br>연결되면 자동으로 이어집니다</span></div>' : '<div class="rm-empty">방 목록을 불러오는 중입니다</div>')
+      : D.tn ? tnEmptyHtml(D.tn)
       : '<div class="rm-empty"><b class="rm-empty-t">아직 만들어진 방이 없습니다</b><span>방을 만들면 친구들 앱의 방 목록에 떠요<br>만든 사람이 방장입니다</span><button id="rm-new2" class="ui-btn-gold">＋ 방 만들기</button></div>';   // v0.1.196 처음 온 사람: 방을 만들면 어떻게 되는지 한 줄
     const b = el('rm-new2'); if (b) b.onclick = () => rmForm(true);
+    const tp = el('rm-tnpage'); if (tp) tp.onclick = () => window.api.openTourneyPage && window.api.openTourneyPage(tp.dataset.tid);
     return;
   }
   list.innerHTML = R.map(r => `<div class="rm-card${r.mine ? ' mine' : ''}"><div class="rm-row" data-rid="${esc(r.id)}">`

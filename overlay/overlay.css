@@ -486,6 +486,7 @@ footer { padding:7px 12px; font-size:10px; color:var(--mute); border-top:1px sol
 .brand-tx { min-width:0; }
 .brand-en, header .ttl { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 header .phase, header .win-btn { flex-shrink:0; }
+header #phase { display:none; }   /* 🧭 v0.1.402 머리 「대기실」·「방 목록」 표시 칸 숨김(사장님: 지금 어디인지 알려 주는 칸은 필요 없음 · 글자는 JS가 계속 바꿔도 안 보임) */
 @media (max-width: 340px) { .brand-en { display:none; } header { gap:8px; padding:0 10px; } .lb-mode-l { display:none; } .lb-seg { padding:8px 2px; font-size:12.5px; } .lb-sub .lb-seg { padding:6px 2px; font-size:12px; } }   /* 방식 버튼 4개(v0.1.60) — 좁은 폭에선 「이번 판 방식」 숨김 */
 .lb-hn { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }   /* flex 칸 안에선 …이 안 붙어서 안쪽 칸에 */
 @media (max-width: 340px) {   /* 좁은 폭: 이름 자리 확보 — 자리 번호 숨김·아이콘 축소 */
