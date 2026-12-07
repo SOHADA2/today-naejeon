@@ -92,6 +92,9 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   { const M = T.teams[teamIds[0]].mem; check('선수 등록 · 라인 저장', Object.keys(M).length === 4 && M.p0.r === 'cap' && M.p0.pos === 'TOP' && M.p1.pos === 'JUNGLE' && M.p2.pos === 'MIDDLE' && M.p3.r === 'sub' && M.p1.n === '나래' && Object.keys(T.teams[teamIds[1]].mem).length === 2, M); }
   check('팀에 넣은 사람은 명단에서 빠짐', (await js(`return document.querySelectorAll('#tn-plist [data-drag]').length`)) === 8);
   check('라인 칸에 이름', await js(`return /나래/.test(document.querySelector('.tn-zone.lane[data-pos="JUNGLE"][data-k="${teamIds[0]}"]').textContent)`));
+  await js(`document.querySelector('[data-tdv="dense"]').click()`); await sleep(300);   // 🗜️ 2026-12-08 팀이 많을 때 「간단히」(칸은 그대로 · 크기만)
+  check('🗜️ 팀 등록 「간단히」 = 라인 칸 그대로', await js(`return !!document.querySelector('.tn-grid.dense') && document.querySelectorAll('.tn-zone.lane[data-k="${teamIds[0]}"]').length === 5 && /나래/.test(document.querySelector('.tn-zone.lane[data-pos="JUNGLE"][data-k="${teamIds[0]}"]').textContent)`));
+  await js(`document.querySelector('[data-tdv="full"]').click(); localStorage.removeItem('tn-tdv')`); await sleep(300);
   // 팀장 = 왕관(나래) → 가람은 선수로
   await js(`document.querySelector('[data-ta="mcap"][data-p="p1"]').click()`); await sleep(450);
   T = await db('today/tourneys/' + tid); check('왕관 = 팀장은 한 명', T.teams[teamIds[0]].mem.p1.r === 'cap' && T.teams[teamIds[0]].mem.p0.r === '', T.teams[teamIds[0]].mem);
@@ -306,7 +309,7 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     const pts = await db('today/tourneys/' + ih + '/pts') || {}, ga = Object.values(pts).find(p => p.n === '가람') || {};
     check('명단 붙여넣기 = 동의한 14명', Object.keys(pts).length === 14, Object.keys(pts).length);
     check('명단 포지션 = 주 정글·부 미드', ga.p1 === 'JUNGLE' && ga.p2 === 'MIDDLE', ga);
-    { const msg = await js(`return (document.querySelector('.tn-paste') || {}).innerText || ''`); check('명단 결과 = 동의 전·못 찾음 알려 줌', /동의 전[\s\S]*동의안함/.test(msg) && /못 찾음[\s\S]*없는사람/.test(msg), msg.slice(-160)); }
+    { const msg = await js(`return (document.querySelector('.tn-pmsg') || {}).innerText || ''`); check('명단 결과 = 동의 전·못 찾음 알려 줌(붙여넣기 칸 밖 · 못 찾은 사람이 있으면 칸은 펼친 채)', !!(await js(`return (document.querySelector('details.tn-paste') || {}).open`)) && /동의 전[\s\S]*동의안함/.test(msg) && /못 찾음[\s\S]*없는사람/.test(msg), msg.slice(-160)); }
     await js(`document.querySelector('[data-tv="ih"]').click()`); await sleep(400);
     check('판 짜기 = 자동 1경기(14명 → 10명)', /1판째 짜기/.test(await js(`return document.getElementById('tn-detail').innerText`)) && (await js(`return document.querySelector('select[data-ih="k"]').options[0].textContent`)) === '자동(1경기)');
     await js(`document.querySelector('[data-ta="ihgen"]').click()`); await sleep(1500);
@@ -346,7 +349,17 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
     t3 = await db('today/tourneys/' + ih);
     check('마지막 판 지우기 = 2판째만', !(t3.matches || {}).r2m0 && !(t3.teams || {}).r2m0a && !!(t3.matches || {}).r1m0);
     await js(`document.querySelector('[data-ta="ihdel"]').click()`); await sleep(800);
-    check('결과 있는 판은 안 지움', !!((await db('today/tourneys/' + ih + '/matches')) || {}).r1m0); }
+    check('결과 있는 판은 안 지움', !!((await db('today/tourneys/' + ih + '/matches')) || {}).r1m0);
+    // 🧰 2026-12-08 많은 인원·대회 운영(사장님) = 경기 목록 보기 · 참가자 표 찾기·거르기 · 사람 탭 거르기
+    await js(`localStorage.setItem('tn-opv', 'list'); document.querySelector('[data-tv="matches"]').click()`); await sleep(400);
+    check('📋 경기 진행 = 목록 보기(한 줄에 한 경기)', await js(`return !!document.querySelector('.op-rd.cur .op-ls .op-l[data-bm]') && !document.querySelector('.op-rd.cur .lv-m')`));
+    await js(`localStorage.setItem('tn-opv', 'card'); document.querySelector('[data-tv="matches"]').click()`); await sleep(400);
+    check('📋 카드 보기로 되돌림', await js(`return !!document.querySelector('.op-rd.cur .lv-m') && !document.querySelector('.op-ls')`));
+    await js(`localStorage.removeItem('tn-opv'); const b = document.querySelector('[data-tv="pts"]'); if (b) b.click()`); await sleep(500);
+    check('🔎 참가자 표 = 찾기(맞는 줄만 남음 · 지우면 다시 다 보임)', await js(`const q = document.getElementById('tn-pfq'), R = () => [...document.querySelectorAll('.tn-pt tbody tr')], all = R().length; if (!q || all < 6) return false; q.value = R()[0].dataset.n; q.oninput(); const hit = R().filter(r => !r.hidden).length; q.value = ''; q.oninput(); return hit >= 1 && hit < all && R().every(r => !r.hidden)`), await js(`return document.querySelectorAll('.tn-pt tbody tr').length + ' ' + !!document.getElementById('tn-pfq')`));
+    check('🔎 참가자 표 = 설명은 접힘(10명 넘음) · 머리줄 고정', await js(`const d = document.querySelector('details.tn-intro'); return !!d && !d.open && getComputedStyle(document.querySelector('.tn-pt thead th')).position === 'sticky'`));
+    await js(`document.querySelector('nav.tabs button[data-t="people"]').click()`); await sleep(300);
+    check('👥 사람 탭 = 거르기(수와 줄 수가 같음 · 대회 칸)', await js(`const b = document.querySelector('#ppl-f [data-pplf="tm"]'); if (!b) return false; const n = Number(b.querySelector('b').textContent); b.click(); const ok = n > 0 && document.querySelectorAll('#ppl tr[data-k]').length === n && !document.getElementById('ppl-th').hidden; document.querySelector('#ppl-f [data-pplf="all"]').click(); return ok`), await js(`return document.getElementById('ppl-f').innerText`)); }
   check('화면 오류 없음', errs.length === 0, errs.slice(0, 3));
   console.log(`운영 보드 대회 시험 ${ok + bad}건 · 통과 ${ok} · 실패 ${bad}`);
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
