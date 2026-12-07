@@ -679,7 +679,7 @@ async function lolInvTick() {
     const r = await bridge.lcuRaw('GET', '/lol-lobby/v2/received-invitations').catch(() => null);
     const inv = lolOk(r) && Array.isArray(r.data) ? r.data.find(x => x && x.state === 'Pending' && _hostSid && String(x.fromSummonerId) === _hostSid.sid) : null;
     let nv = inv ? { id: inv.invitationId || inv.id, from: hostRec.name || inv.fromSummonerName || '방장' } : null;
-    if (nv && config.lolAutoAccept !== false) {   // 🎮 v0.1.188 방장 초대 자동 수락(팀 정할 때 방장 앱이 롤 로비를 새 다리로 다시 만들고 초대함 · ⚙ 설정에서 끔)
+    if (nv && (config.lolAutoAccept !== false || lolLocked())) {   // 🎮 v0.1.188 방장 초대 자동 수락(팀 정할 때 방장 앱이 롤 로비를 새 다리로 다시 만들고 초대함 · ⚙ 설정에서 끔)
       const a = await bridge.lcuRaw('POST', `/lol-lobby/v2/received-invitations/${encodeURIComponent(nv.id)}/accept`).catch(() => null);
       if (lolOk(a)) { console.log('[lol] 방장 롤 초대 자동 수락'); _seatDone = null; _seatTries = 0; _seatKey = null; nv = null; }   // 새 방이라 자리 이동을 다시
     }
@@ -696,7 +696,7 @@ async function lolRememberMade(map) { const cur = await lolCurLobby().catch(() =
 const lolMadeMap = cur => cur && cur.partyId && config.lolMade && config.lolMade.partyId === cur.partyId ? config.lolMade.map : null;
 async function lolRemakeTick() {
   const s = sessionData;
-  if (!config.isHost || !room || inGame || config.lolRemake === false || !bridge || !bridge.lcuRaw) return;
+  if (!config.isHost || !room || inGame || (config.lolRemake === false && !lolLocked()) || !bridge || !bridge.lcuRaw) return;
   if (!s || s.phase !== 'teams' || !s.teamsFormedAt || s.mode === 'normal') return;
   const key = String(s.teamsFormedAt); if (_lolMadeFor === key) return;
   if (Date.now() - s.teamsFormedAt > 90000) { _lolMadeFor = key; return; }
@@ -839,7 +839,7 @@ ipcMain.handle('lol-accept', async () => {
 let _seatKey = null, _seatTries = 0, _seatAt = 0, _seatDone = null;
 function autoSeat() {
   const s = sessionData, me = config.myName;
-  if (config.autoSeat === false || inGame || lobbyPhase !== 'Lobby' || lobbyCustom !== true || lobbySeat == null || !s || s.phase !== 'teams' || !lastFormed || !me) return;
+  if ((config.autoSeat === false && !lolLocked()) || inGame || lobbyPhase !== 'Lobby' || lobbyCustom !== true || lobbySeat == null || !s || s.phase !== 'teams' || !lastFormed || !me) return;
   const t = teamOf(s, me), want = t === 'teamA' ? 1 : t === 'teamB' ? 2 : (s.spectators || []).some(n => norm(n) === norm(me)) ? 'spec' : null;
   if (want == null) return;
   const key = String(lastFormed) + '|' + (s.lolMapAt || '');   // v0.1.215 방 안에서 다리를 바꾸면(lolMapAt) 자리를 한 번 더 확인
@@ -3028,6 +3028,8 @@ const tnSeries = () => { const sc = lobbyRaw && lobbyRaw.series; return sc && sc
 const TM_PRE = 'tm_';
 const tmRid = (tid, mid) => TM_PRE + String(tid) + '_' + String(mid);
 const tmRoomOn = () => !!(room && String(room.id).startsWith(TM_PRE));
+// 🔒 v0.1.401 큐 서버(커뮤니티 서버 = 대회 중심)·대회 경기 방 = 롤 자리 자동 이동·롤 로비 자동으로 만들기·방장 초대 자동 수락을 설정과 상관없이 늘 켬(사장님: 한 사람이 꺼 두면 대회가 안 돌아감) · ⚙ 설정에서도 숨김(settingsView locked)
+const lolLocked = () => !!community || tmRoomOn();
 const _tmLeft = {};
 let _tmAuto = false, _tmJoinAt = 0, _tmFetchAt = 0, _tmStartBusy = false, _tmVoteAt = 0;
 // 🏟️ v0.1.362 자동 입장 빠르게·흔들리지 않게(사장님: 운영 보드에서 진행했을 때 애들 옮기는 속도가 엄청 느림 · 12-03 기록으로 원인 셋)
@@ -5569,7 +5571,7 @@ async function dcMove(moves, label, guild) {
 }
 const DC_WHY = { 'not in voice': '음성 채널에 없음', 'not near': '다른 채널에 있음', 'no team channel': '1팀·2팀 채널 없음', 'no lobby channel': '대기 채널 없음', 'not in team channel': null };
 // 🎧 v0.1.400 운영자가 디스코드 서버를 정한 커뮤니티(큐 등 · 디스코드 필수) · 대회 경기 방 = 방장 설정 「음성 채널 자동 나누기」를 안 봄(1팀 팀장이 예전에 꺼 뒀어도 늘 옮김) · 설정 칸도 숨김
-const dcMoveForced = () => !!_commDc || tmRoomOn();
+const dcMoveForced = () => !!_commDc || lolLocked();
 async function dcVoiceTick() {   // 방장 앱만 · pollSession마다
   if (_dcBusy || !config.isHost || (config.discordMove === false && !dcMoveForced()) || !room || !potg) return;
   const s = sessionData; if (!s) return;
@@ -5636,7 +5638,7 @@ ipcMain.handle('discord-unlink', () => { config.discordGuild = null; saveConfig(
 const dcRoomView = () => { if (!room) return null; try { const i = dcRoomInfo(lobbyView().members); return i ? { gid: i.id, name: i.name, code: i.inv || null, ch: (_dcMember && _dcMember.g === i.id && _dcMember.lobby) || null } : null; } catch (_) { return null; } };   // ⚙ 「이 방 디스코드」(v0.1.157 · 칩을 ✕로 닫아도 여기서)
 const dcView = () => ({ room: dcRoomView(), invite: dcInvOf(), app: !!(discord && discord.appId), on: !!(discord && discord.ready), name: (discord && discord.user && discord.user.name) || null, guild: dcGuildOf() ? dcGuildOf().name || '서버' : null, fixed: !!_commDc, connecting: !!_dcConn });   // 🏘️ v0.1.349 fixed = 운영자가 정한 커뮤니티 서버
 // ⚙️ 설정(v0.1.39) — 왼쪽·오른쪽 창의 ⚙ 버튼 · 효과음(켜기·크기)·클라 옆에 붙이기·오른쪽 패널·✕ 닫을 때 묻기
-const settingsView = () => ({ tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew, staff: _staff });   // 🛠️ staff = 운영 메뉴(운영진만)
+const settingsView = () => ({ locked: !!community, tutorialSeen: !!config.tutorialSeen, tutorialDc: !!config.tutorialDc, dcNudgeOff: !!config.dcNudgeOff, autoSeat: config.autoSeat !== false, sfxOn: config.sfxOn !== false, sfxVol: typeof config.sfxVol === 'number' ? config.sfxVol : 1, dock: config.dock !== false, sidePanel: config.sidePanel !== false, closeAsk: config.closeAsk !== false, autoLaunch: config.autoLaunch !== false, lolRemake: config.lolRemake !== false, lolAutoAccept: config.lolAutoAccept !== false, lolPing: config.lolPing !== false, chatFilter: config.chatFilter !== false, chatMute: Array.isArray(config.chatMute) ? config.chatMute : [], hotkey: TOGGLE_HOTKEY, discordRpc: config.discordRpc !== false, discordMove: config.discordMove !== false, discord: dcView(), pub: pubView(), gate: gateView(), comm: communityView(), inqNew: _inqNew, staff: _staff });   // 🛠️ staff = 운영 메뉴(운영진만)
 function broadcastSettings() { const v = settingsView(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('settings', v); }
 ipcMain.handle('settings-get', () => { staffCheck(false, 30e3).catch(() => {}); return settingsView(); });   // 🛠️ 설정을 열 때 운영 메뉴도 확인(30초 안에 본 건 그대로 · 바뀌면 열린 설정 화면이 바로 다시 그려짐)
 // 🧭 v0.1.228 홈 화면(롤 없이 켬)에서도 사용법을 볼 수 있게 — 홈 「사용법 둘러보기」 = 숨겨 둔 왼쪽 창만 홈 가운데 위에 띄움(_tutHome) · 닫으면(tutorial-done · 창 ✕/–) 다시 숨기고 합친 자리로

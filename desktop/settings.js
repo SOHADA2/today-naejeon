@@ -69,20 +69,18 @@
         + `<div class="tn-row tn-vol${S.sfxOn ? '' : ' off'}"><span class="tn-row-tx"><b>크기</b></span><input type="range" min="0" max="100" step="5" value="${Math.round(S.sfxVol * 100)}" class="tn-range" ${S.sfxOn ? '' : 'disabled'}><span class="tn-vol-n num">${Math.round(S.sfxVol * 100)}</span></div>`)}
       ${grp('창', tog('dock', '롤 클라이언트 옆에 붙이기', '끄면 창이 따로 떠 있습니다')
         + tog('sidePanel', '오른쪽 창 보이기', '홈·기록·프로필·증강')
-        + tog('closeAsk', '✕ 누르면 숨길지 묻기', '끄면 묻지 않고 숨깁니다')
-        + tog('autoLaunch', '윈도우 시작할 때 켜기', '트레이에 켜 두고 롤을 켜면 나타납니다')
-        + row('왼쪽 창 켜기·끄기', '단축키', `<span class="tn-key num">${esc(S.hotkey)}</span>`))}
+        + tog('autoLaunch', '윈도우 시작할 때 켜기', '트레이에 켜 두고 롤을 켜면 나타납니다'))}
       <div class="tn-foot"><button class="tn-btn tn-tut" data-act="tut">사용법 다시 보기</button><button class="tn-quit" data-act="quit">완전히 종료</button></div>`;
   }
   function tabGame() {
     const mute = (S.chatMute || []).length;
     return grp('대기실 채팅', tog('chatFilter', '욕설 가리기', '욕설을 ●로 · 내 화면에서만')
         + (mute ? row(`말을 숨긴 사람 ${mute}명`, '채팅 줄 「숨기기」로 숨김', '<button class="tn-btn" data-act="unmute">다시 보기</button>') : ''))
-      + grp('롤 클라이언트', tog('autoSeat', '팀 자리로 자동 이동', '롤 로비에서 내 자리를 1팀·2팀으로',
+      + grp('롤 클라이언트', (S.locked ? row('자리 이동 · 롤 로비 · 초대 수락', '이 서버는 대회 진행을 위해 늘 자동', '', '', '팀이 정해지면 롤 로비를 자동으로 만들고 초대하며, 초대는 바로 수락되고 내 자리도 1팀·2팀으로 옮겨집니다. 한 사람이라도 끄면 대회가 멈춰서 이 서버에서는 끌 수 없습니다.') : tog('autoSeat', '팀 자리로 자동 이동', '롤 로비에서 내 자리를 1팀·2팀으로',
           '팀이 정해지면 롤 사용자 설정 게임 방에서 내 자리를 1팀·2팀·관전석으로 옮깁니다(롤의 「팀 참가」 버튼과 같은 동작 · 내 자리만). 한 번 옮긴 뒤 직접 바꾸면 그대로 둡니다.')
         + tog('lolRemake', '롤 로비 자동으로 만들기', '방장 · 팀이 정해지면 만들고 초대',
           '방장일 때 · 내전 팀이 정해지면 그 판 다리(드래프트 = 선픽이 아닌 팀장이 고름 · 나머지 = 무작위)로 롤 로비(사용자 설정 게임)를 만들고(이미 있으면 다시 만듦) 그 판 사람 전원을 초대합니다. 큐 잡는 중이나 게임 중엔 건드리지 않습니다.')
-        + tog('lolAutoAccept', '방장 초대 자동 수락', '방장이 롤 로비를 다시 만들면 바로 들어감')
+        + tog('lolAutoAccept', '방장 초대 자동 수락', '방장이 롤 로비를 다시 만들면 바로 들어감'))
         + tog('lolPing', '롤 화면에서 핑', 'Alt + 끌기 · 방 사람에게 보임',
           '롤 클라이언트(게임 밖)에서 Alt + 왼쪽 버튼을 누른 채 끌면 핑 바퀴가 뜹니다. 방 사람 모두의 롤 화면 같은 자리에 보입니다. 그 Alt+클릭은 롤에 눌리지 않습니다. 끄면 롤의 Alt+클릭이 원래대로 동작합니다.'));
   }
@@ -96,7 +94,7 @@
       : row(D.guild ? `서버 · ${esc(D.guild)}` : '디스코드 서버', D.guild ? '팀이 정해지면 1팀·2팀 채널로' : '봇을 우리 서버에 넣고 연결', `<button class="tn-btn" data-act="dcgo" ${D.connecting ? 'disabled' : ''}>${D.connecting ? '고르는 중' : D.guild ? '바꾸기' : '서버 연결'}</button>`)
       + (invEdit ? `<div class="tn-row tn-row-act"><input class="tn-inv-in" placeholder="https://discord.gg/…  (비우면 지움)" value="${D.invite ? 'https://discord.gg/' + esc(D.invite) : ''}" maxlength="80"><button class="tn-btn" data-act="dcinvsave">저장</button></div>`
         : row('초대 링크', D.invite ? `discord.gg/${esc(D.invite)}` : '서버에 없는 방 사람에게 「들어가기」', `<button class="tn-btn" data-act="dcinv">${D.invite ? '바꾸기' : '넣기'}</button>`, '', D.invite ? '서버에 없는 방 사람에게 「들어가기」 버튼이 보입니다' : '')))
-      + (D && D.fixed ? '' : tog('discordMove', '음성 채널 자동 나누기', '팀이 정해지면 1팀·2팀 채널로',
+      + (D && D.fixed || S.locked ? '' : tog('discordMove', '음성 채널 자동 나누기', '팀이 정해지면 1팀·2팀 채널로',
           '내가 방장일 때 팀이 정해지면 디스코드 음성 채널 「1팀」「2팀」으로 옮기고, 게임이 끝나면 원래 채널로 모읍니다. 서버에 투데이 내전 봇과 「1팀」「2팀」 음성 채널이 있어야 하고, 음성 채널에 들어와 있고 디스코드 앱을 켠 사람만 옮깁니다.')) : '';
     return st + grp('지금 방', room)
       + grp('내 디스코드', tog('discordRpc', '내 상태 보이기', '디스코드 프로필에 대기실·내전 중',
