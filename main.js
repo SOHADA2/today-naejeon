@@ -614,9 +614,23 @@ const srPickOf = p => SR_PICKS[p] ? Number(p) : SR_PICK_DEF;
 const lobbyGame = () => ({ game: lobbyRaw && lobbyRaw.game === 'sr' ? 'sr' : 'mayhem', pick: srPickOf(lobbyRaw && lobbyRaw.srPick) });   // 지금 대기실에서 고른 내전 게임
 const sessGame = s => ({ game: s && s.lolGame === 'sr' ? 'sr' : 'mayhem', pick: srPickOf(s && s.srPick) });   // 이 판(팀이 정해질 때 적은 것)
 const gameFields = () => { const g = lobbyGame(); return g.game === 'sr' ? { lolGame: 'sr', srPick: g.pick, lolMap: null } : { lolGame: null, srPick: null }; };
+// 👁️ v0.1.412 대회 경기 방 = 관전 지연 켬(사장님: 경기 방에 들어온 사람이 관전석으로 초대돼 지연 없이 봄 = 고스팅 위험) · 일반 내전 방은 그대로(지연 없음)
+//   롤이 지연 켠 로비를 거절하면(lolLobbyPost) 이 실행 동안은 지연 없이 만듦 = 대회가 멈추지 않게
+let _specDelayOff = false;
+const specDelay = () => !_specDelayOff && tmRoomOn();
+async function lolLobbyPost(name, map, sg) {   // 롤 로비 만들기 = 방 이름 → 영문 이름(이름 때문에 거절) → 관전 지연 없이
+  const post = n => bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody(n, map, sg)).catch(() => null);
+  let r = await post(name);
+  if (!lolOk(r)) r = await post('TODAY IN-HOUSE');
+  if (!lolOk(r) && specDelay()) {
+    _specDelayOff = true; const r2 = await post(name);
+    if (lolOk(r2)) { console.log('[lol] 관전 지연을 켠 채로는 롤 로비를 못 만들어 지연 없이 만듦'); r = r2; } else _specDelayOff = false;
+  }
+  return r;
+}
 const lolLobbyBody = (name, map, sg) => sg && sg.game === 'sr'
-  ? { customGameLobby: { configuration: { gameMode: 'CLASSIC', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: srPickOf(sg.pick) }, spectatorPolicy: 'AllAllowed', spectatorDelayEnabled: false, teamSize: 5, hidePublicly: true, aramMapMutator: 'NONE' }, lobbyName: name, hidePublicly: true, lobbyPassword: null }, queueId: srPickOf(sg.pick) }
-  : { customGameLobby: { configuration: { gameMode: 'KIWI', gameMutator: '', gameServerRegion: '', mapId: 12, mutators: { id: LOL_Q }, spectatorPolicy: 'AllAllowed', spectatorDelayEnabled: false, teamSize: 5, hidePublicly: true, aramMapMutator: LOL_MAPS.includes(map) ? map : lolRandMap() }, lobbyName: name, hidePublicly: true, lobbyPassword: null }, queueId: LOL_Q };
+  ? { customGameLobby: { configuration: { gameMode: 'CLASSIC', gameMutator: '', gameServerRegion: '', mapId: 11, mutators: { id: srPickOf(sg.pick) }, spectatorPolicy: 'AllAllowed', spectatorDelayEnabled: specDelay(), teamSize: 5, hidePublicly: true, aramMapMutator: 'NONE' }, lobbyName: name, hidePublicly: true, lobbyPassword: null }, queueId: srPickOf(sg.pick) }
+  : { customGameLobby: { configuration: { gameMode: 'KIWI', gameMutator: '', gameServerRegion: '', mapId: 12, mutators: { id: LOL_Q }, spectatorPolicy: 'AllAllowed', spectatorDelayEnabled: specDelay(), teamSize: 5, hidePublicly: true, aramMapMutator: LOL_MAPS.includes(map) ? map : lolRandMap() }, lobbyName: name, hidePublicly: true, lobbyPassword: null }, queueId: LOL_Q };
 // 지금 롤 로비(사용자 설정 게임)가 원하는 게임과 같은지(맵 11/12 · 협곡이면 픽 방식까지) — 모르면(값 없음) 같다고 봄
 const lolGameMatch = (cur, sg) => { if (!cur || cur.mapId == null) return true; if (sg.game === 'sr') return cur.mapId === 11 && (cur.queueId == null || Number(cur.queueId) === sg.pick); return cur.mapId === 12; };
 const lolOk = r => r && r.status >= 200 && r.status < 300;
@@ -657,8 +671,7 @@ ipcMain.handle('lol-lobby', async (_e, o) => {
   }
   if (!inCustom) {
     const name = String(room.name || '투데이 내전').slice(0, 24), map0 = lolRandMap();
-    let r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody(name, map0, sg)).catch(() => null);
-    if (!lolOk(r)) r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody('TODAY IN-HOUSE', map0, sg)).catch(() => null);   // 이름 때문에 거절되면 영문 이름으로
+    const r = await lolLobbyPost(name, map0, sg);
     if (!lolOk(r)) { console.log('[lol] 방 만들기 실패', sg.game, r && r.status, r && JSON.stringify(r.data).slice(0, 200)); return { ok: false, err: '롤 로비를 만들지 못했습니다' + (r && r.data && r.data.message ? ` (${r.data.message})` : '') }; }
     made = true; lobbyPhase = 'Lobby'; lobbyCustom = true;
     if (sg.game !== 'sr') await lolRememberMade(map0);   // v0.1.214 이 롤 로비 = 이 다리(팀 정할 때 다리가 같으면 그대로 씀)
@@ -793,8 +806,7 @@ async function lolRemakeDo(s) {   // true = 롤 로비 있음(만들었거나 �
   }
   if (lobbyPhase === 'Lobby') await bridge.lcuRaw('DELETE', '/lol-lobby/v2/lobby').catch(() => null);
   const sg = sessGame(s), map = LOL_MAPS.includes(s.lolMap) ? s.lolMap : lolRandMap(), name = String(room.name || '투데이 내전').slice(0, 24);
-  let r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody(name, map, sg)).catch(() => null);
-  if (!lolOk(r)) r = await bridge.lcuRaw('POST', '/lol-lobby/v2/lobby', lolLobbyBody('TODAY IN-HOUSE', map, sg)).catch(() => null);
+  const r = await lolLobbyPost(name, map, sg);
   if (!lolOk(r)) { console.log('[lol] 팀 확정 뒤 롤 로비 다시 만들기 실패', sg.game, r && r.status, r && JSON.stringify(r.data || '').slice(0, 160)); return false; }
   lobbyPhase = 'Lobby'; lobbyCustom = true; _seatDone = null; _seatTries = 0; _seatKey = null;
   if (sg.game !== 'sr') await lolRememberMade(map);

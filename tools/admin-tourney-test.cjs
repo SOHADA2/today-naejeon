@@ -209,9 +209,15 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   await js(`document.querySelector('.wz-bar [data-ta="st"][data-v="live"]').click()`); await sleep(500);
   check('대회 시작', (await db('today/tourneys/' + tid + '/st')) === 'live');
   // 🏟️ v0.1.349 경기 방 = 디스코드 경기 칸 번호(lobby/ds) · 모두 열기 = 1, 2 · 화면에 「디스코드 경기 n」
+  // 🔒 2026-12-08 경기 방 비공개 = 대회 설정에서 비밀번호 → 대회 칸엔 확인값(chk)만 · 여는 방 = priv + pw(앱 pwHash와 같은 sha256('{방}:{비밀번호}'))
+  await js(`window.__prompts.push('abcd12'); const b = document.querySelector('[data-ta="rpw"][data-v="set"]'); b && b.click()`); await sleep(700);
+  { const rp = await db('today/tourneys/' + tid + '/rpw');
+    check('🔒 경기 방 비공개로 = 대회 칸에 확인값만(비밀번호 글자 없음)', !!rp && /^[0-9a-f]{64}$/.test(rp.chk || '') && !JSON.stringify(rp).includes('abcd12') && /비공개/.test(await js(`return document.querySelector('.tn-set').textContent`)), rp); }
   await js(`const b = document.querySelector('[data-ta="rmall"]'); b && b.click()`); await sleep(900);
   { const RL = (await db('today/roomList')) || {}, ids = Object.keys(RL).filter(k => k.startsWith('tm_' + tid + '_')), ds = await Promise.all(ids.map(k => db('today/rooms/' + k + '/lobby/ds')));
-    check('🏟️ 경기 방 모두 열기 = 디스코드 칸 번호 1·2(겹치지 않음)', ids.length === 2 && ds.slice().sort().join() === '1,2', [ids, ds]); }
+    check('🏟️ 경기 방 모두 열기 = 디스코드 칸 번호 1·2(겹치지 않음)', ids.length === 2 && ds.slice().sort().join() === '1,2', [ids, ds]);
+    const h = id => require('crypto').createHash('sha256').update(id + ':abcd12').digest('hex');
+    check('🔒 비공개 대회 = 여는 방이 비공개 + 앱과 같은 비밀번호 값', ids.length === 2 && ids.every(id => RL[id].priv === true && RL[id].pw === h(id)), ids.map(id => [RL[id].priv, RL[id].pw])); }
   await js(`const b = [...document.querySelectorAll('[data-bm]')][0]; b && b.click()`); await sleep(500);
   check('🏟️ 경기 상세에 「디스코드 경기 n」', /디스코드 경기 [12]/.test(await js(`return document.getElementById('tn-detail').textContent`)));
   // 🏟️ 2026-12-06 대회 날 화면 = 흐름 막대(준비 → 체크인 → 경기 진행 → 마무리) · 체크인(팀별 출석) · 경기 진행(경기 카드 | 고른 경기) · 마무리

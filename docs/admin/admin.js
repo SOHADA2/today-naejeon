@@ -732,7 +732,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -860,14 +860,35 @@ async function tnDcClose(t, ids) {   // 경기 방을 지우기 전 = 그 방 �
 }
 const tmAutoKey = () => 'tn-tmauto:' + (COMM || '_') + ':' + (TSEL || '');   // 🩹 2026-12-06 서버·대회마다 따로(예전엔 한 칸이라 켜 둔 채 다른 대회·서버로 가면 거기서도 경기 방을 저절로 열었음)
 function tmAutoOn() { try { return !!TSEL && localStorage.getItem(tmAutoKey()) === '1'; } catch (_) { return false; } }
+// 🔒 2026-12-08 경기 방 비공개(사장님: 모르는 사람이 경기 방에 들어오면 롤 관전석으로 초대됨 → 비밀번호 방으로 열 수 있게)
+//   대회 칸 rpw = { chk, at } · chk = sha256('tnpw:{대회}:{비밀번호}') = 운영진끼리 같은 비밀번호를 넣었는지 확인용 · 비밀번호 글자는 서버에 안 둠(대회 칸은 로그인한 누구나 읽음) → 브라우저마다 localStorage
+//   방 목록 칸 pw = sha256('{방}:{비밀번호}') = 앱 pwHash와 같음 · 등록 선수(후보 포함)는 앱이 방 목록의 pw로 자동 입장(main tmJoinTick · 옛 앱도 됨) · 그 밖은 앱에서 비밀번호
+//   ⚠️ 이미 열린 방은 못 바꿈(방 사람 앱이 20초마다 자기가 들어올 때의 공개/비공개 값을 방 목록에 다시 씀) → 닫았다 다시 열기
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const tmPwKey = () => 'tn-tmpw:' + (COMM || '_') + ':' + (TSEL || '');
+const tmPwChk = pw => sha256(`tnpw:${TSEL}:${pw}`);
+const tmPwGet = () => { try { return localStorage.getItem(tmPwKey()) || ''; } catch (_) { return ''; } };
+const tmPwSet = pw => { try { if (pw) localStorage.setItem(tmPwKey(), pw); else localStorage.removeItem(tmPwKey()); } catch (_) {} };
+const tmPriv = t => !!(t && t.rpw && t.rpw.chk);
+async function tmPwFor(t, ask) {   // 공개 대회 = null · 비공개 = 비밀번호 글자 · 이 브라우저에 없으면 물어봄(ask) 또는 오류
+  if (!tmPriv(t)) return null;
+  let pw = tmPwGet(); if (pw && await tmPwChk(pw) === t.rpw.chk) return pw;
+  if (!ask) throw new Error('이 대회 경기 방은 비공개입니다 · 이 브라우저에 비밀번호가 없어 방을 열지 못했습니다(경기 방을 한 번 직접 열어 주세요)');
+  pw = (prompt('이 대회 경기 방은 비공개입니다.\n운영진이 정한 경기 방 비밀번호를 넣어 주세요(이 브라우저에 저장됩니다).', '') || '').trim();
+  if (!pw) throw new Error('비밀번호를 넣지 않아 방을 열지 않았습니다');
+  if (await tmPwChk(pw) !== t.rpw.chk) throw new Error('비밀번호가 다릅니다 · 대회 설정 「경기 방 공개」에서 다시 정할 수 있습니다');
+  tmPwSet(pw); return pw;
+}
+let _tmPwWarn = null;
 async function tmOpen(t, m, quiet) {   // 경기 방 하나 열기
   const R = TNC.resolve(t), M = R.matches[m.id] || m; if (!M.a || !M.b || M.state === 'done') return false;
+  const pv = await tmPwFor(t, !quiet);
   const multi = R.byRound[M.r - 1].matches.length > 1, rn = M.rn + (multi ? ` ${M.no}경기` : ''), id = tmRid(TSEL, M.id), now = Date.now();
   const name = `${rn} · ${M.ta.name} vs ${M.tb.name}`.slice(0, 40), PC = TNC.ptCfg(t), gm = t.pcfg && t.pcfg.game === 'aram' ? { game: null, srPick: null } : { game: 'sr', srPick: 3130 };   // 🗺️ 2026-12-04 안 정한 대회 = 협곡 토너먼트 교차 선택
   // 🏟️ v0.1.349 디스코드 경기 칸 번호(ds) = 지금 열린 이 대회 경기 방들이 안 쓰는 가장 작은 번호 · 다시 열면 원래 번호 · 앱이 그 번호 카테고리의 「대기」 채널로 안내
   const used = new Set(Object.entries(S.tml || {}).filter(([k]) => k !== id && S.tmr[k]).map(([, x]) => x && x.ds).filter(Boolean)); for (const x of Object.values(_tmDsNew)) used.add(x);
   let ds = (S.tml[id] && S.tml[id].ds) || _tmDsNew[id] || 0; if (!ds) { ds = 1; while (used.has(ds)) ds++; } _tmDsNew[id] = ds;
-  await api('PUT', `${CT}/roomList/${id}`, { name, priv: false, host: '', by: String(ME.name || '운영진').slice(0, 40), at: now, seen: now, n: 0, mem: '', tm: `${TSEL}|${M.id}` });
+  await api('PUT', `${CT}/roomList/${id}`, Object.assign({ name, priv: !!pv, host: '', by: String(ME.name || '운영진').slice(0, 40), at: now, seen: now, n: 0, mem: '', tm: `${TSEL}|${M.id}` }, pv ? { pw: await sha256(`${id}:${pv}`) } : {}));
   await api('PATCH', `${CT}/rooms/${id}/lobby`, Object.assign({ series: { bo: [3, 5].includes(Number(M.bo)) ? Number(M.bo) : 1, a: M.ta.name, b: M.tb.name, tid: TSEL, mid: M.id, ta: M.a, tb: M.b, tn: String(t.name).slice(0, 30), rn: rn.slice(0, 20) }, mode: 'manual', thold: null, tready: null, tside: null, ds }, gm));
   await tnDcOpen(t, M, id, rn).catch(() => {});   // 🏟️ 디스코드 팀 채널
   if (!quiet) await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: name });
@@ -876,7 +897,9 @@ async function tmOpen(t, m, quiet) {   // 경기 방 하나 열기
 async function tmAutoOpen() {   // 「자동으로 열기」 = 이 화면이 열려 있는 동안 두 팀이 정해진 경기 방을 엶
   const t = TSEL && S.tn[TSEL]; if (!t || t.st !== 'live' || !tmAutoOn()) return;
   const R = TNC.resolve(t); let n = 0;
-  for (const m of Object.values(R.matches)) if (m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]) { try { if (await tmOpen(t, m, true)) n++; } catch (_) {} }
+  const need = Object.values(R.matches).filter(m => m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]); if (!need.length) return;
+  try { await tmPwFor(t, false); } catch (e) { if (_tmPwWarn !== TSEL) { _tmPwWarn = TSEL; toast(e.message, true); } return; }   // 🔒 비공개 대회인데 이 브라우저에 비밀번호 없음 = 자동으로 못 엶(한 번만 알림)
+  for (const m of need) { try { if (await tmOpen(t, m, true)) n++; } catch (_) {} }
   if (n) { toast(`경기 방 ${n}개를 자동으로 열었습니다`); await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: `자동 ${n}개` }); _tmLoadAt = 0; tmLoad(true); }
 }
 function tmRoomHtml(t, m) {
@@ -888,8 +911,9 @@ function tmRoomHtml(t, m) {
   const regs = [];
   for (const side of ['a', 'b']) { const tm = t.teams[m[side]]; for (const [k, v] of Object.entries((tm && tm.mem) || {})) if (v) regs.push([k, `${tm.name} · ${v.n || k.slice(0, 6)}${v.r === 'cap' ? ' (팀장)' : v.r === 'sub' ? ' (후보)' : ''}`]); }
   const hostNm = L.host && L.host.name ? L.host.name : '없음';
+  const pvTx = r.priv ? '<span class="tag gold" title="등록 선수는 자동 입장 · 그 밖은 비밀번호">비공개</span>' : tmPriv(t) ? '<span class="tag" title="비공개로 정하기 전에 연 방입니다 · 닫았다 다시 열면 비공개로 열립니다">공개로 열림</span>' : '';
   const dsTx = L.ds || _tmDsNew[id] ? `<span class="tag" title="디스코드 서버에서 이름에 이 번호가 든 카테고리(예: 「경기 ${L.ds || _tmDsNew[id]}」)의 「대기」 채널로 선수를 안내합니다">디스코드 경기 ${L.ds || _tmDsNew[id]}</span>` : '';
-  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${dsTx}<span class="mute">방에 ${tnRoomN(id, r)}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
+  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${pvTx}${dsTx}<span class="mute">방에 ${tnRoomN(id, r)}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
     + `<div class="tr-a"><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}" title="두 팀이 다 안 모여도 5초 뒤 진영 줄다리기 → 시작(방에 있는 등록 선수로)">지금 시작</button>`
     + (L.thold ? `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="0">다시(자동 시작)</button>` : `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="1" title="다 모여도 자동으로 시작하지 않음">멈춤</button>`)
     + `<select data-tmhost="${esc(m.id)}" title="롤 로비를 만들고 결과를 기록하는 방장 · 비우면 1팀(대진표 왼쪽) 팀장"><option value="">방장: 자동(${esc(hostNm)})</option>${regs.map(([k, n]) => `<option value="${esc(k)}"${L.thost === k ? ' selected' : ''}>방장: ${esc(n)}</option>`).join('')}</select>`
@@ -1129,11 +1153,13 @@ function renderTourDetail() {
   const doneRooms = t.st === 'live' && hasM && Object.keys(S.tmr).some(id => { const m2 = R && R.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
   const setRow = (lab, body, help) => `<div class="tn-sr"><span class="lb">${lab}</span><div class="bd">${body}</div>${help ? `<small>${help}</small>` : ''}</div>`;
   let h = `<div class="sec card tn-hd"><div class="tn-hd-t"><span class="en">TOURNAMENT</span><h2><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span></h2>`
-    + `<div class="meta"><span>${TN_FMT[t.fmt]}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
+    + `<div class="meta"><span>${TN_FMT[t.fmt]}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${tmPriv(t) ? '<span>경기 방 비공개</span>' : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
     + `<div class="tn-hd-r"><span class="tn-pk-slot"></span><button class="btn tn-setb${TSET ? ' on' : ''}" data-ta="tset">대회 설정 ${TSET ? '▴' : '▾'}</button></div>`
     + `<div class="tn-set${TSET ? '' : ' hide'}">`
     + setRow('게임', `<select class="tn-fl" data-tgame><option value="sr"${!(t.pcfg && t.pcfg.game === 'aram') ? ' selected' : ''}>협곡 · 토너먼트 교차 선택</option><option value="aram"${t.pcfg && t.pcfg.game === 'aram' ? ' selected' : ''}>아수라장</option></select>`, '경기 방의 롤 로비 게임 · 바꾸면 열린 경기 방에도 맞춤')
     + setRow('피어리스', `<select class="tn-fl" data-tfl><option value=""${!t.fearless ? ' selected' : ''}>끔</option><option value="soft"${t.fearless === 'soft' ? ' selected' : ''}>소프트 · 우리 팀이 쓴 챔피언</option><option value="hard"${t.fearless === 'hard' ? ' selected' : ''}>하드 · 두 팀이 쓴 챔피언</option></select>`, '3·5판 경기에서 앞 판에 쓴 챔피언 · 앱이 챔피언 선택 때 알려 주고 위반은 기록(롤 자체는 못 막음)')
+    + setRow('경기 방 공개', tmPriv(t) ? `<span class="tag gold">비공개</span><button class="btn sm" data-ta="rpw" data-v="show">비밀번호 보기</button><button class="btn sm" data-ta="rpw" data-v="set">비밀번호 바꾸기</button><button class="btn sm" data-ta="rpw" data-v="off">공개로</button>` : `<span class="tag">공개</span><button class="btn sm" data-ta="rpw" data-v="set">비공개로 · 비밀번호 정하기</button>`,
+      tmPriv(t) ? '등록 선수(후보 포함)는 비밀번호 없이 자동 입장 · 그 밖의 사람은 앱에서 비밀번호를 넣어야 들어옴 · 지금부터 여는 방에 적용(이미 열린 방은 닫았다 다시 열기)' : '공개 = 이 서버 사람 누구나 경기 방에 들어올 수 있고 들어오면 롤 로비 관전석으로 초대됩니다 · 비공개로 하면 등록 선수만 자동 입장')
     + setRow('이름', `<button class="btn sm" data-ta="rename">이름 바꾸기</button>`)
     + (t.st === 'live' && hasM ? setRow('경기 방', `<button class="btn sm" data-ta="rmall">모두 열기</button>${doneRooms ? '<button class="btn sm" data-ta="rmdone">끝난 경기 방 닫기</button>' : ''}`, '보통은 「다음 할 일」·자동 진행이 알아서 엽니다') : '')
     + setRow('디스코드', tnDcCfg() ? (t.dc && t.dc.hall ? `<span class="tag ok">대강당 열림</span><button class="btn sm" data-ta="dchall" data-v="0">대강당 닫기</button>` : `<button class="btn sm gold" data-ta="dchall" data-v="1">대강당 열기</button>`) : '<span class="mute">이 서버에 디스코드를 정하지 않았습니다</span>',
@@ -1753,6 +1779,12 @@ function tnAct(b) {
         await tnDcClose(t, ids).catch(() => {});   // 🏟️ 경기 채널 → 대강당 · 대강당은 남김(대회 설정 「대강당 닫기」)
         for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); }
         if (ids.length) await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); S.tmr = {}; S.tml = {}; } }, `「${TN_ST[v]}」(으)로 바꿨습니다`); }
+  if (a === 'rpw') { const v = b.dataset.v;   // 🔒 경기 방 공개/비공개(비밀번호)
+    if (v === 'show') { const pw = tmPwGet(); return tmPriv(t) && pw ? tmPwChk(pw).then(c => c === t.rpw.chk ? alert('경기 방 비밀번호: ' + pw + '\n\n운영진·중계진에게만 알려 주세요. 등록 선수는 비밀번호 없이 자동으로 들어갑니다.') : toast('이 브라우저에 저장된 비밀번호가 지금 것과 다릅니다 · 경기 방을 열 때 다시 묻습니다', true)) : toast('이 브라우저에는 비밀번호가 저장되어 있지 않습니다 · 정한 운영진에게 물어보세요', true); }
+    if (v === 'off') { if (!confirm('경기 방을 공개로 엽니다.\n지금부터 여는 방은 이 서버 사람 누구나 들어올 수 있습니다(이미 열린 방은 그대로).')) return; return tnDo(async () => { await api('PUT', tnP(TSEL, 'rpw'), null); tmPwSet(''); await logIt({ act: 'trpw', target: TSEL, name: t.name, reason: '공개' }); }, '지금부터 여는 경기 방은 공개입니다'); }
+    const pw = (prompt('경기 방 비밀번호(4~20자)\n등록 선수(후보 포함)는 비밀번호 없이 자동으로 들어갑니다. 운영진·중계진에게만 알려 주세요.', tmPwGet()) || '').trim(); if (!pw) return;
+    if (pw.length < 4 || pw.length > 20) return toast('비밀번호는 4~20자로 정해 주세요', true);
+    return tnDo(async () => { await api('PUT', tnP(TSEL, 'rpw'), { chk: await tmPwChk(pw), at: Date.now() }); tmPwSet(pw); _tmPwWarn = null; await logIt({ act: 'trpw', target: TSEL, name: t.name, reason: '비공개' }); }, '지금부터 여는 경기 방은 비공개입니다 · 이미 열린 방은 닫았다 다시 열어야 바뀝니다'); }
   if (a === 'dchall') { const on = b.dataset.v === '1';   // 🏟️ 디스코드 대강당 열기·닫기
     if (on) return tnDo(async () => { const j = await tnDc({ act: 'hall', tn: t.name, cat: t.dc && t.dc.cat, hall: t.dc && t.dc.hall }); if (!j || !j.hall) throw new Error('대강당을 만들지 못했습니다'); await tnDcSave(t, j); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '대강당 열기' }); }, '디스코드 대강당을 열었습니다 · 선수들에게 대강당으로 모이라고 알려 주세요');
     if (!confirm(`디스코드 「🏆 ${t.name}」 카테고리를 통째로 지웁니다(대강당 · 남은 경기 채널).\n들어가 있는 사람은 음성이 끊깁니다.`)) return;
@@ -1776,7 +1808,7 @@ function tnAct(b) {
   if (a === 'rmall') { const R2 = TNC.resolve(t), L2 = Object.values(R2.matches).filter(m => m.a && m.b && m.state !== 'done' && m.how !== 'bye' && !S.tmr[tmRid(TSEL, m.id)]);
     if (!L2.length) return toast('새로 열 경기 방이 없습니다(두 팀이 정해진 경기는 이미 열려 있음)');
     if (!confirm(`경기 방 ${L2.length}개를 엽니다.\n${L2.map(m => '· ' + m.rn + ' ' + m.ta.name + ' vs ' + m.tb.name).join('\n')}\n\n두 팀 선수 앱(롤·앱이 켜져 있으면)이 자기 경기 방으로 자동으로 들어가고, 다 모이면 30초 뒤 진영을 정해 시작합니다.`)) return;
-    return tnDo(async () => { for (const m of L2) await tmOpen(t, m, true); await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: `모두 ${L2.length}개` }); _tmLoadAt = 0; tmLoad(true); }, `경기 방 ${L2.length}개를 열었습니다`); }
+    return tnDo(async () => { await tmPwFor(t, true); for (const m of L2) await tmOpen(t, m, true); await logIt({ act: 'tmopen', target: TSEL, name: t.name, reason: `모두 ${L2.length}개` }); _tmLoadAt = 0; tmLoad(true); }, `경기 방 ${L2.length}개를 열었습니다`); }
   if (a === 'rmclose' || a === 'rmdone') { const R2 = TNC.resolve(t), ids = a === 'rmclose' ? [tmRid(TSEL, k)] : Object.keys(S.tmr).filter(id => { const m2 = R2.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
     if (!ids.length) return; if (!confirm(a === 'rmclose' ? '이 경기 방을 닫을까요?\n방에 있는 사람은 「운영자가 방을 닫았습니다」 안내와 함께 나갑니다(진행 중인 판이면 기록이 안 남을 수 있음).' : `끝난 경기 방 ${ids.length}개를 닫을까요?`)) return;
     return tnDo(async () => { await tnDcClose(t, ids).catch(() => {}); for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); } await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); _tmLoadAt = 0; tmLoad(true); }, '경기 방을 닫았습니다'); }
