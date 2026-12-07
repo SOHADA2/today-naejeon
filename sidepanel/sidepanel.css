@@ -395,14 +395,13 @@ button.sp-card:hover { border-color:var(--gold-line); }
    색 = 앱 남색 톤에 맞춰 채도 낮춘 값(--f 채움 · --l 글자·테두리) · 가운데 = 픽셀로 잼(위아래 3px씩) */
 .sc-tl.sc-bds { display:flex; gap:3px; margin-top:3px; overflow:hidden; }
 .sc-bd { flex:none; display:inline-block; box-sizing:border-box; height:15px; padding:0 5px; font-size:10px; line-height:13px; font-weight:600; letter-spacing:-0.01em; white-space:nowrap;
-  color:#F5EFE3; background:var(--f); border:1px solid var(--f); }
-.sc-bd i { font-style:normal; font-weight:500; opacity:.62; margin-right:3px; }
-.sc-bd.prev { color:var(--l); background:none; border-color:color-mix(in srgb, var(--l) 55%, transparent); }
-.sc-bd.prev i { opacity:.7; }
+  color:#12151A; background:var(--l); border:1px solid var(--l); }   /* v0.1.399 글자 = 검은색 고정 · 박스만 티어 색(사장님: 글자·테두리 같은 색이라 안 보임) */
+.sc-bd i { font-style:normal; font-weight:500; opacity:.55; margin-right:3px; }
+.sc-bd.prev { filter:saturate(.45) brightness(.82); }   /* 지난 시즌 = 같은 색 · 채도만 낮춤 */
 .b-iron { --f:#5a524f; --l:#a8998f; } .b-bronze { --f:#86563a; --l:#c99474; } .b-silver { --f:#5f6f7c; --l:#b3c0ca; } .b-gold { --f:#9c7a2e; --l:#e0bf6a; }
 .b-platinum { --f:#287d76; --l:#5cc6bb; } .b-emerald { --f:#24784f; --l:#52c98d; } .b-diamond { --f:#3d55b8; --l:#8aa2ff; } .b-master { --f:#7a43ad; --l:#c08ae8; }
 .b-grandmaster { --f:#a73a43; --l:#ef7c82; } .b-challenger { --f:#b8944a; --l:#f0d896; } .b-unranked { --f:#2a313a; --l:#7d8794; }
-.sc-bd.b-unranked { color:#9aa3ad; }
+.b-unranked { --l:#8a939e; }
 .t-iron { color:#9a8d84; } .t-bronze { color:#c08a6a; } .t-silver { color:#b4c0ca; } .t-gold { color:#e6c46a; }
 .t-platinum { color:#4fc0b4; } .t-emerald { color:#45c98a; } .t-diamond { color:#7d9bff; } .t-master { color:#c07ef0; }
 .t-grandmaster { color:#ef6a6f; } .t-challenger { color:#f4dd9c; } .t-unranked { color:var(--dim); font-weight:600; }
