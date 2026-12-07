@@ -257,6 +257,9 @@
           "pub": {
             ".validate": "newData.isNumber() && newData.val() >= 0"
           },
+          "pos": {
+            ".validate": "newData.isString() && newData.val().matches(/^(TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY)( (TOP|JUNGLE|MIDDLE|BOTTOM|UTILITY))?$/)"
+          },
           "app": {
             ".validate": "newData.isString() && newData.val().length <= 20"
           },

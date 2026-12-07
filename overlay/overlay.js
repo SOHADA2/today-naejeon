@@ -75,18 +75,26 @@ let roomData = null, _roomId = null, _rmSig = '', _pwFor = null, _rmPriv = false
 window.api.onRooms(applyRooms);
 function applyRooms(d) {
   roomData = d || null;
+  posAutoAsk(d);
   const id = d && d.room ? d.room.id : null;
   if (id !== _roomId) { _roomId = id; _today = null; _todayAt = 0; _pwFor = null; _rmSig = ''; }   // 방 바뀜 → 오늘 순위(방 이름별) 새로
   render();
+}
+// 🧭 2026-12-07 이미 기록 공개에 동의한 사람(포지션 기능 전) = 앱을 켠 뒤 한 번 포지션 창(나중에 = 이번 실행엔 다시 안 물음 · 방 목록 카드·⚙ 설정에 남음)
+let _posAsked = null;
+function posAutoAsk(d) {
+  if (!d || !d.pub || !d.pub.posAsk || d.pub.need || d.pub.pos || !myName || !window.tnPosEdit) return;   // 큐 서버(커뮤니티 서버)만
+  if (_posAsked === myName) return; _posAsked = myName;
+  setTimeout(() => { if (roomData && roomData.pub && !roomData.pub.need && !roomData.pub.pos) window.tnPosEdit('', {}); }, 1500);
 }
 function rmErr(msg) { const e = el('rm-err'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
 async function rmAct(fn) {
   rmErr('');
   let r = await fn().catch(e => ({ ok: false, err: String(e && e.message || e) }));
-  if (r && r.needPub) {   // 🔒 v0.1.253 기록 공개 동의 → 동의하면 그대로 이어서
-    if (!(await window.tnPubAsk())) { rmErr('기록 공개에 동의하면 내전에 참가할 수 있습니다'); return r; }
-    const w = await window.api.pubSet(true).catch(() => null);
-    if (!w || !w.ok) { rmErr('동의를 저장하지 못했습니다 · 잠시 뒤 다시 눌러 주세요'); return r; }
+  if (r && r.needPub) {   // 🔒 v0.1.253 기록 공개 동의 → 동의하면 그대로 이어서 · 🧭 2026-12-07 동의 뒤 주·부 포지션 창(tnPubFlow)
+    const f = await window.tnPubFlow();
+    if (!f) { rmErr('기록 공개에 동의하면 내전에 참가할 수 있습니다'); return r; }
+    if (f === 'fail') { rmErr('동의를 저장하지 못했습니다 · 잠시 뒤 다시 눌러 주세요'); return r; }
     r = await fn().catch(e => ({ ok: false, err: String(e && e.message || e) }));
   }
   if (r && !r.ok) { if (r.needPw) return r; rmErr(r.err || '잠깐 문제가 생겼습니다'); }
@@ -149,7 +157,13 @@ function pubCard() {   // 🔒 v0.1.253 내전 기록 공개 동의 안 함 = �
   const list = el('rm-list'); if (!list || list.querySelector('.rm-pub')) return;
   list.insertAdjacentHTML('afterbegin', '<div class="rm-pub"><span class="rm-pub-en">RECORD SHARING</span><b>내전 기록 공개 동의가 필요합니다</b>'
     + '<span>동의하면 내전 전적이 앱을 쓰는 다른 사람에게 보이고 내전에 참가할 수 있습니다 · 지금은 보기만</span><button class="ui-btn-gold" id="rm-pubgo">동의하고 참가하기</button></div>');
-  el('rm-pubgo').onclick = async () => { if (await window.tnPubAsk()) { const w = await window.api.pubSet(true).catch(() => null); if (!w || !w.ok) rmErr('동의를 저장하지 못했습니다 · 잠시 뒤 다시 눌러 주세요'); } };
+  el('rm-pubgo').onclick = async () => { if ((await window.tnPubFlow()) === 'fail') rmErr('동의를 저장하지 못했습니다 · 잠시 뒤 다시 눌러 주세요'); };
+}
+function posCard() {   // 🧭 2026-12-07 기록 공개는 동의했는데 주·부 포지션을 안 정한 사람 = 방 목록 맨 위 카드
+  const list = el('rm-list'); if (!list || list.querySelector('.rm-pos')) return;
+  list.insertAdjacentHTML('afterbegin', '<div class="rm-pub rm-pos"><span class="rm-pub-en">POSITION</span><b>주·부 포지션을 골라 주세요</b>'
+    + '<span>협곡 내전·대회에서 팀을 짜고 롤 로비 라인을 고를 때 씁니다</span><button class="ui-btn-gold" id="rm-posgo">포지션 고르기</button></div>');
+  el('rm-posgo').onclick = () => window.tnPosEdit && window.tnPosEdit('', {});
 }
 // 🏆 v0.1.402 큐 서버 방 목록이 비었을 때 = 대회 안내(진행 중 · 준비 중 · 없음) — 방 만들기 버튼 없음 · 홈 창(home.js)도 같은 문구
 function tnEmptyText(T) {
@@ -169,14 +183,15 @@ function tnEmptyHtml(T) {
 function renderRooms() {
   const D = roomData || { rooms: [] }, R = D.rooms || [];
   el('rm-new').style.display = myName && R.length && !D.tn ? '' : 'none';   // 🏆 v0.1.402 큐 서버(D.tn) = 방 만들기 없음(경기 방은 운영진이 열고 앱이 자동으로 넣음)
-  const needPub = !!(myName && D.pub && D.pub.need), C = D.comm || null;
+  const needPub = !!(myName && D.pub && D.pub.need), needPos = !!(myName && D.pub && D.pub.posAsk && !D.pub.need && !D.pub.pos), C = D.comm || null;
   if (window.tnGateMount) window.tnGateMount(el('rm-gate'), D.gate || null);   // 🛂🎟️ v0.1.298·299 방 목록 위 칸(목록이 다시 그려져도 넣던 코드 그대로)
   _commC = C; commHead(C);
-  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, C, D.tn || null]);
+  const sig = JSON.stringify([myName, R, _pwFor, D.ready, D.slow, needPub, needPos, C, D.tn || null]);
   if (sig === _rmSig) return;   // 같은 내용이면 다시 안 그림(입력 중인 비밀번호가 지워지지 않게)
   _rmSig = sig;
   const list = el('rm-list');
-  if (needPub) setTimeout(pubCard, 0);   // 🔒 v0.1.253 목록 맨 위 동의 카드(아래 그리기가 끝난 뒤)
+  if (needPub) setTimeout(pubCard, 0);
+  else if (needPos) setTimeout(posCard, 0);   // 🧭 2026-12-07   // 🔒 v0.1.253 목록 맨 위 동의 카드(아래 그리기가 끝난 뒤)
   if (C && C.ask) setTimeout(commCard, 0);   // 🏘️ v0.1.258 새로 설치 = 커뮤니티 고르기(동의 카드보다 위)
   if (!myName) { list.innerHTML = '<div class="rm-empty"><span class="lb-wait">롤 클라이언트에 로그인하면 방에 들어갈 수 있습니다</span></div>'; return; }
   if (!R.length) {

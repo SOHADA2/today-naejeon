@@ -100,6 +100,41 @@ window.tnPubAsk = () => window.tnConfirm('내전에 참가하려면 기록 공�
   + '보는 사람: 투데이 내전 앱을 쓰는 다른 사람\n'
   + '철회: ⚙ 설정 → 개인정보 → 동의 철회(철회하면 보기만 가능)\n\n'
   + '동의하지 않아도 방 목록·기록 보기·증강 가이드는 쓸 수 있습니다.', { title: '내전 기록 공개 동의', ok: '동의합니다', cancel: '나중에' });
+// 🧭 2026-12-07 주·부 포지션 고르기 창(사장님: 기록 공개 동의를 하고 나면 본인의 주·부 포지션을 정하게) — window.tnPosAsk(지금 값 "JUNGLE MIDDLE", {later}) → Promise<"주 부"|"주"|null>
+//   주 = 꼭 하나 · 부 = 하나 또는 「없음」 · 같은 칸은 못 고름 · Esc·「나중에」 = null · window.tnPubFlow() = 동의 창 → 저장 → 포지션을 아직 안 정했으면 이 창 → 저장 · true(동의함)/false
+(() => {
+  if (window.tnPosAsk) return;
+  const P = [['TOP', '탑'], ['JUNGLE', '정글'], ['MIDDLE', '미드'], ['BOTTOM', '원딜'], ['UTILITY', '서폿']];
+  window.tnPosAsk = (cur, o) => new Promise(done => {
+    o = o || {};
+    let [p1, p2] = String(cur || '').split(' '); if (!P.some(x => x[0] === p1)) p1 = ''; if (!P.some(x => x[0] === p2) || p2 === p1) p2 = '';
+    const wrap = document.createElement('div'); wrap.className = 'tn-mb';
+    const row = (k, lab) => `<div class="tn-pos-r"><span class="tn-pos-l">${lab}</span><div class="tn-pos-g" data-r="${k}">${P.map(([v, n]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}${k === 'p2' ? '<button type="button" data-v="" class="none">없음</button>' : ''}</div></div>`;
+    wrap.innerHTML = `<div class="tn-mb-card tn-pos-card" role="dialog" aria-modal="true"><span class="tn-mb-en">POSITION</span><b class="tn-mb-t">주 포지션 · 부 포지션</b><p class="tn-mb-m">협곡 내전·대회에서 팀을 짜고 롤 로비 라인을 고를 때 씁니다 · 언제든 ⚙ 설정에서 바꿀 수 있습니다</p>${row('p1', '주')}${row('p2', '부')}<div class="tn-mb-btns"><button class="ui-btn-ghost tn-mb-no">${o.later === false ? '취소' : '나중에'}</button><button class="ui-btn-gold tn-mb-ok">저장</button></div></div>`;
+    const ok = wrap.querySelector('.tn-mb-ok');
+    const paint = () => {
+      wrap.querySelectorAll('[data-r="p1"] button').forEach(b => b.classList.toggle('on', b.dataset.v === p1));
+      wrap.querySelectorAll('[data-r="p2"] button').forEach(b => { b.classList.toggle('on', b.dataset.v === p2 && (p2 || p1)); b.disabled = !!p1 && b.dataset.v === p1; });
+      ok.disabled = !p1;
+    };
+    wrap.querySelectorAll('.tn-pos-g button').forEach(b => b.onclick = () => { if (b.parentNode.dataset.r === 'p1') { p1 = b.dataset.v; if (p2 === p1) p2 = ''; } else p2 = b.dataset.v; paint(); });
+    const end = v => { document.removeEventListener('keydown', key, true); wrap.remove(); done(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null); } else if (e.key === 'Enter' && p1) { e.preventDefault(); e.stopPropagation(); end(p2 ? p1 + ' ' + p2 : p1); } };
+    ok.onclick = () => { if (p1) end(p2 ? p1 + ' ' + p2 : p1); };
+    wrap.querySelector('.tn-mb-no').onclick = () => end(null);
+    document.addEventListener('keydown', key, true);
+    paint(); (document.body || document.documentElement).appendChild(wrap);
+  });
+  window.tnPosEdit = async (cur, o) => { const api = window.api; if (!api || !api.posSet) return null; const v = await window.tnPosAsk(cur, o); if (!v) return null; const w = await api.posSet(v).catch(() => null); return w && w.ok ? v : null; };
+  window.tnPubFlow = async () => {
+    const api = window.api; if (!api || !api.pubSet) return false;
+    if (!(await window.tnPubAsk())) return false;
+    const w = await api.pubSet(true).catch(() => null);
+    if (!w || !w.ok) return 'fail';
+    if (w.posAsk && !w.pos) await window.tnPosEdit('', {});   // 큐 서버(커뮤니티 서버)만
+    return true;
+  };
+})();
 // ✍️ v0.1.195 이름 넣는 창 — window.tnPrompt(글, {title, ok, placeholder, max}) → Promise<글|null> · Enter = 확인 · Esc·바깥 = 취소 (tnConfirm과 같은 모양)
 (() => {
   if (window.tnPrompt) return;

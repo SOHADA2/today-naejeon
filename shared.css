@@ -254,6 +254,17 @@ body.can-fold #ov-min, body.can-fold #close, body.can-fold #s-min, body.can-fold
 @keyframes tnMbIn { from { opacity:0; } to { opacity:1; } }
 @keyframes tnMbCard { from { opacity:0; transform:translateY(6px) scale(0.98); } to { opacity:1; transform:none; } }
 .tn-mb-in { -webkit-app-region:no-drag; display:block; width:100%; box-sizing:border-box; margin:-4px 0 14px; padding:8px 10px; font:500 13px var(--f-body, sans-serif); color:var(--ink); background:var(--bg-1, #0a1520); border:1px solid var(--line, rgba(200,170,110,0.25)); outline:none; -webkit-user-select:text; user-select:text; }
+/* 🧭 2026-12-07 주·부 포지션 고르기 창(tip.js tnPosAsk) */
+.tn-pos-card { width:min(360px, 100%); }
+.tn-pos-r { display:flex; align-items:center; gap:8px; margin:0 0 10px; }
+.tn-pos-l { flex:none; width:18px; font-size:12px; font-weight:700; color:var(--gold); }
+.tn-pos-g { flex:1; min-width:0; display:flex; gap:3px; }
+.tn-pos-g button { -webkit-app-region:no-drag; flex:1 1 0; min-width:0; padding:7px 0; font:600 12px var(--f-body, sans-serif); color:var(--ink-2, #a09b8c); background:var(--bg-1, #0a1520); border:1px solid var(--line, rgba(200,170,110,0.2)); cursor:pointer; clip-path:var(--cut-sm); white-space:nowrap; }
+.tn-pos-g button:hover:not(:disabled) { border-color:var(--gold-line, rgba(200,170,110,0.5)); color:var(--ink); }
+.tn-pos-g button.on { color:#1a1408; background:var(--gold, #C8AA6E); border-color:var(--gold, #C8AA6E); }
+.tn-pos-g button.none.on { color:var(--ink); background:var(--bg-2, #13212c); border-color:var(--gold-line, rgba(200,170,110,0.5)); }
+.tn-pos-g button:disabled { opacity:.3; cursor:default; }
+.tn-mb-btns button:disabled { opacity:.45; cursor:default; }
 .tn-mb-in:focus { border-color:var(--gold-line, rgba(200,170,110,0.5)); } .tn-mb-in::placeholder { color:var(--mute, #5b6670); }
 
 /* 🛂🎟️ v0.1.298·299 가입 승인 · 입장 코드 카드(desktop/server.js tnGateMount) */

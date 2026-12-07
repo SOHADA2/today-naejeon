@@ -876,8 +876,9 @@ async function tmLanePick(key) {
   const t = _tn.raw && _tn.raw[sc.tid]; if (!t) return;
   const me = account.puuid, tmId = [sc.ta, sc.tb].find(id => t.teams && t.teams[id] && t.teams[id].mem && t.teams[id].mem[me]); if (!tmId) return;
   const P = tourney.POS, mm = t.teams[tmId].mem[me] || {}, pp = (t.pts || {})[me] || {};
-  const first = P.includes(mm.pos) ? mm.pos : P.includes(pp.p1) ? pp.p1 : null; if (!first) return;
-  const second = P.includes(pp.p2) && pp.p2 !== first ? pp.p2 : 'FILL';
+  const [o1, o2] = myPos().split(' ');   // 🧭 2026-12-07 운영 보드에서 안 정했으면 본인이 정한 주·부 포지션
+  const first = P.includes(mm.pos) ? mm.pos : P.includes(pp.p1) ? pp.p1 : P.includes(o1) ? o1 : null; if (!first) return;
+  const second = P.includes(pp.p2) && pp.p2 !== first ? pp.p2 : !P.includes(pp.p1) && P.includes(o2) && o2 !== first ? o2 : 'FILL';
   _laneDone = key;
   const r = await bridge.lcuRaw('PUT', '/lol-lobby/v2/lobby/members/localMember/position-preferences', { firstPreference: first, secondPreference: second }).catch(() => null);
   console.log('[seat] 대회 라인', first, '/', second, r && r.status);
@@ -2375,7 +2376,7 @@ function setAccount(acc) {
     if (!_presenceTimer) _presenceTimer = setInterval(beatPresence, PRESENCE_MS);
     setTimeout(() => ratingUpdate(true), 20000);   // 🏅 롤 로그인 → 전적 점수
     banCheck().catch(() => {}); setTimeout(() => banCheck().catch(() => {}), 8000);   // 🚫 v0.1.244
-    if (!prev || prev.puuid !== acc.puuid) { _myPub = null; pubCheck().catch(() => {}); }   // 🔒 v0.1.253 기록 공개 동의
+    if (!prev || prev.puuid !== acc.puuid) { _myPub = null; _myPos = null; pubCheck().catch(() => {}); }   // 🔒 v0.1.253 기록 공개 동의
     if (!prev || prev.puuid !== acc.puuid) { _mem = null; setTimeout(() => memberCheck(true).catch(() => {}), 1500); }   // 🛂 v0.1.298 가입 승인(그 계정으로 · 서버 로그인이 롤 계정으로 바뀔 틈)
   }
   broadcast('account', { account, isHost: !!config.isHost, switched: !!(prev && acc && prev.puuid !== acc.puuid) });
@@ -2807,10 +2808,11 @@ function lobbyView() {
   for (const n of inNames) { const t = sd[fbKeyOf(n)]; if (t === 'teamA' || t === 'teamB') sides[n] = t; }
   const _sc = serCfg(L.series), _tt = _sc.tid && _tn.raw && _tn.raw[_sc.tid] && _tn.raw[_sc.tid].teams, tnRoster = {};   // 🏆 v0.1.292 대회 경기 = 방 사람마다 등록된 팀(없으면 관전만)
   if (_tt) for (const m of members) { if (_tt[_sc.ta] && (_tt[_sc.ta].mem || {})[m.key]) tnRoster[m.key] = 'teamA'; else if (_tt[_sc.tb] && (_tt[_sc.tb].mem || {})[m.key]) tnRoster[m.key] = 'teamB'; }
-  const tnPos = {};   // 🏟️ v0.1.394 자리 = 라인 순서(사장님: 01~05 대신 라인 정보) · 운영 보드 팀 등록 라인(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 한 팀에 같은 라인이 둘이면 팀장 → 선수 → 후보 순으로 먼저 온 사람만
+  const tnPos = {};   // 🧭 2026-12-07 그다음 = 본인이 정한 주 포지션(accounts pos · accPosOf)
+  // 🏟️ v0.1.394 자리 = 라인 순서(사장님: 01~05 대신 라인 정보) · 운영 보드 팀 등록 라인(mem.pos) → 없으면 참가자 주 포지션(pts.p1) · 한 팀에 같은 라인이 둘이면 팀장 → 선수 → 후보 순으로 먼저 온 사람만
   if (_tt) { const P = tourney.POS || ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'], pts = (_tn.raw[_sc.tid].pts) || {}, inRoom = new Set(members.map(m => m.key));
     for (const tk of [_sc.ta, _sc.tb]) { const mem = (_tt[tk] && _tt[tk].mem) || {}, used = {};
-      for (const k of Object.keys(mem).sort((x, y) => (TN_ROLE[(mem[x] || {}).r || ''] ?? 1) - (TN_ROLE[(mem[y] || {}).r || ''] ?? 1))) { const v = mem[k] || {}, pp = pts[k] || {}, p = P.includes(v.pos) ? v.pos : P.includes(pp.p1) ? pp.p1 : null; if (p && !used[p]) { used[p] = 1; if (inRoom.has(k)) tnPos[k] = p; } } } }
+      for (const k of Object.keys(mem).sort((x, y) => (TN_ROLE[(mem[x] || {}).r || ''] ?? 1) - (TN_ROLE[(mem[y] || {}).r || ''] ?? 1))) { const v = mem[k] || {}, pp = pts[k] || {}, ap = accPosOf(k), p = P.includes(v.pos) ? v.pos : P.includes(pp.p1) ? pp.p1 : P.includes(ap) ? ap : null; if (p && !used[p]) { used[p] = 1; if (inRoom.has(k)) tnPos[k] = p; } } } }
   return { fl: flView(), tm: tmView(), nbar: _flNoteOn, tnRoster: _tt ? tnRoster : null, tnPos: _tt ? tnPos : null, series: _sc, myMute: muteOn() ? { until: _mute.until, txt: untilTxt(_mute.until) } : null, members, sides, mode: ['draft', 'manual', 'normal', 'balance'].includes(L.mode) ? L.mode : 'random', captains: { teamA: inNames.includes(caps.teamA) ? caps.teamA : null, teamB: inNames.includes(caps.teamB) ? caps.teamB : null },
     dcGuild: dcRoomGuild(members), dcInv: !!((dcRoomInfo(members) || {}).inv), dcJoin: dcJoinView(members), hostName: hostRec && hostAlive(hostRec) ? hostRec.name : null, hostStale: hostRec && !hostAlive(hostRec) ? hostRec.name : null, isHost: !!config.isHost, latest: latestVer(members), room: room ? { id: room.id, name: room.name, priv: room.priv } : null, lol: room ? { inCustom: lobbyPhase === 'Lobby' && lobbyCustom === true, phase: lobbyPhase || null, invite: _lolInv, party: lobbyCustom === false ? lobbyParty : null, ids: lobbyCustom === true && lobbyCust ? lobbyCust.ids : null, invs: lobbyCustom === true && lobbyCust ? lobbyCust.inv : null, cmap: lobbyCustom === true && lobbyCust ? lobbyCust.map : null, cq: lobbyCustom === true && lobbyCust ? lobbyCust.q : null, nq: LOL_NQ.includes(config.lolNormalQ) ? config.lolNormalQ : 2400 } : null, game: lobbyGame().game, srPick: lobbyGame().pick };   // 🎮 v0.1.185 롤 로비
 }
@@ -3680,6 +3682,17 @@ async function hostPotg(s) {
 //   그 밖(일반 판 상대·앱 없는 사람) = 챔피언 이름 · 계정 번호 없음 · anon 1 → 화면엔 챔피언으로 보이고 프로필·점수에 안 묶임
 //   ⚠️ 저장할 때만 바꿈(팟지 고르기·리플레이 카메라는 원본 그대로 메모리에서) · 이미 쌓인 기록 = tools/anon-records.cjs
 let _accKeys = null, _accKeysAt = 0;
+// 🧭 2026-12-07 대회 경기 방 사람의 본인 주 포지션(accounts/{puuid}/pos) — 자리 라인 표시용 · 10분 캐시 · 처음 보면 받아 온 뒤 다시 그림
+const _accPos = {};
+function accPosOf(k) {
+  if (account && k === account.puuid) return myPos().split(' ')[0] || null;
+  const c = _accPos[k];
+  if (!c || (Date.now() - c.at > 10 * 60000 && !c.busy)) {
+    _accPos[k] = { v: c ? c.v : null, at: Date.now(), busy: true };
+    getJson(`${FIREBASE_DB}/${T}/accounts/${k}/pos.json`).then(v => { const n = posClean(v).split(' ')[0] || null, old = c ? c.v : null; _accPos[k] = { v: n, at: Date.now() }; if (n !== old) { try { broadcast('lobby', lobbyView()); } catch (_) {} } }).catch(() => { _accPos[k] = { v: c ? c.v : null, at: Date.now() }; });
+  }
+  return _accPos[k].v;
+}
 async function knownPuuids(extra) {
   if (!_accKeys || Date.now() - _accKeysAt > 10 * 60000) {
     try { const a = await fetchAccounts(); if (a && typeof a === 'object') { _accKeys = new Set(Object.keys(a)); _accKeysAt = Date.now(); } } catch (_) {}
@@ -4930,14 +4943,31 @@ let _pubSeq = 0;   // 🔒 v0.1.263 동의/철회할 때마다 +1(pubCheck가 �
 let _myPub = null;   // 내 동의 시각 · null = 아직 서버에서 안 읽음
 const pubLocal = () => (account && config.pubAt && config.pubAt[account.puuid]) || 0;
 function pubOk() { return !!(account && (_myPub || pubLocal())); }
-function pubView() { return account ? { need: !pubOk(), at: _myPub || pubLocal() || 0 } : null; }
+function pubView() { return account ? { need: !pubOk(), at: _myPub || pubLocal() || 0, pos: myPos(), posAsk: !!community } : null; }
+// 🧭 2026-12-07 주·부 포지션 = 본인이 정함(사장님: 동의 진행하고 나면 본인의 주·부 포지션을 정하게) · 서버 `accounts/{puuid}/pos` = "JUNGLE" 또는 "JUNGLE MIDDLE"(주 · 부) · 이 PC = config.posOf[puuid]
+//   묻는 곳 = 커뮤니티 서버(지금 큐)만(사장님: 큐 서버에만 · posAsk) · 저장은 계정 칸이라 기본 서버 DB(큐 회원도 accounts는 기본 서버)
+//   기록 공개 동의 바로 뒤 창(desktop/tip.js tnPubFlow) · 이미 동의한 사람 = 방 목록 카드·⚙ 설정 · 운영 보드가 참가자를 더할 때 이 값을 씀 · 대회 롤 로비 라인도(운영 보드에서 따로 안 정했으면)
+const POS5 = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
+let _myPos = null;   // null = 아직 서버에서 안 읽음 · '' = 안 정함
+const posClean = v => { const a = String(v || '').trim().split(/s+/).filter(Boolean); if (!POS5.includes(a[0])) return ''; return a[1] && POS5.includes(a[1]) && a[1] !== a[0] ? a[0] + ' ' + a[1] : a[0]; };
+function myPos() { if (!account) return ''; const l = (config.posOf || {})[account.puuid]; return posClean(_myPos != null ? _myPos : l); }
+async function posSet(v) {
+  if (!account) return { ok: false, err: '롤에 로그인하면 정할 수 있습니다' };
+  const val = posClean(v); if (!val) return { ok: false, err: '주 포지션을 골라 주세요' };
+  const pu = account.puuid, w = await fbSet(`${T}/accounts/${pu}/pos`, val).catch(() => null);
+  (config.posOf = config.posOf || {})[pu] = val; saveConfig(); _myPos = val; _laneDone = null;
+  pubPush();
+  console.log('[pos] 주·부 포지션', val, w && w.ok ? '저장' : '실패(다음에 다시)');
+  return { ok: true, saved: !!(w && w.ok), pos: val };
+}
 function pubPush() { _profIdx = null; try { broadcastRooms(); sendHome(); broadcastSettings(); } catch (_) {} }
 async function pubCheck() {
   if (!account) return;
   const p = account.puuid, seq = _pubSeq;
-  let v; try { v = await getJson(`${FIREBASE_DB}/${T}/accounts/${p}/pub.json`); } catch (_) { return; }
+  let v, pv; try { [v, pv] = await Promise.all([getJson(`${FIREBASE_DB}/${T}/accounts/${p}/pub.json`), getJson(`${FIREBASE_DB}/${T}/accounts/${p}/pos.json`).catch(() => undefined)]); } catch (_) { return; }
   if (!account || account.puuid !== p || seq !== _pubSeq) return;   // 🔒 v0.1.263 읽는 사이 동의/철회했으면 옛 값으로 덮지 않음
   const local = (config.pubAt || {})[p] || 0;
+  { const lp = posClean((config.posOf || {})[p]); if (typeof pv === 'string' && posClean(pv)) { _myPos = posClean(pv); if (lp !== _myPos) { (config.posOf = config.posOf || {})[p] = _myPos; saveConfig(); } } else if (pv !== undefined && lp) { _myPos = lp; fbSet(`${T}/accounts/${p}/pos`, lp).catch(() => {}); } else if (pv !== undefined) _myPos = ''; }   // 🧭 서버에 못 썼던 포지션 → 다시
   if (typeof v === 'number' && v > 0) { _myPub = v; if (local !== v) { (config.pubAt = config.pubAt || {})[p] = v; saveConfig(); } }
   else if (v === 0) { _myPub = 0; if (local) { delete config.pubAt[p]; saveConfig(); } }   // 다른 PC에서 철회
   else if (local) { _myPub = local; fbSet(`${T}/accounts/${p}/pub`, local).catch(() => {}); }   // 서버에 못 썼던 동의 → 다시
@@ -4955,7 +4985,7 @@ async function pubSet(on) {
   pubPush();
   if (at && !room && config.lastRoom && config.lastRoom.id) setTimeout(() => { try { roomRejoin(); } catch (_) {} }, 300);   // 🔒 v0.1.263 업데이트·재시작 뒤 동의 전이라 못 들어간 방 → 동의하면 바로 그 방으로
   console.log(`[pub] 기록 공개 ${at ? '동의' : '철회'} · 서버 ${w && w.ok ? '저장' : '실패(다음에 다시)'}`);
-  return { ok: true, saved: !!(w && w.ok), at };
+  return { ok: true, saved: !!(w && w.ok), at, pos: myPos(), posAsk: !!community };
 }
 const PUB_ERR = '내전에 참가하려면 기록 공개에 동의해야 합니다';
 // 🛂🎟️ 서버 입장 코드(v0.1.300 · 사장님: 매번 승인 절차는 불편 → 코드로 · 롤 없이 앱만 켰을 때 먼저 넣어도 되고 롤 로그인하면 그 계정에 묶임 · 3일·5일·한 달 같은 기간을 붙여서)
@@ -5790,7 +5820,8 @@ async function communityRefresh() {
   console.log('[community] 전용 서버', db ? db.proj : '없음', '→ 다시 켬');
   app.relaunch({ args: process.argv.slice(1).filter(a => a !== '--autostart' && !/^today-naejeon:/i.test(a)) }); app._quitting = true; app.quit();
 }
-ipcMain.handle('pub-set', (_e, on) => pubSet(!!on));   // 🔒 v0.1.253 기록 공개 동의/철회
+ipcMain.handle('pub-set', (_e, on) => pubSet(!!on));
+ipcMain.handle('pos-set', (_e, v) => posSet(v));   // 🧭 2026-12-07 주·부 포지션   // 🔒 v0.1.253 기록 공개 동의/철회
 ipcMain.handle('privacy-wipe', async () => {
   if (!account) return { ok: false, err: '롤에 로그인한 뒤에 지울 수 있습니다(어느 계정인지 알아야 해서)' };
   const p = account.puuid;
@@ -5804,7 +5835,8 @@ ipcMain.handle('privacy-wipe', async () => {
     if (bad.length) return { ok: false, err: '일부를 지우지 못했습니다(' + bad.join(', ') + ') · 잠시 뒤 다시 해 주세요' };
     if (gateWant() && _mem && _mem.st !== 'no') await fbSet(`${CT}/members/${p}`, null).catch(() => {});   // 🛂 v0.1.298 가입 신청도(거절 기록은 운영진이 30일 뒤 지움)
     _dcLinked = null; _dcMine = null; _ownKey = null;
-    if (config.pubAt && config.pubAt[p]) { delete config.pubAt[p]; saveConfig(); }   // 🔒 v0.1.253 기록 공개 동의도 지움(다시 켜면 다시 물음)
+    if (config.pubAt && config.pubAt[p]) { delete config.pubAt[p]; saveConfig(); }
+    if (config.posOf && config.posOf[p]) { delete config.posOf[p]; saveConfig(); }   // 🧭 포지션도   // 🔒 v0.1.253 기록 공개 동의도 지움(다시 켜면 다시 물음)
     setTimeout(() => { app._quitting = true; app.quit(); }, 1500);
     return { ok: true };
   } catch (e) { return { ok: false, err: e && e.message || '지우지 못했습니다' }; }
