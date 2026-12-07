@@ -374,7 +374,7 @@ const LIVE_MS = 3000, LIVE_SLOW = 30000;   // 🔴 2026-12-06 사장님 메모 1
 let _lvT = null, _lvBusy = false, _lvSlowAt = 0, _lvOk = 0, _lvFail = 0, _lvSig = {}, SEEN = null;
 const LEFT = {};   // 나간 사람 {키: {at, name, tag}} — 10분 동안 「나감」으로 보임
 const lvSig = v => JSON.stringify(v == null ? null : v);
-const lvOn = p => p && Date.now() - (p.at || 0) < ONLINE_MS;
+const lvOn = p => !!(p && Date.now() - (p.at || 0) < ONLINE_MS);   // 🩹 2026-12-07 꼭 true/false — 접속 기록이 없는 사람은 undefined였고 lvDots의 classList.toggle('live', undefined)가 「뒤집기」로 돌아 다시 그릴 때마다 초록 점이 켜졌다 꺼졌다 함(사장님: 아무도 접속 안 했는데 다 켜짐)
 function lvInit() {   // load() 끝에서 = 지금 받은 값을 기준으로
   _lvSig = { presence: psig(lvMergePres()), roomList: lvSig(S.roomList), reports: lvSig(S.reports), members: lvSig(S.members), accounts: lvSig(S.accounts), modlog: lvSig(S.modlog), passes: lvSig(S.passes), inq: lvSig(S.inq) };
   _lvSlowAt = Date.now(); _lvOk = Date.now(); _lvFail = 0;
