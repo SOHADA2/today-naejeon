@@ -23,11 +23,13 @@ const initializeApp = () => ({}), getAuth = () => FAKE, GoogleAuthProvider = fun
 ` + ajs + `
 window.__tmset = (rid, r, L) => { S.tmr[rid] = r; S.tml[rid] = L; renderTourDetail(); };
 window.__tnDcCfg = () => JSON.stringify([tnDcId(), tnDcCfg() && tnDcCfg().g]);
-window.__comms = c => { COMMS = c; };
+window.__comms = c => { COMMS = c; }; window.__lvDots = () => lvDots();
 window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign({}, S.roomList, rl); LVS.ok = true; LVS.cells = cells; LVS.srv = '_base'; try { return lvMergePres(); } finally { LVS.ok = false; LVS.cells = {}; S.roomList = o; } };
 `;
   const acc = {}; const NM = ['가람', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '차오름', '카이', '타래', '파랑', '하늘', '동의안함'];
   NM.forEach((n, i) => { acc['p' + i] = Object.assign({ name: n, tag: 'KR1', lastSeen: Date.now() - i * 60000 }, n === '동의안함' ? {} : { pub: 1 }); });
+  const APOS = { p0: 'MIDDLE', p1: 'TOP JUNGLE', p2: 'JUNGLE UTILITY', p10: 'UTILITY BOTTOM' };   // 🧭 2026-12-07 본인이 앱에서 고른 주·부 포지션(accounts pos)
+  for (const [k, v] of Object.entries(APOS)) acc[k].pos = v;
   const boot = `window.__db = ${JSON.stringify({ today: { admins: { adm1: { name: '시험', owner: true } }, accounts: acc, ratings: { p1: { at: Date.now() - 3600e3, solo: { tier: 'PLATINUM', div: 'II', lp: 50, q: 'solo', ht: 'EMERALD', hd: 'IV' } }, p10: { at: Date.now(), solo: { tier: 'EMERALD', div: 'I', lp: 10, q: 'flex' } } } } })}; window.__prompts = []; window.__toasts = [];
     window.confirm = () => true; window.prompt = () => window.__prompts.length ? window.__prompts.shift() : null;
     (function () { const seg = u => decodeURIComponent(new URL(u).pathname).replace(/\\.json$/, '').split('/').filter(Boolean);
@@ -136,7 +138,9 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   check('참가자·점수 화면', await js(`return !!document.querySelector('.tn-pcfg') && /참가자를 더하면/.test(document.getElementById('tn-detail').textContent)`));
   await js(`document.querySelector('[data-ta="pteams"]').click()`); await sleep(450);
   { const P = (await db('today/tourneys/' + tid + '/pts')) || {}, T2 = await db('today/tourneys/' + tid), inT = Object.values(T2.teams).reduce((s, tm) => s + Object.keys(tm.mem || {}).length, 0);
-    check('팀에 넣은 사람 모두 참가자로', Object.keys(P).length === inT && inT > 0, [Object.keys(P).length, inT]); }
+    check('팀에 넣은 사람 모두 참가자로', Object.keys(P).length === inT && inT > 0, [Object.keys(P).length, inT]);
+    const bad = Object.entries(P).filter(([k, q]) => { const [a, b] = String(APOS[k] || '').split(' '); return (q.p1 || '') !== (a || '') || (q.p2 || '') !== (b || ''); });
+    check('🧭 팀에서 참가자로 = 본인이 고른 주·부 포지션 · 안 고른 사람은 빈칸(기록으로 짐작 안 함)', !bad.length && Object.keys(P).some(k => APOS[k]), bad); }
   { const q = await db('today/tourneys/' + tid + '/pts/p1'); check('🏆 참가자로 더하면 앱 랭크(현재·최고)로 채움', q && q.t === 'PLATINUM' && q.d === 2 && q.lp === 50 && q.ht === 'EMERALD' && q.hd === 4 && q.src === 'app' && q.sa > 0, q); }
   check('🏆 출처 표시(앱 확인 · 랭크 미확인)', await js(`return !!document.querySelector('.tn-pt small.src.app') && !!document.querySelector('.tn-pt small.src.no')`));
   const setF = async (k, f, v) => { await js(`const e = document.querySelector('[data-pf="${f}"][data-k="${k}"]'); e.value = ${JSON.stringify(String(v))}; e.dispatchEvent(new Event('change'));`); await sleep(400); };
@@ -152,6 +156,7 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   await js(`const q = document.getElementById('tn-pq'); q.value = '카이'; q.dispatchEvent(new Event('input'))`); await sleep(250);
   await js(`document.querySelector('[data-ta="padd"]').click()`); await sleep(450);
   const kai = 'p10'; check('검색해서 참가자 더하기', !!(await db('today/tourneys/' + tid + '/pts/' + kai)));
+  { const q = await db('today/tourneys/' + tid + '/pts/' + kai); check('🧭 검색해서 더해도 본인 포지션(서폿 · 원딜)', q && q.p1 === 'UTILITY' && q.p2 === 'BOTTOM', q); }
   { const q = await db('today/tourneys/' + tid + '/pts/' + kai); check('🏆 검색해서 더해도 앱 랭크(자유 에메1)', q && q.t === 'EMERALD' && q.d === 1 && !q.ht && q.src === 'app', q); }
   await js(`window.__db.today.ratings.p10.solo = { tier: 'DIAMOND', div: 'III', lp: 0, q: 'solo', ht: 'DIAMOND', hd: 'I' }; window.__db.today.ratings.p1.solo.tier = 'DIAMOND'`);
   await js(`document.querySelector('[data-tv="pts"]').click()`); await sleep(300); await js(`document.querySelector('[data-pw="TOP"]').dispatchEvent(new Event('change'))`); await sleep(500);
@@ -181,6 +186,8 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   await js(`document.querySelector('[data-ta="plock"]').click()`); await sleep(450);
   check('확정 풀기', !(await db('today/tourneys/' + tid + '/pcfg/lock')));
   await shot('2b-pts'); await view('teams'); await shot('2c-teams-pts');
+  { const n = await js(`let m = 0; for (let i = 0; i < 5; i++) { window.__lvDots(); m = Math.max(m, document.querySelectorAll('section[data-p="tour"] [data-drag].live').length); } return m`);   // 🩹 2026-12-07 접속 기록 없는 사람 = undefined → classList.toggle 뒤집기로 다시 그릴 때마다 초록 점이 켜졌다 꺼졌음
+    check('🩹 접속 기록 없는 선수 = 다시 그려도 초록 점 없음', n === 0, n); }
   // 시드: 2번을 위로 → 대진 만들기
   await shot('2-teams'); await view('matches');
   check('대진 짜기 화면 = 미리 보기 대진표', await js(`return !!document.querySelector('.tn-bk .m.pre')`));
