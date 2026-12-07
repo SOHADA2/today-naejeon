@@ -391,6 +391,12 @@ button.sp-card:hover { border-color:var(--gold-line); }
 .sc-tl.dim { color:var(--dim); font-size:11.5px; }
 .sc-tc { font-weight:600; }
 .sc-tp { margin-left:6px; font-size:11px; font-weight:500; color:var(--dim); }
+/* v0.1.397 티어 딱지 — 티어 색 글자 + 같은 색 옅은 바탕·가는 테두리 · 「현」 「전」은 흐리게 · 지난 시즌은 한 단계 옅게 */
+.sc-tl.sc-bds { display:flex; gap:4px; margin-top:2px; overflow:hidden; }
+.sc-bd { flex:none; display:inline-flex; align-items:center; gap:3px; height:17px; padding:0 5px; font-size:10.5px; font-weight:600; line-height:1; white-space:nowrap;
+  background:color-mix(in srgb, currentColor 13%, transparent); border:1px solid color-mix(in srgb, currentColor 38%, transparent); }
+.sc-bd i { font-style:normal; font-weight:500; color:var(--dim); }
+.sc-bd.prev { opacity:.72; }
 .t-iron { color:#9a8d84; } .t-bronze { color:#c08a6a; } .t-silver { color:#b4c0ca; } .t-gold { color:#e6c46a; }
 .t-platinum { color:#4fc0b4; } .t-emerald { color:#45c98a; } .t-diamond { color:#7d9bff; } .t-master { color:#c07ef0; }
 .t-grandmaster { color:#ef6a6f; } .t-challenger { color:#f4dd9c; } .t-unranked { color:var(--dim); font-weight:600; }

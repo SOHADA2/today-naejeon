@@ -7,7 +7,10 @@ const SCT_POS = { TOP: '탑', JUNGLE: '정글', MIDDLE: '미드', BOTTOM: '원�
 const sctIc = id => `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champion-icons/${Number(id)}.png`;
 // v0.1.365 한 사람 = 한 줄(사장님: 정보가 너무 많음 → 시인성·직관) — [포지션] [이름 / 티어 · 지난 시즌] [챔피언 3]
 //   챔피언 3 = 내전에서 고른 것 먼저(금색 테두리) → 랭크 모스트(없으면 숙련도) · 판 수는 마우스를 올리면
-const SCT_SHORT = { PLATINUM: '플래', EMERALD: '에메', DIAMOND: '다이아', GRANDMASTER: '그마', CHALLENGER: '챌린저' };
+const SCT_SHORT = { PLATINUM: '플래', EMERALD: '에메', DIAMOND: '다이아', GRANDMASTER: '그마', CHALLENGER: '챌린저', UNRANKED: '언랭' };
+const SCT_DIV = { I: 1, II: 2, III: 3, IV: 4 };
+// v0.1.397 티어 딱지(사장님: 글자만이라 빽빽함 → 「현 마스터」 「전 그마」 딱지) — 짧은 이름 + 단계 숫자 · 정식 이름·LP는 마우스를 올리면
+const sctBadge = (x, pre, prev) => { const t = x && x.t ? String(x.t) : 'UNRANKED', hi = ['MASTER', 'GRANDMASTER', 'CHALLENGER', 'UNRANKED'].includes(t), nm = (SCT_SHORT[t] || SCT_TIER[t] || t) + (!hi && x.d && SCT_DIV[x.d] ? SCT_DIV[x.d] : ''); return `<span class="sc-bd t-${t.toLowerCase()}${prev ? ' prev' : ''}" title="${escH((prev ? '지난 시즌 최고 ' : '지금 ') + (t === 'UNRANKED' ? '언랭' : sctTierTx(x)))}"><i>${pre}</i>${escH(nm)}</span>`; };
 function sctTierTx(x, short) {
   if (!x || !x.t) return '';
   const nm = (short && SCT_SHORT[x.t]) || SCT_TIER[x.t] || x.t, hi = ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(x.t);
@@ -23,13 +26,12 @@ function sctPicks(p) {   // → [{c, ih, rk, ms}] 최대 3
 function sctRow(p, cn) {
   const pos = `<span class="sc-pos${p.pos && SCT_POS[p.pos] ? '' : ' none'}">${p.pos && SCT_POS[p.pos] ? SCT_POS[p.pos] : '-'}</span>`;
   if (!p.pub) return `<div class="sc-r off">${pos}<span class="sc-who"><b class="sc-nm"><span class="sc-nt">${escH(p.name)}</span></b><span class="sc-tl dim">기록 비공개</span></span><span class="sc-chs"></span></div>`;
-  const cur = p.cur && p.cur.t ? `<span class="sc-tc t-${String(p.cur.t).toLowerCase()}">${escH(sctTierTx(p.cur))}</span>` : '<span class="sc-tc t-unranked">-</span>';
-  const prev = p.prev && p.prev.t ? `<span class="sc-tp" title="지난 시즌 최고 ${escH(sctTierTx(p.prev))}">전 시즌 ${escH(sctTierTx(p.prev, true))}</span>` : '';
+  const cur = sctBadge(p.cur, '현', false), prev = p.prev && p.prev.t && p.prev.t !== 'UNRANKED' ? sctBadge(p.prev, '전', true) : '';
   const chs = sctPicks(p).map(x => {
     const tip = [(cn && cn[x.c]) || '', x.ih ? `내전 ${x.ih}판` : '', x.rk ? `랭크 ${x.rk}판` : '', x.ms && !x.rk ? '숙련도 상위' : ''].filter(Boolean).join(' · ');
     return `<img class="sc-ci${x.ih ? ' ih' : ''}" src="${sctIc(x.c)}" alt="" title="${escH(tip)}" data-err="hide">`;
   }).join('');
-  return `<div class="sc-r">${pos}<span class="sc-who"><b class="sc-nm"><span class="sc-nt">${escH(p.name)}</span></b><span class="sc-tl">${cur}${prev}</span></span><span class="sc-chs">${chs || '<span class="sc-none">기록 없음</span>'}</span></div>`;
+  return `<div class="sc-r">${pos}<span class="sc-who"><b class="sc-nm"><span class="sc-nt">${escH(p.name)}</span></b><span class="sc-tl sc-bds">${cur}${prev}</span></span><span class="sc-chs">${chs || '<span class="sc-none">기록 없음</span>'}</span></div>`;
 }
 function renderScout() {
   const body = $('sc-body'); if (!body) return;
