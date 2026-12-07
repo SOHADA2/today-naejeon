@@ -279,6 +279,24 @@ window.__lvt = (rl, cells) => { const o = S.roomList; S.roomList = Object.assign
   const txt2 = await js(`return document.querySelector('.tn-det').innerText`);
   check('결승 대진이 채워짐', /결승/.test(txt2) && /번개/.test(txt2) && /바람/.test(txt2), txt2);
   await shot('4-bracket');
+  // 🔒⚡ 2026-12-08 자동 진행 + 비공개 경기 방(사장님: 자동 진행을 켰을 때 잘 되는지) — 앞 경기가 끝나 두 팀이 정해진 결승 방을 보드가 스스로 엶
+  //   이 브라우저에 비밀번호가 없으면(다른 운영진 PC) 안 열고 알림 · 있으면 비공개로 엶 · 이미 열린 방은 다시 안 엶
+  { const fin = 'tm_' + tid + '_r2m0', h = id => require('crypto').createHash('sha256').update(id + ':abcd12').digest('hex');
+    check('⚡ 자동 진행 끈 동안 = 결승 방 안 열림', !(await db('today/roomList/' + fin)));
+    await js(`localStorage.removeItem('tn-tmpw:_:${tid}'); const c = document.getElementById('tm-auto'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(1300);
+    check('⚡ 자동 진행 · 비공개인데 이 브라우저에 비밀번호 없음 = 안 엶 + 알림', !(await db('today/roomList/' + fin)) && /비밀번호/.test(await js(`return document.getElementById('toast').textContent`)), await js(`return document.getElementById('toast').textContent`));
+    await js(`localStorage.setItem('tn-tmpw:_:${tid}', 'zzzz99'); const c = document.getElementById('tm-auto'); c.checked = false; c.dispatchEvent(new Event('change'))`); await sleep(300);
+    await js(`const c = document.getElementById('tm-auto'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(1300);
+    check('⚡ 자동 진행 · 다른 비밀번호가 저장돼 있음 = 안 엶', !(await db('today/roomList/' + fin)));
+    await js(`localStorage.setItem('tn-tmpw:_:${tid}', 'abcd12'); const c = document.getElementById('tm-auto'); c.checked = false; c.dispatchEvent(new Event('change'))`); await sleep(300);
+    const before = Object.keys((await db('today/roomList')) || {}).filter(k => k.startsWith('tm_' + tid + '_')).length;
+    await js(`const c = document.getElementById('tm-auto'); c.checked = true; c.dispatchEvent(new Event('change'))`); await sleep(1800);
+    const RL = (await db('today/roomList')) || {}, r = RL[fin], after = Object.keys(RL).filter(k => k.startsWith('tm_' + tid + '_')).length, L = await db('today/rooms/' + fin + '/lobby');
+    check('⚡ 자동 진행 = 결승 방을 스스로 엶(비공개 · 앱과 같은 비밀번호 값 · 두 팀·판 수 실림)', !!r && r.priv === true && r.pw === h(fin) && /결승/.test(r.name) && after === before + 1 && !!L && !!L.series && L.series.mid === 'r2m0' && !!L.series.ta && !!L.series.tb, [r, before, after, L && L.series]);
+    check('⚡ 자동으로 연 것이 운영 기록에 남음', Object.values((await db('today/modlog')) || {}).some(l => l.act === 'tmopen' && /자동/.test(l.reason || '')));
+    await sleep(1500); const again = Object.keys((await db('today/roomList')) || {}).filter(k => k.startsWith('tm_' + tid + '_')).length;
+    check('⚡ 이미 열린 방은 다시 안 엶', again === after, [after, again]);
+    await js(`const c = document.getElementById('tm-auto'); c.checked = false; c.dispatchEvent(new Event('change'))`); await sleep(300); }
   // 🗓️ 경기 시간
   const wm = await js(`const i = document.querySelector('input[data-when]'); if (!i) return null; i.value = '2026-12-24T20:00'; return i.dataset.when`);
   if (wm) { await js(`document.querySelector('[data-ta="when"][data-k="${wm}"]').click()`); await sleep(450);
