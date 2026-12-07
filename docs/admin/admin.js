@@ -1155,7 +1155,7 @@ function renderTourDetail() {
     const lanes = tm => { const { L, rest } = tnLaneMap(tm, PP);
       return TNC.POS.map(p => `<div class="tn-zone lane${L[p] ? ' full' : ''}" data-zone="lane" data-pos="${p}" data-k="${esc(tm.id)}"><em>${TNC.POS_KO[p]}</em><div class="zl">${L[p] ? chipL(tm, L[p]) : '<i class="tn-slot">＋</i>'}</div></div>`).join('')
         + (rest.length ? `<div class="tn-zone main lane-no" data-zone="main" data-k="${esc(tm.id)}"><em title="라인을 안 정한 선수 · 라인 칸으로 끌어 주세요">미정</em><div class="zg">${rest.map(m => chipL(tm, m)).join('')}</div></div>` : ''); };
-    h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? (S.gate && S.gate.on ? '이 서버 승인 회원' : '이 서버에 가입했거나 이 서버에서 내전을 한 사람 · 이름으로 찾으면 모든 계정') : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-plist" id="tn-plist"></div></div>`
+    h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? (S.gate && S.gate.on ? '이 서버 승인 회원' : '이 서버에 가입했거나 이 서버에서 내전을 한 사람 · 이름으로 찾으면 모든 계정') : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-pf" id="tn-pf"></div><p class="tn-legend"><span><i class="dot"></i>초록 점 = 지금 앱을 켜 둔 사람</span><span><i class="pvx">정글 58</i>= 참가자(주 포지션 · 대회 점수)</span></p><div class="tn-plist" id="tn-plist"></div></div>`
       + `<div><div class="tn-sum"><span class="tn-onl" id="tn-onl"></span>준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}${ptOn && teams.length > 1 ? (() => { const full = teams.every(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX); if (!full) return '<em class="tn-gap">팀 간 점수 차이는 모든 팀이 5명이 차면 나옵니다</em>'; const S2 = teams.map(x => TNC.teamPts(x, t, EV).sum); const d = Math.round((Math.max(...S2) - Math.min(...S2)) * 10) / 10; return `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`; })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}</div>${tnAutoHtml(t)}<div class="tn-grid">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
         const hue = tnHue(t, tm.id);   // 🗑️ 2026-12-02 팀 로고 뺌(사장님) = 꾸미기 = 팀 색만
@@ -1219,6 +1219,7 @@ function renderTourDetail() {
 // 🧲 2026-12-02 팀 등록 끌어 놓기 — 명단 = 커뮤니티 서버면 그 서버 가입자(승인·기간 안) / 기본 서버면 최근 30일 앱을 켠 계정 · 검색하면 (기본 서버는) 모든 계정
 //   놓기 = tnMove(계정, 팀|null, 'cap'|'main'|'sub'|'pool') → 대회 칸에 PATCH 한 번(팀 옮기기 = 빼기·넣기 같이 · 팀장 자리에 놓으면 예전 팀장은 선수로)
 //   마우스·터치 둘 다 = pointer 이벤트로 직접(브라우저 끌기 기능은 터치에서 안 됨) · 움직이지 않고 떼면 = 고르기 → 칸을 누르면 그리로 · Esc = 고르기 풀기
+let TPF = null, TOFF = false;   // 📋 2026-12-07 선수 명단 거르기(null = 참가자가 있으면 참가자 · 없으면 전체) · 동의 전 접힘
 let TNQ = '', _tnDrag = null, _tnPick = null, _tnJust = null, TLOOK = null, TADV = false;
 function tnPoolList(t) {
   const inTeam = {}; for (const tm of tnTeams(t)) for (const k of Object.keys(tm.mem || {})) inTeam[k] = 1;
@@ -1230,16 +1231,29 @@ function tnPoolList(t) {
     .map(x => ({ key: x.key, name: x.name, tag: x.tag, pub: ((S.accounts || {})[x.key] || {}).pub > 0, last: x.last }))
     .sort((a, b) => (b.pub - a.pub) || (b.last - a.last)).slice(0, 300);
 }
-function tnPoolRender(t) {
+function tnPoolRender(t) {   // 📋 2026-12-07 사장님: 「불이 들어와 있다 안 들어와 있다 뭔 차이인지 모르겠고 60명 넘으면 빡셈」 → 설명 한 줄 + 참가자/접속 중/전체 거르기 + 동의 전 접음
   const el = $('tn-plist'); if (!el) return;
-  const L = tnPoolList(t), on = L.filter(x => x.pub), off = L.filter(x => !x.pub);
+  const L = tnPoolList(t), PP = t.pts || {}, PR = S.presence || {}, isOn = k => lvOn(PR[k]);
+  const on = L.filter(x => x.pub), off = L.filter(x => !x.pub), q = TNQ.trim();
+  const nPt = on.filter(x => PP[x.key]).length, nOn = on.filter(x => isOn(x.key)).length;
+  const f = q ? 'all' : (TPF === 'pt' && !nPt) ? 'all' : (TPF || (nPt ? 'pt' : 'all'));
+  const pf = $('tn-pf');
+  if (pf) {
+    const b = (k, lab, n) => `<button type="button" class="${f === k ? 'on' : ''}" data-pool="${k}"${q ? ' disabled' : ''}>${lab} <b>${n}</b></button>`;
+    pf.innerHTML = (nPt ? b('pt', '참가자', nPt) : '') + b('on', '접속 중', nOn) + b('all', '전체', on.length) + (q ? '<small>검색 중 = 전체에서 찾음</small>' : '');
+    pf.querySelectorAll('[data-pool]').forEach(x => { x.onclick = () => { TPF = x.dataset.pool; tnPoolRender(t); }; });
+  }
   $('tn-pn').textContent = `${on.length}명${off.length ? ` · 동의 전 ${off.length}` : ''}`;
-  const PP = t.pts || {}, PC = TNC.ptCfg(t), EV = Object.keys(PP).length ? (tnEvs(t) || {}) : {}, pv = k => { const p = PP[k]; if (!p) return ''; const v = TNC.playerPts(p, PC.game === 'sr' ? p.p1 : null, PC, EV[k]); return `<i class="tn-pv${v == null ? ' no' : ''}">${PC.game === 'sr' && p.p1 ? TNC.POS_KO[p.p1] + ' ' : ''}${v == null ? '?' : v}</i>`; };
-  on.sort((a, b) => (PP[b.key] ? 1 : 0) - (PP[a.key] ? 1 : 0));
-  el.innerHTML = (on.map(x => `<span class="tn-chip${PP[x.key] ? ' pt' : ''}" data-drag="${esc(x.key)}">${esc(x.name)}${PP[x.key] ? pv(x.key) : `<small>#${esc(x.tag)}</small>`}</span>`).join('')
-    + off.map(x => `<span class="tn-chip off" title="아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의하면 넣을 수 있습니다">${esc(x.name)}<small>동의 전</small></span>`).join(''))
-    || `<span class="mute" style="font-size:12.5px">${TNQ ? '찾는 사람이 없습니다' : COMM ? '팀이 없는 이 서버 사람이 없습니다 · 이름으로 찾아보세요' : '최근 30일 앱을 켠 사람이 모두 팀에 있습니다 · 이름으로 찾아보세요'}</span>`;
+  const EV = Object.keys(PP).length ? (tnEvs(t) || {}) : {}, PC = TNC.ptCfg(t), pv = k => { const p = PP[k]; if (!p) return ''; const v = TNC.playerPts(p, PC.game === 'sr' ? p.p1 : null, PC, EV[k]); return `<i class="tn-pv${v == null ? ' no' : ''}">${PC.game === 'sr' && p.p1 ? TNC.POS_KO[p.p1] + ' ' : ''}${v == null ? '?' : v}</i>`; };
+  const rank = x => (PP[x.key] ? 2 : 0) + (isOn(x.key) ? 1 : 0);
+  const show = on.filter(x => f === 'pt' ? PP[x.key] : f === 'on' ? isOn(x.key) : true).sort((a, b) => rank(b) - rank(a));
+  const tip = x => `${esc(x.name)}#${esc(x.tag)}${isOn(x.key) ? ' · 지금 앱 켜 둠' : ' · 지금 앱 꺼짐'}${PP[x.key] ? ' · 참가자' : ''} · 끌어서 팀 칸에 놓기`;
+  const empty = f === 'pt' ? '참가자가 모두 팀에 들어갔습니다 · 「전체」에서 더 찾을 수 있습니다' : f === 'on' ? '지금 앱을 켜 둔 사람이 없습니다(팀에 넣은 사람 빼고)' : q ? '찾는 사람이 없습니다' : COMM ? '팀이 없는 이 서버 사람이 없습니다 · 이름으로 찾아보세요' : '최근 30일 앱을 켠 사람이 모두 팀에 있습니다 · 이름으로 찾아보세요';
+  el.innerHTML = (show.map(x => `<span class="tn-chip${PP[x.key] ? ' pt' : ''}" data-drag="${esc(x.key)}" title="${tip(x)}">${esc(x.name)}${PP[x.key] ? pv(x.key) : `<small>#${esc(x.tag)}</small>`}</span>`).join('') || `<span class="mute" style="font-size:12.5px">${empty}</span>`)
+    + (off.length ? `<details class="tn-off"${TOFF ? ' open' : ''}><summary>기록 공개 동의 전 ${off.length}명 · 팀에 넣을 수 없음</summary><p class="tn-help">앱에서 「내전 기록 공개」에 동의하면 위로 올라옵니다</p>${off.map(x => `<span class="tn-chip off" title="아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의하면 넣을 수 있습니다">${esc(x.name)}<small>동의 전</small></span>`).join('')}</details>` : '');
+  const dd = el.querySelector('details.tn-off'); if (dd) dd.ontoggle = () => { TOFF = dd.open; };
   el.querySelectorAll('[data-drag]').forEach(c => c.addEventListener('pointerdown', tnDown));
+  try { lvDots(); } catch (_) {}
   if (_tnPick) tnPickSet(_tnPick);
 }
 function tnRegInit(box, t) {
