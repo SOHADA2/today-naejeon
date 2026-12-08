@@ -73,6 +73,41 @@
     .hd.note.op.warn em { color:#ff8f9d; }
     .hd.note.op.warn::before, .hd.note.op.warn::after { background:rgba(255,90,110,.6); }
 
+    .hd.note.warn em { color:#ff8f9d; }   /* ⏱️ 자리 기다림 중 등록되지 않은 사람 · 자동 시작 실패 */
+    /* ⏱️ v0.1.413 롤 「게임 시작」 카운트다운(사장님: 상단 공지 쪽에 더 멋있게) — 가운데 = MATCH START + 큰 남은 시간 · 양옆 = 두 팀 자리 칸 · 아래 테두리 = 줄어드는 선
+       마지막 10초 = 붉게 + 1초마다 숫자가 한 번 튕김(10번) · 0초 = 「챔피언 선택을 시작합니다」 + 테두리 빛 · 숫자·선은 1초에 한 번만 바뀜(계속 도는 애니메이션 없음) */
+    .hd.go { width:auto; min-width:280px; padding:0 30px 2px; }
+    .hd.go::before, .hd.go::after { background:rgba(240,215,154,.55); top:9px; bottom:8px; }
+    .hd.go em { color:var(--gold); }
+    .hd.go .gw { display:flex; align-items:baseline; justify-content:center; gap:10px; margin-top:1px; }
+    .hd.go .gcd { display:inline-block; font:700 31px/1 var(--f-num); letter-spacing:1.5px; color:#F7E3B0; text-shadow:0 0 14px rgba(240,215,154,.38); font-variant-numeric:tabular-nums; min-width:64px; text-align:right; }
+    .hd.go .gw span { font-size:11.5px; font-weight:600; color:var(--ink-soft); white-space:nowrap; }
+    .hd.go.hot em { color:#ff8f9d; }
+    .hd.go.hot .gcd { color:#FFB3BD; text-shadow:0 0 16px rgba(255,90,110,.6); }
+    .hd.go .gcd.tk { animation:tk .45s cubic-bezier(.2,1.5,.4,1) both; }
+    @keyframes tk { from { transform:scale(1.24); } }
+    .hd.go .gt { margin-top:4px; font:800 16px/1.15 var(--f-body); color:#F7E3B0; white-space:nowrap; }
+    .hd.go.st .gt { font-size:17px; text-shadow:0 0 14px rgba(240,215,154,.45); }
+    .hd.go.rec .gt { font-size:14px; color:var(--ink); }
+    .hd.go.new { animation:msgIn .3s ease-out both; }
+    #bar .pg { position:absolute; left:0; right:0; bottom:0; height:2px; pointer-events:none; opacity:0; transform:scaleX(0); transform-origin:50% 50%;
+      background:linear-gradient(90deg, rgba(74,168,255,0), #4aa8ff 16%, #F0D79A 50%, #ff5a6e 84%, rgba(255,90,110,0)); box-shadow:0 0 8px rgba(240,215,154,.45); }
+    #bar.going .pg { opacity:1; }
+    /* 두 팀 자리 칸(피어리스 챔피언 칸이 없을 때만) — 앉은 수만큼 불 · 다 앉으면 모두 켜짐 */
+    .pp { display:flex; align-items:center; gap:10px; min-width:0; --tc:var(--t1); --tr:74,168,255; }
+    .pp.R { --tc:var(--t2); --tr:255,90,110; flex-direction:row-reverse; }
+    .pp .gl { flex:none; display:flex; flex-direction:column; justify-content:center; padding-left:8px; border-left:3px solid var(--tc); max-width:150px; }
+    .pp.R .gl { padding:0 8px 0 0; border-left:0; border-right:3px solid var(--tc); text-align:right; }
+    .pp .gl b { font:800 12px/1.2 var(--f-body); color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pp .gl small { font:700 10px/1.2 var(--f-num); letter-spacing:1.4px; color:rgb(var(--tr)); white-space:nowrap; }
+    .pp .gl small i { font-style:normal; color:var(--ink-soft); letter-spacing:.5px; }
+    .pps { display:flex; gap:4px; }
+    .pip { width:15px; height:18px; transform:skewX(-14deg); border:1px solid rgba(var(--tr), .38); background:rgba(var(--tr), .05); }
+    .pp.R .pip { transform:skewX(14deg); }
+    .pip.on { background:linear-gradient(180deg, rgba(var(--tr), .95), rgba(var(--tr), .55)); border-color:rgb(var(--tr)); box-shadow:0 0 8px rgba(var(--tr), .45); }
+    .pp.full .pip.on { box-shadow:0 0 10px rgba(var(--tr), .6), inset 0 0 0 1px rgba(255,255,255,.18); }
+    #bar.pop .pip { animation:icIn .32s ease-out both; animation-delay:calc(.28s + var(--i) * 40ms); }
+
     .sd { min-width:0; display:flex; align-items:center; padding:0 16px; }
     .sd.B { justify-content:flex-end; }
     .sd.R { justify-content:flex-start; }
@@ -100,7 +135,7 @@
   </style>
 </head>
 <body>
-  <div id="bar"><div class="sd B"></div><div class="hd"></div><div class="sd R"></div></div>
+  <div id="bar"><div class="sd B"></div><div class="hd"></div><div class="sd R"></div><i class="pg"></i></div>
   <script src="flbar.js"></script>
 </body>
 </html>

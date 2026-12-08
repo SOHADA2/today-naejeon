@@ -1089,3 +1089,6 @@ body.pw-drag, body.pw-drag * { cursor:crosshair !important; user-select:none; }
 .lb-stat-dc .lb-mini { flex:none; }
 .lb-vs.tmc.tmc0 .tmc-meta { margin-bottom:0; } .lb-vs.tmc.tmc0 .vs-tm { margin-top:7px; }   /* 🏟️ v0.1.395 두 팀 줄은 아래 선수 열 머리 */
 .seat-hd .tmc-me { flex:none; font-style:normal; padding:0 5px; font-size:10px; font-weight:700; line-height:15px; color:var(--gold); border:1px solid var(--gold-line); }
+/* ⏱️ v0.1.413 롤 「게임 시작」 카운트다운 줄(팀 화면 · 클라 위 가로줄이 안 보일 때만) */
+.tv-tcs em { font:700 10px/1 var(--f-num); letter-spacing:2px; color:var(--gold); font-style:normal; margin-right:6px; }
+.tv-tcs .tcs-cd { font-size:16px; color:var(--gold-hi); margin:0 3px 0 0; font-variant-numeric:tabular-nums; }

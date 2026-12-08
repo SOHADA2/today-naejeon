@@ -325,6 +325,22 @@ function renderTeam() {
       lf.querySelector('[data-lolre]').onclick = async e => { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; const r = await window.api.lolRemake().catch(() => null); b.disabled = false; if (!r || !r.ok) tnAlert((r && r.err) || '롤 로비를 만들지 못했습니다'); };
     }
   }
+  { // ⏱️ v0.1.413 롤 「게임 시작」 자동 카운트다운 — 클라 위 가로줄이 안 보일 때만(롤 클라가 맨 앞이 아니면 가로줄을 못 띄움) · 남은 시간은 1초마다 글자만
+    const b = el('tv-tcs'), C = lobbyData && lobbyData.tcs, on = !!(b && C && C.tf === s.teamsFormedAt && ['go', 'wait', 'fail', 'hold'].includes(C.st) && !(lobbyData && lobbyData.nbar));
+    clearInterval(window._tcsT); window._tcsT = null;
+    if (b) b.style.display = on ? '' : 'none';
+    if (on) {
+      const sa = esc(String(((lobbyData.series || {}).a) || '1팀').slice(0, 12)), sb = esc(String(((lobbyData.series || {}).b) || '2팀').slice(0, 12));
+      const draw = () => {
+        if (C.st === 'go') { const left = Math.max(0, Math.ceil((Number(C.until) - Date.now()) / 1000)); b.innerHTML = C.rec ? '<span><b>팟지 녹화가 끝나면 바로 챔피언 선택을 시작합니다</b></span>' : `<span><em>MATCH START</em><b class="num tcs-cd">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b> 뒤 챔피언 선택 시작</span><small>두 팀 모두 롤 로비 자기 팀 자리에 앉았습니다</small>`; return; }
+        if (C.st === 'fail') { b.innerHTML = '<span><b>자동으로 시작하지 못했습니다</b></span><small>방장이 롤에서 「게임 시작」을 눌러 주세요</small>'; return; }
+        if (C.st === 'hold') { b.innerHTML = '<span><b>운영진이 시작을 멈춰 두었습니다</b></span>'; return; }
+        const t = C.why === 'lobby' ? '롤 로비를 준비하는 중' : C.why === 'leader' ? '방장이 롤 로비 주인이 아닙니다' : C.why === 'unk' ? `등록되지 않은 사람 ${Number(C.unk) || 1}명이 롤 로비에 있습니다` : '롤 로비 자리에 모이는 중';
+        b.innerHTML = `<span><em>MATCH CHECK</em><b>${esc(t)}</b></span><small>${C.why === 'unk' ? '나가야 시작합니다 · ' : ''}${sa} <b class="num">${Number(C.ha) || 0}/${Number(C.na) || 0}</b> · ${sb} <b class="num">${Number(C.hb) || 0}/${Number(C.nb) || 0}</b>${(C.miss || []).length ? ` · 기다리는 사람 ${esc(C.miss.join(', '))}` : ''}</small>`;
+      };
+      draw(); if (C.st === 'go' && !C.rec) window._tcsT = setInterval(draw, 1000);
+    }
+  }
   const pend = el('tv-pending');
   if (s.pendingEog) { pend.style.display = ''; pend.textContent = '경기가 끝났습니다 · 방장이 승리팀을 확인하는 중'; }
   else if (_gamePlayed) { pend.style.display = ''; pend.textContent = '경기 결과 기록 대기 중…'; }
