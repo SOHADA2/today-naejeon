@@ -64,7 +64,7 @@ async function api(method, path, body, q) {
   return j;
 }
 const get = p => api('GET', p);
-function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast', 3200); }
+function toast(msg, err, ms) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast', ms || 3200); }
 
 // 🎟️ v0.1.299 입장 코드(사장님: 매번 실시간 승인은 불편) — `${CT}/passes/{코드 8자}` = {d 기간 일수(0 = 없음), at, by, memo, u 쓴 계정, ua 쓴 때}
 //   앱에서 회원이 넣으면 그 계정에 묶이고(한 번만) members.exp = 넣은 때 + d일 → 끝나면 저절로 보기만 · 여기서는 만들기·복사·안 쓴 코드 지우기
@@ -746,7 +746,8 @@ const rid = pre => pre + Date.now().toString(36) + Math.random().toString(36).sl
 const tnErr = e => /permission/i.test(e.message || '') ? '서버가 거절했습니다 · 대회 규칙이 아직 서버에 적용되지 않았을 수 있습니다' : (e.message || '실패');
 async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) { S.tn = {}; } if (!S.tmr) S.tmr = {}; if (!S.tml) S.tml = {};
   try { renderTour(); } catch (e) { console.error('대회 화면', e); const d = $('tn-detail'); if (d) d.innerHTML = `<div class="sec card"><div class="empty">대회 화면을 그리지 못했습니다 · 새로고침해 주세요<br><small class="mute">${esc(String(e && e.message || e).slice(0, 160))}</small></div></div>`; } }   // 🩹 조용히 빈 화면이 되지 않게
-async function tnDo(fn, okMsg) { try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(tnErr(e), true); } await loadTour(); }
+let _tnDcWarn = '';   // 🩹 2026-12-09 디스코드 채널 정리가 덜 됐으면 끝난 알림 뒤에 붙여 알려 줌(예전엔 조용히 넘어감)
+async function tnDo(fn, okMsg) { _tnDcWarn = ''; try { await fn(); if (_tnDcWarn) toast((okMsg ? okMsg + ' · ' : '') + _tnDcWarn, true, 9000); else if (okMsg) toast(okMsg); } catch (e) { toast(tnErr(e), true); } _tnDcWarn = ''; await loadTour(); }
 let TVIEW = null, TMSEL = null, TNEW = false, TSET = false;   // TSET = 「대회 설정」 칸 열림   // v0.1.292 화면 = 'teams' | 'matches'(안 고르면 대진이 있으면 대진) · 고른 경기 · 새 대회 칸 열림
 function renderTour() {
   const L = Object.entries(S.tn || {}).filter(([, t]) => t && t.name).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
@@ -852,18 +853,24 @@ function tnHallSelHtml() { const c = tnDcCfg(), H = c && _tnHalls[c.g]; if (H &&
 const tnHallName = t => { const c = tnDcCfg(), H = c && _tnHalls[c.g], h = H && H.halls && t.dc && H.halls.find(x => x.id === t.dc.hall); return t.dc && t.dc.ext ? (h ? h.n : '서버 대강당') : `🏟️ ${t.name}`; };
 async function tnDcOpen(t, M, id, rn) {   // 경기 방을 열 때 = 두 팀 이름 음성 채널(다시 열면 같은 채널 · 팀 이름이 바뀌었으면 이름도)
   if (!tnDcCfg()) return;
-  const old = (await api('GET', `${CT}/rooms/${id}/lobby/dch`).catch(() => null)) || {}, d = t.dc || {}, oc = old.ch || {};
+  const old = (await api('GET', `${CT}/rooms/${id}/lobby/dch`).catch(() => null)) || {};
+  if (!old.cat && !(t.dc && t.dc.cat)) { const f = await api('GET', tnP(TSEL, 'dc')).catch(() => null); if (f && f.g && f.hall) t.dc = f; }   // 🩹 2026-12-09 다른 운영진·다른 브라우저가 방금 만든 카테고리가 있으면 그걸 씀(카테고리 두 개 방지)
+  const d = t.dc || {}, oc = old.ch || {};
   const j = await tnDc({ act: 'open', tn: t.name, cat: old.cat || d.cat, hall: old.hall || d.hall, label: rn, teams: [{ k: M.a, n: M.ta.name, ch: oc[M.a] }, { k: M.b, n: M.tb.name, ch: oc[M.b] }] });
   if (!j || !j.cat) return; await tnDcSave(t, j);
   if (j.ch && j.ch[M.a] && j.ch[M.b]) await api('PUT', `${CT}/rooms/${id}/lobby/dch`, { g: j.g, cat: j.cat, hall: j.hall, ch: j.ch });
 }
+const tnDcLeft = j => { if (j && Array.isArray(j.left) && j.left.length) _tnDcWarn = `디스코드에 채널 ${j.left.length}개가 남았습니다(봇이 만들지 않은 채널이거나 지우기 실패) · 디스코드에서 직접 확인해 주세요`; };   // 🩹 2026-12-09 끝내기 뒤 남은 것
 async function tnDcClose(t, ids) {   // 경기 방을 지우기 전 = 그 방 사람(앱이 올린 디스코드 번호)을 대강당으로 옮기고 경기 채널 지움
   if (!tnDcCfg() || !t.dc || !t.dc.hall) return;
+  let bad = 0;
   for (const id of ids) {
     const [x, dcs] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby/dch`).catch(() => null), api('GET', `${CT}/rooms/${id}/dc`).catch(() => null)]);
     const chans = x && x.ch ? Object.values(x.ch).map(String) : []; if (!chans.length) continue;
-    await tnDc({ act: 'close', cat: x.cat || t.dc.cat, hall: x.hall || t.dc.hall, chans, who: Object.values(dcs || {}).map(v => v && v.id ? String(v.id) : '').filter(Boolean).slice(0, 12) }, true);
+    const j = await tnDc({ act: 'close', cat: x.cat || t.dc.cat, hall: x.hall || t.dc.hall, chans, who: Object.values(dcs || {}).map(v => v && v.id ? String(v.id) : '').filter(Boolean).slice(0, 12) }, true);
+    if (!j || j.err) bad += chans.length; else if (Array.isArray(j.left)) bad += j.left.length;
   }
+  if (bad) _tnDcWarn = `디스코드 경기 채널 ${bad}개를 정리하지 못했습니다 · 대회 설정 「${t.dc.ext ? '대강당 사용 끝내기' : '대강당 닫기'}」 때 같이 지웁니다`;   // 🩹 2026-12-09
 }
 const tmAutoKey = () => 'tn-tmauto:' + (COMM || '_') + ':' + (TSEL || '');   // 🩹 2026-12-06 서버·대회마다 따로(예전엔 한 칸이라 켜 둔 채 다른 대회·서버로 가면 거기서도 경기 방을 저절로 열었음)
 function tmAutoOn() { try { return !!TSEL && localStorage.getItem(tmAutoKey()) === '1'; } catch (_) { return false; } }
@@ -1803,9 +1810,9 @@ function tnAct(b) {
       const j = await tnDc(Object.assign({ act: 'hall', tn: t.name }, q)); if (!j || !j.hall) throw new Error('대강당을 정하지 못했습니다'); await tnDcSave(t, j); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: j.ext ? '서버 대강당 사용' : '대강당 열기' }); }, '디스코드 대강당을 정했습니다 · 선수들에게 대강당으로 모이라고 알려 주세요');
     if (t.dc && t.dc.ext) {   // 🏛️ 서버 원래 대강당 = 대강당은 그대로 · 우리 「🏆 대회 이름」 카테고리(경기 채널)만 지움
       if (!confirm(`이 대회에서 대강당 「${tnHallName(t)}」 사용을 끝냅니다.\n대강당은 그대로 둡니다${t.dc.cat ? ` · 경기 채널 카테고리 「🏆 ${t.name}」를 지웁니다(경기 채널에 남은 사람은 음성이 끊깁니다)` : ''}.`)) return;
-      return tnDo(async () => { if (t.dc.cat) { const j = await tnDc({ act: 'end', hall: t.dc.hall, cat: t.dc.cat }); if (!j) throw new Error('경기 채널을 지우지 못했습니다'); } t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '서버 대강당 사용 끝' }); }, '대강당 사용을 끝냈습니다 · 대강당은 그대로입니다'); }
+      return tnDo(async () => { if (t.dc.cat) { const j = await tnDc({ act: 'end', hall: t.dc.hall, cat: t.dc.cat }); if (!j) throw new Error('경기 채널을 지우지 못했습니다'); tnDcLeft(j); } t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '서버 대강당 사용 끝' }); }, '대강당 사용을 끝냈습니다 · 대강당은 그대로입니다'); }
     if (!confirm(`디스코드 「🏆 ${t.name}」 카테고리를 통째로 지웁니다(대강당 · 남은 경기 채널).\n들어가 있는 사람은 음성이 끊깁니다.`)) return;
-    return tnDo(async () => { const j = await tnDc({ act: 'end', cat: t.dc && t.dc.cat, hall: t.dc && t.dc.hall }); if (!j) throw new Error('지우지 못했습니다'); t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '대강당 닫기' }); }, '디스코드 대강당을 닫았습니다'); }
+    return tnDo(async () => { const j = await tnDc({ act: 'end', cat: t.dc && t.dc.cat, hall: t.dc && t.dc.hall }); if (!j) throw new Error('지우지 못했습니다'); tnDcLeft(j); t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '대강당 닫기' }); }, '디스코드 대강당을 닫았습니다'); }
   if (a === 'rename') { const n = (prompt('대회 이름', t.name) || '').trim().slice(0, 30); if (!n || n === t.name) return; if (TN_BAN.test(n)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 쓸 수 없습니다', true);
     return tnDo(async () => { await api('PUT', tnP(TSEL, 'name'), n); if (t.dc && t.dc.hall) await tnDc({ act: 'hall', tn: n, cat: t.dc.cat, hall: t.dc.hall }, true); }, '이름을 바꿨습니다'); }   // 🏟️ 디스코드 대강당·카테고리 이름도 대회 이름으로
   if (a === 'del') { if (b.classList.contains('wz-x') && t.st === 'draft' && !tnResN(t) ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(경기 기록 자체는 남음).\n지우려면 대회 이름을 그대로 적어 주세요.`) !== t.name) return;   // 🧭 준비 중 「만들기 취소」 = 확인 한 번
