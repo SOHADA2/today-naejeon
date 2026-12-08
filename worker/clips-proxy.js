@@ -50,10 +50,15 @@ async function upload(env, rel, name, type, buf) {
 //   큰 영상을 여기로 보내면 1~3분·자주 끊김(실측 9MB 65~178초) · 한국 → GitHub 직접은 9MB 2~4초 → 토큰만 여기서 받고 영상은 GitHub로 바로
 //   토큰 = GitHub App(비공개 · 앱 id/설치 번호 = vars GH_APP_ID·GH_INSTALL_ID · 비밀 키 = 비밀값 GH_APP_KEY PKCS#8) 설치 토큰:
 //   clips 저장소 하나 · Contents 쓰기만 · 1시간짜리(로그인 표식 있는 앱만 · 올리기 횟수 제한 같이) — 새도 1시간 뒤 못 쓰고 다른 저장소는 못 건드림
-let _tok = null;
+// 🛡️ 2026-12-08(앱 v0.1.414~ · 사장님 「해킹 위험 1번 진행」) — 예전 = 롤 로그인한 아무나에게 **clips 저장소 전체** 쓰기 토큰(1시간) → 대회 영상(1년 보관)까지 지우기·바꾸기 가능했음
+//   → 앱에 주는 토큰 = **받은 편지함 저장소(vars INBOX)에만** 쓸 수 있음 · 앱은 받은 편지함 in-날짜 릴리스에 직접 올린 뒤 POST /upload-commit
+//   → 이 중계가 그 영상을 받아(GitHub ↔ Cloudflare = 미국 안이라 빠름) 진짜 보관소(GH_TOKEN · clips-/tclips- 릴리스)에 올리고 받은 편지함 것은 지움
+//   토큰을 누가 가져가도 받은 편지함(올리는 중인 몇 초짜리 파일)만 건드림 · 옛 앱(in=1 없음) = 토큰 안 줌(410) → 앱이 원래 하던 대로 중계로 올리기(느리지만 됨)
+const _tok = {};
 const b64uStr = s => btoa(s).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-async function appToken(env) {
-  if (_tok && _tok.exp - Date.now() > 10 * 60e3) return _tok;   // 10분 넘게 남은 건 같이 씀
+async function appToken(env, repo) {   // repo = 'owner/name' · 그 저장소 하나에만 쓸 수 있는 설치 토큰
+  repo = repo || env.REPO;
+  const c = _tok[repo]; if (c && c.exp - Date.now() > 10 * 60e3) return c;   // 10분 넘게 남은 건 같이 씀
   const now = Math.floor(Date.now() / 1000), head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), pay = b64uStr(JSON.stringify({ iat: now - 60, exp: now + 540, iss: String(env.GH_APP_ID) }));
   const der = Uint8Array.from(atob(String(env.GH_APP_KEY).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
@@ -61,9 +66,40 @@ async function appToken(env) {
   const jwt = `${head}.${pay}.${b64uStr(String.fromCharCode(...sig))}`;
   const r = await fetch(`https://api.github.com/app/installations/${env.GH_INSTALL_ID}/access_tokens`, { method: 'POST',
     headers: { Authorization: `Bearer ${jwt}`, Accept: 'application/vnd.github+json', 'User-Agent': 'today-naejeon-clips', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ repositories: [String(env.REPO).split('/')[1]], permissions: { contents: 'write' } }) });
+    body: JSON.stringify({ repositories: [String(repo).split('/')[1]], permissions: { contents: 'write' } }) });
   const j = await r.json().catch(() => null); if (!j || !j.token) return null;
-  _tok = { token: j.token, exp: Date.parse(j.expires_at) }; return _tok;
+  return (_tok[repo] = { token: j.token, exp: Date.parse(j.expires_at) });
+}
+// 받은 편지함 저장소 API(설치 토큰으로 · 이 중계 안에서만 씀)
+async function ibx(env, method, p, body, headers) {
+  const t = await appToken(env, env.INBOX); if (!t) return null;
+  const url = /^https?:/.test(p) ? p : `https://api.github.com/repos/${env.INBOX}${p}`;
+  return fetch(url, { method, body, redirect: 'manual', headers: Object.assign({ Authorization: `Bearer ${t.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'today-naejeon-clips' }, headers) });
+}
+async function inboxRel(env, day) {   // 받은 편지함 그날 릴리스(in-날짜 · 없으면 만듦)
+  const tag = `in-${day}`;
+  let r = await ibx(env, 'GET', `/releases/tags/${tag}`); if (r && r.ok) return r.json();
+  r = await ibx(env, 'POST', '/releases', JSON.stringify({ tag_name: tag, name: `받은 편지함 ${day}`, body: '앱이 올리면 중계가 보관소로 옮기고 지움(하루 지나면 통째로 지움)' }), { 'Content-Type': 'application/json' });
+  if (r && r.ok) return r.json();
+  r = await ibx(env, 'GET', `/releases/tags/${tag}`); return r && r.ok ? r.json() : null;
+}
+async function inboxCommit(env, day, id, keep) {   // 받은 편지함 영상 → 보관소 · → {id} 또는 {err, status}
+  const a = await ibx(env, 'GET', `/releases/assets/${id}`); if (!a || !a.ok) return { err: 'not found', status: 404 };
+  const m = await a.json();
+  if (!CLIP.test(m.name || '') || !/^video\/(webm|mp4)$/.test(m.content_type || '') || !(m.size > 0 && m.size <= MAX_CLIP)) return { err: 'bad file', status: 400 };
+  if (!(Date.now() - Date.parse(m.created_at || 0) < 2 * 3600e3)) return { err: 'old', status: 400 };
+  if (!String(m.browser_download_url || '').includes(`/download/in-${day}/`)) return { err: 'day', status: 400 };
+  const d = await ibx(env, 'GET', `/releases/assets/${id}`, null, { Accept: 'application/octet-stream' });
+  let body = null;
+  if (d && d.status >= 300 && d.status < 400 && d.headers.get('location')) { const s = await fetch(d.headers.get('location')); if (s.ok) body = await s.arrayBuffer(); }   // 서명된 임시 주소 = 토큰 안 붙임
+  else if (d && d.ok) body = await d.arrayBuffer();
+  if (!body || body.byteLength !== m.size) return { err: 'download', status: 502 };
+  const rel = await clipRel(env, day, keep); if (!rel) return { err: 'release', status: 502 };
+  const r = await gh(env, 'POST', `${rel.upload_url.replace(/\{.*$/, '')}?name=${encodeURIComponent(m.name)}`, body, { 'Content-Type': m.content_type });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.id) return { err: 'upload', status: 502 };
+  await ibx(env, 'DELETE', `/releases/assets/${id}`).catch(() => null);   // 옮겼으면 받은 편지함 것은 지움(못 지워도 하루 뒤 정리)
+  return { id: j.id };
 }
 
 let _jwk = null;
@@ -160,13 +196,21 @@ async function route2(req, env) {
     const rel = await clipRel(env, day, u.searchParams.get('keep') === '1'); if (!rel) return json({ err: 'release' }, 502);
     return upload(env, rel, name, type, buf);
   }
-  if (req.method === 'POST' && u.pathname === '/upload-token') {   // ⚡ 직접 올리기용 임시 토큰 + 그날 릴리스 올리기 주소(로그인 표식 필수)
+  if (req.method === 'POST' && u.pathname === '/upload-token') {   // ⚡ 직접 올리기용 임시 토큰 + 받은 편지함 그날 릴리스 올리기 주소(롤 로그인 표식 필수)
     if (!riot) return json({ err: 'riot login required' }, 401);
+    if (u.searchParams.get('in') !== '1' || !env.INBOX) return json({ err: 'update' }, 410);   // 🛡️ 옛 앱(보관소 전체 토큰을 받던) = 안 줌 → 앱이 중계로 올림
     const day = u.searchParams.get('day'); if (!dayOk(day)) return json({ err: 'bad request' }, 400);
     if (!env.GH_APP_KEY || !env.GH_APP_ID || !env.GH_INSTALL_ID) return json({ err: 'no app' }, 501);
-    const t = await appToken(env); if (!t) return json({ err: 'token' }, 502);
-    const rel = await clipRel(env, day, u.searchParams.get('keep') === '1'); if (!rel) return json({ err: 'release' }, 502);
-    return json({ token: t.token, upload: rel.upload_url.replace(/\{.*$/, ''), exp: t.exp });
+    const t = await appToken(env, env.INBOX); if (!t) return json({ err: 'token' }, 502);
+    const rel = await inboxRel(env, day); if (!rel) return json({ err: 'release' }, 502);
+    return json({ token: t.token, upload: rel.upload_url.replace(/\{.*$/, ''), exp: t.exp, inbox: 1 });
+  }
+  if (req.method === 'POST' && u.pathname === '/upload-commit') {   // 🛡️ 받은 편지함에 올린 영상 → 보관소로 옮김(?day=&id=&keep=)
+    if (!riot) return json({ err: 'riot login required' }, 401);
+    const day = u.searchParams.get('day'), id = u.searchParams.get('id') || '';
+    if (!dayOk(day) || !/^\d{1,12}$/.test(id) || !env.INBOX) return json({ err: 'bad request' }, 400);
+    const r = await inboxCommit(env, day, id, u.searchParams.get('keep') === '1');
+    return r.id ? json({ id: r.id }) : json({ err: r.err }, r.status || 502);
   }
   if (req.method === 'POST' && u.pathname === '/shot') return json({ err: 'gone' }, 410);   // 증강 화면 올리기 = 앱 v0.1.248부터 안 씀 → 닫음(2026-11-28)
   if (req.method === 'POST' && u.pathname === '/discord/move') {   // 🎧 v0.1.130 음성 채널 1팀/2팀 나누기·모으기(로그인 표식 필수 · 아래 discordMove)
@@ -551,6 +595,16 @@ async function cleanup(env) {   // 매일: 3일 지난 clips- 릴리스와 태�
     const del = await gh(env, 'DELETE', `/releases/${rel.id}`);
     if (del.ok || del.status === 404) { await gh(env, 'DELETE', `/git/refs/tags/${rel.tag_name}`); gone.push(mm[1]); }
   }
+  // 🛡️ 2026-12-08 받은 편지함 = 옮기다 남은 것 · 하루 넘은 in- 릴리스 통째로 지움
+  if (env.INBOX && env.GH_APP_KEY) {
+    const today = new Date(Date.now() + 9 * 3600000 - 6 * 3600000).toISOString().slice(0, 10);
+    const ir = await ibx(env, 'GET', '/releases?per_page=100').catch(() => null);
+    if (ir && ir.ok) for (const rel of await ir.json()) {
+      const m = /^in-(\d{4}-\d\d-\d\d)$/.exec(rel.tag_name || ''); if (!m || m[1] >= today) continue;
+      const del = await ibx(env, 'DELETE', `/releases/${rel.id}`);
+      if (del && (del.ok || del.status === 404)) { await ibx(env, 'DELETE', `/git/refs/tags/${rel.tag_name}`); gone.push('in-' + m[1]); }
+    }
+  }
   return gone;
 }
-export { cleanup, route, discordMove, dcTm };
+export { cleanup, route, discordMove, dcTm, appToken, inboxRel, inboxCommit, ibx, gh, clipRel };   // 뒤 6개 = 시험용(임시 워커에서 직접 부름)

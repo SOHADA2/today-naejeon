@@ -28,7 +28,10 @@ const T = (name, ok, x) => { ok ? pass++ : fail++; console.log(ok ? '✅' : '❌
   r = await post(`${W}/discord/move`, { moves: [{ id: FAKE, to: 'lobby' }], room: 'rt_none' }, N); T('게스트 — 디스코드 옮기기 거절', r.s === 401, r.s);
   r = await post(`${W}/upload-token?day=${day}`, undefined, {}); T('표식 없음 — 거절', r.s === 401, r.s);
   r = await post(`${W}/shot`, {}, R); T('/shot 닫힘', r.s === 410, r.s);
-  r = await post(`${W}/upload-token?day=${day}`, undefined, R); T('롤 계정 — 직접 올리기 토큰 받기(앱이 쓰는 길)', r.s === 200 && !!(r.j && (r.j.token || r.j.url || r.j.upload)), r.s + ' ' + (r.j ? Object.keys(r.j).join(',') : ''));
+  r = await post(`${W}/upload-token?day=${day}`, undefined, R); T('롤 계정 · 옛 방식(in 없음) — 보관소 토큰 안 줌(410)', r.s === 410 && !(r.j && r.j.token), r.s);   // 🛡️ 2026-12-08 받은 편지함 분리
+  r = await post(`${W}/upload-token?day=${day}&in=1`, undefined, R); T('롤 계정 — 받은 편지함 직접 올리기 토큰 받기(앱 v0.1.414+)', r.s === 200 && !!(r.j && r.j.token && r.j.inbox && /today-naejeon-clips-inbox/.test(r.j.upload || '')), r.s + ' ' + (r.j ? Object.keys(r.j).join(',') : ''));
+  r = await post(`${W}/upload-commit?day=${day}&id=1`, undefined, N); T('게스트 — 보관소로 옮기기 거절', r.s === 401, r.s);
+  r = await post(`${W}/upload-commit?day=${day}&id=1`, undefined, R); T('롤 계정 — 없는 번호 옮기기 거절', r.s === 404 || r.s === 400, r.s);
   r = await post(`${W}/discord/move`, { moves: [{ id: FAKE, to: 'lobby' }], room: 'rt_none' }, R); T('롤 계정 — 내가 방장이 아닌(없는) 방으로 옮기기 거절', r.s === 403, r.s + ' ' + JSON.stringify(r.j));
   r = await post(`${W}/discord/move`, { moves: [{ id: FAKE, to: 'lobby' }], room: '../../x' }, R); T('롤 계정 — 방 번호에 이상한 글자 거절', r.s === 403, r.s + ' ' + JSON.stringify(r.j));
   r = await post(`${W}/discord/member`, { guild: FAKE, id: FAKE }, R); T('롤 계정 — 남의 디스코드 번호 묻기 거절', r.s === 403, r.s + ' ' + JSON.stringify(r.j));
