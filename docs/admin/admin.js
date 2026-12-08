@@ -837,7 +837,7 @@ async function tnDc(body, quiet) {   // → 중계 답(j) · 실패 = null(안�
   try {
     const h = { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
     if (CDB && CAUTH && CAUTH.currentUser) h['x-tn-ctok'] = await CAUTH.currentUser.getIdToken();
-    const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/discord/tm', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ c: tnDcId() }, body)) });
+    const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/discord/tm', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ c: tnDcId(), tid: TSEL || '' }, body)) });   // tid = 대회 번호(중계가 같은 대회의 카테고리만 다시 쓰게)
     const j = await r.json().catch(() => null);
     if (!r.ok || !j || j.err) { if (!quiet) toast(`디스코드 채널을 ${body.act === 'close' || body.act === 'end' ? '정리' : '만들'}지 못했습니다 · ${r.status === 403 ? '운영자 확인 실패' : j && /403/.test(String(j.err)) ? '봇에 「채널 관리」 권한이 없습니다' : (j && j.err) || r.status}`, true); return j && j.cat ? j : null; }
     return j;
