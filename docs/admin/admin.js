@@ -907,7 +907,7 @@ function tmRoomHtml(t, m) {
   const id = tmRid(TSEL, m.id), r = S.tmr[id], L = S.tml[id] || {};
   if (!r) return m.state === 'done' ? '' : `<label>경기 방</label><div class="tn-room"><span class="mute">아직 안 열림 · 열면 두 팀 선수 앱이 이 방으로 자동으로 들어갑니다</span><button class="btn sm gold" data-ta="rmopen" data-k="${esc(m.id)}">경기 방 열기</button></div>`;
   const mem = String(r.mem || '').split('\n').filter(Boolean), now = Date.now();
-  const st = L.phase === 'teams' || L.phase === 'draft' ? '<span class="tag gold">게임 중</span>' : L.phase === 'vote' ? '<span class="tag">투표 중</span>' : L.thold ? '<span class="tag">멈춤</span>' : L.tready && L.tready.until > now - 15000 ? '<span class="tag gold">곧 시작</span>' : '<span class="tag">모이는 중</span>';
+  const st = L.phase === 'teams' || L.phase === 'draft' ? '<span class="tag gold">게임 중</span>' : L.phase === 'vote' ? '<span class="tag">투표 중</span>' : L.thold ? (tholdE(L) ? '<span class="tag red" title="' + esc(tholdE(L)) + '">시작 실패</span>' : '<span class="tag">멈춤</span>') : L.tready && L.tready.until > now - 15000 ? '<span class="tag gold">곧 시작</span>' : '<span class="tag">모이는 중</span>';
   const regs = [];
   for (const side of ['a', 'b']) { const tm = t.teams[m[side]]; for (const [k, v] of Object.entries((tm && tm.mem) || {})) if (v) regs.push([k, `${tm.name} · ${v.n || k.slice(0, 6)}${v.r === 'cap' ? ' (팀장)' : v.r === 'sub' ? ' (후보)' : ''}`]); }
   const hostNm = L.host && L.host.name ? L.host.name : '없음';
@@ -968,6 +968,7 @@ function tnRoomSt(t, m) {   // 경기 하나의 지금 상태(관제판 카드 �
 }
 // 🏟️ 2026-12-06 대회 날 운영 화면(사장님: 실제 대회 운영 흐름을 따라 간편하게 · 시인성·직관) — 체크인(팀별 출석) → 경기 진행(경기 카드 | 고른 경기 조작) → 마무리
 //   선수 상태 = 접속 표시(라이브 서버 실시간) + 경기 방 사람 목록 · in 방 안 / on 접속 / off 미접속
+const tholdE = L => (L && L.thold && typeof L.thold === 'object' && L.thold.err) ? String(L.thold.err).slice(0, 80) : '';   // 🩹 v0.1.415 앱이 경기 시작에 실패해 멈춘 것({err, at}) · true = 운영진 멈춤
 const TN_RO = { cap: 0, '': 1, sub: 2 }, tnShort = n => String(n || '?').replace(/#[^#]*$/, '') || String(n || '?');
 function tnPSt(k) {
   const p = (S.presence || {})[k], on = lvOn(p), rm = on && p.room ? String(p.room) : '', pre = 'tm_' + TSEL + '_', a = (S.accounts || {})[k] || {};
@@ -1035,7 +1036,7 @@ function tnOpsHtml(t, R, resN) {
   // 🚨 2026-12-07 문제 경기는 위로 = 멈춤으로 둔 경기 · 방이 열린 지 90분 넘게 게임 중인 경기(판이 안 끝나거나 결과가 안 들어옴) → 알림 줄 + 지금 라운드 맨 위
   const probK = m => { const s = ST[m.id]; return s.k === 'hold' ? 'hold' : s.k === 'game' && s.age > 90 * 60000 ? 'long' : (s.k === 'gather' && s.age > 120000 && (s.A.miss.length || s.B.miss.length)) ? 'gather' : ''; };
   const alerts2 = list.filter(m => { const k = probK(m); return k === 'hold' || k === 'long'; }).slice(0, 2).map(m => { const s = ST[m.id];
-    return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — ${probK(m) === 'hold' ? '운영진이 멈춰 둔 경기입니다' : `방이 열린 지 ${Math.floor(s.age / 60000)}분째 게임 중입니다`}<small>${probK(m) === 'hold' ? '다시 시작하려면 아래 카드의 「다시(자동 시작)」를 누르세요' : '결과가 안 들어오면 경기를 눌러 오른쪽에서 승자를 직접 정하세요'}</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
+    return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — ${probK(m) === 'hold' ? (tholdE(s.L) ? '경기를 자동으로 시작하지 못했습니다 · ' + esc(tholdE(s.L)) : '운영진이 멈춰 둔 경기입니다') : `방이 열린 지 ${Math.floor(s.age / 60000)}분째 게임 중입니다`}<small>${probK(m) === 'hold' ? '다시 시작하려면 아래 카드의 「다시(자동 시작)」를 누르세요' : '결과가 안 들어오면 경기를 눌러 오른쪽에서 승자를 직접 정하세요'}</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
   // 🩹 2026-12-08 앱(0.1.411+)이 판 결과를 대회 결과 칸에 못 넣음(경기 방 대기실 tresFail) → 맨 위 알림 · 그 판이 결과에 들어와 있으면 안 띄움
   const alerts3 = list.filter(m => { const f = ST[m.id] && ST[m.id].L && ST[m.id].L.tres; return f && f.gid && m.state !== 'done' && !(m.games || []).some(g => String(g.gid) === String(f.gid)); }).slice(0, 3).map(m => { const f = ST[m.id].L.tres, wn = f.w === m.a ? m.ta.name : f.w === m.b ? m.tb.name : '';
     return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — 끝난 판 결과가 대진표에 안 들어왔습니다${wn ? ` (앱 기록 = ${esc(wn)} 승)` : ''}<small>경기를 눌러 오른쪽 「승자 직접 정하기」로 넣어 주세요 · 판 기록은 남아 있습니다</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
@@ -1065,7 +1066,7 @@ function tnOpsHtml(t, R, resN) {
     const cnt = sd => gz ? `<i class="${s[sd].n >= TNC.MAIN_MAX ? 'ok' : 'warn'}">${s[sd].n}/${TNC.MAIN_MAX}</i>` : '<i></i>';
     const miss = gz ? s.A.miss.concat(s.B.miss) : [];
     const info = miss.length >= TNC.MAIN_MAX * 2 ? '<span class="ms"><small>아직 아무도 안 들어옴</small></span>' : miss.length ? `<span class="ms" title="${esc(miss.join(' · '))}"><small>안 온 사람 ${miss.length}명</small>${miss.slice(0, 7).map(x => `<u>${esc(x)}</u>`).join('')}${miss.length > 7 ? `<small>외 ${miss.length - 7}명</small>` : ''}</span>` : '';
-    const hint = acts0 => acts0 ? '' : `<span class="hint">${s.k === 'game' ? `방 연 지 ${Math.max(0, Math.floor(s.age / 60000))}분${s.host ? ' · 방장 ' + esc(s.host) : ''}` : s.k === 'gather' || s.k === 'ready' ? '모두 들어옴 · 곧 자동으로 시작' : s.k === 'hold' ? '운영진이 멈춰 둔 경기' : s.k === 'closed' ? '열면 선수 앱이 자동으로 들어옴' : s.k === 'wait' ? '앞 경기가 끝나면 정해짐' : s.k === 'vote' ? '투표가 끝나면 다음 판' : ''}</span>`;
+    const hint = acts0 => acts0 ? '' : `<span class="hint">${s.k === 'game' ? `방 연 지 ${Math.max(0, Math.floor(s.age / 60000))}분${s.host ? ' · 방장 ' + esc(s.host) : ''}` : s.k === 'gather' || s.k === 'ready' ? '모두 들어옴 · 곧 자동으로 시작' : s.k === 'hold' ? (tholdE(s.L) ? '시작 실패 · ' + esc(tholdE(s.L)) : '운영진이 멈춰 둔 경기') : s.k === 'closed' ? '열면 선수 앱이 자동으로 들어옴' : s.k === 'wait' ? '앞 경기가 끝나면 정해짐' : s.k === 'vote' ? '투표가 끝나면 다음 판' : ''}</span>`;
     const ST1 = { gather: '모이는 중', game: `게임 중 · ${m.games.length + 1}판째`, done: '끝' }[s.k] || P[1];   // 목록 = 짧은 상태(인원은 팀 옆 n/5)
     const acts = s.k === 'closed' ? `<button class="btn sm gold" data-ta="rmopen" data-k="${k}">방 열기</button>`
       : s.k === 'gather' ? `<button class="btn sm gold" data-ta="rmgo" data-k="${k}">지금 시작</button><button class="btn sm" data-ta="rmhold" data-k="${k}" data-v="1">멈춤</button>`

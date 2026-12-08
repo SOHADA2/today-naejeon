@@ -1110,7 +1110,7 @@ function tcsNote(wantWait) {
     if (C.st === 'go') return { k: 'g' + C.at + (C.rec ? 'r' : ''), kind: 'go', em: 'MATCH START', t: C.rec ? '팟지 녹화가 끝나면 바로 시작합니다' : '챔피언 선택까지', cd: Number(C.until), sec: Number(C.sec) || 180, rec: !!C.rec,
       pips: { a: { name: nA, have: Number(C.na) || 5, need: Number(C.na) || 5 }, b: { name: nB, have: Number(C.nb) || 5, need: Number(C.nb) || 5 }, full: true } };
     if (C.st === 'fail') return { k: 'f' + C.at, em: 'MATCH START', t: '자동으로 시작하지 못했습니다', s: '방장이 롤에서 「게임 시작」을 눌러 주세요', lv: 'warn' };
-    if (C.st === 'hold') return { k: 'h' + C.at, em: 'MATCH CHECK', t: '운영진이 시작을 멈춰 두었습니다', s: '운영진이 다시 풀면 카운트다운을 처음부터 시작합니다' };
+    if (C.st === 'hold') return C.err ? { k: 'h' + C.at, em: 'MATCH CHECK', t: '경기를 자동으로 시작하지 못했습니다', s: String(C.err).slice(0, 80) + ' · 운영진이 확인합니다', lv: 'warn' } : { k: 'h' + C.at, em: 'MATCH CHECK', t: '운영진이 시작을 멈춰 두었습니다', s: '운영진이 다시 풀면 카운트다운을 처음부터 시작합니다' };
     return null;
   }
   if (C.st !== 'wait') return null;
@@ -2016,7 +2016,7 @@ async function seatGate() {
 const notLiveErr = () => { seatGate(); return seatFull ? '지금은 자리가 꽉 찼습니다' : '서버에 연결하는 중입니다 · 잠시 뒤 다시 눌러 주세요'; };
 function roomMembers(id) {
   const now = Date.now();
-  return Object.entries(presenceRaw || {}).filter(([, p]) => p && p.room === id && p.name && now - (p.at || 0) < ONLINE_MS).map(([key, p]) => ({ key, name: normName(p.name), icon: p.icon || null }));
+  return Object.entries(presenceRaw || {}).filter(([, p]) => p && p.room === id && p.name && now - (p.at || 0) < ONLINE_MS).map(([key, p]) => ({ key, name: roomNameOf(key, p.name, p.tag), icon: p.icon || null }));   // 🩹 v0.1.415 겹치는 이름 = 「이름#태그」
 }
 function roomsView() {
   const now = Date.now(), rooms = [];
@@ -2486,9 +2486,28 @@ async function getRoster() {   // 방장 참가자 목록 = 지금 접속 중 + 
   const recent = (t.standings || []).map(p => p.name).filter(n => !onSet.has(n));
   return { ok: true, online, recent, me: account ? account.gameName : '' };
 }
+// 🩹 v0.1.415 같은 게임 이름 두 명(태그만 다름) = 방 안에서 이름이 겹치는 사람만 「이름#태그」로 부름
+//   팀·자리(sides)·계정 짝(ids)·투표 칸이 모두 이름 키(fbKeyOf)라 겹치면 두 사람이 한 칸을 나눠 씀(예: 둘 다 1팀으로 보임 · 결과가 한 사람 계정으로)
+//   ① 이미 판(session)에 들어간 사람 = 그 판에 적힌 이름 그대로(판 중간에 같은 이름이 들어와도 안 바뀜)
+//   ② 아니면 방 안 다른 사람과 이름이 같을 때만 「이름#태그」(겹치지 않으면 예전처럼 이름만 = 대부분 그대로)
+//   모든 앱이 같은 방 사람 목록·판으로 셈 → 같은 결과 · 롤 정산(EOG)은 계정 번호(ids)로 맞추므로 영향 없음
+function roomNameOf(puuid, name, tag, pres) {
+  const n = normName(name || ''); if (!n || !puuid) return n;
+  const s = sessionData, sid = s && s.ids;
+  if (sid) for (const x of [...(s.teamA || []), ...(s.teamB || []), ...(s.spectators || []), ...(s.players || [])]) if (x && sid[fbKeyOf(x)] === puuid) return normName(x);
+  if (!tag) return n;
+  const now = Date.now(), P = pres || presenceRaw || {};
+  const dup = Object.entries(P).some(([k, p]) => k !== puuid && p && p.name && normName(p.name) === n && now - (p.at || 0) < ONLINE_MS && (!room || !p.room || p.room === room.id));
+  return dup ? `${n}#${String(tag).slice(0, 10)}` : n;
+}
+function syncMyName() {   // 내 방 안 이름(config.myName)을 위 규칙으로 맞춤 · 바뀌면 화면에 알림
+  if (!account) return;
+  const nm = room ? roomNameOf(account.puuid, account.gameName, account.tagLine) : normName(account.gameName || '');
+  if (nm && nm !== config.myName) { console.log('[name] 방 안 이름', config.myName, '→', nm); config.myName = nm; broadcast('myname', nm); broadcast('session', { session: sessionData, myName: nm }); }
+}
 async function teamIds(names) {   // 이름 → puuid(경기 결과를 계정 ID로 정확히 판정하기 위해 팀에 같이 저장)
   const pres = await fetchPresence(), ids = {};
-  for (const [puuid, p] of Object.entries(pres || {})) if (p && p.name && names.includes(normName(p.name))) ids[fbKeyOf(p.name)] = puuid;
+  for (const [puuid, p] of Object.entries(pres || {})) { if (!p || !p.name) continue; const rn = roomNameOf(puuid, p.name, p.tag, pres); if (names.includes(rn)) ids[fbKeyOf(rn)] = puuid; }   // 🩹 v0.1.415 겹치는 이름 = 「이름#태그」 키
   return Object.keys(ids).length ? ids : null;
 }
 
@@ -2883,12 +2902,13 @@ ipcMain.handle('ping-send', async (_e, o) => {
 });
 let lobbyRaw = null, presenceRaw = null;
 function lobbyView() {
+  syncMyName();   // 🩹 v0.1.415 같은 이름 구분(방 사람이 바뀔 때마다 여기를 지남)
   const L = lobbyRaw || {}, join = L.join || {}, today = dayKey(), now = Date.now();
   const stOf = k => { const j = join[k]; return j && j.day === today && (j.st === 'in' || j.st === 'spec') ? j.st : null; };
   const members = [];
   for (const [puuid, p] of Object.entries(presenceRaw || {})) {
     if (!p || !p.name || now - (p.at || 0) >= ONLINE_MS || !room || p.room !== room.id) continue;   // 🚪 이 방 사람만
-    members.push({ key: puuid, name: normName(p.name), tag: p.tag || '', icon: p.icon || null, ver: p.app || null, online: true, host: !!(hostRec && hostRec.puuid === puuid && hostAlive(hostRec)), me: !!(account && account.puuid === puuid), dc: dcOn(puuid), st: stOf(puuid) || 'in' });   // 접속하면 바로 자리에(고르는 중 없음) · 관전은 본인/방장이 바꿈
+    members.push({ key: puuid, name: roomNameOf(puuid, p.name, p.tag), tag: p.tag || '', icon: p.icon || null, ver: p.app || null, online: true, host: !!(hostRec && hostRec.puuid === puuid && hostAlive(hostRec)), me: !!(account && account.puuid === puuid), dc: dcOn(puuid), st: stOf(puuid) || 'in' });   // 접속하면 바로 자리에(고르는 중 없음) · 관전은 본인/방장이 바꿈
   }
   // 🔒 v0.1.253 앱 없는 사람(g_ 손님) 줄 없앰 — 기록 공개 동의를 받을 수 없어서(옛 앱이 남긴 칸은 무시)
   const ord = { in: 0, null: 1, spec: 2 };
@@ -3235,10 +3255,11 @@ function tmHostWant() {   // 이 방 방장이 될 사람(계정 번호)
 function tmView() {   // 대기실 화면용(대회 경기 방만)
   const x = tmMatch(); if (!x) return null;
   const L = lobbyRaw || {}, R = tmRoster(x.t, x.m), need = tmNeed(x.t, x.m);
-  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: tpickSide(L), auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold, resFail: !!(L.tresFail && L.tresFail.gid),
+  return { ready: L.tready && L.tready.until ? { until: Number(L.tready.until) } : null, side: L.tside && L.tside.at ? { at: Number(L.tside.at), a: String(L.tside.a || ''), b: String(L.tside.b || ''), ta: String(L.tside.ta || ''), tb: String(L.tside.tb || ''), w: L.tside.w === 2 ? 2 : 1, k: String(L.tside.k || ''), until: Number(L.tside.at) + FP_MS + TM_PICK_MS, pick: tpickSide(L), auto: !!(L.tpick && L.tpick.auto) } : null, hold: !!L.thold, holdErr: tholdErr(L), resFail: !!(L.tresFail && L.tresFail.gid),
     a: { name: R.a.name, have: R.a.play.length, need, miss: R.a.miss.slice(0, 5) }, b: { name: R.b.name, have: R.b.play.length, need, miss: R.b.miss.slice(0, 5) },
     dc: _dcMember && _dcMember.cat && (_dcMember.isHall || (dcSlot() && _dcMember.slot === dcSlot())) ? _dcMember.cat : null };   // 🏟️ 2026-12-04 대강당이면 「대강당」   // 🏟️ v0.1.349 디스코드 경기 카테고리 이름(중계가 찾았을 때만)
 }
+const tholdErr = L => (L && L.thold && typeof L.thold === 'object' && L.thold.err) ? String(L.thold.err).slice(0, 80) : '';   // 🩹 v0.1.415 thold = true(운영진 멈춤) | {err, at}(시작 실패로 멈춤)
 async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운트다운 → 진영 줄다리기 → 팀 확정
   if (!config.isHost || !tmRoomOn() || _tmStartBusy) return;
   const x = tmMatch(); if (!x) return;
@@ -3280,7 +3301,7 @@ async function tmStartTick() {   // 방장 앱 — 다 모였는지 → 카운�
     for (const p of [...R.a.play, ...R.b.play]) await fbSet(`${RP()}/lobby/join/${p.key}`, null).catch(() => {});   // 관전으로 둔 사람도 이번 판 참가
     const r = await lobbyStart();
     console.log('[tm] 대회 경기 시작', R[blue].name, '(블루) vs', R[red].name, r && r.ok ? '' : '실패 ' + (r && r.err));
-    if (!r || !r.ok) await up({ thold: true });   // 계속 다시 시도하지 않게 멈춤(운영진·방장이 확인)
+    if (!r || !r.ok) await up({ thold: { err: String((r && r.err) || '알 수 없는 오류').slice(0, 80), at: Date.now() } });   // 계속 다시 시도하지 않게 멈춤(운영진·방장이 확인) · 🩹 v0.1.415 실패 이유를 같이(예전 = true만 → 「운영진이 멈춰 두었습니다」로 보임) · 운영진 멈춤 = true 그대로
   } finally { _tmStartBusy = false; }
 }
 // ⏱️ v0.1.413 대회 경기 = 롤 「게임 시작」(챔피언 선택) 자동 카운트다운(사장님: 롤 로비가 만들어지고 두 팀이 모두 자기 팀 자리에 앉으면 그때부터 3분 · 모르는 사람이 있으면 시작 안 함 · 시간은 언제든 바꿀 수 있게 · 계속 확인해도 과부하 없이)
@@ -3315,7 +3336,7 @@ async function tmGameTick() {
   if (C && C.tf !== s.teamsFormedAt) { _tcsSig = ''; await put(null); return; }
   const x = tmMatch(), sec = tmGoSec(x && x.t);
   if (!sec) { if (C) await put(null); return; }   // 운영 보드에서 끔 = 방장이 직접
-  if (L.thold) { if (!C || C.st !== 'hold') await put({ st: 'hold', tf: s.teamsFormedAt, at: now }); return; }
+  if (L.thold) { const he = tholdErr(L); if (!C || C.st !== 'hold' || (C.err || '') !== he) await put(Object.assign({ st: 'hold', tf: s.teamsFormedAt, at: now }, he ? { err: he } : {})); return; }
   if (C && (C.st === 'start' || C.st === 'fail')) return;   // 시작했거나 실패 = 챔피언 선택으로 넘어가거나 판이 바뀔 때까지 그대로
   const k = tmLolCheck(s);
   if (C && C.st === 'go') {
@@ -3459,6 +3480,7 @@ async function pollSession() {
     _todayGames = null; getToday().then(t => { if (lastFormed === formed && t && Array.isArray(t.matches)) _todayGames = t.matches.length; }).catch(() => {});   // 🎬 v0.1.177 게임 시작 화면 「GAME n」 = 팀이 짜일 때 새로 셈(못 세면 숫자 없이)
     if (!first || (s.phase === 'teams' && Date.now() - formed < 30 * 60 * 1000)) { userHid = false; unfoldL(); showOverlay(); }
   }
+  syncMyName();   // 🩹 v0.1.415 판이 바뀌면 그 판에 적힌 내 이름으로
   { const ph = s ? s.phase : null; if (ph !== _foldPh) { _foldPh = ph; if ((ph === 'vote' && teamOf(s, config.myName)) || (ph === 'draft' && (s.players || []).some(n => normName(n) === normName(config.myName)))) unfoldL(); } }   // 📌 v0.1.276 투표·드래프트가 시작되는 순간 = 접힌 대기실을 펼침(그 뒤 다시 접으면 그대로)
   if (s && s.phase === 'vote' && !inGame && !userHid && teamOf(s, config.myName)) showOverlay();   // 🗳️ 투표 = 참가자에게 자동 표시
   if (s && s.phase === 'draft' && !inGame && !userHid && (s.players || []).some(n => normName(n) === normName(config.myName))) showOverlay();   // 🎯 드래프트 = 참가자에게 자동 표시

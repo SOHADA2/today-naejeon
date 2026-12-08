@@ -337,7 +337,7 @@ function renderTeam() {
       const draw = () => {
         if (C.st === 'go') { const left = Math.max(0, Math.ceil((Number(C.until) - Date.now()) / 1000)); b.innerHTML = C.rec ? '<span><b>팟지 녹화가 끝나면 바로 챔피언 선택을 시작합니다</b></span>' : `<span><em>MATCH START</em><b class="num tcs-cd">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b> 뒤 챔피언 선택 시작</span><small>두 팀 모두 롤 로비 자기 팀 자리에 앉았습니다</small>`; return; }
         if (C.st === 'fail') { b.innerHTML = '<span><b>자동으로 시작하지 못했습니다</b></span><small>방장이 롤에서 「게임 시작」을 눌러 주세요</small>'; return; }
-        if (C.st === 'hold') { b.innerHTML = '<span><b>운영진이 시작을 멈춰 두었습니다</b></span>'; return; }
+        if (C.st === 'hold') { b.innerHTML = C.err ? `<span><b>경기를 자동으로 시작하지 못했습니다</b></span><small>${esc(String(C.err).slice(0, 80))} · 운영진이 확인합니다</small>` : '<span><b>운영진이 시작을 멈춰 두었습니다</b></span>'; return; }
         const t = C.why === 'lobby' ? '롤 로비를 준비하는 중' : C.why === 'leader' ? '방장이 롤 로비 주인이 아닙니다' : C.why === 'unk' ? `등록되지 않은 사람 ${Number(C.unk) || 1}명이 롤 로비에 있습니다` : '롤 로비 자리에 모이는 중';
         b.innerHTML = `<span><em>MATCH CHECK</em><b>${esc(t)}</b></span><small>${C.why === 'unk' ? '나가야 시작합니다 · ' : ''}${sa} <b class="num">${Number(C.ha) || 0}/${Number(C.na) || 0}</b> · ${sb} <b class="num">${Number(C.hb) || 0}/${Number(C.nb) || 0}</b>${(C.miss || []).length ? ` · 기다리는 사람 ${esc(C.miss.join(', '))}` : ''}</small>`;
       };
@@ -574,7 +574,7 @@ function tmLine(box, T, on) {
     const h = picking ? (me && me.key === SDx.k ? `<span class="tm-st go">⚔ 줄다리기 승리 · 진영을 고르세요 <b class="num">${pleft}</b>초</span><button class="lb-mini tm-blue" data-pick="blue" title="블루 = 1팀 · 롤 로비 왼쪽 칸 · 아래 왼쪽 기지 · 밴·픽을 먼저(선픽)">블루 · 선픽</button><button class="lb-mini tm-red" data-pick="red" title="레드 = 2팀 · 롤 로비 오른쪽 칸 · 위 오른쪽 기지 · 마지막 픽">레드 · 마지막 픽</button>`
         : `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> 팀장이 진영을 고르는 중 · <b class="num">${pleft}</b>초 <small>안 고르면 블루(선픽)</small></span>`)
       : SDx && SDx.pick ? `<span class="tm-st go">⚔ <b>${esc(wnm)}</b> = ${SDx.pick === 'blue' ? '블루(1팀 · 선픽)' : '레드(2팀 · 마지막 픽)'}${SDx.auto ? ' · 시간이 지나 자동' : ''} · 곧 시작합니다</span>`
-      : T.hold ? `<span class="tm-st hold">⏸ 운영진이 자동 시작을 멈춰 두었습니다</span>`   // 🏟️ v0.1.396 멈춤·다시 = 운영 보드에서만(방장 버튼 뺌 · 사장님)
+      : T.hold ? (T.holdErr ? `<span class="tm-st hold">⚠ 경기를 자동으로 시작하지 못했습니다 · 운영진이 확인합니다<small class="tm-miss">${esc(T.holdErr)}</small></span>` : `<span class="tm-st hold">⏸ 운영진이 자동 시작을 멈춰 두었습니다</span>`)   // 🏟️ v0.1.396 멈춤·다시 = 운영 보드에서만(방장 버튼 뺌 · 사장님)
       : T.ready ? `<span class="tm-st go">▶ 모두 모였습니다 · <b class="num">${left}</b>초 뒤 시작</span>`
       : T.resFail ? `<span class="tm-st hold">⚠ 지난 판 결과가 대진표에 안 들어갔습니다 · 운영진에게 알려 주세요${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : ''}</span>`   // 🩹 v0.1.411
       : (miss.length || T.dc || myIsHost) ? `<span class="tm-st">${miss.length ? `<small class="tm-miss">아직 안 온 선수 <b>${esc(miss.slice(0, 4).join(', '))}${miss.length > 4 ? ' 외 ' + (miss.length - 4) : ''}</b></small>` : '<small class="tm-miss">두 팀이 다 모이면 자동으로 시작합니다</small>'}${T.dc ? `<small class="tm-dc">디스코드 「${esc(T.dc)}」 대기</small>` : ''}</span>` : '';   // 🏟️ v0.1.390 팀별 인원은 위 경기 카드 칸으로 → 여기엔 안 온 선수만
