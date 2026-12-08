@@ -1,11 +1,12 @@
-# 투데이 내전 (today-naejeon)
+# 투데이 내전 — 이 공개 리포는 배포 전용입니다
 
-개발 기준 문서는 **비공개 리포 `SOHADA2/today-naejeon-notes`**에 있음(2026-11-26부터 · 이 공개 리포에는 앱 코드만).
+2026-12-08부터 프로그램 원본은 비공개 리포 **`SOHADA2/today-naejeon-src`**에 있습니다. 이 리포에는 설치 파일(Releases)·홈페이지(docs)·빌드 작업만 남아 있습니다.
 
-작업 시작 전(PC마다):
-1. `git pull`
-2. 이 폴더 안 `notes/`에 비공개 리포 받기 — 없으면 `git clone https://github.com/SOHADA2/today-naejeon-notes.git notes`, 있으면 `git -C notes pull`
-3. `notes/CLAUDE.md`(이어받기·상태·남은 일)와 `notes/RIOT-REGISTRATION.md`(라이엇 등록 준비)를 기준으로 작업
-4. 문서를 고치면 **notes 리포에 커밋·푸시**(이 공개 리포에 개발 메모를 다시 올리지 말 것 · `notes/`는 .gitignore)
-
-@notes/CLAUDE.md
+예전처럼 이 리포를 받아 개발하던 PC라면(코드 파일이 사라졌다면 이 리포를 pull한 것):
+```
+git remote set-url origin https://github.com/SOHADA2/today-naejeon-src.git
+git fetch origin
+git reset --hard origin/main      # 이 PC에 커밋 안 한 작업이 있으면 먼저 따로 보관
+git -C notes pull
+```
+그 뒤로는 `notes/CLAUDE.md`가 기준입니다. 이 리포에 직접 커밋하지 마세요(원본 리포의 publish 작업이 덮어씀).

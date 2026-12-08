@@ -1,12 +1,12 @@
-# 투데이 내전
+# 투데이 내전 (Today In-House)
 
-하루 안에 끝나는 인스턴트 내전 데스크톱 앱입니다. 팀짜기 → 게임 결과 자동 기록 → MVP·매너왕 투표 → 오늘 순위까지 한 번에 진행합니다.
+롤 클라이언트 옆에서 친구·커뮤니티 내전을 진행하는 Windows 프로그램입니다.
 
-- 소개·설치: **[투데이 내전 홈페이지](https://sohada2.github.io/today-naejeon/)**, 또는 [Releases](https://github.com/SOHADA2/today-naejeon/releases/latest)의 `today-naejeon-setup-x.y.z.exe`
-- 롤 클라이언트에 로그인하면 그 라이엇 계정으로 자동 입장합니다(아이디 선택 없음). 같은 PC에서 다른 사람이 자기 계정으로 로그인하면 자동으로 바뀝니다.
-- 왼쪽 창 = **대기실**: 접속한 사람이 모두 보이고 각자 「참가/관전」을 누릅니다. 방장이 방식(랜덤/드래프트)을 정하고 시작하면 모두의 화면에 팀이 뜹니다.
-- 처음 실행할 때 Windows 「PC 보호」 창이 뜨면 **추가 정보 → 실행**을 누르세요(서명되지 않은 앱이라 뜨는 경고입니다).
-- 한 번 설치하면 이후 업데이트는 자동입니다.
-- 투데이 내전 기록은 홈페이지 시즌 LP·골드와 **따로** 쌓입니다. 기존 「내전 오버레이」와 같은 PC에 함께 설치해도 됩니다.
+- 홈페이지·다운로드: https://sohada2.github.io/today-naejeon/
+- 설치 파일: [Releases](https://github.com/SOHADA2/today-naejeon/releases/latest)
 
-단축키: `Shift+F7` 팀·투표 창 보이기/숨기기
+이 저장소는 설치 파일과 홈페이지만 배포합니다. 프로그램 원본 코드는 공개하지 않습니다.
+
+Copyright (c) 2026 SOHADA2. All rights reserved. 자세한 내용은 [LICENSE](LICENSE)를 보세요.
+
+Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

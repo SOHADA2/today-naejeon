@@ -1,15 +1,18 @@
-# 배포 자동화 — 아래 셋 중 아무거나로 Windows 러너에서 빌드 → GitHub Releases 업로드(자동 업데이트 소스)
-#  ① main에 package.json version을 올려 푸시(기본·태그 푸시가 막힌 원격 세션도 이걸로 자동 배포)
-#  ② 태그(vX.Y.Z) 푸시  ③ 수동 실행(workflow_dispatch)
+# 🔒 2026-12-08 원본 = 비공개 리포 SOHADA2/today-naejeon-src · 이 공개 리포는 설치 파일(Releases)·홈페이지(docs)만
+#   이 파일의 원본 = today-naejeon-src 의 public-repo/release.yml(그쪽 publish.yml이 여기로 복사 · 여기서 직접 고치지 말 것)
+#   빌드는 공개 리포에서(공개 리포 Actions = 무료 · 비공개는 월 2,000분 한도 · 윈도우 2배) → 비공개 원본을 그 커밋으로 받아 빌드(SRC_TOKEN = 읽기)
+#   시작 = 원본 리포 main에 package.json 버전을 올려 푸시 → 그쪽 publish.yml이 이 작업을 sha와 함께 실행(PUB_TOKEN) · 손으로 = Actions → release → Run workflow
+# 배포 자동화 — Windows 러너에서 빌드 → 이 리포 Releases 업로드(앱 자동 업데이트가 여기서 받음 · 주소 바꾸지 말 것)
 # electron-builder가 v{version} 릴리스를 초안(EP_DRAFT)으로 만듦 → 윈도우 두 종류(Server 2025 = 윈도우 11 계열 · Server 2022 = 윈도우 10 계열)에서 동시에 설치·실행 시험 → 둘 다 통과하면 공개(태그도 이때 생김) · 이미 태그가 있는 버전이면 건너뜀(중복 배포 방지)
 # ⚠️ 시험이 실패하면 초안으로 남음(사용자에게 안 감) → 고쳐서 버전을 올려 다시 · 그 초안은 GitHub에서 지워도 됨
 name: release
 on:
-  push:
-    branches: [main]
-    paths: ['package.json', '.github/workflows/release.yml']
-    tags: ['v*']
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: '원본 리포(today-naejeon-src) 커밋 · 비우면 main'
+        required: false
+        default: 'main'
 permissions:
   contents: write
 concurrency:
@@ -22,18 +25,22 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       skip: ${{ steps.ver.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
+      - name: 비공개 원본 받기(today-naejeon-src · 열쇠는 이 단계에서만 · 작업 폴더에 안 남김)
+        uses: actions/checkout@v4
+        with:
+          repository: SOHADA2/today-naejeon-src
+          ref: ${{ inputs.sha || 'main' }}
+          token: ${{ secrets.SRC_TOKEN }}
+          persist-credentials: false
       - name: 이미 배포된 버전인지 확인
         id: ver
         shell: bash
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_TYPE}" != "tag" ] && git ls-remote --tags origin "refs/tags/v$V" | grep -q .; then
+          # 이 공개 리포에 v{버전} 릴리스가 이미 공개돼 있으면 건너뜀(초안 = 지난번 시험 실패 → 다시 빌드)
+          if [ "$(gh release view "v$V" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
             echo "v$V 은 이미 배포됨 → 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"
-          elif [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "$(gh release view "v$V" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then
-            # 손으로 공개해 생긴 태그 푸시로 다시 도는 것 막기(2026-12-01 · 이미 공개된 릴리스면 빌드·시험 없이 끝)
-            echo "v$V 릴리스는 이미 공개됨 → 건너뜀"; echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,6 +111,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 공개(초안 → 릴리스 · 자동 업데이트에 잡힘)
-        run: test -n "${{ needs.build.outputs.version }}" && gh release edit "v${{ needs.build.outputs.version }}" --draft=false --latest -R "$GITHUB_REPOSITORY"
+        run: test -n "${{ needs.build.outputs.version }}" && gh release edit "v${{ needs.build.outputs.version }}" --draft=false --latest --target main -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
