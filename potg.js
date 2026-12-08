@@ -536,10 +536,10 @@ module.exports = function makePotg(d) {
     if (_upTokP[k]) return _upTokP[k];
     _upTokP[k] = (async () => {
       const base = await proxy(); if (!base) return null;
-      const r = await fetch(`${base}/upload-token?day=${day}${keep ? '&keep=1' : ''}`, { method: 'POST', headers: await pxHead(), signal: AbortSignal.timeout(20000) });
+      const r = await fetch(`${base}/upload-token?day=${day}&in=1${keep ? '&keep=1' : ''}`, { method: 'POST', headers: await pxHead(), signal: AbortSignal.timeout(20000) });   // 🛡️ v0.1.414 in=1 = 받은 편지함 토큰
       const j = await r.json().catch(() => null);
       if (!r.ok || !j || !j.token || !/^https:\/\/uploads\.github\.com\//.test(j.upload || '')) { log(`올리기 토큰 못 받음 ${r.status} ${JSON.stringify(j || {}).slice(0, 80)}`); return null; }
-      return (_upTok[k] = { day, token: j.token, upload: j.upload, exp: Number(j.exp) || Date.now() + 50 * 60e3 });
+      return (_upTok[k] = { day, token: j.token, upload: j.upload, exp: Number(j.exp) || Date.now() + 50 * 60e3, inbox: !!j.inbox });
     })().catch(e => { log('올리기 토큰 못 받음 ' + e.message); return null; }).finally(() => { delete _upTokP[k]; });
     return _upTokP[k];
   }
@@ -553,7 +553,14 @@ module.exports = function makePotg(d) {
     if (r.status === 401) delete _upTok[(keep ? 't' : '') + day];
     if (!r.ok || !j || !j.id) { log(`GitHub 직접 올리기 실패 ${r.status} ${JSON.stringify(j || {}).slice(0, 80)}`); return null; }
     log(`GitHub 직접 올리기 ${((Date.now() - t0) / 1000).toFixed(1)}초`);
-    return j.id;
+    if (!tk.inbox) return j.id;
+    // 🛡️ v0.1.414 받은 편지함에 올렸으면 중계가 보관소로 옮김(미국 안 GitHub ↔ 중계라 몇 초) · 받은 id가 영상 번호 · 못 옮기면 null → 중계로 올리기
+    const t1 = Date.now(), base = await proxy(); if (!base) return null;
+    const c = await fetch(`${base}/upload-commit?day=${day}&id=${j.id}${keep ? '&keep=1' : ''}`, { method: 'POST', headers: await pxHead(), signal: AbortSignal.timeout(90000) }).catch(e => ({ ok: false, status: 0, e }));
+    const cj = c && c.json ? await c.json().catch(() => null) : null;
+    if (!c.ok || !cj || !cj.id) { log(`보관소로 옮기기 실패 ${c.status} ${JSON.stringify(cj || {}).slice(0, 80)}`); return null; }
+    log(`보관소로 옮김 ${((Date.now() - t1) / 1000).toFixed(1)}초`);
+    return cj.id;
   }
   async function uploadGh(gameId, buf, mime, day, keep) {   // → assetId 또는 null
     try {

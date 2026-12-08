@@ -81,11 +81,14 @@ function applyRooms(d) {
   render();
 }
 // 🧭 2026-12-07 이미 기록 공개에 동의한 사람(포지션 기능 전) = 앱을 켠 뒤 한 번 포지션 창(나중에 = 이번 실행엔 다시 안 물음 · 방 목록 카드·⚙ 설정에 남음)
+//   v0.1.414 방 안(대회 경기 방 포함)에서는 안 띄움(사장님: 포지션 창이 경기 방 화면·진영 고르기 창을 덮음) → 방 밖(방 목록)에 있을 때만 · 방 안이면 묻지 않고 기다렸다가 나오면 그때 한 번
+//   띄우기 직전(1.5초 뒤)에도 다시 봄 = 그사이 대회 경기 방에 자동으로 들어갔으면 안 띄움 · 방 안에서 고르려면 ⚙ 설정 「내 포지션」
 let _posAsked = null;
 function posAutoAsk(d) {
   if (!d || !d.pub || !d.pub.posAsk || d.pub.need || d.pub.pos || !myName || !window.tnPosEdit) return;   // 큐 서버(커뮤니티 서버)만
+  if (d.room) return;   // 방 안 = 기다림(_posAsked를 안 찍어 방에서 나오면 다시 봄)
   if (_posAsked === myName) return; _posAsked = myName;
-  setTimeout(() => { if (roomData && roomData.pub && !roomData.pub.need && !roomData.pub.pos) window.tnPosEdit('', {}); }, 1500);
+  setTimeout(() => { const R = roomData; if (R && !R.room && R.pub && !R.pub.need && !R.pub.pos) window.tnPosEdit('', {}); else if (R && R.room) _posAsked = null; }, 1500);
 }
 function rmErr(msg) { const e = el('rm-err'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
 async function rmAct(fn) {
