@@ -101,11 +101,13 @@
   const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
   const TIER_LO = { IRON: 22, BRONZE: 30, SILVER: 38, GOLD: 46, PLATINUM: 54, EMERALD: 62, DIAMOND: 70, MASTER: 78, GRANDMASTER: 84, CHALLENGER: 90 };   // 앱 협곡 밸런스(main srRankScore)와 같은 눈금 · 한 티어 8점 · 단계마다 2점
   const TIER_KO = { IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘', EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저' };
-  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, off: -10, hi: 0.5, evMax: 8, evK: 6, evDays: 30, cap: 0 };
+  // 🧮 2026-12-08 개선(사장님: 대회에서 실력 기준 · 「말한 대로 조정」) = ① 이번 시즌 랭크 판이 적거나(fewN 판 미만) 최고가 현재보다 2티어(16점) 이상 높으면 최고 쪽을 hiFew만큼 믿음
+  //   ② 기록 보정 = 상대 팀 실력에 비해 이겼나(evBuild · 이긴 판 수가 아니라) · 대회 경기는 tw배 · 기간 기본 90일 ③ 점수 확정(대회 시작 때 자동) = 기록 보정을 pts/{계정}/evf로 고정
+  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, off: -10, hi: 0.5, hiFew: 0.7, fewN: 20, evMax: 8, evK: 6, evDays: 90, tw: 1.5, cap: 0 };
   function ptCfg(t) {
     const c = Object.assign({}, PT_DEF, (t && t.pcfg) || {}); c.w = Object.assign({}, PT_DEF.w, ((t && t.pcfg) || {}).w || {});
     for (const k of POS) { const v = Number(c.w[k]); c.w[k] = v > 0.5 && v < 1.5 ? v : PT_DEF.w[k]; }
-    for (const k of ['sub', 'off', 'hi', 'evMax', 'evK', 'evDays', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
+    for (const k of ['sub', 'off', 'hi', 'hiFew', 'fewN', 'evMax', 'evK', 'evDays', 'tw', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
     c.game = c.game === 'aram' ? 'aram' : 'sr'; return c;
   }
   const hiTier = t => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(t);
@@ -115,22 +117,48 @@
     const dv = Math.min(4, Math.max(1, Number(d) || 4)); return TIER_LO[t] + (4 - dv) * 2;
   }
   const r1 = v => Math.round(v * 10) / 10;
-  function basePts(p, c) {   // 현재·최고 → 기본 점수 · 최고만 알면 반 티어 낮게 · 아수라장 대회는 아수라장 점수(ms)가 있으면 그것
-    if (!p) return null;
-    if (c && c.game === 'aram' && isFinite(p.ms) && p.ms != null) return r1(Number(p.ms));
+  function baseWhy(p, c) {   // 기본 점수 근거 → { v, cur, hi, w(최고 비율), few(판 적음), gap(2티어+ 차이), only('hi' = 최고만 · 'cur' = 현재만), ms }
+    if (!p) return null; c = c || PT_DEF;
+    if (c.game === 'aram' && isFinite(p.ms) && p.ms != null) return { v: r1(Number(p.ms)), ms: true };
     const cur = tierPts(p.t, p.d, p.lp), hi = tierPts(p.ht, p.hd);
     if (cur == null && hi == null) return null;
-    if (cur == null) return r1(hi - 4);
-    if (hi == null || hi <= cur) return cur;
-    return r1(cur + (hi - cur) * ((c && c.hi != null) ? c.hi : PT_DEF.hi));
+    if (cur == null) return { v: r1(hi - 4), cur, hi, only: 'hi' };   // 언랭(지금 티어 없음) = 최고(이번·지난 시즌)에서 반 티어 낮게
+    if (hi == null || hi <= cur) return { v: cur, cur, hi, only: 'cur' };
+    const few = p.n != null && isFinite(p.n) && Number(p.n) < (c.fewN != null ? c.fewN : PT_DEF.fewN), gap = hi - cur >= 16;
+    const w = few || gap ? (c.hiFew != null ? c.hiFew : PT_DEF.hiFew) : (c.hi != null ? c.hi : PT_DEF.hi);
+    return { v: r1(cur + (hi - cur) * w), cur, hi, w, few, gap };
   }
-  function evAdj(ev, c) {   // 평가전(그 서버 내전) 승패 → 보정 = evMax × (승 − 패) ÷ (판 + evK) · 7승 3패 ≈ +2 · 15승 5패 ≈ +3 · 끝까지 ±evMax 안
+  function basePts(p, c) { const b = baseWhy(p, c); return b ? b.v : null; }   // 현재·최고 → 기본 점수 · 아수라장 대회는 아수라장 점수(ms)가 있으면 그것
+  function evAdj(ev, c) {   // 기록 보정 · 끝까지 ±evMax 안 · 판이 적으면 작게(evK)
     c = c || PT_DEF; if (!ev || !(ev.w + ev.l)) return 0;
-    const v = c.evMax * (ev.w - ev.l) / (ev.w + ev.l + c.evK); return r1(Math.max(-c.evMax, Math.min(c.evMax, v)));
+    //   새 모양(evBuild) = evMax × 2 × Σ무게(결과 − 기대 승률) ÷ (Σ무게 + evK) · 기대 승률 반반·무게 1이면 옛 식과 같음
+    //   옛 모양 {w, l} = evMax × (승 − 패) ÷ (판 + evK) · 7승 3패 ≈ +2 · 15승 5패 ≈ +3
+    const v = ev.s != null && ev.n != null ? c.evMax * 2 * ev.s / (ev.n + c.evK) : c.evMax * (ev.w - ev.l) / (ev.w + ev.l + c.evK);
+    return r1(Math.max(-c.evMax, Math.min(c.evMax, v)));
   }
+  // 기록 → 사람마다 { w, l, tg(대회 판), s, n } · games = [{ a: [계정], b: [계정], w: 'a'|'b', tm(대회 경기) }] · str(계정) → 그 사람 기본 점수(모르면 null)
+  //   기대 승률 E = 1 / (1 + 10^((상대 팀 평균 − 우리 팀 평균) / 40)) · 10점(한 티어 남짓) 차이 ≈ 64% · 모르는 사람 = 그 판 아는 사람 평균(아무도 모르면 50)
+  //   점수는 판마다 안 바뀜(기본 점수로만 기대 승률) = 같은 기록이면 늘 같은 값 · 대회 경기 = 무게 tw(기본 1.5)
+  function evBuild(games, str, c) {
+    c = c || PT_DEF; const out = {}, tw = c.tw > 0 ? c.tw : 1;
+    for (const g of games || []) {
+      if (!g || !(g.a || []).length || !(g.b || []).length || (g.w !== 'a' && g.w !== 'b')) continue;
+      const kn = [...g.a, ...g.b].map(k => str(k)).filter(v => v != null && isFinite(v)), mid = kn.length ? kn.reduce((x, y) => x + y, 0) / kn.length : 50;
+      const avg = L => L.reduce((x, k) => { const v = str(k); return x + (v != null && isFinite(v) ? v : mid); }, 0) / L.length;
+      const A = avg(g.a), B = avg(g.b), eA = 1 / (1 + Math.pow(10, (B - A) / 40)), wt = g.tm ? tw : 1;
+      for (const [side, L, E] of [['a', g.a, eA], ['b', g.b, 1 - eA]]) for (const k of L) {
+        const o = out[k] = out[k] || { w: 0, l: 0, tg: 0, s: 0, n: 0 }, win = g.w === side;
+        if (win) o.w++; else o.l++; if (g.tm) o.tg++;
+        o.s += wt * ((win ? 1 : 0) - E); o.n += wt;
+      }
+    }
+    for (const o of Object.values(out)) { o.s = Math.round(o.s * 1000) / 1000; o.n = Math.round(o.n * 100) / 100; }
+    return out;
+  }
+  function evOf(p, ev, c) { return c && c.lock && p && p.evf != null && isFinite(p.evf) ? Number(p.evf) : evAdj(ev, c); }   // 점수 확정 뒤 = 확정 때 고정한 값
   function playerPts(p, pos, c, ev) {   // 그 포지션으로 뛸 때 대회 점수 · 티어 모르면 null
     c = c || PT_DEF; const b = basePts(p, c); if (b == null) return null;
-    let v = b + evAdj(ev, c) + (Number(p.adj) || 0);
+    let v = b + evOf(p, ev, c) + (Number(p.adj) || 0);
     if (c.game === 'sr' && pos) { if (p.p1 && pos !== p.p1) v += pos === p.p2 ? c.sub : c.off; v *= c.w[pos] || 1; }
     return r1(v);
   }
@@ -222,5 +250,5 @@
 
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
-    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, evAdj, playerPts, teamPts, autoAssign, suggestCap };
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap };
 });
