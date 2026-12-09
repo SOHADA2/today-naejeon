@@ -817,7 +817,7 @@ async function tmLoad(force) {
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   const mine = {}; for (const [id, r] of Object.entries(rl)) if (r && r.tm && String(r.tm).startsWith(TSEL + '|')) mine[id] = r;
   const lob = {};
-  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tres: L && L.tresFail, tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, phase: ph, host: h }; } catch (_) {} }));
+  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tres: L && L.tresFail, tdc: L && L.tdcFail, tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, phase: ph, host: h }; } catch (_) {} }));
   if (_ct !== CT || _ts !== TSEL) return;   // 받는 사이 서버·대회를 바꿈
   S.tmr = mine; S.tml = lob;
   if ($('tn-detail') && TVIEW !== 'teams' && TVIEW !== 'pts' && !busyIn('section[data-p="tour"]')) renderTourDetail();   // 입력 중이면 안 건드림(경기 시간·방장 고르기)
@@ -1054,6 +1054,9 @@ function tnOpsHtml(t, R, resN) {
   // 🩹 2026-12-08 앱(0.1.411+)이 판 결과를 대회 결과 칸에 못 넣음(경기 방 대기실 tresFail) → 맨 위 알림 · 그 판이 결과에 들어와 있으면 안 띄움
   const alerts3 = list.filter(m => { const f = ST[m.id] && ST[m.id].L && ST[m.id].L.tres; return f && f.gid && m.state !== 'done' && !(m.games || []).some(g => String(g.gid) === String(f.gid)); }).slice(0, 3).map(m => { const f = ST[m.id].L.tres, wn = f.w === m.a ? m.ta.name : f.w === m.b ? m.tb.name : '';
     return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — 끝난 판 결과가 대진표에 안 들어왔습니다${wn ? ` (앱 기록 = ${esc(wn)} 승)` : ''}<small>경기를 눌러 오른쪽 「승자 직접 정하기」로 넣어 주세요 · 판 기록은 남아 있습니다</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
+  // 🎧 2026-12-09 앱(다음 버전+)이 디스코드 팀 채널로 못 옮긴 사람(경기 방 대기실 tdcFail · 앱이 20초마다 최대 5번 다시 · 다 옮기면 지움) → 알림 · 판 진행 중(teams) · 15분 안만
+  const alerts4 = list.filter(m => { const s = ST[m.id], f = s && s.L && s.L.tdc; return f && (f.miss || []).length && m.state !== 'done' && s.L.phase === 'teams' && Date.now() - Number(f.at || 0) < 15 * 60e3; }).slice(0, 3).map(m => { const f = ST[m.id].L.tdc;
+    return `<div class="lv-alert"><div class="tx"><b>${esc(nmOf(m))} · ${esc(m.ta.name)} vs ${esc(m.tb.name)}</b> — 디스코드 팀 채널로 못 옮긴 사람 ${f.miss.length}명${f.last ? '' : ' · 앱이 다시 시도 중'}<small>${f.miss.map(x => `${esc(x.n || '?')}(${esc(x.w || '')})`).join(' · ')}${f.last ? ' · 디스코드에서 직접 옮기거나 그 선수에게 팀 채널로 들어가 달라고 해 주세요' : ''}</small></div><button class="btn sm" data-bm="${esc(m.id)}">경기 보기</button></div>`; }).join('');
   const PILL = (m, s) => ({ done: ['var(--ok)', `끝 · ${esc(((m.win === m.a ? m.ta : m.tb) || {}).name || '')} 승`], wait: ['var(--ink-3)', '앞 경기 기다림'], closed: ['var(--gold)', '방 안 열림'], game: ['var(--t2)', `게임 중 · ${m.games.length + 1}판째`], vote: ['var(--t1)', '투표 중'], hold: ['var(--ink-2)', '멈춤'], ready: ['var(--ok)', '곧 시작'], gather: ['var(--warn)', `모이는 중 · ${s.A ? s.A.n + s.B.n : 0}/${TNC.MAIN_MAX * 2}`] }[s.k] || ['var(--ink-3)', '']);
   // ② 지금 라운드 = 큰 카드(상태 · 점수 · 들어온 사람 · 지금 누를 버튼 하나)
   const card = m => { const s = ST[m.id], A = m.ta, B = m.tb, sc = m.games.length || m.state === 'done', P = PILL(m, s);
@@ -1104,7 +1107,7 @@ function tnOpsHtml(t, R, resN) {
   const over = IH ? tnIhLeft(t, R, true) : t.fmt === 'rr'
     ? `<div class="tw"><table><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${R.standings.map(p2 => `<tr><td>${p2.rank}</td><td>${esc(p2.name)}</td><td>${p2.w}</td><td>${p2.l}</td><td>${p2.gw}-${p2.gl}</td></tr>`).join('')}</tbody></table></div>`
     : tnBracket(t, R, false);
-  return alerts + alerts3 + alerts2 + `<div class="op-grid"><div class="op-main">`
+  return alerts + alerts3 + alerts4 + alerts2 + `<div class="op-grid"><div class="op-main">`
     + `<label class="lv-auto mini${tmAutoOn() ? ' hx-hi' : ''}" title="이 화면이 열려 있는 동안 앞 경기가 끝나 두 팀이 정해지면 다음 경기 방을 자동으로 엶"><input type="checkbox" id="tm-auto"${tmAutoOn() ? ' checked' : ''}><span class="sw"></span><b>자동 진행 ${tmAutoOn() ? '켜짐' : '꺼짐'}</b><small>두 팀이 정해지면 다음 경기 방을 자동으로 엽니다 · 입장·시작·결과는 앱이 알아서</small></label>`
     + rounds
     + `<div class="card op-over"><div class="sec-h"><h2>${IH ? '개인 순위' : t.fmt === 'se' ? '대진표' : '순위'}</h2><span class="en">${IH ? 'RANKING' : t.fmt === 'se' ? 'BRACKET' : 'STANDINGS'}</span><span class="sp">${t.fmt === 'se' ? '경기를 누르면 오른쪽에 자세히' : ''}</span></div>${over}`
