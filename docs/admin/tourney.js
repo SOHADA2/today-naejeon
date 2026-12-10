@@ -248,7 +248,34 @@
     return { play: sh.slice(0, need0).map(x => x.k), bench: sh.slice(need0).map(x => x.k) };
   }
 
+  // 🎯 팀장 선수 지명(2026-12-10 · 사장님: 「실제 대회 진행할 때 드래프트 진행하는 화면 · OBS」 → 팀장 선수 지명 · 운영진이 운영 보드에서 입력)
+  //   대회 칸 pd = { on: 시작 시각, ord: [팀id](1라운드 지명 순서), snake(ㄹ자 · 기본 켬), rounds(팀마다 몇 명 · 기본 4 = 팀장 빼고), sec(차례 시간 초 · 0 = 없음),
+  //                  at: 이번 차례 시작 시각, ps: 멈춘 시각(멈춤 중) | 없음, picks: [{ k: 계정, tm: 팀id, n: 이름, pos, at }], end: 끝난 시각 }
+  //   지명 = picks에 한 줄 + teams/{팀}/mem/{계정} = { n, r: '', pos } 를 같이 씀(팀 명단이 곧 결과) · 되돌리기 = 마지막 줄과 그 팀원을 같이 지움
+  function pdSeq(pd) {   // 차례 목록 [{tm, rd(1~), i(그 라운드 안 0~)}]
+    const o = (pd && Array.isArray(pd.ord) ? pd.ord : []).filter(Boolean), R = Math.max(1, Math.min(6, Math.floor(Number(pd && pd.rounds) || 4))), sn = !pd || pd.snake !== false, out = [];
+    for (let r = 0; r < R; r++) { const row = sn && r % 2 ? o.slice().reverse() : o; row.forEach((tm, i) => out.push({ tm, rd: r + 1, i })); }
+    return out;
+  }
+  function pdPicks(pd) {   // 서버가 배열(0,1,2…) 또는 객체로 줌 · 빈 칸 거름
+    const p = pd && pd.picks;
+    const L = Array.isArray(p) ? p : p && typeof p === 'object' ? Object.keys(p).sort((a, b) => Number(a) - Number(b)).map(k => p[k]) : [];
+    return L.filter(x => x && x.k && x.tm);
+  }
+  function pdState(pd, now) {   // → { seq, picks, n, total, cur: {tm, rd, i, no} | null, done, left(남은 ms | null), paused }
+    const seq = pdSeq(pd), picks = pdPicks(pd), n = picks.length, cur = n < seq.length ? Object.assign({ no: n + 1 }, seq[n]) : null;
+    const sec = Math.max(0, Number(pd && pd.sec) || 0), paused = !!(pd && pd.ps), t = paused ? Number(pd.ps) : (now || Date.now());
+    const left = cur && sec && pd.at ? Math.max(0, Number(pd.at) + sec * 1000 - t) : null;
+    return { seq, picks, n, total: seq.length, cur, done: !cur || !!(pd && pd.end), left, paused };
+  }
+  // 지명한 선수의 라인 = 그 팀에 빈 라인 중 주 → 부 포지션 · 둘 다 차 있으면 없음(운영 보드 팀 칸에서 끌어 정함)
+  function pdLane(team, p, pts) {
+    const used = new Set();
+    for (const [k, m] of Object.entries((team && team.mem) || {})) { if (!m || m.r === 'sub') continue; const x = m.pos || ((pts || {})[k] || {}).p1; if (x) used.add(x); }
+    for (const x of [p && p.p1, p && p.p2]) if (x && POS.includes(x) && !used.has(x)) return x;
+    return null;
+  }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
-    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap };
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane };
 });

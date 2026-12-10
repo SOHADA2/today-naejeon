@@ -1020,6 +1020,50 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 .lv-m.prob{border-color:var(--warn)}
 .lv-m .acts.spec{margin-top:6px;opacity:.9}
 </style>
+<style id="pd">/* 🎯 2026-12-10 팀장 선수 지명(운영 보드) — 프로그램 톤 · 무한 애니메이션 없음 */
+.pd-hd{display:flex;align-items:flex-start;gap:16px}.pd-hd>div{flex:1}.pd-hd h2{margin:2px 0 4px;font-size:20px}
+.pd-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}
+.pd-or{display:flex;align-items:center;gap:10px;padding:7px 10px;background:var(--bg-2);border:1px solid var(--hair);margin-bottom:6px;clip-path:var(--cut-sm)}
+.pd-or>i{font:700 16px/1 var(--en);color:var(--gold);width:18px;text-align:center;font-style:normal}
+.pd-or b{font-size:14.5px}.pd-or small{color:var(--ink-3);font-size:12.5px}.pd-or small em{font-style:normal;color:var(--ghi);font-family:var(--en);font-size:14px}.pd-or .sp{flex:1}
+.pd-emb{width:26px;height:29px}
+.pd-opt{display:grid;gap:10px}.pd-opt label{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--ink-2)}.pd-opt label>select{width:auto;min-width:180px}
+.pd-seq{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pd-seq i{display:grid;place-items:center;min-width:30px;height:24px;padding:0 4px;font:700 12px/1 var(--en);font-style:normal;color:#fff;background:hsl(var(--h,210) 38% 30%);border-bottom:2px solid hsl(var(--h,210) 60% 55%)}
+.pd-seq span{color:var(--ink-3)}
+.pd-warn{margin:16px 0 0;padding:10px 14px 10px 30px;background:rgba(224,162,78,.08);border:1px solid rgba(224,162,78,.3);color:var(--ink-2);font-size:13px;line-height:1.6}
+.pd-go{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}.pd-go span{color:var(--ink-2);font-size:13.5px}
+.pd-now{display:grid;grid-template-columns:minmax(0,1.6fr) auto minmax(0,1.2fr);gap:18px;align-items:center}
+.pd-now .pd-ctl{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--rule)}
+.pd-cur{padding-left:14px;border-left:3px solid hsl(var(--h,45) 60% 55%)}.pd-now.done .pd-cur{border-left-color:var(--ok)}
+.pd-cur>b{display:block;font-size:19px;margin-top:4px}.pd-cur small{display:block;color:var(--ink-3);font-size:13px;margin-top:3px}
+.pd-ct{display:flex;align-items:center;gap:10px;margin-top:6px}.pd-ct b{font-size:24px;font-weight:800}.pd-ct small{margin:0 0 0 6px}
+.pd-ct .pd-emb{width:34px;height:38px;font-size:12px}
+.pd-tm{text-align:center;min-width:120px}.pd-tm b{display:block;font:700 40px/1.05 var(--en);color:var(--ghi);margin-top:2px}.pd-tm b.over{color:var(--t2)}.pd-now.ps .pd-tm b{color:var(--ink-3);font-size:28px}
+.pd-nx small{display:block;margin-top:8px;color:var(--ink-3);font-size:12.5px}.pd-nx small b{color:var(--ink)}
+.pd-body{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.pd-pool{position:sticky;top:70px;background:var(--bg-2);border:1px solid var(--rule);padding:12px;display:flex;flex-direction:column;max-height:calc(100vh - 90px)}
+.pd-pool .ph{display:flex;align-items:center;gap:10px;margin-bottom:8px}.pd-pool .ph b{flex:none;font-size:14px}.pd-pool .ph em{font-style:normal;color:var(--gold);font-family:var(--en);font-size:16px}.pd-pool .ph input{flex:1}
+.pd-pf{margin-bottom:8px;flex-wrap:wrap}.pd-pf button{padding:4px 9px}
+.pd-list{overflow:auto;flex:1;display:flex;flex-direction:column;gap:3px;min-height:120px}
+.pd-p{display:grid;grid-template-columns:minmax(0,1fr) auto auto 38px;gap:8px;align-items:center;padding:7px 10px;background:var(--bg-3);border:1px solid transparent;color:var(--ink);cursor:pointer;text-align:left;font-size:13.5px}
+.pd-p:hover{border-color:var(--rule-2)}.pd-p.sel{border-color:var(--gold);background:#2a2312}
+.pd-p b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}.pd-p .tr,.pd-p .ps{color:var(--ink-3);font-size:12px;white-space:nowrap}
+.pd-p em{font:700 15px/1 var(--en);font-style:normal;color:var(--ghi);text-align:right}.pd-p.dim{opacity:.45}.pd-p.dim.sel{opacity:1}
+.pd-pick{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--rule);font-size:13.5px}
+.pd-pick small{font:600 11px var(--en);opacity:.7;margin-left:4px}
+.pd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.pd-team{background:var(--bg-2);border:1px solid var(--rule);border-top:3px solid hsl(var(--h,210) 45% 45%);padding:10px 12px}
+.pd-team.on{border-color:var(--gold);border-top-color:hsl(var(--h,210) 65% 58%);background:#17191a;box-shadow:0 0 0 1px var(--gline) inset}
+.pd-team .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}.pd-team .top b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-team .pt{font:700 15px/1 var(--en);color:var(--ghi)}.pd-team .pt small{color:var(--ink-3);font-size:12px}
+.pd-team ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.pd-team li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 6px;background:var(--bg-3);font-size:13px}
+.pd-team li i{font:700 12px/1 var(--en);font-style:normal;color:var(--ink-3);text-align:center}.pd-team li.cap i{color:var(--gold)}
+.pd-team li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pd-team li small{color:var(--ink-3);font-size:11.5px}
+.pd-team li.o b{color:var(--ink-2);font-weight:500}.pd-team li.em{background:none;border:1px dashed var(--hair)}.pd-team li.em b{color:var(--ink-3);font-weight:400}
+@media (max-width:900px){.pd-two,.pd-body,.pd-now{grid-template-columns:1fr}.pd-pool{position:static;max-height:none}.pd-pool .pd-list{max-height:50vh}}
+</style>
 </head>
 <body>
 <header class="top" id="side">   <!-- 🧭 2026-12-04 위쪽 메뉴(사장님: 왼쪽 메뉴판 → 상단 · 투데이 내전 프로그램 톤) -->
@@ -1173,7 +1217,7 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 <div class="toast" id="toast"></div>
 
 <script src="../servers.js?v=202612021400"></script>
-<script src="tourney.js?v=202612082100"></script>
-<script type="module" src="admin.js?v=202612091500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script src="tourney.js?v=202612101300"></script>
+<script type="module" src="admin.js?v=202612101300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
