@@ -1997,14 +1997,14 @@ function tnLinkUp(t, L) {
 // 🔎 라이엇 정보 받기 = 중계 /riot/lookup(운영자 확인 · 키는 중계 비밀값) — 사장님: 「랭크도 있어야 · 일반판은 안 받음 · 20판 정도면 실력 검증」
 //   pts/{k}/ri = {ap(API 번호 · 앱 번호와 다름), lv, at, rid, solo, flex} 또는 못 찾음 {nf:1, at, rid} · pts/{k}/rg = 최근 랭크 20판 요약 {at, n, w, pos{TOP:n…}, ch[[이름, 번호, 판, 승]]×3}
 //   티어 칸 = 운영진이 직접 고치지 않았고(src admin 아님) 앱 랭크(src app · 최고 티어까지 있음)도 없으면 라이엇 현재 티어로(src riot · 솔로 → 없으면 자유)
-//   한도 = 키 하나 1초 20 · 2분 100 → 보드가 2분 안 95번까지만(한 사람 = 계정 3 + 판 21 = 2분에 약 4명 · 80명 약 40분) · 429면 중계가 알려 준 초만큼 기다렸다 이어서
+//   한도 = 키 하나 1초 20 · 2분 100 → 보드가 2분 안 95번까지만(한 사람 = 계정 3 + 판 21 = 2분에 약 4명 · 80명 약 40분 · 두 단계: 티어 전원 먼저(80명 약 5분) → 판) · 429면 중계가 알려 준 초만큼 기다렸다 이어서
 //   이미 받은 사람(6시간 안)은 건너뜀 = 멈췄다 다시 눌러도 이어서 · 「모두 다시」 = 전부
-let RQ = { run: false, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], msg: '' };
+let RQ = { run: false, stage: 1, n1: 0, fail2: 0, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], msg: '' };
 const RQ_WIN = 121000, RQ_MAX = 95, RQ_FRESH = 6 * 3600e3;
 function rqPaint() {
   const el = $('tn-rq'); if (!el) return;
   if (RQ.run) { const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0;
-    el.innerHTML = `<span class="rq-bar"><i style="width:${RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0}%"></i></span><b>${RQ.done}/${RQ.tot}</b>${w ? `<small>라이엇 요청 한도 · ${w}초 뒤 이어서</small>` : RQ.cur ? `<small>${esc(RQ.cur)}</small>` : ''}`; el.hidden = false; }
+    el.innerHTML = `<span class="rq-st">${RQ.stage === 2 ? '2단계 · 최근 랭크 20판 <small>(티어는 다 받음 · 팀 짜기 해도 됩니다)</small>' : '1단계 · 티어·레벨'}</span><span class="rq-bar"><i style="width:${RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0}%"></i></span><b>${RQ.done}/${RQ.tot}</b>${w ? `<small>라이엇 요청 한도 · ${w}초 뒤 이어서</small>` : RQ.cur ? `<small>${esc(RQ.cur)}</small>` : ''}`; el.hidden = false; }
   else if (RQ.msg) { el.innerHTML = `<small>${RQ.msg}</small>`; el.hidden = false; }
   else el.hidden = true;
   const b = $('tn-rqb'); if (b) b.textContent = RQ.run ? '멈추기' : b.dataset.lab || '라이엇 정보 받기';
@@ -2045,13 +2045,20 @@ function rqList(t, all) {
   return Object.keys(PP).filter(k => { const p = PP[k] || {}, rid = tnRidOf(k, p), ri = p.ri; if (!rid) return false; if (all || !ri) return true; if (tnRidNorm(ri.rid) !== tnRidNorm(rid)) return true; if (ri.nf) return false; return now - (Number(ri.at) || 0) > RQ_FRESH || !p.rg; });
 }
 async function rqRun(t, all) {
-  if (RQ.run) { RQ.gen++; RQ.run = false; RQ.wait = 0; RQ.msg = `멈췄습니다 · ${RQ.done}/${RQ.tot}명 받음 · 다시 누르면 이어서`; rqPaint(); return; }
+  // 2026-12-11 사장님: 두 단계 = ① 전원 티어·레벨(한 사람 3번 · 80명 약 5분) → 바로 팀 짜기 가능 ② 그 뒤 최근 랭크 20판(한 사람 21번 · 뒤에서 이어 받음)
+  if (RQ.run) { RQ.gen++; RQ.run = false; RQ.wait = 0; RQ.msg = `멈췄습니다 · ${RQ.stage === 2 ? `티어는 다 받음 · 최근 판 ${RQ.done}/${RQ.tot}명` : `티어 ${RQ.done}/${RQ.tot}명`} · 다시 누르면 이어서`; rqPaint(); return; }
   const tid = TSEL, list = rqList(t, all);
   if (!list.length) { RQ.msg = '새로 받을 사람이 없습니다 · 6시간 안에 받은 사람은 건너뜀(「모두 다시」로 전부)'; rqPaint(); return; }
-  const gen = ++RQ.gen; Object.assign(RQ, { run: true, done: 0, tot: list.length, fail: 0, nf: 0, msg: '', cur: '', wait: 0 }); rqPaint();
-  let stopMsg = '';
+  const gen = ++RQ.gen, now0 = Date.now(), PP0 = t.pts || {};
+  const need1 = list.filter(k => { const p = PP0[k] || {}, ri = p.ri, rid = tnRidOf(k, p); return all || !ri || ri.nf || !ri.ap || tnRidNorm(ri.rid) !== tnRidNorm(rid) || now0 - (Number(ri.at) || 0) > RQ_FRESH; });
+  const got = new Set();   // 이번에 계정을 새로 받은 사람 = 판도 새로
+  Object.assign(RQ, { run: true, stage: 1, done: 0, tot: need1.length, fail: 0, nf: 0, fail2: 0, msg: '', cur: '', wait: 0 }); rqPaint();
+  let stopMsg = '', hard = false;
+  const save = async up => { if (gen !== RQ.gen || TSEL !== tid) return false; await api('PATCH', tnP(tid), up); tnLocalPatch(S.tn[tid], up); return true; };
+  const redraw = () => { const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#tn-detail') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) renderTourDetail(); };
   try {
-    for (const k of list) {
+    // ① 티어·레벨
+    for (const k of need1) {
       if (gen !== RQ.gen || TSEL !== tid) break;
       const t2 = S.tn[tid], p = t2 && (t2.pts || {})[k]; if (!p) { RQ.done++; continue; }
       const rid = tnRidOf(k, p), rs = tnRidSplit(rid); RQ.cur = rid; rqPaint();
@@ -2061,26 +2068,38 @@ async function rqRun(t, all) {
         const useAp = !!(p.ri && p.ri.ap && tnRidNorm(p.ri.rid) === tnRidNorm(rid));
         const a = await rqCall(useAp ? { op: 'acct', ap: p.ri.ap } : { op: 'acct', n: rs.n, t: rs.t }, 3, gen);
         if (a.st === 404) { up[`pts/${k}/ri`] = { nf: 1, at: Date.now(), rid }; up[`pts/${k}/rg`] = null; RQ.nf++; }
-        else if (a.st !== 200 || !a.j.ap) { stopMsg = rqErr(a); if (a.st === 401 || a.st === 403 || a.st === 501) break; RQ.fail++; RQ.done++; continue; }
+        else if (a.st !== 200 || !a.j.ap) { stopMsg = rqErr(a); if (a.st === 401 || a.st === 403 || a.st === 501) { hard = true; break; } RQ.fail++; RQ.done++; continue; }
         else {
           const ri = { ap: a.j.ap, at: Date.now(), rid: `${a.j.n}#${a.j.t}` };
           if (a.j.lv != null) ri.lv = a.j.lv; if (a.j.solo) ri.solo = a.j.solo; if (a.j.flex) ri.flex = a.j.flex;
-          const g = await rqCall({ op: 'games', ap: a.j.ap }, 21, gen);
-          if (g.st === 200 && Array.isArray(g.j.games)) up[`pts/${k}/rg`] = tnRgSum(g.j.games); else RQ.fail++;
-          up[`pts/${k}/ri`] = ri;
+          up[`pts/${k}/ri`] = ri; got.add(k);
           if (tnIsX(k)) Object.assign(up, { [`pts/${k}/xn`]: a.j.n, [`pts/${k}/tg`]: a.j.t, [`pts/${k}/rid`]: ri.rid });   // 라이엇이 아는 정확한 글자
           if (!(t2.pcfg && t2.pcfg.lock)) Object.assign(up, tnRiotUp(k, p, ri));   // 점수 확정 중엔 티어 칸은 그대로(라이엇 정보만)
         }
       }
-      if (gen !== RQ.gen || TSEL !== tid) break;
-      await api('PATCH', tnP(tid), up); tnLocalPatch(S.tn[tid], up);
-      RQ.done++; rqPaint();
-      const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#tn-detail') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) renderTourDetail();
+      if (!(await save(up))) break;
+      RQ.done++; rqPaint(); redraw();
+    }
+    // ② 최근 랭크 20판
+    if (!hard && gen === RQ.gen && TSEL === tid) {
+      const P2 = (S.tn[tid] || {}).pts || {}, now = Date.now();
+      const need2 = list.filter(k => { const p = P2[k] || {}, ri = p.ri; if (!ri || ri.nf || !ri.ap) return false; return all || got.has(k) || !p.rg || now - (Number(p.rg.at) || 0) > RQ_FRESH; });
+      const n1 = RQ.done; Object.assign(RQ, { stage: 2, done: 0, tot: need2.length, n1 }); rqPaint(); redraw();
+      for (const k of need2) {
+        if (gen !== RQ.gen || TSEL !== tid) break;
+        const p = ((S.tn[tid] || {}).pts || {})[k]; if (!p || !p.ri || !p.ri.ap) { RQ.done++; continue; }
+        RQ.cur = tnRidOf(k, p); rqPaint();
+        const g = await rqCall({ op: 'games', ap: p.ri.ap }, 21, gen);
+        if (g.st === 200 && Array.isArray(g.j.games)) { if (!(await save({ [`pts/${k}/rg`]: tnRgSum(g.j.games) }))) break; }
+        else { RQ.fail2++; if (g.st === 401 || g.st === 403 || g.st === 501) { stopMsg = rqErr(g); break; } }
+        RQ.done++; rqPaint(); redraw();
+      }
     }
   } catch (e) { if (e.message !== 'stop') stopMsg = esc(e.message); }
   if (gen !== RQ.gen) return;
+  const n1 = RQ.stage === 2 ? RQ.n1 : RQ.done;
   RQ.run = false; RQ.cur = ''; RQ.wait = 0;
-  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + `${RQ.done}/${RQ.tot}명 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail ? ` · 일부 실패 ${RQ.fail}명` : ''}`;
+  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · 일부 실패 ${RQ.fail + RQ.fail2}명` : ''}`;
   rqPaint(); await loadTour();
 }
 // 🔎 라이엇 정보 표시(참가자 표) — 판 수가 적으면 티어가 실력과 다를 수 있음 = 「판 적음」 · 레벨이 낮은데 티어가 높으면 「부계정?」(다른 계정이 본계정일 수 있음)
@@ -2102,7 +2121,8 @@ function tnRiHtml(k, p, dis) {
   const q = tnRiQ(ri), F = tnRiFlags(p), rg = p.rg, n = q ? (Number(q.w) || 0) + (Number(q.l) || 0) : 0;
   const REL = { many: ['판 많음', 'ok'], mid: ['보통', ''], few: ['판 적음', 'warn'] }[F.rel] || ['', ''];
   const l1 = `<div class="ri-l1">${ri.lv != null ? `<span class="lv">Lv ${esc(ri.lv)}</span>` : ''}<span title="이번 시즌 · ${q === ri.solo ? '솔로 랭크' : '자유 랭크'}">${q ? `${esc(tnQLab(q))} · ${q.w}승 ${q.l}패 ${n ? Math.round(q.w / n * 100) : 0}%` : '언랭'}</span>${REL[0] ? `<em class="rel ${REL[1]}" title="이번 시즌 랭크 ${n}판 · 판이 적으면 티어가 실력과 다를 수 있음">${REL[0]}</em>` : ''}${F.smurf ? `<em class="rel bad" title="레벨 ${esc(ri.lv)}에 ${esc(tnQLab(q))} · 다른 계정이 본계정일 수 있습니다">부계정?</em>` : ''}</div>`;
-  if (!rg || !rg.n) return l1 + '<div class="ri-l2 mute">최근 랭크 판 없음</div>';
+  if (!rg) return l1 + `<div class="ri-l2 mute">${RQ.run ? '최근 랭크 판 받는 중' : '최근 랭크 판 아직 안 받음'}</div>`;
+  if (!rg.n) return l1 + '<div class="ri-l2 mute">최근 랭크 판 없음</div>';
   const PS = TNC.POS.map(x => [x, (rg.pos || {})[x] || 0]).filter(x => x[1]);
   const bar = `<span class="ri-pos" title="최근 랭크 ${rg.n}판 포지션 · ${PS.map(([x, c]) => TNC.POS_KO[x] + ' ' + c).join(' · ')}">${PS.map(([x, c]) => `<i class="p-${x}${p.p1 === x ? ' me' : ''}" style="flex:${c}">${c / rg.n >= 0.2 ? TNC.POS_KO[x] : ''}</i>`).join('')}</span>`;
   const ch = (rg.ch || []).map(c => c[1] ? `<img src="${RI_ICON(c[1])}" alt="" title="${esc(c[0])} ${c[2]}판 ${c[3]}승" loading="lazy">` : `<span title="${esc(c[0])} ${c[2]}판">${esc(String(c[0]).slice(0, 2))}</span>`).join('');
