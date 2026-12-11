@@ -356,6 +356,15 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .ri-nf b{display:block;color:#ff8a7a;font-size:11.5px;margin-bottom:3px} .ri-nf input.in{width:170px}
 .tn-pt td.pv i.pot{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:var(--ink-3);margin-top:1px} .tn-pt td.pv i.pot.p1{color:var(--gold)} .tn-pt td.pv i.pot.p0{color:var(--ink-3);opacity:.7}
 .tn-rq{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:12.5px;color:var(--ink-2)} .tn-rq small{color:var(--ink-3)} .tn-rq b.bad,.tn-rq small b.bad{color:#ff8a7a}
+.pp5{display:flex;gap:2px;margin-top:3px} .pp5 i{font-style:normal;font-size:10px;line-height:1;padding:2px 3px;border:1px solid var(--rule);color:var(--ink-3);white-space:nowrap} .pp5 i b{font-weight:600;margin-left:1px;color:var(--ink-2)}
+.pp5 i.l0{border-color:var(--gold);color:var(--gold)} .pp5 i.l0 b{color:var(--gold-hi,var(--gold))} .pp5 i.l1{border-color:var(--teal);color:var(--teal)} .pp5 i.l2{opacity:.75} .pp5 i.l3{border-color:rgba(231,90,90,.5);color:#e07a7a} .pp5 i.l3 b{color:#e07a7a}
+small.tn-hs{display:inline-block;margin-top:2px;font-size:10.5px;padding:0 4px;border:1px solid var(--rule-2);color:var(--ink-2)} small.tn-hs.bad{border-color:rgba(231,90,90,.6);color:#e07a7a}
+.tn-lv{font-size:10px;font-weight:600;padding:0 3px;margin-left:4px;border:1px solid var(--rule-2);color:var(--ink-2)} .tn-lv.l1{border-color:var(--teal);color:var(--teal)} .tn-lv.l2{color:var(--warn,#e7a35a);border-color:rgba(231,163,90,.6)} .tn-lv.l3{color:#e07a7a;border-color:rgba(231,90,90,.6)}
+.tn-sup{border:1px solid var(--rule-2);background:var(--bg-2);padding:8px 12px;margin:10px 0} .tn-sup summary{cursor:pointer;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap} .tn-sup summary .mute{font-size:12px}
+.tn-sup table{width:auto;min-width:420px;border-collapse:collapse;margin:8px 0 4px;font-size:12.5px} .tn-sup th,.tn-sup td{padding:3px 10px;text-align:center;border-bottom:1px solid var(--rule)} .tn-sup tbody th{text-align:left;color:var(--ink-1,var(--ink))} .tn-sup td:last-child{text-align:left}
+.tn-sup em{font-style:normal} .tn-sup em.ok{color:var(--ok)} .tn-sup em.warn{color:#e7a35a} .tn-sup em.bad{color:#e07a7a}
+.tn-mvw{margin:0 0 6px} .tn-mvw .tn-sup{margin:0 0 6px} .tn-mv{border:1px solid var(--rule-2);background:var(--bg-2);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline} .tn-mv .mute{font-size:12px} .tn-mv>div{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.tn-mv span[class^="l"]{font-size:12.5px;padding:2px 7px;border:1px solid var(--rule-2)} .tn-mv span.l2{border-color:rgba(231,163,90,.6)} .tn-mv span.l3{border-color:rgba(231,90,90,.6)} .tn-mv small{color:var(--ink-3)}
 .tn-rq .rq-st{font-size:12px;color:var(--ink-2)} .tn-rq .rq-st small{color:var(--ink-3)}
 .tn-rq .rq-bar{width:140px;height:6px;background:var(--bg-2);border:1px solid var(--rule)} .tn-rq .rq-bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
 .tn-link{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;border:1px solid rgba(200,170,110,.35);background:rgba(200,170,110,.06);font-size:12.5px;color:var(--ink-2)} .tn-link span{flex:1} .tn-link b{color:var(--gold)}
@@ -1239,6 +1248,6 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612101300"></script>
-<script type="module" src="admin.js?v=202612112330"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612121300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

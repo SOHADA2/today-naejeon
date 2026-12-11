@@ -103,11 +103,17 @@
   const TIER_KO = { IRON: '아이언', BRONZE: '브론즈', SILVER: '실버', GOLD: '골드', PLATINUM: '플래티넘', EMERALD: '에메랄드', DIAMOND: '다이아몬드', MASTER: '마스터', GRANDMASTER: '그랜드마스터', CHALLENGER: '챌린저' };
   // 🧮 2026-12-08 개선(사장님: 대회에서 실력 기준 · 「말한 대로 조정」) = ① 이번 시즌 랭크 판이 적거나(fewN 판 미만) 최고가 현재보다 2티어(16점) 이상 높으면 최고 쪽을 hiFew만큼 믿음
   //   ② 기록 보정 = 상대 팀 실력에 비해 이겼나(evBuild · 이긴 판 수가 아니라) · 대회 경기는 tw배 · 기간 기본 90일 ③ 점수 확정(대회 시작 때 자동) = 기록 보정을 pts/{계정}/evf로 고정
-  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, off: -10, hi: 0.5, hiFew: 0.7, fewN: 20, evMax: 8, evK: 6, evDays: 90, tw: 1.5, cap: 0 };
+  // 🧮 2026-12-12 (사장님: 「각자 포지션에 대한 점수」 · 「어떤 정보를 넣고 빼는지 세심하게」)
+  //   ① 최고 티어 비율 = 판 수로 부드럽게 hiMin + (hiMax − hiMin) × hiK ÷ (판 + hiK) · 판 0 = 85% · 20판 = 55% · 100판 = 35%(옛 = 20판 기준으로 50/70% 뚝 바뀜)
+  //   ② 판을 decN판 넘게 했는데 최고가 2티어+ 높으면 = 실력이 내려온 것 → 최고 비율 × decW(옛 규칙은 차이가 크면 무조건 최고 쪽 · 판이 적을 때만 맞음)
+  //   ③ 현재 티어가 자유 랭크뿐(fq) = flexAdj(반 티어 낮게) ④ 최고 티어가 본인 신고(hs · 확인 전) = 현재 +1티어까지만 · 비율 × selfW
+  //   ⑤ 포지션 숙련 = 주 0 · 부 sub · 경험(최근 랭크 3판+) exp · 안 해 봄 off — 근거 = 신청 포지션 + 최근 랭크 20판(pts/{k}/rg.pos) · posLv
+  //   점수에 안 넣는 것 = 최근 승률·KDA·챔피언 폭(20판은 운이 큼 · 표시만) · 부계정 의심(틀리면 억울 · 표시만)
+  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, exp: -8, off: -12, hiMin: 0.25, hiMax: 0.85, hiK: 20, decN: 50, decW: 0.6, flexAdj: -4, selfW: 0.5, fewN: 20, evMax: 8, evK: 6, evDays: 90, tw: 1.5, cap: 0 };
   function ptCfg(t) {
     const c = Object.assign({}, PT_DEF, (t && t.pcfg) || {}); c.w = Object.assign({}, PT_DEF.w, ((t && t.pcfg) || {}).w || {});
     for (const k of POS) { const v = Number(c.w[k]); c.w[k] = v > 0.5 && v < 1.5 ? v : PT_DEF.w[k]; }
-    for (const k of ['sub', 'off', 'hi', 'hiFew', 'fewN', 'evMax', 'evK', 'evDays', 'tw', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
+    for (const k of ['sub', 'exp', 'off', 'hiMin', 'hiMax', 'hiK', 'decN', 'decW', 'flexAdj', 'selfW', 'fewN', 'evMax', 'evK', 'evDays', 'tw', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
     c.game = c.game === 'aram' ? 'aram' : 'sr'; return c;
   }
   const hiTier = t => ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(t);
@@ -117,17 +123,36 @@
     const dv = Math.min(4, Math.max(1, Number(d) || 4)); return TIER_LO[t] + (4 - dv) * 2;
   }
   const r1 = v => Math.round(v * 10) / 10;
-  function baseWhy(p, c) {   // 기본 점수 근거 → { v, cur, hi, w(최고 비율), few(판 적음), gap(2티어+ 차이), only('hi' = 최고만 · 'cur' = 현재만), ms }
+  function baseWhy(p, c) {   // 기본 점수 근거 → { v, cur, hi, w(최고 비율), n(판), few, dec(내려옴), flex, self, only('hi' | 'cur'), ms }
     if (!p) return null; c = c || PT_DEF;
     if (c.game === 'aram' && isFinite(p.ms) && p.ms != null) return { v: r1(Number(p.ms)), ms: true };
-    const cur = tierPts(p.t, p.d, p.lp), hi = tierPts(p.ht, p.hd);
+    const cur0 = tierPts(p.t, p.d, p.lp), hi0 = tierPts(p.ht, p.hd), flex = cur0 != null && !!p.fq, self = hi0 != null && !!p.hs;
+    const cur = cur0 == null ? null : cur0 + (flex ? (c.flexAdj != null ? c.flexAdj : PT_DEF.flexAdj) : 0);
+    const hi = hi0 == null ? null : self && cur != null ? Math.min(hi0, cur + 8) : hi0;
     if (cur == null && hi == null) return null;
-    if (cur == null) return { v: r1(hi - 4), cur, hi, only: 'hi' };   // 언랭(지금 티어 없음) = 최고(이번·지난 시즌)에서 반 티어 낮게
-    if (hi == null || hi <= cur) return { v: cur, cur, hi, only: 'cur' };
-    const few = p.n != null && isFinite(p.n) && Number(p.n) < (c.fewN != null ? c.fewN : PT_DEF.fewN), gap = hi - cur >= 16;
-    const w = few || gap ? (c.hiFew != null ? c.hiFew : PT_DEF.hiFew) : (c.hi != null ? c.hi : PT_DEF.hi);
-    return { v: r1(cur + (hi - cur) * w), cur, hi, w, few, gap };
+    if (cur == null) return { v: r1(hi - 4 - (self ? 2 : 0)), cur, hi, only: 'hi', self };   // 언랭 = 최고에서 반 티어 낮게(본인 신고면 조금 더)
+    if (hi == null || hi <= cur) return { v: r1(cur), cur, hi, only: 'cur', flex, self };
+    const n = p.n != null && p.n !== '' && isFinite(p.n) ? Number(p.n) : null, g = k => c[k] != null ? c[k] : PT_DEF[k];
+    let w = n == null ? (g('hiMin') + g('hiMax')) / 2 : g('hiMin') + (g('hiMax') - g('hiMin')) * g('hiK') / (n + g('hiK'));
+    const dec = n != null && n >= g('decN') && hi - cur >= 16; if (dec) w *= g('decW');
+    if (self) w *= g('selfW');
+    return { v: r1(cur + (hi - cur) * w), cur, hi, w: Math.round(w * 100) / 100, n, few: n != null && n < g('fewN'), dec, flex, self };
   }
+  // 🧭 포지션 숙련 → 0 주 · 1 부 · 2 경험 · 3 안 해 봄 · −1 모름(신청 포지션도 최근 판도 없음 = 감점 없음)
+  //   주 = 신청 주 포지션(없으면 최근 랭크에서 가장 많이 간 곳) · 부 = 신청 부 포지션 또는 최근 판 30%+ · 경험 = 최근 판 3판+
+  function posLv(p, pos) {
+    if (!p || !pos) return -1;
+    const rg = p.rg, rn = rg && rg.n ? Number(rg.n) : 0, cnt = x => rg && rg.pos ? Number(rg.pos[x]) || 0 : 0;
+    let p1 = p.p1 || null;
+    if (!p1 && rn >= 5) { const top = POS.slice().sort((a, b) => cnt(b) - cnt(a))[0]; if (cnt(top) >= 3) p1 = top; }
+    if (!p1 && !p.p2 && !rn) return -1;
+    if (pos === p1) return 0;
+    if (pos === p.p2 || (rn >= 10 && cnt(pos) / rn >= 0.3)) return 1;
+    if (cnt(pos) >= 3) return 2;
+    return 3;
+  }
+  const LV_KO = ['주', '부', '경험', '안 해 봄'];
+  function posPen(p, pos, c) { c = c || PT_DEF; const lv = posLv(p, pos); return lv <= 0 ? 0 : Number([0, c.sub, c.exp != null ? c.exp : PT_DEF.exp, c.off][lv]) || 0; }
   function basePts(p, c) { const b = baseWhy(p, c); return b ? b.v : null; }   // 현재·최고 → 기본 점수 · 아수라장 대회는 아수라장 점수(ms)가 있으면 그것
   function evAdj(ev, c) {   // 기록 보정 · 끝까지 ±evMax 안 · 판이 적으면 작게(evK)
     c = c || PT_DEF; if (!ev || !(ev.w + ev.l)) return 0;
@@ -159,7 +184,7 @@
   function playerPts(p, pos, c, ev) {   // 그 포지션으로 뛸 때 대회 점수 · 티어 모르면 null
     c = c || PT_DEF; const b = basePts(p, c); if (b == null) return null;
     let v = b + evOf(p, ev, c) + (Number(p.adj) || 0);
-    if (c.game === 'sr' && pos) { if (p.p1 && pos !== p.p1) v += pos === p.p2 ? c.sub : c.off; v *= c.w[pos] || 1; }
+    if (c.game === 'sr' && pos) { v += posPen(p, pos, c); v *= c.w[pos] || 1; }
     return r1(v);
   }
   // 팀 합계 — mem = { 계정: { r, pos } } · 후보 빼고 · 포지션 = mem.pos → 주 포지션 · 점수 모르는 선수·포지션 빈칸·겹침
@@ -168,7 +193,7 @@
     for (const [k, m] of Object.entries((team && team.mem) || {})) {
       if (!m || m.r === 'sub') continue;
       const p = P[k] || {}, pos = c.game === 'sr' ? (m.pos || p.p1 || null) : null, v = playerPts(p, pos, c, evs && evs[k]);
-      out.rows.push({ k, n: m.n, pos, v }); out.n++;
+      out.rows.push({ k, n: m.n, pos, v, lv: pos ? posLv(p, pos) : -1 }); out.n++;
       if (v == null) out.unknown.push(k); else out.sum += v;
       if (pos) (out.pos[pos] = out.pos[pos] || []).push(k);
     }
@@ -182,20 +207,22 @@
     const c = o.cfg || PT_DEF, P = o.pts || {}, evs = o.evs || {}, rnd = o.rnd || Math.random, SIZE = o.size || MAIN_MAX, cap = Number(o.cap) || 0;
     const PAIR = o.pairs || null, PW = o.pairW != null ? Number(o.pairW) : 6;   // 🎲 운영 내전 = 전에 같은 팀이었던 두 사람(pairs['가|나'] = 횟수)이 또 같은 팀이면 한 번마다 PW점 나쁘게
     const pv = (k, pos) => { const v = playerPts(P[k] || {}, pos, c, evs[k]); return v == null ? 50 : v; };
-    const offN = (k, pos) => c.game === 'sr' && P[k] && P[k].p1 && pos !== P[k].p1 ? (pos === P[k].p2 ? 1 : 2) : 0;   // 0 주 · 1 부 · 2 그 밖
-    const OFF_COST = [0, 8, 25];   // 포지션 중요(사장님) → 부 포지션 = 팀 차이 8점 · 그 밖 = 25점만큼 나쁘게 침(주 포지션으로 다 채울 수 있으면 거의 늘 주 포지션)
+    const offN = (k, pos) => c.game === 'sr' ? Math.max(0, posLv(P[k], pos)) : 0;   // 0 주 · 1 부 · 2 경험 · 3 안 해 봄
+    const OFF_COST = [0, 8, 16, 30];   // 포지션 중요(사장님) → 옮겨야 하면 부 → 경험 → 안 해 봄 순서 · 감점은 팀 합계에도 들어가 다른 자리로 메움
     const T = o.teams.map(tm => { const used = new Set(tm.fixed.map(x => x.pos).filter(Boolean)); const fsum = tm.fixed.reduce((s, x) => s + pv(x.k, x.pos), 0);
       const open = c.game === 'sr' ? POS.filter(x => !used.has(x)).slice(0, Math.max(0, SIZE - tm.fixed.length)) : Array.from({ length: Math.max(0, SIZE - tm.fixed.length) }, () => null);
       return { id: tm.id, fsum, open, fixedK: tm.fixed.map(x => x.k) }; });
     const slots = []; T.forEach((tm, ti) => tm.open.forEach(pos => slots.push({ ti, pos })));
     const free = o.free.slice();
-    const score = A => { const sums = T.map(tm => tm.fsum); let off = 0, over = 0, empty = 0, nSub = 0, nOff = 0;
-      A.forEach((k, si) => { const sl = slots[si]; if (k == null) { empty++; return; } sums[sl.ti] += pv(k, sl.pos); const o2 = offN(k, sl.pos); off += OFF_COST[o2]; if (o2 === 1) nSub++; if (o2 === 2) nOff++; });
+    const fixOff = T.map(tm => (o.teams.find(x => x.id === tm.id) || { fixed: [] }).fixed.filter(x => x.pos && offN(x.k, x.pos) > 0).length);
+    const score = A => { const sums = T.map(tm => tm.fsum); let off = 0, over = 0, empty = 0, nSub = 0, nExp = 0, nOff = 0; const moved = fixOff.slice();
+      A.forEach((k, si) => { const sl = slots[si]; if (k == null) { empty++; return; } sums[sl.ti] += pv(k, sl.pos); const o2 = offN(k, sl.pos); off += OFF_COST[o2]; if (o2) moved[sl.ti]++; if (o2 === 1) nSub++; if (o2 === 2) nExp++; if (o2 === 3) nOff++; });
+      if (moved.length > 1) off += (Math.max(...moved) - Math.min(...moved)) * 6;   // 포지션 바꾼 사람이 한 팀에 몰리지 않게
       if (cap) for (const x of sums) if (x > cap) over += x - cap;
       let rep = 0; if (PAIR && PW) { const G = T.map(tm => (tm.fixedK || []).slice()); A.forEach((k, si) => { if (k != null) G[slots[si].ti].push(k); });
         for (const g of G) for (let x = 0; x < g.length; x++) for (let y = x + 1; y < g.length; y++) rep += PAIR[g[x] < g[y] ? g[x] + '|' + g[y] : g[y] + '|' + g[x]] || 0; }
       const mean = sums.reduce((x, y) => x + y, 0) / sums.length, sd = Math.sqrt(sums.reduce((x, y) => x + (y - mean) * (y - mean), 0) / sums.length), spread = Math.max(...sums) - Math.min(...sums);
-      return { v: spread * 0.5 + sd * 1.5 + off + over * 30 + empty * 40 + rep * PW, sums, nSub, nOff, over, spread, rep }; };   // 차이만 보면 가운데 팀을 바꿔도 값이 안 변해 탐색이 막힘 → 표준편차를 같이(매끄럽게)
+      return { v: spread * 0.5 + sd * 1.5 + off + over * 30 + empty * 40 + rep * PW, sums, nSub, nExp, nOff, over, spread, rep }; };   // 차이만 보면 가운데 팀을 바꿔도 값이 안 변해 탐색이 막힘 → 표준편차를 같이(매끄럽게)
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const greedy = () => {
       const A = new Array(slots.length).fill(null), sums = T.map(tm => tm.fsum);
@@ -225,7 +252,7 @@
     const bestV = all[0].sc.v, pick = all.filter(x => x.sc.v <= bestV + 1.5), ch = pick[Math.floor(rnd() * pick.length)];
     const assign = {}; T.forEach(tm => { assign[tm.id] = []; });
     ch.A.forEach((k, si) => { if (k != null) assign[T[slots[si].ti].id].push({ k, pos: slots[si].pos }); });
-    return { assign, sums: Object.fromEntries(T.map((tm, i) => [tm.id, r1(ch.sc.sums[i])])), spread: r1(ch.sc.spread), sub: ch.sc.nSub, off: ch.sc.nOff, over: r1(ch.sc.over), rep: ch.sc.rep || 0, left: bench(ch.A), slots: slots.length };
+    return { assign, sums: Object.fromEntries(T.map((tm, i) => [tm.id, r1(ch.sc.sums[i])])), spread: r1(ch.sc.spread), sub: ch.sc.nSub, exp: ch.sc.nExp, off: ch.sc.nOff, over: r1(ch.sc.over), rep: ch.sc.rep || 0, left: bench(ch.A), slots: slots.length };
   }
   // 상한 제안 = 자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합(올림) → 「이 상한이면 모든 팀을 포지션마다 1명씩 짤 수 있음」이 보장됨
   function suggestCap(o) { const r = autoAssign(Object.assign({}, o, { cap: 0 })); return { cap: Math.ceil(Math.max(...Object.values(r.sums))), r }; }
@@ -277,5 +304,5 @@
   }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
-    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane };
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane };
 });
