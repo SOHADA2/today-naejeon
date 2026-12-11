@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://today-naejeon-clips.shm2644.workers.dev https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script src="go.js"></script>
-<title>투데이 내전 운영 보드</title>
+<title>투데이 매치 운영 보드</title>
 <link rel="icon" href="../img/icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <!--
@@ -343,6 +343,26 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tn-pt td.ev b{margin-left:4px} .tn-pt td.ev b.up{color:var(--ok)} .tn-pt td.ev b.dn{color:#ff8a7a}
 .tn-pt td.pv{white-space:nowrap} .tn-pt td.pv b{font-size:17px;color:var(--gold)} .tn-pt td.pv small{display:block;font-size:11px;color:var(--ink-3);cursor:help}
 .tn-pt tr.need td{background:rgba(255,138,122,.05)} .tn-pt .need{color:#ff8a7a;font-size:12px;font-weight:700}
+.tn-pt td.nm small.tg{display:block;font-size:11px;color:var(--ink-3)} .tn-pt td.nm small.src.riot{color:#7fc4e8} .tn-pt td.nm small.src.xid{color:var(--gold)}
+.tn-pt td.ri{min-width:210px;font-size:12px;color:var(--ink-2)}
+.ri-l1,.ri-l2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;white-space:nowrap}
+.ri-l2{margin-top:4px} .ri-l1 .lv{font:600 12px/1 var(--en);color:var(--ink-3)}
+.rel{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 5px;border:1px solid var(--rule-2);color:var(--ink-2)}
+.rel.ok{color:var(--ok);border-color:rgba(79,209,160,.35)} .rel.warn{color:#e7a35a;border-color:rgba(231,163,90,.4)} .rel.bad{color:#ff8a7a;border-color:rgba(255,138,122,.45)}
+.ri-pos{display:flex;width:96px;height:14px;background:var(--bg-2);border:1px solid var(--rule)} .ri-pos i{display:flex;align-items:center;justify-content:center;font:700 9.5px/1 var(--ko,inherit);font-style:normal;color:rgba(255,255,255,.85);overflow:hidden;min-width:0}
+.ri-pos .p-TOP{background:#5b6b8a} .ri-pos .p-JUNGLE{background:#4f7d5c} .ri-pos .p-MIDDLE{background:#7a5c8f} .ri-pos .p-BOTTOM{background:#8a6a45} .ri-pos .p-UTILITY{background:#4f7a85} .ri-pos i.me{box-shadow:inset 0 -2px 0 var(--gold)}
+.ri-ch{display:flex;gap:2px} .ri-ch img,.ri-ch span{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;background:var(--bg-2);border:1px solid var(--rule)}
+.ri-w{font-size:11.5px;color:var(--ink-3)}
+.ri-nf b{display:block;color:#ff8a7a;font-size:11.5px;margin-bottom:3px} .ri-nf input.in{width:170px}
+.tn-pt td.pv i.pot{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:var(--ink-3);margin-top:1px} .tn-pt td.pv i.pot.p1{color:var(--gold)} .tn-pt td.pv i.pot.p0{color:var(--ink-3);opacity:.7}
+.tn-rq{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:12.5px;color:var(--ink-2)} .tn-rq small{color:var(--ink-3)} .tn-rq b.bad,.tn-rq small b.bad{color:#ff8a7a}
+.tn-rq .rq-bar{width:140px;height:6px;background:var(--bg-2);border:1px solid var(--rule)} .tn-rq .rq-bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.tn-link{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;border:1px solid rgba(200,170,110,.35);background:rgba(200,170,110,.06);font-size:12.5px;color:var(--ink-2)} .tn-link span{flex:1} .tn-link b{color:var(--gold)}
+.tn-traits{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 6px 2px;font-size:11.5px}
+.tn-traits em{font-style:normal;font-weight:700;padding:1px 6px;border:1px solid var(--rule-2);color:var(--ink-2)} .tn-traits em.warn{color:#e7a35a;border-color:rgba(231,163,90,.4)} .tn-traits em.bad{color:#ff8a7a;border-color:rgba(255,138,122,.45)}
+.tn-potrow{display:inline-flex;gap:2px} .tn-potrow i{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font:700 10px/1 var(--en);font-style:normal;color:var(--ink-3);border:1px solid var(--rule)} .tn-potrow i.on{color:var(--ink);border-color:var(--gold)} .tn-potrow i.dup{color:#ff8a7a;border-color:rgba(255,138,122,.6)}
+.tn-traits input.tn-note{flex:1 1 140px;min-width:120px;height:24px;padding:0 7px;font-size:11.5px}
+.tn-grid.dense .tn-traits input.tn-note{display:none}
 .tn-pos{flex:none;margin-left:4px;padding:1px 5px;font-size:11px;font-weight:700;line-height:1.4;border:1px solid var(--rule-2);background:var(--bg-2);color:var(--ink-2);cursor:pointer}
 .tn-pos:hover{border-color:var(--gold)} .tn-pos.off{border-color:#e7a35a;color:#e7a35a} .tn-pos.no{color:var(--ink-3);border-style:dashed}
 .tn-pv{flex:none;font-style:normal;font-size:11.5px;font-weight:700;color:var(--gold);margin-left:4px} .tn-pv.no{color:#ff8a7a}
@@ -1068,7 +1088,7 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 <body>
 <header class="top" id="side">   <!-- 🧭 2026-12-04 위쪽 메뉴(사장님: 왼쪽 메뉴판 → 상단 · 투데이 내전 프로그램 톤) -->
   <div class="tb">
-    <a class="brand" href="./" title="운영 보드 처음으로"><img src="brand.png" alt="투데이 내전"><span>운영 보드</span></a>
+    <a class="brand" href="./" title="운영 보드 처음으로"><img src="brand.png?v=20261211" alt="투데이 매치"><span>운영 보드</span></a>
     <div class="srv hide" id="srv-box">
       <button class="srv-btn" id="srv-btn" type="button" title="보고 있는 서버 · 눌러서 바꾸기"><span class="srv-mk" id="srv-mk"></span><span class="srv-tx"><small>서버</small><b id="srv-nm"></b></span><span class="srv-cr" id="srv-cr">▾</span></button>
       <div class="srv-menu hide" id="srv-menu"></div>
@@ -1218,6 +1238,6 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612101300"></script>
-<script type="module" src="admin.js?v=202612101300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612111900"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

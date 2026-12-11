@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>서버 초대장 · 투데이 내전</title>
-<meta name="description" content="투데이 내전 서버에 초대되었습니다. 링크를 열어 바로 들어가세요.">
+<title>서버 초대장 · 투데이 매치</title>
+<meta name="description" content="투데이 매치 서버에 초대되었습니다. 링크를 열어 바로 들어가세요.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="투데이 내전 · 서버 초대장">
-<meta property="og:description" content="초대받은 서버로 바로 들어가세요 · 롤 내전 앱 투데이 내전">
+<meta property="og:title" content="투데이 매치 · 서버 초대장">
+<meta property="og:description" content="초대받은 서버로 바로 들어가세요 · 롤 내전 앱 투데이 매치">
 <meta property="og:image" content="https://sohada2.github.io/today-naejeon/img/og/invite.png">
 <meta name="theme-color" content="#0a0e12">
 <meta name="color-scheme" content="dark">
@@ -18,9 +18,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
 <style>
-/* 🎟️ v0.1.307 서버 초대장 — 운영 보드가 만든 입장 코드 링크(join.html?c=코드 · /j/코드) · 그 서버 로고·이름·이용 기간 · 「투데이 내전 열기」(today-naejeon://join?c=코드) · 설치
+/* 🎟️ v0.1.307 서버 초대장 — 운영 보드가 만든 입장 코드 링크(join.html?c=코드 · /j/코드) · 그 서버 로고·이름·이용 기간 · 「투데이 매치 열기」(today-naejeon://join?c=코드) · 설치
    🎟️ 2026-12-03 다시 그림(사장님: 롤 리그·대회 느낌 + 우리 프로그램 느낌 · 톤앤매너 = 앱 shared.css · 큐 민트 안 씀 · 쓸데없는 영어·장식 빼기 · 챔피언이 뒤로 사선으로 지나가도 됨)
-   = 앱 색(남색 바탕 · 금색 가는 선 · 금색 주 버튼 · 크림 글자) · 비스듬히 자른 모서리 · 「투데이 내전」 글자 로고(img/brand-title.png = assets/title/title-ink.png 그림)
+   = 앱 색(남색 바탕 · 금색 가는 선 · 금색 주 버튼 · 크림 글자) · 비스듬히 자른 모서리 · 「투데이 매치」 글자 로고(img/brand-title.png = assets/title/title-ink.png 그림)
    · 배경 = 챔피언 로딩 그림(Data Dragon) 세 줄이 사선으로 천천히 지나감(transform만 · 줄인 움직임 설정이면 멈춤)
    · 입장권 = 본권(로고·제목) | 절취선·양옆 구멍 | 떼는 칸(입장 코드·기간) · 좁으면(≤640px) 위아래 · 처음 한 번만 움직임 */
 :root {
@@ -170,12 +170,12 @@ h1 b { color:var(--gold-hi); }
       <i class="tk-c1"></i><i class="tk-c2"></i>
       <div class="tk-main">
         <i class="tk-sheen"></i>
-        <div class="brand"><img src="img/brand-title.png" alt="투데이 내전"><i></i><span>내전 초대장</span></div>
+        <div class="brand"><img src="img/brand-title.png" alt="투데이 매치"><i></i><span>내전 초대장</span></div>
         <div class="who">
           <div class="logo" id="logo"><span class="mono">?</span></div>
           <div class="tk-txt">
             <h1 id="title">초대장을 확인하는 중입니다</h1>
-            <p class="sub" id="sub">리그 오브 레전드 내전 앱 · 투데이 내전</p>
+            <p class="sub" id="sub">리그 오브 레전드 내전 앱 · 투데이 매치</p>
           </div>
         </div>
         <a class="tour" id="tour" hidden href="#"><span class="lv">LIVE</span><b id="tour-n">대회</b><small>대진표 보기 →</small></a>
@@ -188,15 +188,15 @@ h1 b { color:var(--gold-hi); }
       </div>
     </div>
     <div id="ok" hidden>
-      <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 내전은 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
+      <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 매치는 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
       <div class="btns" id="btns">
-        <a class="btn btn-go" id="open" href="#">투데이 내전 열기</a>
+        <a class="btn btn-go" id="open" href="#">투데이 매치 열기</a>
         <a class="btn btn-dl js-dl" id="dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">설치하기</a>
       </div>
       <p class="hint" id="hint">앱이 열리면 이 서버로 들어가고, 롤에 로그인하면 내 계정에 묶입니다</p>
       <div class="steps">
-        <div><b>01</b>투데이 내전을 설치합니다</div>
-        <div><b>02</b>「투데이 내전 열기」를 누릅니다</div>
+        <div><b>01</b>투데이 매치를 설치합니다</div>
+        <div><b>02</b>「투데이 매치 열기」를 누릅니다</div>
         <div><b>03</b>롤에 로그인하면 바로 참가합니다</div>
       </div>
       <div class="help" id="help">   <!-- 🎟️ 2026-12-03 설치가 막힐 때(사장님: 서버 소개 대신 다운로드 때 생길 수 있는 일 상세 안내) -->
@@ -227,7 +227,7 @@ h1 b { color:var(--gold-hi); }
           <p>Windows 11에서 이 기능이 켜져 있으면 서명이 없는 앱은 설치·실행이 모두 막혀서, 끄지 않으면 쓸 수 없습니다.</p>
         </details>
         <details>
-          <summary>「투데이 내전 열기」를 눌러도 아무 일이 없을 때</summary>
+          <summary>「투데이 매치 열기」를 눌러도 아무 일이 없을 때</summary>
           <ol>
             <li>브라우저가 「열기」를 물으면 <b>「열기」</b>를 누릅니다</li>
             <li>앱이 아직 없으면 「설치하기」로 설치한 뒤 이 링크를 다시 엽니다</li>
@@ -240,8 +240,8 @@ h1 b { color:var(--gold-hi); }
   </div>
 </main>
 <footer class="foot">
-  <a href="./">투데이 내전 홈페이지</a>·<a href="terms.html">이용 약관</a>·<a href="privacy.html">개인정보 처리방침</a>
-  <p>Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  <a href="./">투데이 매치 홈페이지</a>·<a href="terms.html">이용 약관</a>·<a href="privacy.html">개인정보 처리방침</a>
+  <p>Today Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </footer>
 <script src="servers.js"></script>
 <script src="join.js"></script>

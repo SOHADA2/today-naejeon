@@ -521,7 +521,7 @@
     shell();
     const v = $('view');
     if (!S.T) { v.innerHTML = `<div class="state"><b>아직 공개된 대회가 없습니다</b>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</div>` + mlegal(); return; }
-    document.title = `${S.T.name} · ${S.name || '투데이 내전'}`;
+    document.title = `${S.T.name} · ${S.name || '투데이 매치'}`;
     const keep = anim ? 0 : v.scrollTop;
     const html = { home: vHome, bracket: vBracket, matches: vMatches, highlights: vHighlights, records: vRecords, teams: vTeams, match: vMatch }[S.view]();
     v.innerHTML = `<div class="${anim ? 'page' : ''}">${html}</div>`;

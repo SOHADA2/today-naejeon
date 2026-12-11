@@ -1,4 +1,4 @@
-// 🎟️ v0.1.307 서버 초대장(join.html?c=입장 코드) — 코드로 서버·기간을 읽어 보여 주고 「투데이 내전 열기」 = today-naejeon://join?c=코드(앱이 그 서버로 + 코드 기억 → 롤 로그인 때 묶음)
+// 🎟️ v0.1.307 서버 초대장(join.html?c=입장 코드) — 코드로 서버·기간을 읽어 보여 주고 「투데이 매치 열기」 = today-naejeon://join?c=코드(앱이 그 서버로 + 코드 기억 → 롤 로그인 때 묶음)
 //   읽는 칸(로그인한 누구나 한 칸씩 · 서버 규칙 그대로): 기본 서버 today/passIdx/{코드} → today/communities/{서버} → (전용 서버면 그 서버) today/c/{서버}/passes/{코드}
 //   로그인 = 익명(이 브라우저에 갱신 증표를 남겨 다시 씀 · 못 쓰면 매번 새로) · 서버 모양(로고·강조색) = STYLE(없으면 금색 + 이름 첫 글자)
 (() => {
@@ -36,7 +36,7 @@
       const db = window.tnCdb(info);
       const tok = db ? await anon(db.key) : btok;
       pass = await get(db ? db.url : BASE.db, tok, `today/c/${id}/passes/${code}`);
-      document.title = `${name} 서버 초대장 · 투데이 내전`;
+      document.title = `${name} 서버 초대장 · 투데이 매치`;
       $('title').innerHTML = `<b>${esc(name)}</b> 서버에 초대되었습니다`;
       if (!pass || typeof pass.d !== 'number' || pass.u) $('title').innerHTML = `<b>${esc(name)}</b> 서버 초대장`;
       if (!pass || typeof pass.d !== 'number') { state('사라진 초대장입니다', '운영진이 이 입장 코드를 지웠습니다. 새 초대장을 받아 주세요.', true); return; }
@@ -57,8 +57,8 @@
       } catch (_) {}
       if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
         $('btns').hidden = true; $('pc-only').hidden = false; $('help').hidden = true;   // 설치 안내 = PC에서만
-        $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 내전 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
-        if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '투데이 내전은 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
+        $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 매치 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
+        if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '투데이 매치는 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
       }
     } catch (e) { $('title').textContent = '초대장을 불러오지 못했습니다'; state('잠시 뒤 다시 열어 주세요', '인터넷 연결을 확인해 주세요. (' + (e && e.message || '오류') + ')', true); }
   }
@@ -70,7 +70,7 @@
     e.preventDefault(); copy();
     let left = false; const onBlur = () => { left = true; }; window.addEventListener('blur', onBlur, { once: true });
     location.href = `today-naejeon://join?c=${code}`;
-    const h = $('hint'); h.className = 'hint ok'; h.textContent = '투데이 내전을 여는 중입니다 · 브라우저가 물으면 「열기」를 눌러 주세요';
+    const h = $('hint'); h.className = 'hint ok'; h.textContent = '투데이 매치를 여는 중입니다 · 브라우저가 물으면 「열기」를 눌러 주세요';
     setTimeout(() => { if (!left && document.hasFocus()) { h.className = 'hint'; h.textContent = '앱이 열리지 않으면 아직 설치되지 않은 것입니다 · 「설치하기」로 설치한 뒤 다시 눌러 주세요 (코드는 복사해 두었습니다)'; } }, 2200);
   };
   window.tnDlLinks([$('dl'), ...document.querySelectorAll('.help .js-dl')]);   // 최신 설치 파일
