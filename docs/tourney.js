@@ -18,7 +18,7 @@
   const pm = location.pathname.match(/\/t\/([a-z0-9_-]{2,24})\/?$/i);
   const SID = ((pm && pm[1]) || Q.get('s') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
   const DEMO = Q.get('demo');
-  const S = { name: '', db: null, tok: null, list: {}, sel: Q.get('t') || null, view: 'home', team: null, match: null, round: null, mr: 'all', listAt: 0, at: 0, timer: null, T: null, R: null, recs: {}, champ: null, prevSc: {}, logos: {}, hf: 'all', hs: 'best', rs: 'kda' };
+  const S = { name: '', db: null, tok: null, list: {}, sel: Q.get('t') || null, view: 'home', team: null, match: null, round: null, mr: 'all', listAt: 0, at: 0, timer: null, T: null, R: null, recs: {}, champ: null, prevSc: {}, logos: {}, doneSeen: {}, advQ: {}, brSeen: new Set(), adv: null, brRv: false, hf: 'all', hs: 'best', rs: 'kda' };
   const fmtT = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const ago = ms => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? '방금' : s < 3600 ? `${Math.floor(s / 60)}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : fmtT(ms); };
   const mmss = sec => sec ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : '';
@@ -378,12 +378,20 @@
       const cls = !tm ? ' tbd' : m.win ? (m.win === id ? ' win' : ' lose') : '';
       const label = tm ? esc(tm.name) : (m.how === 'bye' ? '부전승' : esc(feeder(m, side)));
       const showSc = tm && m.ta && m.tb && (m.games.length || m.state === 'done') && m.how !== 'admin';
-      return `<div class="mc-r${cls}">${em(id)}<b>${label}</b><em>${showSc ? sc : (m.how === 'admin' && m.win === id ? 'W' : '')}</em></div>`;
+      const adv = S.adv && S.adv.has(m.id) && m.win === id;
+      return `<div class="mc-r${cls}${adv ? ' advw' : ''}"${tm ? ` style="--h:${hueOf(id)}"` : ''}>${em(id)}<b>${label}</b><em>${showSc ? sc : (m.how === 'admin' && m.win === id ? 'W' : '')}</em></div>`;
     };
     const fin = S.T.fmt === 'se' && m.r === S.R.rounds, nx = nextOf(m), multi = S.R.byRound.find(x => x.r === m.r).matches.length > 1;
-    return `<div class="mw" data-m="${esc(m.id)}"><div class="mc-cap"><span>${multi ? m.no + '경기' : '&nbsp;'}</span><span>${m.state === 'live' ? '<span class="lv">■ LIVE</span> · ' : ''}${esc((m.mode || BO(m.bo)))}${m.state === 'done' || m.how ? ' · ' + esc(stLabel(m)) : ''}</span></div>`
-      + `<div class="mc${m.state === 'live' ? ' live' : ''}${fin ? ' fin' : ''}${m.how === 'bye' ? ' bye' : ''}"${m.how === 'bye' ? '' : ` data-match="${esc(m.id)}"`}>${r('a')}${r('b')}</div>` + (nx ? `<p class="nx">승자 → <b>${esc(nx)}</b></p>` : '') + `</div>`;
+    // 🏆 2026-12-12 크게 보기 창 톤 = 칸 위 꼬리표(LIVE · 방금 끝남(1시간 안) · 진출(방금 이긴 팀이 들어온 칸))
+    const just = m.state === 'done' && m.how !== 'bye' && m.how !== 'admin' && lastAt(m) && Date.now() - lastAt(m) < 3600e3;
+    const into = S.T.fmt === 'se' && m.state !== 'done' && [m.a, m.b].some(id => id && real().some(p => p.r === m.r - 1 && p.win === id && p.state === 'done' && Date.now() - lastAt(p) < 3600e3));
+    const tag = m.state === 'live' ? '<span class="tg lv">LIVE</span>' : just ? '<span class="tg jd">JUST ENDED</span>' : into ? '<span class="tg ad">ADVANCED</span>' : '';
+    return `<div class="mw${S.adv && S.adv.has(m.id) ? ' adv' : ''}" data-m="${esc(m.id)}" style="--c:${m.r - 1};--i:${m.i || 0}"><div class="mc-cap"><span>${tag}${multi ? m.no + '경기' : '&nbsp;'}</span><span>${esc((m.mode || BO(m.bo)))}${m.state === 'done' || m.how ? ' · ' + esc(stLabel(m)) : ''}</span></div>`
+      + `<div class="mc${m.state === 'live' ? ' live' : ''}${fin ? ' fin' : ''}${m.how === 'bye' ? ' bye' : ''}${just ? ' just' : ''}"${m.how === 'bye' ? '' : ` data-match="${esc(m.id)}"`}>${r('a')}${r('b')}<i class="sheen"></i></div>` + (nx ? `<p class="nx">승자 → <b>${esc(nx)}</b></p>` : '') + `</div>`;
   }
+  const EN_R = { '결승': 'GRAND FINAL', '4강': 'SEMIFINALS', '8강': 'QUARTERFINALS', '16강': 'ROUND OF 16', '32강': 'ROUND OF 32', '64강': 'ROUND OF 64' };
+  const enRound = r => EN_R[r.name] || (/(\d+)/.test(r.name) ? 'ROUND ' + RegExp.$1 : 'ROUND');
+  const rHead = (r, bo) => `<h3><i class="en">${enRound(r)}</i><b>${esc(r.name)}<small>${esc(bo)}</small></b></h3>`;
   function vBracket() {
     const T = S.T, R = S.R, nT = Object.keys(T.teams || {}).length;
     if (T.fmt === 'ih') return head('STANDINGS', '개인 순위 · 판', `운영 내전 · ${R.rounds}판째까지 · 판마다 팀을 새로 짬 · 승 → 승률 순`)
@@ -394,7 +402,9 @@
     if (!S.round || !R.byRound.some(r => r.r === S.round)) S.round = (open || R.byRound[R.byRound.length - 1]).r;
     return head('BRACKET', '대진표', `싱글 토너먼트 · ${nT}팀 · 경기를 누르면 상세`)
       + `<div class="rtabs">${R.byRound.map(r => { const d = r.matches.filter(m => m.state === 'done').length; return `<button data-r="${r.r}" class="${r.r === S.round ? 'on' : ''}">${esc(r.name)}<small>${d}/${r.matches.length}</small></button>`; }).join('')}</div>`
-      + `<div class="br-wrap"><div class="br" id="br">${R.byRound.map(r => `<div class="br-col${r.r === R.rounds ? ' fin' : ''}${r.r === S.round ? ' on' : ''}"><h3>${esc(r.name)}<small>${esc(BO(r.matches[0] ? r.matches[0].bo : T.bo))}</small></h3><div class="br-list">${r.matches.map(card).join('')}</div></div>`).join('')}<svg class="ln" id="br-ln"></svg></div></div>`;
+      + `<div class="br-wrap"><div class="br${S.brRv ? ' rv' : ''}" id="br">${R.byRound.map(r => `<div class="br-col${r.r === R.rounds ? ' fin' : ''}${r.r === S.round ? ' on' : ''}">${rHead(r, BO(r.matches[0] ? r.matches[0].bo : T.bo))}<div class="br-list">${r.matches.map(card).join('')}</div></div>`).join('')}`
+      + `<div class="br-col cpc" style="--c:${R.rounds}"><h3><i class="en">CHAMPION</i><b>우승</b></h3><div class="br-list"><div class="cpb${R.champ ? ' on' : ''}" id="cpb"${R.champ ? ` data-team="${esc(R.champ.id)}" style="--h:${hueOf(R.champ.id)}"` : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg><i class="en">CHAMPION</i><b>${R.champ ? esc(R.champ.name) : '결승이 끝나면'}</b></div></div></div>`
+      + `<svg class="ln" id="br-ln"></svg></div></div>`;
   }
   // 대진표 선 = 앞 경기 카드 오른쪽 가운데 → 다음 경기 카드 왼쪽(그 팀 줄 높이) · 끝난 경기에서 나온 선 = 금색
   function lines() {
@@ -402,17 +412,20 @@
     if (getComputedStyle(svgEl).display === 'none') { svgEl.innerHTML = ''; return; }
     const o = br.getBoundingClientRect(), box = id => { const e = br.querySelector(`.mw[data-m="${CSS.escape(id)}"] .mc`); return e && e.getBoundingClientRect(); };
     svgEl.setAttribute('width', br.scrollWidth); svgEl.setAttribute('height', br.scrollHeight);
-    let d = '', dw = '';
+    let d = '', dw = '', da = '';
     for (const [id, raw] of Object.entries(S.T.matches || {})) {
       const to = box(id); if (!to) continue;
       [['fa', 0.25], ['fb', 0.75]].forEach(([k, f]) => {
         const src = raw[k] && box(raw[k]); if (!src) return;
         const x1 = src.right - o.left, y1 = src.top + src.height / 2 - o.top, x2 = to.left - o.left, y2 = to.top + to.height * f - o.top, mx = x1 + (x2 - x1) / 2;
         const p = `M${x1} ${y1}H${mx}V${y2}H${x2}`, sm = S.R.matches[raw[k]];
-        if (sm && sm.state === 'done' && sm.how !== 'bye') dw += p; else d += p;
+        if (sm && S.adv && S.adv.has(sm.id)) da += p; else if (sm && sm.state === 'done' && sm.how !== 'bye') dw += p; else d += p;
       });
     }
-    svgEl.innerHTML = `<path d="${d}" fill="none" stroke="#2c3843" stroke-width="1.5"/><path d="${dw}" fill="none" stroke="rgba(214,179,106,0.65)" stroke-width="1.5"/>`;
+    { const fm = S.R.byRound.find(r => r.r === S.R.rounds), fb = fm && fm.matches[0] && box(fm.matches[0].id), cb = $('cpb') && $('cpb').getBoundingClientRect();
+      if (fb && cb && cb.width) { const p = `M${fb.right - o.left} ${fb.top + fb.height / 2 - o.top}H${cb.left - o.left}`; if (S.R.champ) (S.adv && S.adv.has(fm.matches[0].id) ? (da += p) : (dw += p)); else d += p; } }
+    const pl = x => x ? ` pathLength="1"` : '';
+    svgEl.innerHTML = `<path class="l0" d="${d}"${pl(S.brRv)}/><path class="l1" d="${dw}"${pl(S.brRv)}/><path class="l2" d="${da}" pathLength="1"/>`;
   }
 
   // ── 화면: 경기 목록 ──
@@ -427,7 +440,7 @@
     if (S.mr === 'live') groups = [{ name: '진행 중', ms: ms.filter(m => m.state === 'live'), full: true }];
     else groups = R.byRound.filter(r => S.mr === 'all' || S.mr === 'r' + r.r).map(r => ({ name: r.name, sub: BO(r.matches[0] ? r.matches[0].bo : S.T.bo), ms: r.matches.filter(m => m.how !== 'bye' && m.state !== 'void') })).filter(g => g.ms.length);
     if (S.mr === 'all') groups.reverse();   // 최근 라운드 먼저
-    return top + `<div class="mgrid">${groups.map(g => `<div class="card"><div class="ch"><b>${esc(g.name)}</b><span class="sp"></span>${g.sub ? `<span class="more">${esc(g.sub)}</span>` : ''}</div><div class="ml">${g.ms.map(m => row(m, g.full ? mTitle(m) : (g.ms.length > 1 ? m.no + '경기' : m.rn))).join('')}</div></div>`).join('')}</div>` + mlegal();
+    return top + `<div class="mgrid">${groups.map(g => `<div class="card"><div class="ch"><span class="k">${g.full ? 'LIVE NOW' : enRound(g)}</span><b>${esc(g.name)}</b><span class="sp"></span>${g.sub ? `<span class="more">${esc(g.sub)}</span>` : ''}</div><div class="ml">${g.ms.map(m => row(m, g.full ? mTitle(m) : (g.ms.length > 1 ? m.no + '경기' : m.rn))).join('')}</div></div>`).join('')}</div>` + mlegal();
   }
 
   // ── 화면: 팀(넓은 화면 = 목록 + 상세 · 좁은 화면 = 목록 → 누르면 상세가 화면 전체) ──
@@ -523,6 +536,12 @@
     if (!S.T) { v.innerHTML = `<div class="state"><b>아직 공개된 대회가 없습니다</b>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</div>` + mlegal(); return; }
     document.title = `${S.T.name} · ${S.name || '투데이 매치'}`;
     const keep = anim ? 0 : v.scrollTop;
+    { // 🏆 2026-12-12 크게 보기 창 톤 — 새로 끝난 경기(30초 갱신 때) = 진출 연출 한 번 · 대진표는 그 대회를 처음 볼 때만 전부 펼침
+      const dn = new Set(real().filter(m => m.state === 'done').map(m => m.id)), pv = S.doneSeen[S.sel];
+      if (pv) dn.forEach(id => { if (!pv.has(id)) S.advQ[S.sel + '/' + id] = Date.now(); }); S.doneSeen[S.sel] = dn;   // 다른 화면을 보던 중 끝났으면 2분 안에 대진표를 열 때 보여 줌
+      S.adv = null; if (S.view === 'bracket') { const q = Object.keys(S.advQ).filter(k => k.startsWith(S.sel + '/') && Date.now() - S.advQ[k] < 120e3).map(k => k.slice(S.sel.length + 1)); Object.keys(S.advQ).forEach(k => { if (k.startsWith(S.sel + '/')) delete S.advQ[k]; }); if (q.length) S.adv = new Set(q); }
+      S.brRv = S.view === 'bracket' && !S.brSeen.has(S.sel); if (S.view === 'bracket') S.brSeen.add(S.sel);
+    }
     const html = { home: vHome, bracket: vBracket, matches: vMatches, highlights: vHighlights, records: vRecords, teams: vTeams, match: vMatch }[S.view]();
     v.innerHTML = `<div class="${anim ? 'page' : ''}">${html}</div>`;
     v.scrollTop = keep;
@@ -606,14 +625,14 @@
     fromHash();
     $('legal').innerHTML = $('legaltpl').innerHTML;
     const champs = loadChamps();
-    if (DEMO) { S.name = '큐'; window.tnLook('queue', S.name, $('logo')); window.tnLook('queue', S.name, $('logo2')); $('svname').textContent = $('svname2').textContent = '큐 서버 · 예시 대회'; S.list = demo(DEMO); await champs; draw(true); return; }
+    if (DEMO) { S.name = '큐'; window.tnLook('queue', S.name, $('logo'), true); window.tnLook('queue', S.name, $('logo2'), true); $('svname').textContent = $('svname2').textContent = '큐 서버 · 예시 대회'; S.list = demo(DEMO); await champs; draw(true); return; }
     if (!SID || SID.length < 2) { fail('대회 주소가 올바르지 않습니다', '받은 대회 페이지 링크를 그대로 열어 주세요.'); return; }
     try {
       const btok = await window.tnAnon(B.key);
       const info = await window.tnGet(B.db, btok, `today/communities/${SID}`);
       if (!info || !info.name) { fail('없는 서버입니다', '대회 주소를 다시 확인해 주세요.'); return; }
       S.name = String(info.name).slice(0, 20);
-      window.tnLook(SID, S.name, $('logo')); window.tnLook(SID, S.name, $('logo2'));
+      window.tnLook(SID, S.name, $('logo'), true); window.tnLook(SID, S.name, $('logo2'), true);   // 🏆 2026-12-12 강조색 = 금색(크게 보기 창 톤) · 로고만 서버 것
       $('svname').textContent = $('svname2').textContent = `${S.name} 서버`;
       S.db = window.tnCdb(info); S.tok = S.db ? await window.tnAnon(S.db.key) : btok;
       await loadList(true); S.at = Date.now(); await champs; draw(true); afterLoad(); schedule();
