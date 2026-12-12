@@ -533,7 +533,7 @@
     S.T = S.sel ? S.list[S.sel] : null; S.R = S.T ? TT.resolve(S.T) : null;
     shell();
     const v = $('view');
-    if (!S.T) { v.innerHTML = `<div class="state"><b>아직 공개된 대회가 없습니다</b>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</div>` + mlegal(); return; }
+    if (!S.T) { v.innerHTML = (QB ? qEmpty() : `<div class="state"><b>아직 공개된 대회가 없습니다</b>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</div>`) + mlegal(); return; }
     document.title = `${S.T.name} · ${S.name || '투데이 매치'}`;
     const keep = anim ? 0 : v.scrollTop;
     { // 🏆 2026-12-12 크게 보기 창 톤 — 새로 끝난 경기(30초 갱신 때) = 진출 연출 한 번 · 대진표는 그 대회를 처음 볼 때만 전부 펼침
@@ -547,6 +547,16 @@
     v.scrollTop = keep;
     if (S.view === 'bracket') requestAnimationFrame(lines);
   }
+  // 🟢 2026-12-12 큐 서버 = 새 큐 로고(R2 · notes queue-logo) — 왼쪽 위 가로 로고 · 휴대폰 머리 심볼 · 탭 아이콘 · 대회 없을 때 큰 로고 + 소개 글
+  //   들어올 때 로고 애니메이션 = queue-intro.js(이 탭에서 한 번)
+  const QB = SID === 'queue' || !!DEMO;
+  function queueBrand() {
+    document.body.classList.add('qb');
+    $('logo').outerHTML = `<img class="qlock" id="logo" src="img/server/queue-lockup.svg" alt="큐 QUEUE">`;
+    $('logo2').innerHTML = `<img src="img/server/queue.svg" alt="큐">`;
+    const ic = document.querySelector('link[rel="icon"]'); if (ic) ic.href = 'img/server/queue-fav.png';
+  }
+  const qEmpty = () => `<div class="qhome"><img class="ql" src="img/server/queue-lockup.svg" alt="큐 QUEUE"><p class="qt">게임으로 만들어 내는 소중한 인연</p><div class="qr"><i></i><small>TOURNAMENT</small><i></i></div><b>아직 공개된 대회가 없습니다</b><span>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</span></div>`;
   function fail(t, m) { $('svname').textContent = $('svname2').textContent = t; $('tname2').textContent = ''; $('view').innerHTML = `<div class="state"><b>${esc(t)}</b>${esc(m)}</div>`; }
 
   // 주소 끝(#bracket · #teams/t3 · #match/r2m0) = 지금 화면 → 휴대폰 뒤로 가기가 앱처럼 동작
@@ -625,14 +635,15 @@
     fromHash();
     $('legal').innerHTML = $('legaltpl').innerHTML;
     const champs = loadChamps();
-    if (DEMO) { S.name = '큐'; window.tnLook('queue', S.name, $('logo'), true); window.tnLook('queue', S.name, $('logo2'), true); $('svname').textContent = $('svname2').textContent = '큐 서버 · 예시 대회'; S.list = demo(DEMO); await champs; draw(true); return; }
+    if (QB) queueBrand();
+    if (DEMO) { S.name = '큐'; $('svname').textContent = $('svname2').textContent = '큐 서버 · 예시 대회'; S.list = demo(DEMO); await champs; draw(true); return; }
     if (!SID || SID.length < 2) { fail('대회 주소가 올바르지 않습니다', '받은 대회 페이지 링크를 그대로 열어 주세요.'); return; }
     try {
       const btok = await window.tnAnon(B.key);
       const info = await window.tnGet(B.db, btok, `today/communities/${SID}`);
       if (!info || !info.name) { fail('없는 서버입니다', '대회 주소를 다시 확인해 주세요.'); return; }
       S.name = String(info.name).slice(0, 20);
-      window.tnLook(SID, S.name, $('logo'), true); window.tnLook(SID, S.name, $('logo2'), true);   // 🏆 2026-12-12 강조색 = 금색(크게 보기 창 톤) · 로고만 서버 것
+      if (!QB) { window.tnLook(SID, S.name, $('logo'), true); window.tnLook(SID, S.name, $('logo2'), true); }   // 🏆 2026-12-12 강조색 = 금색(크게 보기 창 톤) · 로고만 서버 것 · 큐 = queueBrand
       $('svname').textContent = $('svname2').textContent = `${S.name} 서버`;
       S.db = window.tnCdb(info); S.tok = S.db ? await window.tnAnon(S.db.key) : btok;
       await loadList(true); S.at = Date.now(); await champs; draw(true); afterLoad(); schedule();
