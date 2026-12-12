@@ -302,7 +302,26 @@
     for (const x of [p && p.p1, p && p.p2]) if (x && POS.includes(x) && !used.has(x)) return x;
     return null;
   }
+  // 🗳️ 팀장 출사표(2026-12-11 · 사장님: 「팀장 사전 투표 = 팀장이 팀을 꾸렸을 때 얼만큼 이길 것 같은지 · 팀장 각오·롤 정보를 보여 주고 나머지가 고름 · 낮은 순서대로 선발권」 · 이름 = 팀장 출사표)
+  //   대회 칸 cs = { on: 연 시각, st: 'open'(투표 중)|'shut'(마감)|'rev'(결과 공개), tms: { 팀id: 1 }, caps: { 팀장 계정: 팀id }, msg: { 팀id: 각오 }, v: { 투표한 계정: 팀id }, end(마감 시각), rv(공개 시각), by }
+  //   투표 = 참가자(pts)인데 팀장이 아닌 사람만 · 한 사람 한 표(마감 전까지 바꿀 수 있음) · 쓰기 = 앱이 자기 칸 v/{내 계정}(서버 규칙이 본인·투표 중·참가자·팀장 아님·있는 팀인지 확인)
+  //   지명 순서 = 표가 적은 팀장부터 · 같으면 tie(팀장 계정) 값이 낮은 쪽(= 대회 점수 낮은 팀장) · 그래도 같으면 팀id
+  function csState(t, tie) {
+    const cs = t && t.cs && typeof t.cs === 'object' ? t.cs : null, teams = (t && t.teams) || {}, pts = (t && t.pts) || {};
+    if (!cs || !cs.on) return null;
+    const tms = Object.keys(cs.tms || {}).filter(id => teams[id]), capOf = {};
+    for (const [k, id] of Object.entries(cs.caps || {})) if (tms.includes(id)) capOf[id] = k;
+    const cnt = Object.fromEntries(tms.map(id => [id, 0])), capSet = new Set(Object.keys(cs.caps || {}));
+    let voted = 0;
+    for (const [k, id] of Object.entries(cs.v || {})) { if (capSet.has(k) || !pts[k] || !(id in cnt)) continue; cnt[id]++; voted++; }
+    const voters = Object.keys(pts).filter(k => !capSet.has(k)).length;
+    const tv = id => { const k = capOf[id], v = k && tie ? tie(k, id) : null; return v == null || !isFinite(v) ? 1e9 : Number(v); };
+    const ord = tms.slice().sort((a, b) => cnt[a] - cnt[b] || tv(a) - tv(b) || (a < b ? -1 : a > b ? 1 : 0));
+    const caps = tms.map(id => { const k = capOf[id] || null, m = k && teams[id].mem ? teams[id].mem[k] : null;
+      return { tm: id, k, n: (m && m.n) || (k && pts[k] && pts[k].n) || null, msg: String((cs.msg || {})[id] || ''), votes: cnt[id], rank: ord.indexOf(id) + 1 }; });
+    return { st: cs.st === 'rev' ? 'rev' : cs.st === 'shut' ? 'shut' : 'open', on: Number(cs.on) || 0, end: Number(cs.end) || 0, rv: Number(cs.rv) || 0, caps, ord, voted, voters };
+  }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
-    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane };
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState };
 });
