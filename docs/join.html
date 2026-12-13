@@ -13,6 +13,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="teamtype.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -222,6 +223,31 @@ body.q.qdone .tk.hov .qlight { opacity:1; }
 }
 @media (prefers-reduced-motion:reduce) { body.q.qgo .tk, body.q.qgo #ok, body.q.qgo #state, body.q.qgo .qslot, body.q.qgo.tk-on .code span, body.q.qgo .qcomet { animation:none !important; } body.q .qslot, body.q .qcomet { display:none; } }
 
+/* 🧩 2026-12-13 팀 플레이 유형 카드(시안 · 지금은 ?demo=queue에서만 · 실제 초대장은 서버 규칙 허락 뒤) — 설문 화면 = teamtype.js·teamtype.css */
+.ttc { display:flex; align-items:center; gap:14px; padding:14px 16px; background:rgba(11,19,26,0.88); border:1px solid var(--gold-line); clip-path:var(--cut-sm); }
+.ttc-t { flex:1; min-width:0; }
+.ttc-pic { flex:none; width:84px; height:84px; margin:-10px -4px -10px -8px; animation:ttc-hop .6s .1s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes ttc-hop { from { opacity:0; transform:translateY(10px) scale(.8); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .ttc-pic { animation:none; } }
+.ttc-t b { display:block; font-size:15.5px; font-weight:800; color:var(--ink); word-break:keep-all; }
+.ttc-t span { display:block; margin-top:2px; font-size:12.5px; color:var(--ink-soft); line-height:1.45; word-break:keep-all; }
+.ttc-t .ttc-cd { display:inline-block; margin-right:8px; font:700 19px/1 var(--num); letter-spacing:0.06em; color:var(--gold-hi); vertical-align:-1px; }
+.ttc-chips { margin-top:8px; display:flex; flex-wrap:wrap; gap:5px; }
+.ttc-t .ttc-chips .tt-chip { display:inline-flex; margin:0; font-size:12.5px; color:var(--ink); line-height:1.3; }
+.ttc { margin:0 0 12px; }
+.ttc .btn { flex:none; padding:11px 18px; font-size:14.5px; }
+.ttc-t small { display:inline-block; margin-bottom:3px; font:700 12px/1 var(--num); letter-spacing:0.08em; color:var(--gold); }
+.ttc.need { border-color:var(--gold); }
+.ttc.need .btn { color:#1a1206; background:linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-btn2) 100%); border:0; }
+.tt-lockd .btns .btn, .tt-lockd #link { opacity:0.32; filter:grayscale(1); }
+.tt-lockd .btns .btn:hover, .tt-lockd #link:hover { filter:grayscale(1); }
+body.q .ttc.need { border-color:rgba(244,241,234,0.5); }
+body.q .ttc.need .btn { color:#121417; background:#F4F1EA; }
+body.q .ttc-t small { color:var(--dim); }
+body.q .ttc { background:#181B1F; border-color:rgba(244,241,234,0.12); border-radius:8px; clip-path:none; }
+body.q .ttc-t .ttc-cd { color:var(--ink); }
+@media (max-width:640px) { .ttc { flex-direction:column; align-items:stretch; text-align:left; } .ttc .btn { width:100%; } .ttc-pic { margin:-6px auto -8px; } }
+
 @keyframes fade { to { opacity:1; } }
 @keyframes slide { from { transform:translateX(0); } to { transform:translateX(-50%); } }
 @keyframes tk-in { from { opacity:0; transform:perspective(900px) rotateX(32deg) translateY(24px) scale(0.96); } to { opacity:1; transform:none; } }
@@ -277,6 +303,11 @@ body.q.qdone .tk.hov .qlight { opacity:1; }
       </div>
     </div>
     <div id="ok" hidden>
+      <div class="ttc" id="ttc" hidden>   <!-- 🧩 팀 플레이 유형(시안 · 마쳐야 아래 버튼이 열림) -->
+        <img class="ttc-pic" id="ttc-pic" alt="" hidden>
+        <div class="ttc-t" id="ttc-t"></div>
+        <button class="btn btn-dl" id="ttc-go" type="button">테스트 시작</button>
+      </div>
       <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 매치는 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
       <div class="btns" id="btns">
         <a class="btn btn-go" id="open" href="#">투데이 매치 열기</a>
@@ -333,6 +364,7 @@ body.q.qdone .tk.hov .qlight { opacity:1; }
   <p>Today Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </footer>
 <script src="servers.js"></script>
+<script src="teamtype.js"></script>
 <script src="join.js"></script>
 </body>
 </html>
