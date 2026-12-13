@@ -76,6 +76,18 @@ const inviteUrl = c => `https://todaynaejeon.pages.dev/j/${codeFmt(c)}`;   // �
 const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : `${d}일`) : '기간 없음';
 const expLabel = m => m.st !== 'ok' ? '—' : !m.exp ? '제한 없음' : m.exp <= Date.now() ? '<b style="color:#ff9ca8">끝남</b> · ' + fmt(m.exp) : `${fmt(m.exp)}까지 · ${Math.ceil((m.exp - Date.now()) / 86400e3)}일 남음`;
 let PS_NEW = [];
+async function mkPasses(d, memos) {   // 코드 memos.length개(메모 = 칸마다 · 빈 글 = 메모 없음) → 코드 목록(memos와 같은 순서)
+  const body = {}, list = [], have = S.passes || {}, now = Date.now();
+  while (list.length < memos.length) {
+    const r = crypto.getRandomValues(new Uint8Array(8)); let c = ''; for (const v of r) c += PASS_AB[v % PASS_AB.length];
+    if (have[c] || body[c]) continue;
+    const memo = String(memos[list.length] || '').slice(0, 40);
+    body[c] = Object.assign({ d, at: now, by: ME.name.slice(0, 40) }, memo ? { memo } : {}); list.push(c);
+  }
+  await api('PATCH', `${CT}/passes`, body); S.passes = Object.assign({}, have, body);
+  try { await api('PATCH', 'today/passIdx', Object.fromEntries(list.map(c => [c, COMM]))); } catch (er) { toast('코드는 만들었지만 서버 찾기 칸을 못 썼습니다 · 회원은 서버를 먼저 고른 뒤 방 목록 위 칸에 코드를 넣어야 합니다 · ' + er.message, true); }   // 🎟️ v0.1.300 코드 하나로 이 서버를 찾게(기본 서버)
+  return list;
+}
 function renderPasses() {
   const P = Object.entries(S.passes || {}).filter(([k, p]) => p && /^[A-Z0-9]{8}$/.test(k));
   const unused = P.filter(([, p]) => !p.u), only = $('ps-unused').checked;
@@ -89,6 +101,119 @@ function renderPasses() {
 }
 const copyText = t => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('복사 안 됨'))).then(() => toast('복사했습니다'), () => toast('복사하지 못했습니다 · 직접 골라 복사해 주세요', true));
 $('ps-unused').onchange = () => renderPasses();
+// 📨 2026-12-13 디스코드로 초대장 보내기(사장님: 「초대장을 보내야 되는 인원 리스트가 있으면 디스코드로 · 1:1로 카톡 보내지 않게」) — 중계 /discord/dm(운영자만 · 이 서버 「디스코드 정하기」 서버의 회원에게만)
+//   이름 목록 → 찾기(act find · 40명씩) → 고르고 확인 → 한 사람마다 코드 새로 만듦(메모 「디스코드 @아이디」) → 보내기(act send · 8명씩 · 중계가 한 명마다 1.2초) → 보냈으면 메모 「DM 보냄 @아이디」
+//   DM 막힘(받는 사람이 서버 멤버 DM을 끔)·서버에 없음 = 그 줄에 「링크 복사」 · 글은 중계가 만듦(보드가 글을 못 넣음)
+const DM = { rows: [], busy: false, sent: false };
+const dmCfg = () => { const c = COMM && COMMS[COMM]; return c && c.discord && c.discord.g ? c.discord : null; };
+const dmWho = m => m ? (m.nick || m.gn || m.u) : '';
+const dmPrev = u => { const P = Object.entries(S.passes || {}).filter(([, p]) => p && !p.u && p.memo && new RegExp('@' + u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$').test(p.memo)); return P.length ? P[0][0] : null; };   // 전에 이 사람에게 만든(안 쓴) 코드
+const DM_ERR = { dm_closed: ['gold', 'DM 막힘'], not_member: ['ban', '서버에 없음'], used: ['ban', '코드 이미 씀'], bad_code: ['ban', '코드 없음'], rate: ['gold', '잠시 막힘 · 다시'] };
+async function dmPost(body) {
+  if (_tnPx === undefined) { try { _tnPx = (await get('today/config/clipProxy')) || null; } catch (_) { _tnPx = null; } }
+  if (!_tnPx) throw new Error('중계 주소가 없습니다');
+  const h = { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
+  if (CDB && CAUTH && CAUTH.currentUser) h['x-tn-ctok'] = await CAUTH.currentUser.getIdToken();
+  const r = await fetch(String(_tnPx).replace(/\/$/, '') + '/discord/dm', { method: 'POST', headers: h, body: JSON.stringify(Object.assign({ c: COMM }, body)) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || j.err) throw new Error(r.status === 403 ? '운영자 확인에 실패했습니다' : j && j.err === 'no discord' ? '이 서버에 디스코드가 정해지지 않았습니다' : r.status === 404 ? '중계가 아직 이 기능을 모릅니다(중계 업데이트 필요)' : (j && j.err) || ('HTTP ' + r.status));
+  return j;
+}
+function renderDm() {
+  if (!COMM) return;
+  const cfg = dmCfg(), nm = (COMMS[COMM] || {}).name || COMM;
+  $('dm-off').classList.toggle('hide', !!cfg); $('dm-on').classList.toggle('hide', !cfg);
+  if (cfg) $('dm-sp').textContent = `보낼 사람의 디스코드 이름을 한 줄에 한 명씩 · 봇이 「${cfg.n || '디스코드'}」 서버에서 찾아, 한 사람마다 ${nm} 입장 코드를 새로 만들어 1:1 메시지로 보냄`;
+  const R = DM.rows, on = R.filter(r => r.on && r.pick && !r.res);
+  $('dm-find').disabled = DM.busy;
+  if (!R.length) { $('dm-list').innerHTML = ''; $('dm-n').textContent = ''; return; }
+  const n = c => R.filter(c).length;
+  $('dm-n').textContent = `찾음 ${n(r => r.pick)}명 · 못 찾음 ${n(r => !r.pick && (r.st === 'none' || r.st === 'rate' || r.st === 'err'))}명${n(r => r.st === 'many' && !r.pick) ? ` · 고르기 ${n(r => r.st === 'many' && !r.pick)}명` : ''}`;
+  const row = (r, i) => {
+    const m = r.m.find(x => x.id === r.pick) || null;
+    const who = r.st === 'many' && !r.res
+      ? `<select data-dmpick="${i}"${DM.busy ? ' disabled' : ''}><option value="">누구인지 고르기 (${r.m.length}명)</option>${r.m.map(x => `<option value="${esc(x.id)}"${x.id === r.pick ? ' selected' : ''}>${esc(dmWho(x))} @${esc(x.u)}</option>`).join('')}</select>`
+      : m ? `<span class="who">${m.av ? `<img src="${esc(m.av)}" alt="">` : '<i></i>'}<b title="${esc(dmWho(m))}">${esc(dmWho(m))}</b><small>@${esc(m.u)}</small></span>` : '<span class="mute">—</span>';
+    let st;
+    if (r.res === 'ok') st = '<span class="tag teal">보냄</span>';
+    else if (r.res) { const e = DM_ERR[r.res] || ['ban', '못 보냄']; st = `<span class="tag ${e[0]}" title="${esc(r.res)}">${e[1]}</span>`; }
+    else if (r.st === 'none') st = '<span class="tag ban">못 찾음</span>';
+    else if (r.st === 'rate' || r.st === 'err') st = '<span class="tag ban">찾기 실패</span>';
+    else if (r.st === 'many' && !r.pick) st = '<span class="tag gold">여러 명</span>';
+    else if (r.st === 'maybe') st = '<span class="tag gold" title="이름이 딱 맞지는 않음 · 맞는 사람인지 확인">비슷한 이름</span>';
+    else st = '<span class="tag teal">찾음</span>';
+    if (r.prev && !r.res) st += ` <span class="mute" title="이 사람에게 전에 만든 코드가 아직 안 쓰였습니다">전에 보냄 ${codeFmt(r.prev)}</span>`;
+    const act = r.code && r.res && r.res !== 'ok' ? `<button class="btn sm gold" data-dmlink="${i}" title="이 사람에게 직접 보낼 초대장 링크">링크 복사</button>` : '';
+    const ck = r.pick && !r.res ? `<input type="checkbox" data-dmon="${i}"${r.on ? ' checked' : ''}${DM.busy ? ' disabled' : ''}>` : '';
+    return `<tr class="${r.pick && !r.on && !r.res ? 'off' : ''}"><td>${ck}</td><td class="q" title="${esc(r.q)}">${esc(r.q)}</td><td>${who}</td><td>${st}</td><td style="text-align:right;white-space:nowrap">${act}</td></tr>`;
+  };
+  const failed = R.filter(r => r.code && r.res && r.res !== 'ok');
+  $('dm-list').innerHTML = `<table class="ps-t dm-t"><thead><tr><th></th><th>적은 이름</th><th>디스코드</th><th>상태</th><th></th></tr></thead><tbody>${R.map(row).join('')}</tbody></table>`
+    + `<div class="dm-foot"><button class="btn gold" id="dm-send"${DM.busy || !on.length ? ' disabled' : ''}>${DM.busy ? '보내는 중…' : `${on.length}명에게 보내기`}</button>`
+    + (failed.length ? `<button class="btn" id="dm-fail">못 보낸 ${failed.length}명 링크 모두 복사</button>` : '')
+    + `<span class="mute">${DM.busy ? '한 사람에 1초 남짓 · 창을 닫지 마세요' : `기간 ${dLabel(Number($('dm-d').value) || 0)} · 코드 메모에 디스코드 아이디가 남음`}</span></div>`;
+}
+$('dm-find').onclick = async () => {
+  const qs = [...new Set(($('dm-names').value || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean))];
+  if (!qs.length) { toast('보낼 사람의 디스코드 이름을 적어 주세요', true); return; }
+  if (qs.length > 80) { toast(`한 번에 80명까지입니다 (지금 ${qs.length}명)`, true); return; }
+  DM.busy = true; DM.rows = []; renderDm();
+  try {
+    for (let i = 0; i < qs.length; i += 40) {
+      const j = await dmPost({ act: 'find', names: qs.slice(i, i + 40) });
+      for (const x of j.r || []) DM.rows.push({ q: x.q, st: x.st, m: x.m || [], pick: x.m && x.m.length === 1 && x.st !== 'many' ? x.m[0].id : '', on: false, code: '', res: '' });
+    }
+    const seen = new Set();
+    for (const r of DM.rows) {   // 같은 사람을 두 번 적었으면 한 번만 · 전에 코드를 받은(안 쓴) 사람은 기본으로 빼 둠
+      if (r.pick && seen.has(r.pick)) { r.pick = ''; r.st = 'none'; r.q += ' (위와 같은 사람)'; continue; }
+      if (r.pick) seen.add(r.pick);
+      const m = r.m.find(x => x.id === r.pick); r.prev = m ? dmPrev(m.u) : null; r.on = !!r.pick && r.st === 'ok' && !r.prev;
+    }
+  } catch (e) { toast('디스코드에서 찾지 못했습니다 · ' + e.message, true); }
+  DM.busy = false; renderDm();
+};
+$('dm-d').onchange = () => renderDm();
+$('dm-list').onchange = e => {
+  const t = e.target, R = DM.rows;
+  if (t.dataset.dmon) { R[+t.dataset.dmon].on = t.checked; renderDm(); }
+  else if (t.dataset.dmpick) {
+    const r = R[+t.dataset.dmpick], id = t.value;
+    if (id && R.some((x, k) => x !== r && x.pick === id)) { toast('이미 목록에 있는 사람입니다', true); t.value = r.pick; return; }
+    r.pick = id; const m = r.m.find(x => x.id === id); r.prev = m ? dmPrev(m.u) : null; r.on = !!id && !r.prev; renderDm();
+  }
+};
+$('dm-list').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.dmlink) { copyText(inviteUrl(DM.rows[+b.dataset.dmlink].code)); return; }
+  if (b.id === 'dm-fail') {
+    copyText(DM.rows.filter(r => r.code && r.res && r.res !== 'ok').map(r => { const m = r.m.find(x => x.id === r.pick); return `@${m ? m.u : r.q}  ${inviteUrl(r.code)}`; }).join('\n')); return;
+  }
+  if (b.id !== 'dm-send' || DM.busy) return;
+  const go = DM.rows.filter(r => r.on && r.pick && !r.res), d = Number($('dm-d').value) || 0, nm = (COMMS[COMM] || {}).name || COMM;
+  if (!go.length) return;
+  if (!confirm(`${go.length}명에게 디스코드 1:1 메시지로 ${nm} 서버 초대장을 보낼까요?\n\n한 사람마다 입장 코드를 새로 만듭니다 · 기간 ${dLabel(d)}\nDM을 막아 둔 사람은 못 받으니, 끝나면 그 사람만 링크를 직접 보내 주세요`)) return;
+  DM.busy = true; renderDm();
+  let ok = 0, bad = 0;
+  try {
+    const mm = go.map(r => r.m.find(x => x.id === r.pick));
+    const codes = await mkPasses(d, mm.map(m => `디스코드 @${m.u}`)); go.forEach((r, k) => { r.code = codes[k]; });
+    for (let i = 0; i < go.length; i += 8) {
+      const part = go.slice(i, i + 8);
+      let j = null; try { j = await dmPost({ act: 'send', items: part.map(r => ({ id: r.pick, code: r.code })) }); } catch (er) { toast('보내다 멈췄습니다 · ' + er.message, true); }
+      for (const r of part) {
+        const x = j && (j.r || []).find(y => y.id === r.pick && y.code === r.code);
+        r.res = x ? (x.ok ? 'ok' : String(x.err || 'err')) : 'err';
+        if (r.res === 'ok') { ok++; const m = r.m.find(y => y.id === r.pick); try { await api('PATCH', `${CT}/passes/${r.code}`, { memo: `DM 보냄 @${m.u}`.slice(0, 40) }); S.passes[r.code].memo = `DM 보냄 @${m.u}`.slice(0, 40); } catch (_) {} } else bad++;
+      }
+      renderDm();
+      if (!j) break;
+    }
+    for (const r of go) if (!r.res) { r.res = 'err'; bad++; }
+    await logIt({ act: 'passdm', target: COMM, name: `${ok}명 보냄${bad ? ` · ${bad}명 못 보냄` : ''} · ${dLabel(d)}` });
+  } catch (er) { toast('초대장을 보내지 못했습니다 · ' + er.message, true); }
+  DM.busy = false; renderPasses(); renderDm();
+  toast(bad ? `${ok}명 보냈고 ${bad}명은 못 보냈습니다 · 그 줄의 「링크 복사」로 직접 보내 주세요` : `${ok}명에게 보냈습니다`, !!bad, 5000);
+};
 // 🛂 v0.1.298 가입 승인(커뮤니티 서버만 · 기본 서버엔 없음) — `${CT}/gate` = {on, at, by} · `${CT}/members/{계정 번호}` = {st wait|ok|no, n 「이름#태그」, at 신청, by 승인한 운영자, ra, memo ≤60}
 //   켜면 앱이 승인된 사람만 방에 들여보냄(서버 규칙도 같이) · 신청은 앱이 롤 로그인 때 저절로 씀 · 거절 기록은 30일 뒤 보드를 열 때 지움
 const MST = { wait: '기다림', ok: '승인', no: '거절' };
@@ -117,7 +242,7 @@ function renderMembers() {
     + `<td class="mute">${expLabel(m)}</td><td class="mute">${m.code ? `코드 ${codeFmt(esc(m.code))} · ${fmt(m.at || 0)}` : `${m.ra ? fmt(m.ra) : '—'}${m.by ? ' · ' + esc(m.by) : ''}`}</td><td class="mute">${esc(m.memo || '')}</td>`
     + `<td style="text-align:right;white-space:nowrap"><button class="btn sm" data-mmemo="${esc(k)}">메모</button> ${m.st === 'ok' ? `<button class="btn sm" data-mexp="${esc(k)}" title="지금부터 며칠 더 쓸 수 있게 · 0 = 기간 없음">기간</button> ` : ''}${m.st === 'ok' ? `<button class="btn sm" data-mno="${esc(k)}">승인 취소</button>` : `<button class="btn sm gold" data-mok="${esc(k)}">승인</button>`} <button class="btn sm" data-mdel="${esc(k)}" title="기록을 지움 · 다시 롤 로그인하면 새로 신청됩니다">지우기</button></td></tr>`).join('')
     : `<tr><td colspan="6" class="empty">${q ? '찾는 사람이 없습니다' : '아직 승인하거나 거절한 사람이 없습니다'}</td></tr>`;
-  renderPasses();
+  renderPasses(); renderDm();
 }
 async function memSet(k, st, quiet) {
   const m = (S.members || {})[k]; if (!m || !PKEY.test(k)) return;
@@ -148,10 +273,7 @@ $('sec-mem').onclick = async e => {
     } else if (b.id === 'ps-go') {
       const d = Number($('ps-d').value) || 0, n = Math.max(1, Math.min(50, Math.floor(Number($('ps-n').value) || 1))), memo = $('ps-memo').value.trim().slice(0, 40);
       if (!confirm(`입장 코드 ${n}개를 만들까요?\n기간 ${dLabel(d)} · 코드 하나 = 한 계정`)) return;
-      const body = {}, have = S.passes || {}, now = Date.now();
-      while (Object.keys(body).length < n) { const r = crypto.getRandomValues(new Uint8Array(8)); let c = ''; for (const v of r) c += PASS_AB[v % PASS_AB.length]; if (!have[c] && !body[c]) body[c] = Object.assign({ d, at: now, by: ME.name.slice(0, 40) }, memo ? { memo } : {}); }
-      await api('PATCH', `${CT}/passes`, body); S.passes = Object.assign({}, have, body); PS_NEW = Object.keys(body);
-      try { await api('PATCH', 'today/passIdx', Object.fromEntries(PS_NEW.map(c => [c, COMM]))); } catch (er) { toast('코드는 만들었지만 서버 찾기 칸을 못 썼습니다 · 회원은 서버를 먼저 고른 뒤 방 목록 위 칸에 코드를 넣어야 합니다 · ' + er.message, true); }   // 🎟️ v0.1.300 코드 하나로 이 서버를 찾게(기본 서버)
+      PS_NEW = await mkPasses(d, Array(n).fill(memo));
       await logIt({ act: 'passmake', target: COMM, name: `${n}개 · ${dLabel(d)}`, reason: memo || undefined });
       toast(`입장 코드 ${n}개를 만들었습니다`);
     } else if (b.id === 'ps-copy') { copyText(PS_NEW.map(codeFmt).join('\n')); return; }
@@ -331,7 +453,7 @@ function gate(msg, showBtn) {
 
 // 🧭 2026-12-06 보던 서버 기억(사장님: 새로고침하면 가끔 기본 서버로 감) = 주소 ?c=서버 — 서버 메뉴로 바꿔도 주소가 그대로라 F5 하면 기본으로 돌아갔음(탭·대회·화면은 #해시로 이미 기억)
 function srvSave() { try { const q = new URLSearchParams(location.search); if (COMM) q.set('c', COMM); else q.delete('c'); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (_) {} }
-$('comm').onchange = () => { setComm($('comm').value || null); srvSave(); S = { tmr: {}, tml: {} }; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; TSEL = null; TVIEW = null; TMSEL = null; TSET = false; TNEW = false; _tmLoadAt = 0; load(); };   // 🩹 2026-12-06 S를 통째로 비우면 경기 방 칸(tmr·tml)이 없어져 진행 중 대회 화면이 통째로 안 그려졌음(기본 → 큐로 바꾸면 대회 탭이 빔) · 고른 대회·화면도 처음으로   // 🏘️ 커뮤니티 바꾸면 다시 받음
+$('comm').onchange = () => { setComm($('comm').value || null); srvSave(); S = { tmr: {}, tml: {} }; SEEN = null; for (const k of Object.keys(LEFT)) delete LEFT[k]; TSEL = null; TVIEW = null; TMSEL = null; TSET = false; TNEW = false; _tmLoadAt = 0; if (!DM.busy) DM.rows = []; load(); };   // 🩹 2026-12-06 S를 통째로 비우면 경기 방 칸(tmr·tml)이 없어져 진행 중 대회 화면이 통째로 안 그려졌음(기본 → 큐로 바꾸면 대회 탭이 빔) · 고른 대회·화면도 처음으로   // 🏘️ 커뮤니티 바꾸면 다시 받음
 // ── 탭 ──
 $('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (!b) return; if (window.innerWidth < 900) try { b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}   /* 📱 고른 탭을 가운데로 */ for (const x of $('tabs').querySelectorAll('button[data-t]')) x.classList.toggle('on', x === b); for (const s of document.querySelectorAll('section[data-p]')) s.classList.toggle('hide', s.dataset.p !== b.dataset.t); };
 
@@ -734,7 +856,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdm: '초대장 디스코드로 보냄', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}

@@ -176,6 +176,10 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg-3)}
 .code{font:700 14px/1 ui-monospace,Consolas,monospace;letter-spacing:.08em;padding:5px 8px;border:1px solid var(--rule-2);background:rgba(255,255,255,.03)}
 .ps-tools{display:flex;align-items:center;gap:10px;margin:4px 0 6px}
 .ps-t td{vertical-align:middle}
+/* 📨 2026-12-13 디스코드로 초대장 보내기 */
+.dm-t td{vertical-align:middle} .dm-t .who{display:flex;align-items:center;gap:8px;min-width:0} .dm-t .who img,.dm-t .who i{flex:none;width:24px;height:24px;border-radius:50%;background:#1a2631} .dm-t .who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .dm-t .who small{color:var(--dim)}
+.dm-t select{padding:4px 6px;font-size:13px;max-width:220px} .dm-t tr.off td{opacity:.55} .dm-t .q{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .iq{border:1px solid var(--rule-2);padding:12px 14px;margin-bottom:10px;clip-path:var(--cut-sm)}
 .iq.open{border-color:rgba(214,179,106,.55)} .iq.done{opacity:.75}
 .iq .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)} .iq .top b{color:var(--ink);font-size:14px} .iq .top .sp{margin-left:auto}
@@ -1172,6 +1176,13 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
         <div id="ps-new"></div>
         <div class="ps-tools"><label class="mute"><input type="checkbox" id="ps-unused" checked> 안 쓴 코드만</label><span class="sp" id="ps-n2"></span></div>
         <table class="ps-t"><thead><tr><th>코드</th><th>기간</th><th>만든 때</th><th>쓴 사람</th><th></th></tr></thead><tbody id="ps"></tbody></table></div>
+      <div class="sec card" id="dm-sec"><div class="sec-h"><span class="en">DISCORD</span><h2>디스코드로 초대장 보내기</h2><span class="sp" id="dm-sp">보낼 사람의 디스코드 이름을 한 줄에 한 명씩 · 봇이 이 서버 디스코드에서 찾아, 한 사람마다 입장 코드를 새로 만들어 1:1 메시지로 보냄</span></div>
+        <div id="dm-off" class="empty hide">이 서버에 디스코드가 정해지지 않았습니다 · 설정 → 커뮤니티 「디스코드 정하기」를 먼저 해 주세요</div>
+        <div id="dm-on">
+          <textarea id="dm-names" rows="4" placeholder="한 줄에 한 명 · 디스코드 사용자 이름(@ 뒤 아이디) 또는 이 서버 별명 · 쉼표로 나눠도 됨 · 한 번에 80명까지"></textarea>
+          <div class="row ps-form" style="margin-top:8px"><select id="dm-d"><option value="3">3일</option><option value="7" selected>1주일(7일)</option><option value="14">2주일(14일)</option><option value="30">30일</option><option value="0">기간 없음</option></select><button class="btn" id="dm-find">찾기</button><span class="mute" id="dm-n"></span></div>
+          <div id="dm-list"></div>
+        </div></div>
       <div class="sec card" id="mw-sec"><div class="sec-h"><span class="en">WAITING</span><h2>승인 기다림</h2><span class="sp" id="mw-n"></span></div><div id="mw"></div></div>
       <div class="sec card tw"><div class="sec-h"><span class="en">MEMBERS</span><h2>회원</h2><span class="sp" id="mo-n"></span></div>
         <div class="search" style="margin:0 0 8px"><input id="mq" placeholder="이름 또는 이름#태그로 찾기" autocomplete="off"></div>
@@ -1257,6 +1268,6 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612101300"></script>
-<script type="module" src="admin.js?v=202612121700"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612131500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
