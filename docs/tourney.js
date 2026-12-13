@@ -556,7 +556,7 @@
     $('logo2').innerHTML = `<img src="img/server/queue.svg" alt="큐">`;
     const ic = document.querySelector('link[rel="icon"]'); if (ic) ic.href = 'img/server/queue-fav.png';
   }
-  const qEmpty = () => `<div class="qhome"><img class="ql" src="img/server/queue-lockup.svg" alt="큐 QUEUE"><p class="qt">게임으로 만들어 내는 소중한 인연</p><div class="qr"><i></i><small>TOURNAMENT</small><i></i></div><b>아직 공개된 대회가 없습니다</b><span>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</span></div>`;
+  const qEmpty = () => `<div class="qhome"><img class="ql" src="img/server/queue-lockup.svg" alt="큐 QUEUE"><p class="qt">게임으로 만들어 내는 소중한 인연</p><div class="qr"><i></i><small>TOURNAMENT</small><i></i></div><img class="qch" src="img/server/char/wait.png" alt=""><b>아직 공개된 대회가 없습니다</b><span>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</span></div>`;
   function fail(t, m) { $('svname').textContent = $('svname2').textContent = t; $('tname2').textContent = ''; $('view').innerHTML = `<div class="state"><b>${esc(t)}</b>${esc(m)}</div>`; }
 
   // 주소 끝(#bracket · #teams/t3 · #match/r2m0) = 지금 화면 → 휴대폰 뒤로 가기가 앱처럼 동작

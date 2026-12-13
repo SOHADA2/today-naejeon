@@ -11,9 +11,10 @@
   const fmt = c => c.slice(0, 4) + '-' + c.slice(4);
   const MOBILE = window.TN_DEV.mobile, WIN = window.TN_DEV.win;   // 📱 servers.js
   const anon = window.tnAnon, get = window.tnGet;
-  function state(title, text, bad) {
+  function state(title, text, bad, ch) {   // 🧸 2026-12-13 ch = 큐 캐릭터 자세(큐 서버 톤일 때만 · img/server/char/{ch}.png)
     $('ok').hidden = true; document.body.classList.remove('tk-on'); const s = $('state'); s.hidden = false; s.className = 'state' + (bad ? ' bad' : '');
-    s.innerHTML = `<b>${esc(title)}</b>${esc(text)}`;
+    const q = ch && document.body.classList.contains('q');
+    s.innerHTML = `${q ? `<img class="qch" src="img/server/char/${ch}.png" alt="">` : ''}<b>${esc(title)}</b>${esc(text)}`;
   }
   const look = (id, name) => window.tnLook(id, name, $('logo'), true);   // 🎟️ 2026-12-03 로고만(서버 강조색 안 씀 · 앱 금색)
   // 🎟️ 2026-12-03 배경 = 챔피언 로딩 그림 세 줄이 사선으로 지나감(Data Dragon · 줄마다 두 번 이어 붙여 끊김 없이)
@@ -144,8 +145,8 @@
       document.title = `${name} 서버 초대장 · 투데이 매치`;
       $('title').innerHTML = `<b>${esc(name)}</b> 서버에 초대되었습니다`;
       if (!pass || typeof pass.d !== 'number' || pass.u) $('title').innerHTML = `<b>${esc(name)}</b> 서버 초대장`;
-      if (!pass || typeof pass.d !== 'number') { state('사라진 초대장입니다', '운영진이 이 입장 코드를 지웠습니다. 새 초대장을 받아 주세요.', true); return; }
-      if (pass.u) { state('이미 사용된 초대장입니다', '이 입장 코드는 다른 롤 계정에 묶였습니다. 초대장은 한 사람만 쓸 수 있습니다.', true); return; }
+      if (!pass || typeof pass.d !== 'number') { state('사라진 초대장입니다', '운영진이 이 입장 코드를 지웠습니다. 새 초대장을 받아 주세요.', true, 'wonder'); return; }
+      if (pass.u) { state('이미 사용된 초대장입니다', '이 입장 코드는 다른 롤 계정에 묶였습니다. 초대장은 한 사람만 쓸 수 있습니다.', true, 'bow'); return; }
       $('period').innerHTML = `${dLabel(pass.d)}${pass.d ? '<small>롤에 로그인해 코드가 계정에 묶인 때부터</small>' : ''}`;
       $('code').innerHTML = [...fmt(code)].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');   // 🎟️ 2026-12-03 글자가 하나씩 찍힘
       $('ok').hidden = false; document.body.classList.add('tk-on');   // 🎟️ 떼는 칸·구멍·움직임
@@ -166,7 +167,7 @@
           $('tour').hidden = false; break;
         }
       } catch (_) {}
-    } catch (e) { $('title').textContent = '초대장을 불러오지 못했습니다'; state('잠시 뒤 다시 열어 주세요', '인터넷 연결을 확인해 주세요. (' + (e && e.message || '오류') + ')', true); }
+    } catch (e) { $('title').textContent = '초대장을 불러오지 못했습니다'; state('잠시 뒤 다시 열어 주세요', '인터넷 연결을 확인해 주세요. (' + (e && e.message || '오류') + ')', true, 'ouch'); }
   }
   // 복사 · 앱 열기(설치 안 됐으면 페이지가 그대로 = 안내)
   const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(fmt(code)) : Promise.reject()).then(() => true, () => false);
