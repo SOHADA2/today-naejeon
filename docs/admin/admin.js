@@ -161,7 +161,7 @@ $('dm-find').onclick = async () => {
   try {
     for (let i = 0; i < qs.length; i += 40) {
       const j = await dmPost({ act: 'find', names: qs.slice(i, i + 40) });
-      for (const x of j.r || []) DM.rows.push({ q: x.q, st: x.st, m: x.m || [], pick: x.m && x.m.length === 1 && x.st !== 'many' ? x.m[0].id : '', on: false, code: '', res: '' });
+      for (const x of j.r || []) DM.rows.push({ why: x.why || '', q: x.q, st: x.st, m: x.m || [], pick: x.m && x.m.length === 1 && x.st !== 'many' ? x.m[0].id : '', on: false, code: '', res: '' });
     }
     const seen = new Set();
     for (const r of DM.rows) {   // 같은 사람을 두 번 적었으면 한 번만 · 전에 코드를 받은(안 쓴) 사람은 기본으로 빼 둠
@@ -169,6 +169,7 @@ $('dm-find').onclick = async () => {
       if (r.pick) seen.add(r.pick);
       const m = r.m.find(x => x.id === r.pick); r.prev = m ? dmPrev(m.u) : null; r.on = !!r.pick && r.st === 'ok' && !r.prev;
     }
+    if (DM.rows.some(r => r.why === 'intent' && !r.pick)) toast('별명 앞에 다른 글자(예: 92/)가 붙은 사람은 못 찾았습니다 · 디스코드 사용자 이름이나 별명 맨 앞부분으로 적어 주세요', true);   // 🔎 2026-12-13 봇에 회원 목록 권한(Server Members Intent)이 없을 때
   } catch (e) { toast('디스코드에서 찾지 못했습니다 · ' + e.message, true); }
   DM.busy = false; renderDm();
 };
