@@ -2686,6 +2686,7 @@ async function openPerson(key) {
       <dt>지금 있는 방</dt><dd>${room ? esc(room.name) : '—'}</dd>
       <dt>계정 번호</dt><dd class="mute">${esc(key)}</dd>
       <dt>기록</dt><dd id="pn-games" class="mute">불러오는 중…</dd></dl>
+    ${window.TT ? `<div class="box pn-tt"><h4>팀 플레이 유형</h4>${ttCard(key, x.name) || '<div class="mute">아직 테스트를 안 했습니다 · 초대장이나 앱 설정 → 계정에서 할 수 있습니다</div>'}</div>` : ''}
     ${banOn(b) ? `<div class="box banbox"><h4>정지 중 · ${until(b)}</h4><div class="mute">사유 · ${esc(b.reason || '—')} · ${esc(b.by || '')} ${fmt(b.at || 0)}</div><div class="row" style="margin-top:10px"><button class="btn" data-unban="${esc(key)}">정지 해제</button></div></div>`
       : `<div class="box banbox"><h4>정지하기</h4>
         <div class="row"><select id="ban-d"><option value="1">1일</option><option value="3" selected>3일</option><option value="7">7일</option><option value="30">30일</option><option value="0">영구</option></select><span class="mute">정지하면 있던 방에서 바로 내보냅니다 · 기간이 끝나면 저절로 풀립니다</span></div>
