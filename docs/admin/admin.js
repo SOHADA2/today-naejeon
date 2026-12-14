@@ -858,7 +858,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdm: '초대장 디스코드로 보냄', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 대강당', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdm: '초대장 디스코드로 보냄', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', thide: '대회 숨김·보임', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -879,7 +879,7 @@ function renderTour() {
   const L = Object.entries(S.tn || {}).filter(([, t]) => t && t.name).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   if (TSEL && !(S.tn || {})[TSEL]) TSEL = null; if (!TSEL && L.length) TSEL = L[0][0];
   // 🧭 2026-12-04 대회 고르기 = 「대회 목록 ▾」 메뉴 하나(사장님: 버튼이 너무 많고 정신 사나움)
-  $('tn-list').innerHTML = L.length ? L.map(([id, t]) => `<button class="tnb${id === TSEL ? ' on' : ''}" data-tsel="${esc(id)}"><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span></button>`).join('') : '<span class="mute">아직 대회가 없습니다</span>';
+  $('tn-list').innerHTML = L.length ? L.map(([id, t]) => `<button class="tnb${id === TSEL ? ' on' : ''}" data-tsel="${esc(id)}"><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</button>`).join('') : '<span class="mute">아직 대회가 없습니다</span>';
   $('tn-list').insertAdjacentHTML('beforeend', '<button class="tnb new" data-tnew>＋ 새 대회 만들기</button>');   // 🧭 2026-12-04 위 한 줄(대회 목록·새 대회)을 없앰(사장님: 칸만 차지) → 목록 안으로
   { const nb = $('tn-list').querySelector('[data-tnew]'); if (nb) nb.onclick = () => { $('tn-list').classList.add('hide'); TNEW = true; renderTour(); setTimeout(() => { try { $('tn-name').focus(); window.scrollTo(0, 0); } catch (_) {} }); }; }
   $('tn-list').querySelectorAll('[data-tsel]').forEach(b => b.onclick = () => { TSEL = b.dataset.tsel; TVIEW = null; TMSEL = null; TSET = false; $('tn-list').classList.add('hide'); renderTour(); });
@@ -905,6 +905,7 @@ $('tn-go').onclick = () => {
 };
 const tnTeams = t => Object.entries(t.teams || {}).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (a.seed || 0) - (b.seed || 0) || String(a.name).localeCompare(String(b.name), 'ko'));
 const tnResN = t => Object.values(t.res || {}).reduce((n, g) => n + Object.keys(g || {}).length, 0);
+const tnCanDel = t => t.st === 'draft' && !tnResN(t);   // 🗄️ 2026-12-14 지우기 = 결과 없는 준비 중 대회만(그 밖 = 숨기기)
 // 대진표 그림 — 라운드 = 열 · 칸 높이를 똑같이 나눠 선이 맞물림(앱 오른쪽 창과 같은 방식) · pre = 미리 보기(누를 수 없음)
 function tnBracket(t, R, pre) {
   const row = (m, tm, sc) => `<div class="t${!tm ? ' tbd' : m.win ? (m.win === tm.id ? ' win' : ' lose') : ''}"><span>${tm ? esc(tm.name) : '미정'}</span>${tm && tm.tag ? `<small>${esc(tm.tag)}</small>` : ''}<em>${tm && m.ta && m.tb && m.games.length ? sc : ''}</em></div>`;
@@ -1297,7 +1298,7 @@ function renderTourDetail() {
   const gameTx = t.pcfg && t.pcfg.game === 'aram' ? '아수라장' : '협곡 · 토너먼트 교차 선택', flTx = t.fearless === 'hard' ? '피어리스 하드' : t.fearless === 'soft' ? '피어리스 소프트' : '';
   const doneRooms = t.st === 'live' && hasM && Object.keys(S.tmr).some(id => { const m2 = R && R.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
   const setRow = (lab, body, help) => `<div class="tn-sr"><span class="lb">${lab}</span><div class="bd">${body}</div>${help ? `<small>${help}</small>` : ''}</div>`;
-  let h = `<div class="sec card tn-hd"><div class="tn-hd-t"><span class="en">TOURNAMENT</span><h2><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span></h2>`
+  let h = `<div class="sec card tn-hd"><div class="tn-hd-t"><span class="en">TOURNAMENT</span><h2><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</h2>`
     + `<div class="meta"><span>${TN_FMT[t.fmt]}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${tmPriv(t) ? '<span>경기 방 비공개</span>' : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
     + `<div class="tn-hd-r"><span class="tn-pk-slot"></span><button class="btn tn-setb${TSET ? ' on' : ''}" data-ta="tset">대회 설정 ${TSET ? '▴' : '▾'}</button></div>`
     + `<div class="tn-set${TSET ? '' : ' hide'}">`
@@ -1312,7 +1313,9 @@ function renderTourDetail() {
       tnDcCfg() ? (t.dc && t.dc.hall ? (t.dc.ext ? `선수들은 「${esc(tnHallName(t))}」에 모입니다(대강당과 그 카테고리는 건드리지 않음) · 경기 방을 열면 따로 「🏆 ${esc(t.name)}」 카테고리에 팀 이름 음성 채널이 생기고 팀이 정해지면 봇이 옮겨 넣습니다 · 경기 방을 닫으면 대강당으로 옮긴 뒤 지웁니다 · 「사용 끝내기」 = 그 카테고리째 지움` : `「${esc(tnDcCfg().n || '디스코드')}」 서버 「🏆 ${esc(t.name)}」 카테고리 · 대강당 「🏟️ ${esc(t.name)}」 · 경기 방을 열면 팀 이름 음성 채널이 생기고 닫으면 대강당으로 옮긴 뒤 지워집니다`) : `모이는 곳 = 서버에 원래 있는 대강당(이름에 「대강당」이 든 음성 채널 · 건드리지 않음) · 경기 채널은 따로 「🏆 ${esc(t.name)}」 카테고리 · 「새로 만들기」 = 대강당도 대회 이름 채널로 새로 만들고 끝나면 지움`) : '설정 → 커뮤니티 → 「디스코드 정하기」')
     + (t.st === 'live' ? setRow('진행', `<button class="btn sm" data-ta="st" data-v="draft">준비 중으로 되돌리기</button><button class="btn sm" data-ta="st" data-v="done">대회 끝내기</button>`, '준비 중 = 앱에서 숨김 · 끝내기 = 「끝남」으로 보이고 남은 경기 방도 닫힘')
       : t.st === 'done' ? setRow('진행', `<button class="btn sm" data-ta="st" data-v="live">다시 진행 중으로</button>`) : '')
-    + setRow('지우기', `<button class="btn sm red" data-ta="del">대회 지우기</button>`, '되돌릴 수 없습니다 · 경기 기록 자체는 남음')
+    + (tnCanDel(t) ? setRow('지우기', `<button class="btn sm red" data-ta="del">대회 지우기</button>`, '되돌릴 수 없습니다 · 결과가 하나라도 생긴 대회는 지울 수 없고 숨기기만 됩니다')   // 🗄️ 2026-12-14 결과가 있는 대회 = 지우기 대신 숨기기(명예의 전당·기록용으로 남김)
+      : t.st === 'live' ? setRow('지우기', '<span class="mute">진행 중</span>', '결과가 있는 대회는 지울 수 없습니다 · 끝낸 뒤 「숨기기」로 앱·대회 페이지에서 뺄 수 있습니다')
+      : setRow('숨기기', t.hid ? `<span class="tag">숨김</span><button class="btn sm" data-ta="hide" data-v="0">다시 보이기</button>` : `<button class="btn sm" data-ta="hide" data-v="1">숨기기</button>`, '앱·대회 페이지에서 안 보임 · 대회 기록(팀·대진·결과)은 지우지 않고 남깁니다'))
     + `</div>`
     + `<div class="tn-steps"><button class="tn-step${view === 'pts' ? ' on' : ''}${nPts ? ' ok' : ''}" data-tv="pts"><i>1</i><span class="sx"><b>참가 접수</b><small>${nPts ? nPts + '명' + (t.pcfg && t.pcfg.lock ? ' · 확정' : '') : '선택'}</small></span></button>`
     + (IH ? `<button class="tn-step${view === 'ih' ? ' on' : ''}${hasM ? ' ok' : ''}" data-tv="ih"><i>2</i><span class="sx"><b>판 짜기</b><small>${R ? R.rounds + '판 짬' : '아직 안 짬'}</small></span></button>`
@@ -2555,7 +2558,10 @@ function tnAct(b) {
     return tnDo(async () => { const j = await tnDc({ act: 'end', cat: t.dc && t.dc.cat, hall: t.dc && t.dc.hall }); if (!j) throw new Error('지우지 못했습니다'); tnDcLeft(j); t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '대강당 닫기' }); }, '디스코드 대강당을 닫았습니다'); }
   if (a === 'rename') { const n = (prompt('대회 이름', t.name) || '').trim().slice(0, 30); if (!n || n === t.name) return; if (TN_BAN.test(n)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 쓸 수 없습니다', true);
     return tnDo(async () => { await api('PUT', tnP(TSEL, 'name'), n); if (t.dc && t.dc.hall) await tnDc({ act: 'hall', tn: n, cat: t.dc.cat, hall: t.dc.hall }, true); }, '이름을 바꿨습니다'); }   // 🏟️ 디스코드 대강당·카테고리 이름도 대회 이름으로
-  if (a === 'del') { if (b.classList.contains('wz-x') && t.st === 'draft' && !tnResN(t) ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(경기 기록 자체는 남음).\n지우려면 대회 이름을 그대로 적어 주세요.`) !== t.name) return;   // 🧭 준비 중 「만들기 취소」 = 확인 한 번
+  if (a === 'hide') { const on = b.dataset.v === '1';   // 🗄️ 2026-12-14 끝난 대회 숨기기 = 지우지 않음(hid 칸만)
+    return tnDo(async () => { if (on) await api('PUT', tnP(TSEL, 'hid'), Date.now()); else await api('DELETE', tnP(TSEL, 'hid')); await logIt({ act: 'thide', target: TSEL, name: t.name, reason: on ? '숨김' : '다시 보임' }); }, on ? '숨겼습니다 · 앱·대회 페이지에서 안 보이고 기록은 남습니다' : '다시 보이게 했습니다'); }
+  if (a === 'del') { if (!tnCanDel(t)) return toast('결과가 있는 대회는 지울 수 없습니다 · 끝낸 뒤 「숨기기」를 쓰세요', true);
+    if (b.classList.contains('wz-x') && t.st === 'draft' && !tnResN(t) ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(경기 기록 자체는 남음).\n지우려면 대회 이름을 그대로 적어 주세요.`) !== t.name) return;   // 🧭 준비 중 「만들기 취소」 = 확인 한 번
     return tnDo(async () => { await api('DELETE', tnP(TSEL)); await logIt({ act: 'tdel', target: TSEL, name: t.name }); TSEL = null; }, '대회를 지웠습니다'); }
   if (a === 'tadd') { const name = $('tn-tname').value.trim().slice(0, 12), tag = $('tn-ttag').value.trim().toUpperCase().slice(0, 4); if (!name) return toast('팀 이름을 적어 주세요', true);
     if (teams.some(x => x.name === name)) return toast('같은 이름의 팀이 있습니다', true);
@@ -2938,3 +2944,47 @@ async function roomDelete(id) {
   try { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); await logIt({ act: 'roomdel', room: String(r.name || id).slice(0, 40) }); toast('방을 지웠습니다'); load(); }
   catch (e) { toast('지우지 못했습니다 · ' + e.message, true); }
 }
+
+// 📅 2026-12-14 출석부 — ${CT}/att/{YYYY-MM}/{롤 계정}/{DD} = 그날(새벽 6시 기준) 앱을 처음 켠 서버 시각(앱이 씀 · 2027-01-14 18:00부터 = 처리방침 30일 전 공지)
+//   달 고르기 · 사람마다 출석 일수·이번 연속·마지막 · 날짜 칸 · CSV(엑셀용 BOM) · 날짜는 칸 이름(DD) 대신 남은 서버 시각으로 셈(앱이 날짜를 잘못 적어도 시각은 서버 것)
+const ATT_START = '2027-01', ATT_FROM_AT = 1799917200000;
+let ATM = null; const _attC = {};
+const attYm = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const attNow = () => new Date(Date.now() - 6 * 3600e3);   // 새벽 6시 기준 날짜
+function attRows(L, ym) {
+  const [y, m] = ym.split('-').map(Number), nd = new Date(y, m, 0).getDate(), cur = attYm(attNow()) === ym, today = cur ? attNow().getDate() : nd;
+  const rows = Object.entries(L || {}).map(([k, v]) => {
+    const set = new Set(); let last = 0;
+    for (const t of Object.values(v || {})) { if (typeof t !== 'number') continue; const d = new Date(t - 6 * 3600e3); if (attYm(d) === ym) set.add(d.getDate()); if (t > last) last = t; }
+    let st = 0; for (let d = today; d >= 1 && set.has(d); d--) st++;
+    return { k, name: memName(k), days: set, n: set.size, st, last };
+  }).filter(r => r.n).sort((a, b) => b.n - a.n || b.last - a.last);
+  return { rows, nd, today, cur };
+}
+async function renderAtt(force) {
+  const box = $('att-box'); if (!box) return;
+  if (!ATM) ATM = attYm(attNow());
+  $('att-m').textContent = ATM.replace('-', '. ');
+  const key = CT + '|' + ATM;
+  if (Date.now() < ATT_FROM_AT && ATM <= '2027-01') { $('att-sum').textContent = ''; box.innerHTML = '<p class="mute" style="padding:14px">출석 도장은 2027-01-14 18:00부터 남습니다(개인정보 처리방침 시행일) · 앱을 그날 처음 켠 사람이 여기에 날짜별로 쌓입니다</p>'; return; }
+  if (force || !_attC[key]) { box.innerHTML = '<p class="mute" style="padding:14px">불러오는 중…</p>'; try { _attC[key] = (await get(`${CT}/att/${ATM}`)) || {}; } catch (e) { box.innerHTML = `<p class="mute" style="padding:14px">불러오지 못했습니다 · ${esc(e.message)}</p>`; return; } }
+  if (key !== CT + '|' + ATM) return;
+  const { rows, nd, today, cur } = attRows(_attC[key], ATM);
+  const per = Array.from({ length: nd }, (_, i) => rows.filter(r => r.days.has(i + 1)).length), upto = per.slice(0, today), avg = upto.length ? (upto.reduce((a, b) => a + b, 0) / upto.length).toFixed(1) : '0';
+  $('att-sum').textContent = `출석한 사람 ${rows.length}명 · 하루 평균 ${avg}명${cur ? ` · 오늘 ${per[today - 1] || 0}명` : ''}`;
+  const strip = r => `<span class="att-d">${Array.from({ length: nd }, (_, i) => `<i class="${r.days.has(i + 1) ? 'on' : ''}${cur && i + 1 === today ? ' td' : ''}" title="${ATM.slice(5)}/${i + 1}"></i>`).join('')}</span>`;
+  box.innerHTML = rows.length ? `<table><thead><tr><th>이름</th><th>출석</th><th>연속</th><th>마지막</th><th>날짜(1~${nd}일)</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td><span class="att-n">${r.n}</span>일</td><td>${r.st ? `<span class="att-n">${r.st}</span>일` : '<span class="mute">-</span>'}</td><td class="mute">${fmt(r.last)}</td><td>${strip(r)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="mute" style="padding:14px">이 달에는 출석 기록이 없습니다</p>';
+}
+function attCsv() {
+  const key = CT + '|' + ATM, L = _attC[key]; if (!L) return toast('먼저 불러와 주세요', true);
+  const { rows, nd } = attRows(L, ATM), q = s => `"${String(s).replace(/"/g, '""')}"`;
+  const lines = [['이름', '출석 일수', '연속', '마지막 출석', ...Array.from({ length: nd }, (_, i) => `${i + 1}일`)].map(q).join(',')]
+    .concat(rows.map(r => [r.name, r.n, r.st, new Date(r.last).toLocaleString('ko-KR'), ...Array.from({ length: nd }, (_, i) => r.days.has(i + 1) ? 1 : '')].map(q).join(',')));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' })); a.download = `출석부-${(COMMS[COMM] || {}).name || COMM || '기본'}-${ATM}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('tabs').addEventListener('click', e => { if (e.target.closest('button[data-t="att"]')) renderAtt(); });
+$('att-re').onclick = () => renderAtt(true);
+$('att-csv').onclick = attCsv;
+$('sec-att').addEventListener('click', e => { const b = e.target.closest('[data-am]'); if (!b) return; const [y, m] = (ATM || attYm(attNow())).split('-').map(Number), n = attYm(new Date(y, m - 1 + Number(b.dataset.am), 1)); if (n < ATT_START || n > attYm(attNow())) return; ATM = n; renderAtt(); });
+$('comm').addEventListener('change', () => { if (!$('sec-att').classList.contains('hide')) setTimeout(() => renderAtt(), 0); });

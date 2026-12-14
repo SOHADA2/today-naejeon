@@ -66,9 +66,9 @@
     const ids = ks && typeof ks === 'object' ? Object.keys(ks) : [];
     for (const k of Object.keys(S.list)) if (!ids.includes(k)) delete S.list[k];
     await Promise.all(ids.map(async tid => {
-      const st = await get(`${base}/${tid}/st`).catch(() => null);
+      const [st, hid] = await Promise.all([get(`${base}/${tid}/st`).catch(() => null), get(`${base}/${tid}/hid`).catch(() => null)]);
       const c = S.list[tid];
-      if (st !== 'live' && st !== 'done') { delete S.list[tid]; return; }
+      if ((st !== 'live' && st !== 'done') || hid) { delete S.list[tid]; return; }   // 🗄️ 숨긴 대회 = 운영 보드에서만
       if (!c || c.st !== st || force) { const t = await get(`${base}/${tid}`).catch(() => null); if (t && t.name && t.matches) { S.list[tid] = t; } else delete S.list[tid]; }
     }));
     S.listAt = Date.now();
