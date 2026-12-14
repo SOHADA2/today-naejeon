@@ -68,7 +68,8 @@ nav.tabs button:hover{color:var(--ink)} nav.tabs button.on{color:var(--ink);bord
   .sec{margin-top:16px}
   .row{flex-wrap:wrap;gap:8px}
   input.in,select,textarea,.search input{font-size:16px}   /* 아이폰 = 16px 아래면 누를 때 화면이 확대됨 */
-  .card{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch} .card::-webkit-scrollbar{display:none}
+  .card:has(table),.card.tw{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch} .card:has(table)::-webkit-scrollbar,.card.tw::-webkit-scrollbar{display:none}   /* 📱 옆으로 밀리는 카드 = 표가 든 카드만(예전엔 모든 카드가 모서리 장식 1px 때문에 옆으로 밀려 세로 스크롤을 먹었음) */
+  .card:has(table)::before,.card.tw::before{inset:0}   /* 모서리 장식이 테두리 밖 1px로 나가면 그만큼 옆으로 밀림 */
   .card table{width:100%;white-space:nowrap}   /* 표 = 카드 폭 꽉 · 줄 안 꺾고 넘치면 카드 안에서 옆으로 밀기(막대 안 보임) */
   .row input.in{flex:1 1 140px;min-width:0}
   section[data-p="admin"] .row > input.in{flex:1 1 100%!important;width:auto!important}   /* 설정 = 입력 칸 한 줄씩(번호·이름이 잘리지 않게) */
@@ -425,6 +426,7 @@ small.tn-hs{display:inline-block;margin-top:2px;font-size:10.5px;padding:0 4px;b
 .tn-chip:hover{border-color:rgba(214,179,106,.55)}
 .tn-chip.off{opacity:.45;cursor:not-allowed;touch-action:auto}
 .tn-chip.off:hover{border-color:var(--rule-2)}
+@media (pointer:coarse){.tn-chip{touch-action:auto;cursor:pointer}}   /* 📱 2026-12-14 휴대폰 = 칩 위에서 밀어도 화면이 내려감(끌기 없음 · 눌러서 고른 뒤 팀 칸 누르기) */
 .tn-chip.picked{border-color:var(--gold);background:rgba(214,179,106,.14)}
 .tn-chip.lift{opacity:.35}
 .tn-chip.in{padding-right:2px}
@@ -1301,6 +1303,6 @@ body.tn-dragging .tn-grid.dense .tn-zone.sub,body.tn-picking .tn-grid.dense .tn-
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612140100"></script>
-<script type="module" src="admin.js?v=202612150100"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612150200"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

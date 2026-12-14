@@ -1770,11 +1770,12 @@ function tnPickSet(p) {
 }
 function tnDown(e) {
   if (e.button || e.target.closest('button')) return;
-  const c = e.currentTarget; _tnDrag = { p: c.dataset.drag, c, x: e.clientX, y: e.clientY, on: false, g: null, hot: null };
+  const c = e.currentTarget; _tnDrag = { p: c.dataset.drag, c, x: e.clientX, y: e.clientY, on: false, g: null, hot: null, touch: e.pointerType === 'touch' };   // 📱 2026-12-14 손가락 = 끌기 없음(밀면 화면 스크롤 · 그대로 떼면 고르기)
 }
 const tnZoneAt = (x, y) => { const el = document.elementFromPoint(x, y); return el ? el.closest('[data-zone]') : null; };
 document.addEventListener('pointermove', e => {
   const d = _tnDrag; if (!d) return;
+  if (d.touch) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 10) _tnDrag = null; return; }   // 📱 손가락으로 밀었으면 스크롤(고르기도 안 함)
   if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
     d.on = true; tnPickSet(null); const r = d.c.getBoundingClientRect(); d.ox = d.x - r.left; d.oy = d.y - r.top;
     d.g = d.c.cloneNode(true); d.g.classList.add('tn-ghost'); d.g.classList.remove('picked'); d.g.querySelectorAll('button').forEach(b => b.remove()); document.body.append(d.g); document.body.classList.add('tn-dragging'); d.c.classList.add('lift'); }
