@@ -109,9 +109,13 @@
   //   ③ 현재 티어가 자유 랭크뿐(fq) = flexAdj(반 티어 낮게) ④ 최고 티어가 본인 신고(hs · 확인 전) = 현재 +1티어까지만 · 비율 × selfW
   //   ⑤ 포지션 숙련 = 주 0 · 부 sub · 경험(최근 랭크 3판+) exp · 안 해 봄 off — 근거 = 신청 포지션 + 최근 랭크 20판(pts/{k}/rg.pos) · posLv
   //   점수에 안 넣는 것 = 최근 승률·KDA·챔피언 폭(20판은 운이 큼 · 표시만) · 부계정 의심(틀리면 억울 · 표시만)
-  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1, UTILITY: 0.92 }, sub: -4, exp: -8, off: -12, hiMin: 0.25, hiMax: 0.85, hiK: 20, decN: 50, decW: 0.6, flexAdj: -4, selfW: 0.5, fewN: 20, evMax: 8, evK: 6, evDays: 90, tw: 1.5, cap: 0 };
+  //   📊 2026-12-14 원딜 1 → 1.06 = 솔로랭크 2,247판에서 10분 CS 앞섬이 승패에 걸리는 정도가 탑이 가장 낮고 정글·미드·원딜이 비슷하게 높았음(notes/balance-interview-2026-12-13.md · 서폿은 잴 지표가 없어 그대로)
+  //     그 전에 점수를 확정했거나 시작·끝난 대회는 원딜 1 그대로(W_BOT_AT · 대회에 원딜 가중치를 따로 적었으면 그 값) · 확정할 때 가중치를 대회에 적어 둠(운영 보드 tnLockUp)
+  const W_BOT_AT = 1797238800000;   // 2026-12-14 18:00 한국
+  const PT_DEF = { game: 'sr', w: { TOP: 1, JUNGLE: 1.06, MIDDLE: 1.06, BOTTOM: 1.06, UTILITY: 0.92 }, sub: -4, exp: -8, off: -12, hiMin: 0.25, hiMax: 0.85, hiK: 20, decN: 50, decW: 0.6, flexAdj: -4, selfW: 0.5, fewN: 20, evMax: 8, evK: 6, evDays: 90, tw: 1.5, cap: 0 };
   function ptCfg(t) {
     const c = Object.assign({}, PT_DEF, (t && t.pcfg) || {}); c.w = Object.assign({}, PT_DEF.w, ((t && t.pcfg) || {}).w || {});
+    { const pw = ((t && t.pcfg) || {}).w || {}, lk = Number(c.lock) || 0; if (pw.BOTTOM == null && t && ((lk && lk < W_BOT_AT) || ((t.st === 'done' || t.st === 'live') && (Number(t.at) || 0) < W_BOT_AT))) c.w.BOTTOM = 1; }
     for (const k of POS) { const v = Number(c.w[k]); c.w[k] = v > 0.5 && v < 1.5 ? v : PT_DEF.w[k]; }
     for (const k of ['sub', 'exp', 'off', 'hiMin', 'hiMax', 'hiK', 'decN', 'decW', 'flexAdj', 'selfW', 'fewN', 'evMax', 'evK', 'evDays', 'tw', 'cap']) { const v = Number(c[k]); c[k] = isFinite(v) ? v : PT_DEF[k]; }
     c.game = c.game === 'aram' ? 'aram' : 'sr'; return c;

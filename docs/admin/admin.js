@@ -2066,7 +2066,7 @@ function tnPtsHtml(t, PC, EV) {
       + `<div class="tn-pcb"><h4>포지션 감점<small>주 포지션이 아닐 때</small></h4><label>부 포지션<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.sub}" data-pc="sub"${dis}>점</span></label><label title="최근 랭크 20판 중 3판 넘게 간 포지션">경험 있음<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.exp}" data-pc="exp"${dis}>점</span></label><label>안 해 봄<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.off}" data-pc="off"${dis}>점</span></label></div>` : '')
     + `<div class="tn-pcb"><h4>팀 점수 상한<small>5명 합</small></h4><label>상한<span class="u"><input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}>점</span></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button></div>`
     + `</div>`
-    + `<div class="tn-pcf"><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button><span class="tn-help warn">가중치·감점은 실제 대회 기록이 없어 가정값입니다(정글·미드 조금 높게 · 서폿 조금 낮게) · 대회를 치르며 고쳐 주세요</span></div>`
+    + `<div class="tn-pcf"><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button><span class="tn-help warn">가중치·감점은 가정값입니다(정글·미드·원딜 조금 높게 · 서폿 조금 낮게 · 원딜은 솔로랭크 2천여 판 라인전 결과로 올림) · 대회를 치르며 고쳐 주세요</span></div>`
     + `</details></div>`;
   const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people(true).filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
@@ -2108,6 +2108,7 @@ function tnPtsHtml(t, PC, EV) {
 // 🧮 2026-12-08 점수 확정 PATCH 조각 = 잠금 시각 + 사람마다 그때 기록 보정(evf · 확정 뒤엔 이 값 · 풀면 지움)
 function tnLockUp(t, on) {
   const PC = TNC.ptCfg(t), EV = tnEvs(t) || {}, up = { 'pcfg/lock': on ? Date.now() : null };
+  if (on && PC.game === 'sr') up['pcfg/w'] = Object.assign({}, PC.w);   // 📊 2026-12-14 확정 때 포지션 가중치도 대회에 적음(나중에 가정값이 바뀌어도 이 대회 점수는 그대로)
   for (const k of Object.keys(t.pts || {})) up[`pts/${k}/evf`] = on ? TNC.evAdj(EV[k], PC) : null;
   return up;
 }
