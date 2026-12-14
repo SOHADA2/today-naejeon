@@ -2946,9 +2946,9 @@ async function roomDelete(id) {
   catch (e) { toast('지우지 못했습니다 · ' + e.message, true); }
 }
 
-// 📅 2026-12-14 출석부 — ${CT}/att/{YYYY-MM}/{롤 계정}/{DD} = 그날(새벽 6시 기준) 앱을 처음 켠 서버 시각(앱이 씀 · 2027-01-14 18:00부터 = 처리방침 30일 전 공지)
+// 📅 2026-12-14 출석부 — ${CT}/att/{YYYY-MM}/{롤 계정}/{DD} = 그날(새벽 6시 기준) 앱을 처음 켠 서버 시각(앱이 씀 · 2026-12-14부터)
 //   달 고르기 · 사람마다 출석 일수·이번 연속·마지막 · 날짜 칸 · CSV(엑셀용 BOM) · 날짜는 칸 이름(DD) 대신 남은 서버 시각으로 셈(앱이 날짜를 잘못 적어도 시각은 서버 것)
-const ATT_START = '2027-01', ATT_FROM_AT = 1799917200000;
+const ATT_START = '2026-12', ATT_FROM_AT = 1797195600000;
 let ATM = null; const _attC = {};
 const attYm = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 const attNow = () => new Date(Date.now() - 6 * 3600e3);   // 새벽 6시 기준 날짜
@@ -2967,7 +2967,7 @@ async function renderAtt(force) {
   if (!ATM) ATM = attYm(attNow());
   $('att-m').textContent = ATM.replace('-', '. ');
   const key = CT + '|' + ATM;
-  if (Date.now() < ATT_FROM_AT && ATM <= '2027-01') { $('att-sum').textContent = ''; box.innerHTML = '<p class="mute" style="padding:14px">출석 도장은 2027-01-14 18:00부터 남습니다(개인정보 처리방침 시행일) · 앱을 그날 처음 켠 사람이 여기에 날짜별로 쌓입니다</p>'; return; }
+  if (Date.now() < ATT_FROM_AT && ATM <= '2026-12') { $('att-sum').textContent = ''; box.innerHTML = '<p class="mute" style="padding:14px">출석 도장은 2026-12-14부터 남습니다 · 앱을 그날 처음 켠 사람이 여기에 날짜별로 쌓입니다</p>'; return; }
   if (force || !_attC[key]) { box.innerHTML = '<p class="mute" style="padding:14px">불러오는 중…</p>'; try { _attC[key] = (await get(`${CT}/att/${ATM}`)) || {}; } catch (e) { box.innerHTML = `<p class="mute" style="padding:14px">불러오지 못했습니다 · ${esc(e.message)}</p>`; return; } }
   if (key !== CT + '|' + ATM) return;
   const { rows, nd, today, cur } = attRows(_attC[key], ATM);
