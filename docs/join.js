@@ -110,7 +110,7 @@
   setTimeout(() => document.body.classList.remove('pre'), 3500);   // 서버 확인이 늦어도 3.5초 뒤엔 보임
   const dLabel = d => d ? (d % 7 === 0 ? `${d / 7}주일` : d % 30 === 0 ? `${d / 30}개월` : `${d}일`) : '기간 제한 없음';
   function qTone() {   // 🎨 2026-12-13 큐 서버 = 큐 로고 톤(join.html body.q) · 위 글자 로고 = 큐 가로 로고
-    document.body.classList.add('q'); const bi = document.querySelector('.brand img'); if (bi) { bi.src = 'img/server/queue-lockup.svg'; bi.alt = '큐'; }
+    document.body.classList.add('q'); const bi = document.querySelector('.brand img'); if (bi) { bi.src = 'img/server/queue-d.svg'; bi.alt = 'QUEUE'; }   // 🟢 2026-12-14 사장님 고름 = D(「(Q)UEUE」)
     const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = '#121417';
     qFx.start();
   }

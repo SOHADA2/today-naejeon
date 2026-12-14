@@ -553,7 +553,7 @@
   const QB = SID === 'queue' || !!DEMO;
   function queueBrand() {
     document.body.classList.add('qb');
-    $('logo').outerHTML = `<img class="qlock" id="logo" src="img/server/queue-lockup.svg" alt="큐 QUEUE">`;
+    $('logo').outerHTML = `<img class="qlock" id="logo" src="img/server/queue-d.svg" alt="QUEUE">`;   // 🟢 2026-12-14 사장님 고름 = D(심볼이 Q 자리 · 「(Q)UEUE」)
     $('logo2').innerHTML = `<img src="img/server/queue.svg" alt="큐">`;
     const ic = document.querySelector('link[rel="icon"]'); if (ic) ic.href = 'img/server/queue-fav.png';
   }
