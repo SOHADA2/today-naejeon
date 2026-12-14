@@ -36,15 +36,15 @@
     function reveal() {   // 번호표 뽑기(+ 날아 들어가는 Q)
       if (done) return; done = true;
       B.style.setProperty('--qd', fly ? '1.05s' : '0.95s');
-      if (fly) {   // 도착 자리 = 로고 그림의 실제 그림 칸(padding 안 · contain 정사각형)
+      if (fly) {   // 도착 자리 = 로고 그림 칸 · ⭕ 2026-12-14 날아가는 그림(queue.png = 512칸에 배율 0.9 · 점 259,214가 가운데)이 로고 그림(queue-c.svg = 배율 0.848 · 링 중심 214,214가 가운데)과 같은 모양으로 내려앉게
         const im = $('logo').querySelector('img'); B.classList.add('qfly');
         if (im) {
           const r = im.getBoundingClientRect(), cs = getComputedStyle(im), pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight), pt = parseFloat(cs.paddingTop), pb = parseFloat(cs.paddingBottom);
-          const cw = r.width - pl - pr, ch = r.height - pt - pb, s = Math.min(cw, ch), tx = r.left + pl + (cw - s) / 2, ty = r.top + pt + (ch - s) / 2;
-          const f = fly.r, k = s / f.width;
-          fly.el.animate([{ transform: `translate(${f.left}px, ${f.top}px) scale(${f.width / 512})` }, { transform: `translate(${tx}px, ${ty}px) scale(${s / 512})` }],
+          const cw = r.width - pl - pr, ch = r.height - pt - pb, s = Math.min(cw, ch), bx = r.left + pl + (cw - s) / 2, by = r.top + pt + (ch - s) / 2;
+          const u = s / 512, CS = 0.848, k = u * CS / 0.9, o = u * (256 - 214 * CS), tx = bx + o - k * 22.9, ty = by + o - k * 63.4;   // 22.9 = 256 − 0.9×259 · 63.4 = 256 − 0.9×214
+          const f = fly.r;
+          fly.el.animate([{ transform: `translate(${f.left}px, ${f.top}px) scale(${f.width / 512})` }, { transform: `translate(${tx}px, ${ty}px) scale(${k})` }],
             { duration: 820, delay: 260, easing: 'cubic-bezier(.55,0,.2,1)', fill: 'forwards' }).finished.then(() => { B.classList.remove('qfly'); fly.el.remove(); fly = null; land(); }, () => {});
-          void k;
         } else { fly.el.remove(); fly = null; B.classList.remove('qfly'); }
       }
       B.classList.remove('qfx'); B.classList.add('qgo');

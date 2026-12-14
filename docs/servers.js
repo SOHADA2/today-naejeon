@@ -2,7 +2,7 @@
 //   logo = docs/img/server/{서버}.png(원형 · 투명 배경) · ac = 강조색 "R,G,B" · 없는 서버 = 금색 + 이름 첫 글자
 //   ⚠️ 새 서버 = 여기 한 줄 + 로고 파일 → GitHub Pages(push) + 초대장 주소(node tools/invite-build.cjs → pages deploy) 둘 다
 window.TN_SERVERS = {
-  queue: { logo: 'img/server/queue.png', ac: '46,230,200' },
+  queue: { logo: 'img/server/queue-c.svg', ac: '46,230,200' },   // ⭕ 2026-12-14 원형 칸 = 링 중심이 원 중심 · 꼬리 끝이 가장자리(queue-c.svg · notes/queue-logo/lockup-ideas/circle-export.cjs)
 };
 window.TN_BASE = { db: 'https://today-naejeon-sohada-default-rtdb.asia-southeast1.firebasedatabase.app', key: 'AIzaSyDhVbSzNQ306LUTcPo44Ru9G4_RqV9Dl_E' };
 // 익명 로그인 표식(이 브라우저에 갱신 증표를 남겨 다시 씀 · 못 쓰면 새로) · 한 칸 읽기(막혔으면 null)
