@@ -852,9 +852,227 @@ body::before { background:radial-gradient(46% 30% at 55% 0%, rgba(200,170,110,.1
 @keyframes qhLine { from { transform:scaleX(0); } }
 @media (max-width:899px) { .qhome { margin-top:12vh; } }
 </style>
+<style id="liquid">/* 🫧 2026-12-16 큐컵 톤(사장님: 「운영 보드 디자인을 전면 개편 → 대회 안내 페이지도 거기에 맞춰」) — 운영 보드 docs/admin/index.html <style id="liquid">와 같은 말투
+   먹 판 · 크림 글자 · 민트는 강조 한 곳(진출 꼬리표·남은 시간) · 1px 선 · 둥근 모서리 · 금색·비스듬한 모서리·빛 번짐·그라데이션 장식 없음(챔피언 그림 위 글자 받침만 남김)
+   움직임 = 한 번만(⚠️ 무한 금지) · 판이 말랑하게 올라옴(lqIn) · 메뉴 표시가 물방울처럼 옮겨 감(.lq-nav · tourney.js lqNav) · 움직임 줄이기면 없음
+   ⚠️ 색 이름은 예전 그대로(--gold = 이제 크림 주 색) — 이 블록이 마지막이라 위 블록 값을 덮음 · 같은 이름 @keyframes도 여기 것이 이김 */
+:root {
+  --bg:#0b0c0e; --bg-2:#131518; --bg-3:#1a1d21; --bg-4:#23272c;
+  --rule:rgba(244,241,234,.09); --rule-2:rgba(244,241,234,.16); --hair:rgba(244,241,234,.09);
+  --ink:#F4F1EA; --ink-2:#C9C7C0; --ink-3:#8C8B86;
+  --gold:#E9E5DB; --gold-rgb:233,229,219; --gold-hi:#F4F1EA; --gold-line:rgba(244,241,234,.3);
+  --ac:#E9E5DB; --ac-rgb:233,229,219; --mint:#5FE3A6; --live:#E0566C;
+  --r:16px; --r-sm:10px; --r-pill:999px;
+  --cut:none; --cut-sm:none; --hex:circle(50%);
+  --spring:cubic-bezier(.34,1.56,.64,1); --soft:cubic-bezier(.22,1,.36,1);
+}
+html, body { background:var(--bg); }
+body::before { display:none; }
+.view { scrollbar-color:var(--bg-4) transparent; } .view::-webkit-scrollbar-thumb { background:var(--bg-4); border-radius:4px; }
+
+/* 영문 작은 라벨 = 흐린 크림(금색 아님) */
+.vh .k, .ch .k, .hero .k, .brand small, .champ small, .tlist > small, .nav > small, .en, .sech .k, .td-h small, .pg-in small, .aw-hd small, .aw-in small, .r1 small, .td-g h3, .pv-c h4, .std th, .pt th, .br-col > h3 .en, .qb .brand small { color:var(--ink-3) !important; letter-spacing:.16em; }
+.vh .k, .sech .k, .ch .k, .hero .k { font-size:11px; }
+
+/* 판 = 둥근 먹 판 하나 · 모서리 사선 장식·뒤 큰 글자 없앰 */
+.card::before, .gcard::before, .hero::before, .vs::before, .pg::before, .alive button::before, .sb::before, .mc::before, .ti::before, .champ::before, .aw::before, .hero::after, .brand::after { display:none !important; }
+.card, .gcard, .r1, .sb, .ti, .mc, .cpb, .state, .tmenu, .alive button { background:var(--bg-2); border:1px solid var(--rule); border-radius:var(--r); clip-path:none; }
+.sb, .ti, .mc, .cpb, .alive button, .r1 { border-radius:var(--r-sm); }
+.card .card, .card .sb { background:var(--bg); }
+.vs, .pg, .aw, .champ, .hero { border-radius:var(--r); clip-path:none; }
+.vh::after { background:var(--rule); left:-28px; right:-28px; }
+.page .vh::after { animation:none; }
+.vh h1 { font-weight:800; }
+
+/* 왼쪽 메뉴·대회 고르기 = 알약 · 고른 칸 뒤로 크림 물방울이 옮겨 감 */
+.side { background:var(--bg); border-right:1px solid var(--rule); }
+.qb .brand > div::before { background:var(--rule-2); }
+.nav { position:relative; border-top-color:var(--rule); }
+.nav button { position:relative; z-index:1; border-radius:var(--r-sm); transition:color .2s; }
+.nav button:hover { background:rgba(244,241,234,.04); }
+.nav button.on, .nav button.on:hover { background:none; box-shadow:none; color:var(--ink); }
+.nav button em.lv { color:var(--live); }
+.tbtn { border-radius:var(--r-pill); clip-path:none; }
+.tbtn.on { background:rgba(244,241,234,.08); border-color:var(--rule-2); }
+.dot { border-radius:50%; }
+.lq-nav { position:absolute; z-index:0; left:0; top:0; width:0; height:0; border-radius:var(--r-sm); background:rgba(244,241,234,.08); border:1px solid var(--rule-2); pointer-events:none; box-sizing:border-box; opacity:0; transition:transform .55s var(--spring), width .45s var(--soft), height .45s var(--soft), opacity .2s; }
+
+/* 꼬리표 = 알약 */
+.badge { border-radius:var(--r-pill); padding:4px 9px 3px; }
+.badge.live { color:#f2a9b4; background:rgba(224,86,108,.1); border-color:rgba(224,86,108,.5); }
+.badge.live::before { border-radius:50%; background:var(--live); }
+.badge.done { color:var(--ink-2); border-color:var(--rule-2); }
+.badge.next { color:var(--ink); border-color:var(--gline, var(--rule-2)); }
+.tg { border-radius:var(--r-pill); padding:3px 7px 2px; letter-spacing:.16em; }
+.tg.lv { color:#f2a9b4; border-color:rgba(224,86,108,.55); } .tg.lv::before { border-radius:50%; }
+.tg.jd { color:var(--ink); border-color:var(--rule-2); }
+.tg.ad { color:#121417; background:var(--mint); }
+
+/* 홈 머리 = 판 + 왼쪽 굵은 막대(운영 보드 「다음 할 일」과 같음) */
+.hero { position:relative; padding-left:30px; background:var(--bg-2); border:1px solid var(--rule-2); }
+.hero::before { display:block !important; content:''; position:absolute; z-index:1; left:12px; top:16px; bottom:16px; width:4px; height:auto; inset:auto; inset-block:16px; inset-inline-start:12px; border-radius:4px; background:var(--live); }
+.hero.done::before, .hero:not(:has(.badge.live))::before { background:var(--ink); }
+.hero h2 { font-weight:800; }
+.steps i { height:4px; border-radius:3px; overflow:hidden; background:var(--bg-4); }
+.steps i b { background:var(--ink); border-radius:3px; }
+.champ { background:var(--bg); border:1px solid var(--rule-2); }
+.champ b { color:var(--ink); font-style:normal; }
+.champ-bg { opacity:.28; }
+
+/* 경기 줄·점수판 */
+.sb.live { border-color:rgba(224,86,108,.5); box-shadow:none; }
+.sb-sc .w, .mr .win, .vs-sc .w, .pv-p li em, .aw-v b, .pt td.on, .pt td.on b, .pt th.srt.on, .std tr.first .rk { color:var(--ink); }
+.mr .win { font-weight:800; }
+.pips u { border-radius:2px; } .pips u.on { background:var(--ink); }
+.mr[data-match]:hover, .pr[data-match]:hover, .up:hover, .std tr[data-team]:hover td, .pt tr[data-team]:hover td { background:rgba(244,241,234,.03); }
+.ml .mr, .ups .up { border-radius:var(--r-sm); }
+.when .cd, .ut .cd { color:var(--mint); }
+.vs-when .cd { color:#121417; background:var(--mint); border-radius:var(--r-pill); padding:4px 9px; }
+
+/* 대결 화면(VS) = 챔피언 그림은 그대로 · 가운데 금빛 글자·빛 없앰 · 가른 선 = 옅은 크림 */
+.vs { background:var(--bg); border:1px solid var(--rule); }
+.vs.live { border-color:rgba(224,86,108,.5); }
+.vs[data-match]:hover { border-color:var(--rule-2); }
+.vs-cut line { stroke:rgba(244,241,234,.32); stroke-width:1; }
+.vs-x { color:var(--ink); text-shadow:0 2px 10px #000; font-style:normal; }
+.vs-t b { font-style:normal; letter-spacing:-.035em; }
+.vs-t small em { color:var(--mint); }
+.vs-c .fin { color:var(--ink); }
+.vs-p i { border-radius:6px; }
+.vs-p i.now { color:#f2a9b4; border-color:var(--live); }
+.vs-sc.flash { animation:lqPop .7s var(--spring); }
+@keyframes lqPop { 0% { transform:scale(.7,.55); } 55% { transform:scale(1.08,.96); } 100% { transform:none; } }
+
+/* 대진표 = 판·선 크림 · 이긴 줄은 밝게(빛 없음) · 우승 칸 */
+.br-wrap { overflow-y:hidden; }   /* 둥근 판·말랑한 움직임 때문에 세로 스크롤 막대가 생기지 않게 */
+.br-col > h3 b { color:var(--ink-2); }
+.br-col.fin > h3 b, .br-col.cpc > h3 b { color:var(--ink); }
+.mc { background:var(--bg-2); border-color:var(--rule); overflow:hidden; }
+.mc[data-match]:hover { border-color:var(--rule-2); }
+.mc.live { border-color:rgba(224,86,108,.55); }
+.mc.just, .mc.fin { border-color:var(--gline, rgba(244,241,234,.3)); background:var(--bg-2); }
+.mc-r em { background:rgba(244,241,234,.03); }
+.mc-r.win b { color:var(--ink); text-shadow:none; }
+.mc-r.win em { color:#121417; background:var(--ink); }
+.mc-r.tbd b { font-style:normal; }
+.br svg.ln .l0 { stroke:rgba(244,241,234,.16); }
+.br svg.ln .l1 { stroke:rgba(244,241,234,.45); }
+.br svg.ln .l2 { stroke:var(--mint); stroke-width:2; filter:none; }
+.cpb { background:var(--bg-2); border-color:var(--rule); }
+.cpb svg { color:var(--ink-3); }
+.cpb.on { border-color:var(--rule-2); background:var(--bg-2); }
+.cpb.on svg { color:var(--mint); filter:none; }
+.cpb.on b { text-shadow:none; }
+.mc .sheen { background:linear-gradient(100deg, transparent 35%, rgba(244,241,234,.16) 50%, transparent 65%); }
+.mw.adv .mc { border-color:var(--mint); box-shadow:none; }
+@keyframes tAdv { 0% { background:rgba(95,227,166,.18); } 100% { background:transparent; } }
+.rtabs { border-radius:var(--r-pill); overflow:hidden; border-color:var(--rule-2); }
+.rtabs button.on { background:rgba(244,241,234,.09); box-shadow:none; }
+
+/* 경기 칩·표 */
+.chips button { border-radius:var(--r-pill); clip-path:none; border-color:var(--rule-2); }
+.chips button.on { color:var(--ink); background:rgba(244,241,234,.09); border-color:var(--gline, rgba(244,241,234,.3)); }
+.std th, .pt th { border-bottom-color:var(--rule-2); }
+.pt tr.top td.pn .rk { color:#121417; background:var(--ink); border-radius:4px; }
+.pt td.on { background:rgba(244,241,234,.04); }
+
+/* 팀 = 이름은 크림 굵게(기울임 없음) · 팀 색은 막대에만 */
+.em.bar { transform:none; border-radius:2px; }
+.em.bar.gold { background:var(--ink); }
+.em.lg img { clip-path:circle(50%); }
+.ti b, .alive b, .lu-h b, .g-ct b, .sb-t b { font-style:normal; color:var(--ink); }
+.ti.on { background:rgba(244,241,234,.07); border-color:var(--rule-2); }
+.ti:hover { border-color:var(--rule-2); }
+.ti small.c { color:var(--ink); }
+.ti small.in { color:var(--mint); }
+.td-h h2 { font-style:normal; color:var(--ink); }
+.td-h .st b { color:var(--ink); }
+.td-wm { font-style:normal; -webkit-text-stroke:1px rgba(244,241,234,.08); }
+.td-first { border-radius:var(--r-sm); }
+.roster li i { border-radius:var(--r-pill); padding:2px 7px 1px; }
+.roster li i.cap { color:var(--ink); border-color:var(--gline, rgba(244,241,234,.3)); }
+.pr .wl { border-radius:6px; }
+.pr .wl.w { color:#121417; background:var(--ink); border-color:var(--ink); }
+.pr .wl.lv { color:#f2a9b4; }
+.pf-ts { border-radius:var(--r-sm); overflow:hidden; background:var(--rule); }
+.pf-t, .pf-ace { background:var(--bg); }
+.pf-ace { border-radius:var(--r-sm); border-color:var(--rule-2); }
+.pf-ace small { color:var(--ink-3); }
+.pf-tags span { border-radius:6px; background:rgba(244,241,234,.05); }
+.pf-tags b { font-style:normal; color:var(--ink); }
+
+/* 경기 상세 */
+.gcard.wait { border-style:dashed; }
+.gcard.wait b { color:#f2a9b4; }
+.gw { border-radius:var(--r-pill); color:var(--ink); background:rgba(244,241,234,.06); border-color:var(--rule-2); }
+.g-col.win .g-ct b { color:var(--ink); }
+.ci { border-radius:6px; border-color:var(--rule); background:var(--bg-3); }
+.mvp { color:#121417; background:var(--ink); border-radius:4px; padding:2px 5px 1px; }
+.dm i { border-radius:3px; }
+.lineup li i { color:var(--ink); border-color:var(--rule-2); border-radius:4px; }
+.g-draft { border-radius:var(--r-sm); border-color:var(--rule); }
+.g-draft .gd-h b { color:var(--ink-3); }
+.g-draft .gd-s { border-radius:4px; }
+.g-draft .gd-pk i { color:#121417; background:var(--ink); border-radius:3px; }
+
+/* 하이라이트·기록실 = 그림 카드는 그대로 · 테두리·글자만 크림 */
+.pg { border:1px solid var(--rule); background:var(--bg); }
+.pg[data-clip]:hover { border-color:var(--rule-2); }
+.pg.hero { border-color:var(--rule); padding-left:0; }
+.pg.hero::before { display:none !important; }
+.pg.hero .pg-in small { color:var(--mint) !important; }
+.pg-in b { font-style:normal; font-weight:800; }
+.pg-play { color:#121417; background:var(--ink); clip-path:none; border-radius:50%; transition:transform .38s var(--spring); }
+.pg[data-clip]:hover .pg-play { background:#fff; transform:translateY(-50%) scale(1.06); }
+.pg-tags em { border-radius:var(--r-pill); padding:4px 9px; }
+.pg-tags em.mt { color:var(--ink); border-color:var(--rule-2); }
+.hl-rk { color:#121417; background:var(--ink); clip-path:none; border-radius:var(--r-pill); }
+.aw { border:1px solid var(--rule); }
+.aw:hover, .aw.gold { border-color:var(--rule-2); }
+.aw.gold .aw-hd .aw-t, .aw.gold .aw-t { color:var(--ink); }
+.aw-t { font-style:normal; }
+.r1.sum { background:var(--bg-2); border-color:var(--rule-2); }
+.r1:not(.sum):hover { border-color:var(--rule-2); }
+.cp i { color:#121417; background:var(--ink); border-radius:3px; }
+.cbar i { border-radius:3px; clip-path:none !important; }
+
+/* 영상 창·빈 화면 */
+.vmsg { border-radius:var(--r-sm); }
+.state { color:var(--ink-2); }
+.qhome .qr i { background:var(--rule-2); }
+
+/* 휴대폰 = 위 머리줄 · 아래 탭 바(고른 탭 뒤 알약이 옮겨 감) */
+@media (max-width:899px) {
+  .mtop { background:rgba(11,12,14,.94); border-bottom-color:var(--rule); }
+  .tmenu { background:var(--bg-2); border-radius:14px; box-shadow:0 18px 40px rgba(0,0,0,.55); }
+  .tabbar { position:relative; background:rgba(11,12,14,.97); border-top-color:var(--rule); }
+  .tabbar button { z-index:1; }
+  .tabbar button.on svg { color:var(--ink); }
+  .tabbar button.on::before { display:none; }
+  .tabbar button i { border-radius:50%; }
+  .tabbar .lq-nav { border:0; background:none; }
+  .tabbar .lq-nav::after { content:''; position:absolute; left:8px; right:8px; top:7px; bottom:7px; border-radius:12px; background:rgba(244,241,234,.08); border:1px solid var(--rule-2); }
+  .vh::after { left:-14px; right:-14px; }
+  .pt td.pn, .pt th:first-child { background:var(--bg-2); }
+}
+
+/* 화면이 바뀔 때만 덩어리가 차례로 말랑하게 올라옴(30초 갱신 땐 안 함) — 예전 움직임 이름을 같은 이름으로 덮음 */
+@keyframes pgIn { from { opacity:0; } to { opacity:1; } }
+@keyframes tUp { 0% { opacity:0; transform:translateY(12px) scale(.985); } 60% { opacity:1; transform:translateY(-2px) scale(1.004); } 100% { opacity:1; transform:none; } }
+@keyframes tMw { 0% { opacity:0; transform:translateY(10px) scale(.97); } 60% { opacity:1; transform:translateY(-2px) scale(1.01); } 100% { opacity:1; transform:none; } }
+.page .home > div > *, .br.rv .br-col > h3, .br.rv .cpb { animation-timing-function:var(--soft) !important; }
+.page .mgrid > .card, .page .pgrid > *, .page .aws > *, .page .r1s > *, .page .rgrid > *, .page .tm > *, .page .games > *, .page .hl-feat { animation:tUp .52s var(--soft) both; }
+.page .mgrid > .card:nth-child(2), .page .pgrid > :nth-child(2), .page .aws > :nth-child(2), .page .r1s > :nth-child(2), .page .rgrid > :nth-child(2), .page .tm > :nth-child(2), .page .games > :nth-child(2) { animation-delay:.04s; }
+.page .mgrid > .card:nth-child(3), .page .pgrid > :nth-child(3), .page .aws > :nth-child(3), .page .r1s > :nth-child(3), .page .games > :nth-child(3) { animation-delay:.08s; }
+.page .mgrid > .card:nth-child(n+4), .page .pgrid > :nth-child(n+4), .page .aws > :nth-child(n+4), .page .r1s > :nth-child(n+4), .page .games > :nth-child(n+4) { animation-delay:.12s; }
+.tdw { animation-timing-function:var(--soft); }
+@media (prefers-reduced-motion:reduce) {
+  .page *, .page, .lq-nav, .pg-play { animation:none !important; transition:none !important; }
+}
+</style>
 </head>
 <body>
-<script src="queue-intro.js?v=202612161000"></script>
+<script src="queue-intro.js?v=202612161200"></script>
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="logo" id="logo"><span class="mono">?</span></div><div><small>TOURNAMENT</small><b id="svname">불러오는 중</b></div></div>
@@ -876,6 +1094,6 @@ body::before { background:radial-gradient(46% 30% at 55% 0%, rgba(200,170,110,.1
 <template id="legaltpl"><p><a href="./">투데이 매치 홈페이지</a> · <a href="terms.html">이용 약관</a> · <a href="privacy.html">개인정보 처리방침</a></p><p>이 대회는 커뮤니티가 운영하는 대회이며 라이엇 게임즈의 공식 대회가 아니고, 라이엇 게임즈가 후원하거나 보증하지 않습니다.</p><p>Today Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></template>
 <script src="servers.js"></script>
 <script src="admin/tourney.js?v=202612062400"></script>
-<script src="tourney.js?v=202612142000"></script>
+<script src="tourney.js?v=202612161200"></script>
 </body>
 </html>

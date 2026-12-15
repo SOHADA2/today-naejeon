@@ -526,7 +526,22 @@
     const cnt = { matches: lvN ? `<em class="lv">${lvN} LIVE</em>` : '', teams: T ? `<em>${Object.keys(T.teams || {}).length}</em>` : '' };
     $('nav').innerHTML = `<small>MENU</small>` + VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${n}${cnt[k] || ''}</button>`).join('');
     $('tabbar').innerHTML = VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${n}${k === 'matches' && lvN ? '<i></i>' : ''}</button>`).join('');
+    lqNav('nav'); lqNav('tabbar');
   }
+  // 🫧 2026-12-16 큐컵 톤 = 고른 메뉴 뒤 판(.lq-nav)이 물방울처럼 옮겨 감(운영 보드 lqSync와 같은 말투) · 메뉴를 다시 그려도 전 자리에서 출발 · 움직임 줄이기면 CSS가 끔
+  const LQ = {};
+  function lqNav(box) {
+    const el = $(box); if (!el) return;
+    let i = el.querySelector(':scope > .lq-nav'); if (!i) { i = document.createElement('i'); i.className = 'lq-nav'; i.setAttribute('aria-hidden', 'true'); el.appendChild(i); }
+    const on = el.querySelector('button.on');
+    if (!on || !on.offsetWidth) { i.style.opacity = 0; delete LQ[box]; return; }
+    const r = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight }, p = LQ[box];
+    const set = q => { i.style.transform = `translate(${q.x}px,${q.y}px)`; i.style.width = q.w + 'px'; i.style.height = q.h + 'px'; };
+    if (p && (p.x !== r.x || p.y !== r.y || p.w !== r.w || p.h !== r.h)) { i.style.transition = 'none'; set(p); i.style.opacity = 1; void i.offsetWidth; i.style.transition = ''; requestAnimationFrame(() => set(r)); }
+    else { set(r); i.style.opacity = 1; }
+    LQ[box] = r;
+  }
+  addEventListener('resize', () => { lqNav('nav'); lqNav('tabbar'); });
   function draw(anim) {
     const ids = tourneyIds();
     if (!S.sel || !S.list[S.sel]) S.sel = ids[0] || null;
