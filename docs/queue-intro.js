@@ -1,6 +1,6 @@
 // 🎬 큐 로고 입장 화면(2026-12-12 · 사장님: 「큐 서버 홈페이지에서 이어지는 대회 페이지 → 새 큐 로고 + 로고 애니메이션」 → 「내가 귀엽게 만들었던 그거」)
 //   ① 영상 = 큐 로고 모션 캐릭터판(눈 달린 아홉 명이 걸어와 둥글게 → 민트 열 번째가 칼날 꼬리로 들어와 Q · notes promo/logo3d/logo-char.html로 만든 7.2초 영상)
-//      → docs/img/server/queue-intro.mp4 = 0.3초부터 6.3초(1280×720 · 소리 없음 · 큐컵 홍보 영상 _작업폴더/lg/logo-char.mp4와 같은 영상)
+//      → docs/img/server/queue-intro.mp4 = 0.3초부터 6.3초(1920×1080 · crf 16 · 약 0.9MB · 소리 없음 · 큐컵 홍보 영상 _작업폴더/lg/logo-char.mp4와 같은 영상 · 2026-12-16 사장님 「화질이 떨어짐」 → 예전 1280×720 0.3Mbps에서 원본(바탕화면 큐컵 홍보영상/로고 3D 모션 시안/큐 로고 모션 캐릭터판.mp4)으로 다시 뽑음 = ffmpeg -ss 0.3 -t 6.3 -c:v libx264 -preset slow -tune animation -crf 16 -movflags +faststart)
 //   ② 영상 마지막(위에서 본 평면 Q)에 공식 아이콘을 같은 자리·크기로 겹쳐 바꿔치기(큐컵 홍보 영상 lg/logoA.html과 같은 방식 · 아이콘 512칸 → 왼쪽 위 432.4,14.2 · 1044.2)
 //      → 2026-12-14 세로 조합 F(사장님): 고리가 화면 가운데 위로 옮겨 가며 아래에서 QUEUE가 올라옴 → 밑줄·소개 글 → 금색 TOURNAMENT → 사라지며 대회 화면
 //        (예전 = 왼쪽으로 옮겨 가며 「큐」 획·QUEUE 가로 로고 · 글자 움직임은 로고 영상 v2 anim2.html 그대로)
@@ -34,7 +34,7 @@ body.qi-on .view *, body.qi-on .view *::before, body.qi-on .view *::after { anim
   document.head.appendChild(st);
   const box = document.createElement('div'); box.id = 'qintro'; box.setAttribute('role', 'img'); box.setAttribute('aria-label', '큐 QUEUE · 게임으로 만들어 내는 소중한 인연');
   const stage = document.createElement('div'); stage.className = 'qi-st';
-  const V = document.createElement('video'); V.muted = true; V.defaultMuted = true; V.playsInline = true; V.setAttribute('playsinline', ''); V.setAttribute('muted', ''); V.preload = 'auto'; V.src = 'img/server/queue-intro.mp4';
+  const V = document.createElement('video'); V.muted = true; V.defaultMuted = true; V.playsInline = true; V.setAttribute('playsinline', ''); V.setAttribute('muted', ''); V.preload = 'auto'; V.src = 'img/server/queue-intro.mp4?v=2';
   const SVG = document.createElementNS(NS, 'svg'); SVG.setAttribute('class', 'qi-v'); SVG.setAttribute('viewBox', '0 0 1920 1080');
   const MSVG = document.createElementNS(NS, 'svg'); MSVG.setAttribute('class', 'qi-m'); MSVG.setAttribute('viewBox', '0 0 1920 1080');
   const skip = document.createElement('button'); skip.className = 'qi-skip'; skip.type = 'button'; skip.textContent = '건너뛰기';
