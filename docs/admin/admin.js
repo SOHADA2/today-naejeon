@@ -658,7 +658,7 @@ function renderLive() {
   const rows = on.map(k => ({ k, p: PR[k], at: SEEN[k], on: true })).concat(Object.entries(LEFT).sort((a, b) => b[1].at - a[1].at).map(([k, x]) => ({ k, p: x, at: x.at, on: false })));
   const nw = on.filter(k => SEEN[k] && T - SEEN[k] < 600000).length, bad = on.filter(k => lvCheck(k).warn).length;
   $('lv-n').innerHTML = `접속 중 <b>${on.length}</b>명${nw ? ` · 10분 안에 들어옴 <b>${nw}</b>` : ''}${bad ? ` · <span class="w">확인 필요 ${bad}</span>` : ''}`;
-  const MAX = 10;
+  const MAX = 12;   // 🫧 2026-12-15 두·세 칸 줄로 바꿔 12(2·3으로 나눠떨어짐 · 마지막 줄 빈 곳 없게)
   box.innerHTML = rows.length ? rows.slice(0, MAX).map(x => {
     const v = x.on ? lvCheck(x.k) : { chips: [] }, rm = x.on && x.p.room && RL[x.p.room];
     return `<div class="lv-row${x.on ? '' : ' gone'}${x.on && x.at && T - x.at < 600000 ? ' new' : ''}${v.warn ? ' warn' : ''}" data-k="${esc(x.k)}"><time>${x.at ? hhmm(x.at) : '이전'}</time>
@@ -896,13 +896,18 @@ document.body.appendChild($('tn-list'));
 $('tn-pick').onclick = e => { e.stopPropagation(); const L = $('tn-list'); L.classList.toggle('hide'); if (!L.classList.contains('hide')) { const r = $('tn-pick').getBoundingClientRect(); L.style.position = 'fixed'; L.style.top = Math.round(r.bottom + 4) + 'px'; L.style.left = Math.round(Math.max(8, Math.min(r.right - L.offsetWidth, innerWidth - L.offsetWidth - 8))) + 'px'; } };
 window.addEventListener('scroll', () => $('tn-list').classList.add('hide'), { passive: true });
 document.addEventListener('click', e => { if (!e.target.closest('#tn-pick') && !e.target.closest('#tn-list')) $('tn-list').classList.add('hide'); });
-$('tn-fmt').onchange = () => { const f = $('tn-fmt').value; $('tn-bof').disabled = f !== 'se'; $('tn-bo').disabled = f === 'ih'; };   // 🎲 운영 내전 = 판 수는 판마다 정함
+$('tn-fmt').onchange = () => { const f = $('tn-fmt').value; $('tn-bof').disabled = f !== 'se'; $('tn-bo').disabled = f === 'ih'; if ($('tn-how')) $('tn-how').disabled = f === 'ih'; };   // 🎲 운영 내전 = 판 수는 판마다 정함
 $('tn-go').onclick = () => {
   const name = $('tn-name').value.trim().slice(0, 30); if (!name) return toast('대회 이름을 적어 주세요', true);
   if (TN_BAN.test(name)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 대회 이름에 쓸 수 없습니다', true);
   const fmt = ['rr', 'ih'].includes($('tn-fmt').value) ? $('tn-fmt').value : 'se', bo = fmt === 'ih' ? 1 : Number($('tn-bo').value) || 1, boF = fmt === 'se' ? Number($('tn-bof').value) || 0 : 0, id = rid('t');
-  tnDo(async () => { await api('PUT', tnP(id), Object.assign({ name, fmt, bo, st: 'draft', at: Date.now(), by: ME.name }, boF ? { boF } : {})); await logIt({ act: 'tnew', target: id, name }); TSEL = id; TVIEW = null; TMSEL = null; TNEW = false; $('tn-name').value = ''; }, '대회를 만들었습니다 · 이제 팀을 등록하세요');
+  const how = fmt !== 'ih' && $('tn-how') && TN_HOW[$('tn-how').value] ? $('tn-how').value : null;   // 🫧 2026-12-15 팀 짜는 방법을 만들 때 한 번(시안 F1)
+  tnDo(async () => { await api('PUT', tnP(id), Object.assign({ name, fmt, bo, st: 'draft', at: Date.now(), by: ME.name }, boF ? { boF } : {}, how ? { how } : {})); await logIt({ act: 'tnew', target: id, name }); TSEL = id; TVIEW = null; TMSEL = null; TNEW = false; $('tn-name').value = ''; }, '대회를 만들었습니다 · 이제 팀을 등록하세요');
 };
+// 🫧 2026-12-15 팀 짜는 방법(how) = auto 운영진이 짜기 · pd 팀장 지명 · cs 출사표 + 지명 · 없음(예전 대회) = 버튼 모두
+const TN_HOW = { auto: '운영진이 짜기', pd: '팀장 지명', cs: '출사표 + 팀장 지명' };
+const tnHow = t => TN_HOW[t && t.how] ? t.how : '';
+const tnHowHas = (t, x) => { const h = tnHow(t); return !h || h === x || (h === 'cs' && x === 'pd'); };
 const tnTeams = t => Object.entries(t.teams || {}).map(([id, x]) => Object.assign({ id }, x)).sort((a, b) => (a.seed || 0) - (b.seed || 0) || String(a.name).localeCompare(String(b.name), 'ko'));
 const tnResN = t => Object.values(t.res || {}).reduce((n, g) => n + Object.keys(g || {}).length, 0);
 const tnCanDel = t => t.st === 'draft' && !tnResN(t);   // 🗄️ 2026-12-14 지우기 = 결과 없는 준비 중 대회만(그 밖 = 숨기기)
@@ -1192,7 +1197,7 @@ function tnOpsHtml(t, R, resN) {
     const pips = m.bo > 1 && A && B ? `<div class="lv-pips">${Array.from({ length: m.bo }, (_, i) => { const g = m.games[i]; return `<i class="${g ? (g.w === m.a ? 'a' : 'b') : s.k === 'game' && i === m.games.length ? 'now' : ''}"></i>`; }).join('')}</div>` : '<div class="lv-pips"></div>';
     const seats = s.A ? `<div class="lv-pg"><div class="row1"><span class="seats">${Array.from({ length: TNC.MAIN_MAX }, (_, i) => `<i class="${i < s.A.n ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.MAIN_MAX }, (_, i) => `<i class="${i < s.B.n ? 'on' : ''}"></i>`).join('')}</span><span class="r">방 연 지 ${Math.max(0, Math.floor(s.age / 60000))}분</span></div>${s.A.miss.length || s.B.miss.length ? `<div class="miss">안 들어온 사람 ${s.A.miss.concat(s.B.miss).slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>` : '<div></div>';
     const k = esc(m.id), host = s.host ? `<span class="r">방장 ${esc(s.host)}</span>` : '<span class="r"></span>';
-    const acts = s.k === 'closed' ? `<div class="acts"><button class="btn sm gold" data-ta="rmopen" data-k="${k}">경기 방 열기</button><span class="r">열면 선수 앱이 자동으로 들어옴</span></div>`
+    const acts = s.k === 'closed' ? `<div class="hint">방 안 열림 · 위 「다음 할 일」에서 모두 열기 · 누르면 오른쪽에서 이 방만</div>`   // 🫧 2026-12-15 「경기 방 열기」 버튼이 카드·띠·다음 할 일·오른쪽 칸 네 곳 → 다음 할 일 + 오른쪽 칸만(시안 F3)
       : s.k === 'gather' ? `<div class="acts"><button class="btn sm gold" data-ta="rmgo" data-k="${k}">지금 시작</button><button class="btn sm" data-ta="rmhold" data-k="${k}" data-v="1">멈춤</button>${host}</div>`
       : s.k === 'hold' ? `<div class="acts"><button class="btn sm gold" data-ta="rmhold" data-k="${k}" data-v="0">다시(자동 시작)</button><button class="btn sm" data-ta="rmgo" data-k="${k}">지금 시작</button>${host}</div>`
       : s.k === 'ready' ? `<div class="acts"><button class="btn sm" data-ta="rmhold" data-k="${k}" data-v="1">멈춤</button><span class="r">곧 진영 고르기 → 롤 로비</span></div>`
@@ -1221,7 +1226,7 @@ function tnOpsHtml(t, R, resN) {
   const curBar = ms => { if (ms.length < 2) return ''; const n = {}; for (const m of ms) { const k0 = ST[m.id].k; n[k0] = (n[k0] || 0) + 1; }
     const chip = (k0, lb, col) => n[k0] ? `<span class="op-ct" style="--s:${col}"><i></i>${lb} <b>${n[k0]}</b></span>` : '', ls = opList(ms);
     return `<div class="op-bar">${chip('closed', '방 안 열림', 'var(--gold)')}${chip('gather', '모이는 중', 'var(--warn)')}${chip('ready', '곧 시작', 'var(--ok)')}${chip('hold', '멈춤', 'var(--ink-2)')}${chip('game', '게임 중', 'var(--t2)')}${chip('vote', '투표 중', 'var(--t1)')}${chip('wait', '앞 경기 기다림', 'var(--ink-3)')}${chip('done', '끝', 'var(--ok)')}`
-      + `${n.closed > 1 ? `<button class="btn sm gold" data-ta="rmall">안 열린 방 ${n.closed}개 모두 열기</button>` : ''}<span class="sp"></span><span class="op-seg" title="경기가 5개 이상이면 처음엔 목록으로 보입니다"><button class="${ls ? '' : 'on'}" data-opv="card">카드</button><button class="${ls ? 'on' : ''}" data-opv="list">목록</button></span></div>`; };
+      + `<span class="sp"></span><span class="op-seg" title="경기가 5개 이상이면 처음엔 목록으로 보입니다"><button class="${ls ? '' : 'on'}" data-opv="card">카드</button><button class="${ls ? 'on' : ''}" data-opv="list">목록</button></span></div>`; };
   const ci = R.byRound.indexOf(cur), rdOrd = [cur].concat(R.byRound.slice(ci + 1), R.byRound.slice(0, ci).reverse());   // 지금 라운드를 맨 위 · 다음 라운드 · 끝난 라운드(최근 먼저)
   const rounds = rdOrd.map(rd => { const ms = rd.matches.filter(m => m.how !== 'bye' && m.state !== 'void'); if (!ms.length) return ''; const dn = ms.filter(m => m.state === 'done').length, isCur = rd === cur, all = dn === ms.length;
     return `<div class="op-rd${isCur ? ' cur' : ''}"><div class="lv-rnd"><b>${esc(rd.name)}</b><span class="en${isCur && !all ? ' now' : ''}">${all ? `${dn} / ${ms.length} COMPLETE` : isCur ? `NOW · ${dn} / ${ms.length}` : R.byRound.indexOf(rd) > ci ? 'NEXT' : `${dn} / ${ms.length}`}</span><div class="bar"><i style="width:${Math.round(dn / ms.length * 100)}%"></i></div></div>`
@@ -1307,6 +1312,7 @@ function renderTourDetail() {
     + setRow('자동 게임 시작', (() => { const v = t.asec === 0 || t.asec === '0' ? 0 : Number(t.asec) >= 10 ? Math.round(Number(t.asec)) : 180, opts = [[0, '끔 · 방장이 직접'], [60, '1분'], [120, '2분'], [180, '3분 (기본)'], [300, '5분'], [600, '10분']]; if (!opts.some(o => o[0] === v)) opts.push([v, v + '초']); return `<select class="tn-fl" data-tasec>${opts.map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`; })(), '두 팀이 모두 롤 로비 자기 팀 자리에 앉으면 이 시간 뒤 앱이 「게임 시작」을 누름 · 모르는 사람이 있거나 빠지면 기다림 · 바꾸면 2분 안에 앱에 반영(이미 도는 카운트다운은 그대로)')
     + setRow('경기 방 공개', tmPriv(t) ? `<span class="tag gold">비공개</span><button class="btn sm" data-ta="rpw" data-v="show">비밀번호 보기</button><button class="btn sm" data-ta="rpw" data-v="set">비밀번호 바꾸기</button><button class="btn sm" data-ta="rpw" data-v="off">공개로</button>` : `<span class="tag">공개</span><button class="btn sm" data-ta="rpw" data-v="set">비공개로 · 비밀번호 정하기</button>`,
       tmPriv(t) ? '등록 선수(후보 포함)는 비밀번호 없이 자동 입장 · 그 밖의 사람은 앱에서 비밀번호를 넣어야 들어옴 · 지금부터 여는 방에 적용(이미 열린 방은 닫았다 다시 열기)' : '공개 = 이 서버 사람 누구나 경기 방에 들어올 수 있고 들어오면 롤 로비 관전석으로 초대됩니다 · 비공개로 하면 등록 선수만 자동 입장')
+    + (IH ? '' : setRow('팀 짜는 방법', `<select class="tn-fl" data-thow><option value=""${tnHow(t) ? '' : ' selected'}>정하지 않음 · 버튼 모두 보이기</option>${Object.entries(TN_HOW).map(([k, v]) => `<option value="${k}"${tnHow(t) === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`, '팀 구성 화면에 그 방법 버튼만 보입니다 · 바꿔도 팀·지명 기록은 그대로'))
     + setRow('이름', `<button class="btn sm" data-ta="rename">이름 바꾸기</button>`)
     + (t.st === 'live' && hasM ? setRow('경기 방', `<button class="btn sm" data-ta="rmall">모두 열기</button>${doneRooms ? '<button class="btn sm" data-ta="rmdone">끝난 경기 방 닫기</button>' : ''}`, '보통은 「다음 할 일」·자동 진행이 알아서 엽니다') : '')
     + setRow('디스코드', tnDcCfg() ? (t.dc && t.dc.hall ? `<span class="tag ok">대강당 · ${esc(tnHallName(t))}</span><button class="btn sm" data-ta="dchall" data-v="0">${t.dc.ext ? '대강당 사용 끝내기' : '대강당 닫기'}</button>` : `${tnHallSelHtml()}<button class="btn sm gold" data-ta="dchall" data-v="1">대강당 열기</button>`) : '<span class="mute">이 서버에 디스코드를 정하지 않았습니다</span>',
@@ -1326,13 +1332,14 @@ function renderTourDetail() {
     const a = h.lastIndexOf('<div class="tn-steps">'), prep = view === 'pts' || view === 'teams' || view === 'pd' || view === 'cs', curRd = R ? (R.byRound.find(rd => rd.matches.some(m => m.how !== 'bye' && m.state !== 'done' && m.state !== 'void')) || R.byRound[R.byRound.length - 1]) : null;
     let no = 0; const st = (v, on, ok, lab, sm, mark) => `<button class="tn-step${on ? ' on' : ''}${ok ? ' ok' : ''}" data-tv="${v}"><i>${mark || ++no}</i><span class="sx"><b>${lab}</b><small>${sm}</small></span></button>`;
     h = h.slice(0, a) + '<div class="tn-steps flow">'
-      + st(IH ? 'pts' : 'teams', prep, true, '준비', IH ? `참가자 ${nPts}명` : `${teams.length}팀 · 선수 ${CK.all}명`, '✓')
+      + st('pts', view === 'pts', nPts > 0, '참가 접수', nPts ? `${nPts}명` : '없음')   // 🫧 2026-12-15 「준비 ✓」 + 「준비 고치기」 줄 → 막대 하나(사장님: 선택할 게 너무 많음 · 시안 F2)
+      + (IH ? '' : st('teams', view === 'teams' || view === 'pd' || view === 'cs', teams.length >= 2, '팀 구성', `${teams.length}팀 · 선수 ${CK.all}명`))
       + st('chk', view === 'chk', CK.tot > 0 && CK.on >= CK.tot, '체크인', CK.tot ? `접속 ${CK.on}/${CK.tot}명` : '선수 없음')
       + (IH ? st('ih', view === 'ih', hasM, '판 짜기', R ? R.rounds + '판 짬' : '아직 안 짬') : '')
       + st('matches', view === 'matches', hasM && nDone >= nM && nM > 0, '경기 진행', hasM ? `${curRd && nDone < nM ? esc(curRd.name) + ' · ' : ''}${nDone}/${nM}경기 끝` : '아직 안 짬')
       + st('fin', view === 'fin', t.st === 'done', '마무리', t.st === 'done' ? '끝난 대회' : R && R.allDone && !IH ? '대회를 끝내 주세요' : '모든 경기 뒤')
       + '</div></div>';
-    if (prep && !IH) h += `<div class="tn-seg2"><span>준비 고치기</span><button class="${view === 'pts' ? 'on' : ''}" data-tv="pts">참가 접수 ${nPts ? nPts + '명' : ''}</button><button class="${view === 'teams' ? 'on' : ''}" data-tv="teams">팀 구성 ${teams.length}팀</button><button class="${view === 'cs' ? 'on' : ''}" data-tv="cs">팀장 출사표${t.cs && t.cs.on ? (t.cs.st === 'rev' ? ' · 공개' : t.cs.st === 'shut' ? ' · 마감' : ' · 투표 중') : ''}</button><button class="${view === 'pd' ? 'on' : ''}" data-tv="pd">팀장 지명${t.pd && t.pd.on ? (t.pd.end ? ' · 끝남' : ' · 진행 중') : ''}</button><small>진행 중에도 선수 바꾸기는 언제든 됩니다</small></div>`;
+    // (예전 「준비 고치기」 줄 = 2026-12-15 막대에 합침 · 출사표·지명은 팀 구성 화면 위 버튼)
   }
   if (t.st === 'live' && !IH && R && R.allDone && view !== 'fin') h += `<div class="sec card tn-fin"><div><b>모든 경기가 끝났습니다</b>${R.champ ? ` · 우승 <em>${esc(R.champ.name)}</em>` : ''}<p>대회를 끝내면 앱 대회 탭과 대회 페이지에 「끝남」·우승 팀이 보이고, 남아 있는 경기 방도 닫힙니다.</p></div><button class="btn gold" data-ta="st" data-v="done">대회 끝내기</button></div>`;   // 🏁 v0.1.359 큐 대회 시험(12-03) = 다 끝났는데 「진행 중」으로 남음 → 눈에 띄게
   if (!wz && view !== 'chk' && view !== 'fin') h += tnNextHtml(t, R, teams, nPts, IH, hasM, view);   // 체크인·마무리 화면은 그 화면 자체가 할 일
@@ -1381,7 +1388,7 @@ function renderTourDetail() {
     }
     h += `<div class="sec"><div class="tn-reg"><div class="tn-pool" data-zone="pool"><div class="ph"><b>선수 명단</b><small id="tn-pn"></small></div><input id="tn-q" class="in" placeholder="이름 검색" value="${esc(TNQ)}" autocomplete="off"><ul class="tn-how"><li><b>끌어서</b> 팀 칸에 놓기</li><li><b>눌러서</b> 고른 뒤 칸 누르기</li><li>팀에서 빼기 = <b>여기로</b> 끌기</li></ul><p class="tn-help">${COMM ? (S.gate && S.gate.on ? '이 서버 승인 회원' : '이 서버에 가입했거나 이 서버에서 내전을 한 사람 · 이름으로 찾으면 모든 계정') : '최근 30일 앱을 켠 사람'}이 보입니다</p><div class="tn-pf" id="tn-pf"></div><p class="tn-legend"><span><i class="dot"></i>초록 점 = 지금 앱을 켜 둔 사람</span><span><i class="pvx">정글 58</i>= 참가자(주 포지션 · 대회 점수)</span></p><div class="tn-plist" id="tn-plist"></div></div>`
       + `<div><div class="tn-sum"><span class="tn-onl" id="tn-onl"></span>준비된 팀 <b>${teams.filter(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX).length}</b> / ${teams.length}${ptOn && teams.length > 1 ? (() => { const full = teams.every(x => TNC.rosterCount(x).main >= TNC.MAIN_MAX); if (!full) return '<em class="tn-gap">팀 간 점수 차이는 모든 팀이 5명이 차면 나옵니다</em>'; const TP = teams.map(x => TNC.teamPts(x, t, EV)), okT = TP.filter(x => !x.unknown.length), unk = TP.reduce((a2, x) => a2 + x.unknown.length, 0), S2 = okT.map(x => x.sum), d = S2.length > 1 ? Math.round((Math.max(...S2) - Math.min(...S2)) * 10) / 10 : null;   // 2026-12-08 점수 모르는 선수가 있는 팀은 합계가 비어 차이가 100점씩 나 보였음 → 그 팀은 빼고 셈
-          return (d == null ? '' : `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`) + (unk ? `<em class="tn-gap unk" title="티어를 안 넣은 선수는 점수가 없습니다 · 그 선수가 있는 팀은 점수 차이 계산에서 뺐습니다">점수 모르는 선수 <b>${unk}</b>명(${TP.length - okT.length}팀)은 빼고 셈 <button class="btn sm" data-tv="pts">티어 넣기</button></em>` : ''); })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span><button class="btn sm${t.cs && t.cs.on && t.cs.st === 'open' ? ' gold' : ''}" data-tv="cs" title="팀장 각오를 받고 참가자가 앱에서 「우승할 팀장」을 고름 · 표 적은 팀장부터 지명 · 방송 도우미가 OBS에 띄움">팀장 출사표${t.cs && t.cs.on ? (t.cs.st === 'rev' ? ' · 공개' : t.cs.st === 'shut' ? ' · 마감' : ' · 투표 중') : ''}</button><button class="btn sm${t.pd && t.pd.on && !t.pd.end ? ' gold' : ''}" data-tv="pd" title="팀장이 차례대로 선수를 고르는 방식(멸망전) · 운영진이 누르면 방송 도우미가 OBS에 띄움">팀장 지명${t.pd && t.pd.on ? (t.pd.end ? ' · 끝남' : ' · 진행 중') : ''}</button>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}<span class="op-seg" title="팀이 9개 이상이면 처음엔 간단히 보입니다 · 간단히 = 한 화면에 더 많은 팀"><button class="${DN ? '' : 'on'}" data-tdv="full">자세히</button><button class="${DN ? 'on' : ''}" data-tdv="dense">간단히</button></span></div>${tnAutoHtml(t)}${mvw}<div class="tn-grid${DN ? ' dense' : ''}">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
+          return (d == null ? '' : `<em class="tn-gap${d > 8 ? ' warn' : ''}">팀 간 점수 차이 <b>${d}</b>점</em>`) + (unk ? `<em class="tn-gap unk" title="티어를 안 넣은 선수는 점수가 없습니다 · 그 선수가 있는 팀은 점수 차이 계산에서 뺐습니다">점수 모르는 선수 <b>${unk}</b>명(${TP.length - okT.length}팀)은 빼고 셈 <button class="btn sm" data-tv="pts">티어 넣기</button></em>` : ''); })() : ''}<span>${ptOn ? '' : '선수 5명이 차면 준비 완료 · 팀 문장을 누르면 색'}</span><button class="btn sm${t.cs && t.cs.on && t.cs.st === 'open' ? ' gold' : ''}${tnHowHas(t, 'cs') || (t.cs && t.cs.on) ? '' : ' hide'}" data-tv="cs" title="팀장 각오를 받고 참가자가 앱에서 「우승할 팀장」을 고름 · 표 적은 팀장부터 지명 · 방송 도우미가 OBS에 띄움">팀장 출사표${t.cs && t.cs.on ? (t.cs.st === 'rev' ? ' · 공개' : t.cs.st === 'shut' ? ' · 마감' : ' · 투표 중') : ''}</button><button class="btn sm${t.pd && t.pd.on && !t.pd.end ? ' gold' : tnHow(t) === 'pd' || tnHow(t) === 'cs' && t.cs && t.cs.st === 'rev' ? ' gold' : ''}${tnHowHas(t, 'pd') || (t.pd && t.pd.on) ? '' : ' hide'}" data-tv="pd" title="팀장이 차례대로 선수를 고르는 방식(멸망전) · 운영진이 누르면 방송 도우미가 OBS에 띄움">팀장 지명${t.pd && t.pd.on ? (t.pd.end ? ' · 끝남' : ' · 진행 중') : ''}</button>${ptOn && teams.length > 1 ? `<button class="btn sm gold" data-ta="auto" title="참가자를 점수가 고르게 · 포지션이 겹치지 않게 빈자리에 넣어 봅니다(미리 보기 → 적용)">자동 배치</button>` : ''}<span class="op-seg" title="팀이 9개 이상이면 처음엔 간단히 보입니다 · 간단히 = 한 화면에 더 많은 팀"><button class="${DN ? '' : 'on'}" data-tdv="full">자세히</button><button class="${DN ? 'on' : ''}" data-tdv="dense">간단히</button></span></div>${tnAutoHtml(t)}${mvw}<div class="tn-grid${DN ? ' dense' : ''}">` + teams.map((tm, i) => { const c = TNC.rosterCount(tm), mem = Object.entries(tm.mem || {}).map(([k, m]) => Object.assign({ k }, m));
         const cap = mem.filter(m => m.r === 'cap'), main = mem.filter(m => !m.r), sub = mem.filter(m => m.r === 'sub');
         const hue = tnHue(t, tm.id);   // 🗑️ 2026-12-02 팀 로고 뺌(사장님) = 꾸미기 = 팀 색만
         const stx = `<div class="tn-st"><span class="tn-pips" title="선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}">${Array.from({ length: TNC.MAIN_MAX }, (_, j) => `<i class="${j < c.main ? 'on' : ''}"></i>`).join('')}<u></u>${Array.from({ length: TNC.SUB_MAX }, (_, j) => `<i class="s${j < c.sub ? ' on' : ''}"></i>`).join('')}</span><span class="cnt">선수 ${c.main}/${TNC.MAIN_MAX} · 후보 ${c.sub}/${TNC.SUB_MAX}</span>${c.main >= TNC.MAIN_MAX ? '<span class="tag ok">준비 완료</span>' : `<span class="need">선수 ${TNC.MAIN_MAX - c.main}명 더</span>`}</div>`;
@@ -1436,6 +1443,7 @@ function renderTourDetail() {
     tnDo(async () => { await api('PATCH', tnP(TSEL, 'pcfg'), { game: v }); for (const id of Object.keys(S.tmr || {})) await api('PATCH', `${CT}/rooms/${id}/lobby`, v === 'sr' ? { game: 'sr', srPick: 3130 } : { game: null, srPick: null }).catch(() => {}); await logIt({ act: 'tgame', target: TSEL, name: t.name, reason: v }); }, v === 'sr' ? '게임 = 협곡 · 토너먼트 교차 선택 · 열린 경기 방에도 맞췄습니다' : '게임 = 아수라장 · 열린 경기 방에도 맞췄습니다'); }; }
   { const as = box.querySelector('select[data-tasec]'); if (as) as.onchange = () => { const v = Math.max(0, Math.min(1800, Math.round(Number(as.value) || 0)));   // ⏱️ v0.1.413 자동 게임 시작 시간(초 · 0 = 끔)
     tnDo(async () => { await api('PUT', tnP(TSEL, 'asec'), v); await logIt({ act: 'tasec', target: TSEL, name: t.name, reason: v ? v + '초' : '끔' }); }, v ? `자동 게임 시작 = 모두 자리에 앉고 ${v % 60 ? v + '초' : v / 60 + '분'} 뒤 · 앱은 2분 안에 반영` : '자동 게임 시작을 껐습니다 · 방장이 롤에서 직접 시작합니다'); }; }
+  { const hw = box.querySelector('select[data-thow]'); if (hw) hw.onchange = () => { const v = TN_HOW[hw.value] ? hw.value : null; tnDo(() => api('PUT', tnP(TSEL, 'how'), v), v ? `팀 짜는 방법 = ${TN_HOW[v]}` : '팀 짜는 방법을 비웠습니다 · 버튼이 모두 보입니다'); }; }
   { const fl = box.querySelector('select[data-tfl]'); if (fl) fl.onchange = () => { const v = fl.value || null; tnDo(async () => { await api('PUT', tnP(TSEL, 'fearless'), v); await logIt({ act: 'tfl', target: TSEL, name: t.name, reason: v || '끔' }); }, v ? `피어리스 ${v === 'hard' ? '하드' : '소프트'}로 바꿨습니다 · 앱은 다음 챔피언 선택부터` : '피어리스를 껐습니다'); }; }   // 🏟️ 피어리스
   box.querySelectorAll('select[data-tmhost]').forEach(sel => sel.onchange = () => { const mid = sel.dataset.tmhost, v = sel.value || null;
     tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, mid)}/lobby`, { thost: v }); _tmLoadAt = 0; }, v ? '방장을 정했습니다 · 그 사람이 방에 있으면 바로 넘어갑니다' : '방장 = 자동(1팀 팀장)'); });
@@ -1996,7 +2004,7 @@ function tnIhAct(b, t, a) {
     return tnDo(async () => { await api('PATCH', tnP(TSEL), up); await logIt({ act: 'ihround', target: TSEL, name: t.name, reason: `${H.last}판째 지움` }); TMSEL = null; }, `${H.last}판째를 지웠습니다`); }
 }
 // 📖 2026-12-07 점수 계산 쉬운 설명(사장님: 「계산법이 적혀 있긴 한데 어려움」) — 말 + 지금 설정으로 계산한 예시 한 사람
-let TPFL = 'all', TPFQ = '', TINTRO = null;   // 참가자 표 거르기·찾기 · 설명 펼침(null = 참가자 10명 미만이면 펼침)
+let TPFL = 'all', TPFQ = '', TINTRO = null, TQH = false;   // 참가자 표 거르기·찾기 · 설명 펼침(null = 참가자 10명 미만이면 펼침)
 function tnPfApply() {   // 참가자 표 = 거르기·찾기에 안 맞는 줄 숨김
   const q = TPFQ.trim().toLowerCase().replace(/\s/g, ''); let n = 0, all = 0;
   document.querySelectorAll('.tn-pt tbody tr').forEach(tr => { all++; const ok = (TPFL === 'all' || (' ' + (tr.dataset.f || '') + ' ').includes(' ' + TPFL + ' ')) && (!q || (tr.dataset.n || '').includes(q)); tr.hidden = !ok; if (ok) n++; });
@@ -2076,7 +2084,7 @@ function tnPtsHtml(t, PC, EV) {
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
   const ridQ = tnRidSplit(TPQ) && !tnRidFind(t, TPQ) && !cand.some(x => tnRidNorm(x.name + '#' + x.tag) === tnRidNorm(TPQ)) ? tnRidSplit(TPQ) : null;
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="한 명 더하기 · 이름#태그 또는 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${ridQ ? `<button class="btn sm gold" data-ta="pxadd"${dis} title="앱 계정이 있으면 그 계정 · 없으면 라이엇 아이디로">＋ ${esc(ridQ.n)}<small>#${esc(ridQ.t)}</small> 참가자로</button>` : ''}${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length && !ridQ ? `<span class="mute">${/#/.test(TPQ) ? '「이름#태그」 모양으로 적어 주세요' : '앱 계정이 없으면 「이름#태그」로 적어 주세요'}</span>` : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
-    + `<details class="tn-paste"${TPASTE.open ? ' open' : ''}><summary>신청 명단 붙여넣기</summary><p class="tn-help">디스코드·카톡에 모인 신청 글을 그대로 붙여 넣습니다 · 한 줄에 한 사람 「이름#태그」 · 「탑/정글」 같은 포지션 낱말이 있으면 이 대회 주·부 포지션으로 · 앱 계정이 있으면 그 계정으로 · 없으면 라이엇 아이디로 넣습니다(앱이 없어도 참가자가 됨)</p>`
+    + `<details class="tn-paste"${(TPASTE.open == null ? !Object.keys(t.pts || {}).length : TPASTE.open) ? ' open' : ''}><summary>신청 명단 붙여넣기</summary><p class="tn-help">디스코드·카톡에 모인 신청 글을 그대로 붙여 넣습니다 · 한 줄에 한 사람 「이름#태그」 · 「탑/정글」 같은 포지션 낱말이 있으면 이 대회 주·부 포지션으로 · 앱 계정이 있으면 그 계정으로 · 없으면 라이엇 아이디로 넣습니다(앱이 없어도 참가자가 됨)</p>`
     + `<textarea id="tn-paste" class="in" rows="5" placeholder="예)\n1. 테스터#KR1 정글/미드\n2. 열여섯글자이름 탑"${dis}>${esc(TPASTE.txt || '')}</textarea><div class="row"><button class="btn sm gold" data-ta="ppaste"${dis}>명단으로 참가자 더하기</button></div></details>${TPASTE.msg ? `<p class="tn-help tn-pmsg">${TPASTE.msg}</p>` : ''}`;
   const known = rows.filter(r => r.v != null).length;
   // 🔎 2026-12-08 표 안에서 찾기·거르기(사장님: 많은 인원 관리) — 다시 그리지 않고 줄만 숨김(입력 중인 칸을 안 건드림) · 고른 거르기는 다시 그려도 유지
@@ -2107,7 +2115,7 @@ function tnPtsHtml(t, PC, EV) {
     + `<li><b>점수 확정</b> · 다 넣었으면 아래 「점수 계산 방법」 칸의 「점수 확정」(계산 방법은 그대로 둬도 됩니다 · 확정하면 실수로 바뀌지 않게 잠김 · <b>대회를 시작하면 저절로 확정</b>)</li></ol></details>`;
   return intro + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span><span class="sp"></span>${rows.length ? (() => { const rn = rqList(t, false).length, lab = rn ? `라이엇 정보 받기 ${rn}명` : '라이엇 정보 받기'; return `<button class="btn sm${rn ? ' gold' : ''}" id="tn-rqb" data-lab="${lab}" data-ta="priot" title="라이엇 공식 정보로 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·챔피언)을 받습니다 · 한 사람에 약 30초 · 이미 받은 사람(6시간 안)은 건너뜀">${RQ.run ? '멈추기' : lab}</button><button class="btn sm" data-ta="priotall"${RQ.run ? ' disabled' : ''} title="받은 사람도 처음부터 다시">모두 다시</button>`; })() : ''}${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}</div><div class="tn-rq" id="tn-rq" hidden></div>`
     + (LINK.length ? `<div class="tn-link"><span>앱에 들어와 기록 공개에 동의한 참가자 <b>${LINK.length}명</b> · ${LINK.slice(0, 5).map(x => esc(x.n)).join(', ')}${LINK.length > 5 ? ' …' : ''}</span><button class="btn sm gold" data-ta="plink"${dis}>앱 계정과 잇기</button></div>` : '')
-    + `<p class="tn-help">티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 금색 · 부 청록 · 경험 흐림 · 안 해 봄 빨강)</p>${add}${supply}${fbar}${table}</div>` + cfgRow;
+    + `<details class="tn-qh"><summary>표 보는 법</summary><p class="tn-help">티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 크림 · 부 민트 · 경험 흐림 · 안 해 봄 빨강)</p></details>${add}${supply}${fbar}${table}</div>` + cfgRow;
 }
 // 🧮 2026-12-08 점수 확정 PATCH 조각 = 잠금 시각 + 사람마다 그때 기록 보정(evf · 확정 뒤엔 이 값 · 풀면 지움)
 function tnLockUp(t, on) {
@@ -2177,6 +2185,8 @@ function tnPtsInit(box, t) {
     tnDo(() => api('PATCH', tnP(TSEL), up), '아이디를 고쳤습니다 · 「라이엇 정보 받기」로 다시 받습니다'); }; });
   { const fq = $('tn-pfq'); if (fq) fq.oninput = () => { TPFQ = fq.value; tnPfApply(); };
     box.querySelectorAll('[data-pfl]').forEach(b => b.onclick = () => { TPFL = b.dataset.pfl; box.querySelectorAll('[data-pfl]').forEach(x => x.classList.toggle('on', x === b)); tnPfApply(); });
+    box.querySelectorAll('details.tn-paste > summary').forEach(sm => { sm.onclick = () => { TPASTE.open = !sm.parentNode.open; }; });
+    box.querySelectorAll('details.tn-qh > summary').forEach(sm => { sm.onclick = () => { TQH = !sm.parentNode.open; }; }); box.querySelectorAll('details.tn-qh').forEach(d => { d.open = !!TQH; });
     box.querySelectorAll('details.tn-intro > summary').forEach(sm => { sm.onclick = () => { const d = sm.parentNode; TINTRO = !d.open; const x = sm.querySelector('small'); if (x) x.textContent = TINTRO ? '접기' : '설명 보기'; }; });   // ⚠️ toggle 이벤트는 처음 펼쳐진 채로 그려질 때도 와서 안 씀
     tnPfApply(); }
   box.querySelectorAll('[data-pf]').forEach(el => el.onchange = () => { if (lock) return; const k = el.dataset.k, f = el.dataset.pf; let v = el.value.trim();
@@ -2198,7 +2208,7 @@ function tnPtsInit(box, t) {
     tnDo(() => api('PUT', tnP(TSEL, `pcfg/${f}`), v)); });
 }
 // 📋 v0.1.353 신청 명단 붙여넣기 — 줄마다 「이름#태그」(없으면 이름만) · 번호·기호 떼고 · 포지션 낱말(탑·정글·미드·원딜·서폿 등) = 나온 순서대로 주·부
-let TPASTE = { txt: '', msg: '', open: true };   // 🪪 2026-12-11 처음엔 펼쳐 둠(접수 = 붙여넣기가 기본)
+let TPASTE = { txt: '', msg: '', open: null };   // 🫧 2026-12-15 null = 참가자가 없을 때만 펼침(사장님: 빈 공간·비율 — 붙여넣기 칸이 표를 아래로 밀어냄)   // 🪪 2026-12-11 처음엔 펼쳐 둠(접수 = 붙여넣기가 기본)
 const TN_POSW = [[/탑|top/i, 'TOP'], [/정글|jg|jungle|jug/i, 'JUNGLE'], [/미드|mid/i, 'MIDDLE'], [/원딜|바텀|봇|adc|bot/i, 'BOTTOM'], [/서폿|서포터|서포트|sup/i, 'UTILITY']];
 // 🧾 2026-12-12 신청 글 티어 낱말 → 최고 티어(본인 신고 · hs) · 여러 개면 가장 높은 것(「현재 골드1 최고 다이아4」) · 한 글자(다2·플4·D2)는 숫자가 붙을 때만
 const TN_TIERW = [['CHALLENGER', '챌린저|챌|challenger'], ['GRANDMASTER', '그랜드마스터|그마|grandmaster|gm'], ['MASTER', '마스터|master'], ['DIAMOND', '다이아몬드|다이아|diamond|dia'], ['EMERALD', '에메랄드|에메|emerald|eme'], ['PLATINUM', '플래티넘|플레티넘|플래|플레|platinum|plat'], ['GOLD', '골드|gold'], ['SILVER', '실버|silver'], ['BRONZE', '브론즈|bronze'], ['IRON', '아이언|iron']];
@@ -2989,3 +2999,118 @@ $('att-re').onclick = () => renderAtt(true);
 $('att-csv').onclick = attCsv;
 $('sec-att').addEventListener('click', e => { const b = e.target.closest('[data-am]'); if (!b) return; const [y, m] = (ATM || attYm(attNow())).split('-').map(Number), n = attYm(new Date(y, m - 1 + Number(b.dataset.am), 1)); if (n < ATT_START || n > attYm(attNow())) return; ATM = n; renderAtt(); });
 $('comm').addEventListener('change', () => { if (!$('sec-att').classList.contains('hide')) setTimeout(() => renderAtt(), 0); });
+
+// ═══ 🫧 2026-12-15 큐컵 톤 움직임(사장님: 운영 보드 = 대회 톤앤매너 · 물방울 + 리퀴드 · 관련 움직임) ═══
+// 탭 묶음 5개(위 줄 data-g) + 그 안 화면(아래 줄 data-t) · 위 줄 고른 칸 = 아래 선에서 솟은 혹(큐컵 틀) · 아래 줄·대회 단계 = 크림 물방울이 늘어나며 옮겨 감
+// 움직임은 바뀔 때 한 번만(rAF는 움직이는 동안만) · 3초마다 다시 그려도 그대로 · 움직임 줄이기면 바로 그 자리
+const LQ_RM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)'); } catch (_) { return { matches: false }; } })();
+const lqBack = (x, k = 1.25) => 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);   // 한 번 살짝 넘침(bq.js qBack과 같음)
+const lqOut = x => 1 - Math.pow(1 - x, 3), lqIn = x => x * x * x, lqCl = x => Math.max(0, Math.min(1, x));
+let _lqGoT = 0;
+function lqGo() { if (LQ_RM.matches) return; document.body.classList.remove('lq-go'); void document.body.offsetWidth; document.body.classList.add('lq-go'); clearTimeout(_lqGoT); _lqGoT = setTimeout(() => document.body.classList.remove('lq-go'), 760); }
+// 혹 = 아래 선(벽)에서 솟은 둥근 칸 · 밑동은 오목하게 벽과 이어짐(bq.js qHole)
+function lqBumpD(W, H, x, w, h, closed) {
+  const y0 = H - .5; if (w < 1 || h < .5) return closed ? '' : `M0,${y0}H${W}`;
+  const r = Math.min(13, h, w / 2), f = Math.min(8, h * .9), top = y0 - h;
+  const p = `M${x - f},${y0}Q${x},${y0} ${x},${y0 - f}L${x},${top + r}Q${x},${top} ${x + r},${top}L${x + w - r},${top}Q${x + w},${top} ${x + w},${top + r}L${x + w},${y0 - f}Q${x + w},${y0} ${x + w + f},${y0}`;
+  return closed ? p + 'Z' : `M0,${y0}L${x - f},${y0}` + p.slice(p.indexOf('Q')) .replace(/^/, 'Q') .slice(1) + `L${W},${y0}`;
+}
+const LQB = { cur: null, raf: 0, key: '' };
+function lqBumpDraw(s) {
+  const gt = $('gtabs'), svg = $('lq-bump'); if (!gt || !svg) return;
+  const W = Math.max(gt.scrollWidth, gt.clientWidth), H = gt.clientHeight; svg.setAttribute('width', W); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const [f, l] = svg.querySelectorAll('path');
+  f.setAttribute('d', s ? lqBumpD(W, H, s.x, s.w, s.h, true) : ''); l.setAttribute('d', s ? lqBumpD(W, H, s.x, s.w, s.h, false) : lqBumpD(W, H, 0, 0, 0, false));
+}
+function lqBumpTo(btn) {
+  const gt = $('gtabs'); if (!gt || !btn || !gt.clientHeight) return;
+  const to = { x: btn.offsetLeft + 2, w: btn.offsetWidth - 4, h: gt.clientHeight - 9 }, key = btn.dataset.g;
+  if (LQB.busy && LQB.key === key) return;   // 움직이는 중 = 그대로 두기(딱지만 바뀐 다시 맞추기)
+  const from = LQB.cur; cancelAnimationFrame(LQB.raf); LQB.busy = false;
+  if (!from || LQ_RM.matches || (LQB.key === key)) { LQB.cur = to; LQB.key = key; lqBumpDraw(to); return; }
+  LQB.key = key; LQB.busy = true; const t0 = performance.now(), A = 170, B = 430, cx0 = from.x + from.w / 2, n0 = 22;
+  const step = now => {
+    const t = now - t0; let s;
+    if (t < A) { const p = lqIn(lqCl(t / A)), w = from.w + (n0 - from.w) * lqCl(p * 1.6); s = { x: cx0 - w / 2, w, h: from.h * (1 - lqCl((p - .25) / .75)) }; }   // 양옆이 먼저 모이고 가라앉음
+    else { const u = t - A, d = lqBack(lqCl(u / 260)), wp = lqOut(lqCl((u - 70) / (B - 70))), w = n0 + (to.w - n0) * wp, cx = to.x + to.w / 2; s = { x: cx - w / 2, w, h: to.h * d }; }   // 깊이 먼저(한 번 넘침) → 넓어짐
+    LQB.cur = s; lqBumpDraw(s);
+    if (t < A + B) LQB.raf = requestAnimationFrame(step); else { LQB.cur = to; LQB.busy = false; lqBumpDraw(to); }
+  };
+  LQB.raf = requestAnimationFrame(step);
+}
+// 물방울 칸 옮기기 = 가는 쪽 가장자리가 먼저(넘침) · 뒤쪽은 늦게 따라옴 → 늘어났다 모임
+function lqStretch(st, to, apply, dur = 520) {
+  cancelAnimationFrame(st.raf); const from = st.cur;
+  st.to = to; if (!from || LQ_RM.matches) { st.cur = to; st.busy = false; apply(to); return; }
+  st.busy = true; const E = ['l', 't', 'r', 'b'], lead = { l: to.l < from.l, t: to.t < from.t, r: to.r > from.r, b: to.b > from.b }, t0 = performance.now();
+  const step = now => {
+    const t = (now - t0) / dur, s = {};
+    for (const e of E) { const p = lead[e] ? lqBack(lqCl(t / .62), 1.1) : lqOut(lqCl((t - .2) / .8)); s[e] = from[e] + (to[e] - from[e]) * p; }
+    st.cur = s; apply(s); if (t < 1) st.raf = requestAnimationFrame(step); else { st.cur = to; st.busy = false; apply(to); }
+  };
+  st.raf = requestAnimationFrame(step);
+}
+const lqBox = (el, r) => { if (!el) return; el.style.transform = `translate(${r.l}px,${r.t}px)`; el.style.width = Math.max(0, r.r - r.l) + 'px'; el.style.height = Math.max(0, r.b - r.t) + 'px'; };
+const LQL = { cur: null, raf: 0 };
+function lqLineTo(btn) {
+  const st = $('stabs'), line = $('lq-line'); if (!st || !line) return;
+  if (!btn || btn.classList.contains('lq-off') || st.classList.contains('one')) { line.style.width = '0'; LQL.cur = null; return; }
+  const to = { l: btn.offsetLeft, t: btn.offsetTop, r: btn.offsetLeft + btn.offsetWidth, b: btn.offsetTop + btn.offsetHeight };
+  if (LQL.cur && LQL.to && ['l', 't', 'r', 'b'].every(e => Math.abs(LQL.to[e] - to[e]) < .5)) return;
+  lqStretch(LQL, to, r => lqBox($('lq-line'), r), 460);
+}
+// 묶음 탭 ↔ 화면 탭 맞추기 · 묶음 딱지 = 안의 딱지 합
+const LQG = { last: {}, t: null, g: null };
+function lqSync() {
+  const GT = $('gtabs'), ST = $('stabs'); if (!GT || !ST) return;
+  const on = ST.querySelector('button[data-t].on'), g = on ? on.dataset.g : 'home';
+  if (on) LQG.last[g] = on.dataset.t;
+  for (const b of GT.querySelectorAll('button[data-g]')) { const v = b.dataset.g === g; if (b.classList.contains('on') !== v) b.classList.toggle('on', v); }
+  let n = 0; for (const b of ST.querySelectorAll('button[data-t]')) { const off = b.dataset.g !== g || b.classList.contains('hide'); if (b.classList.contains('lq-off') !== off) b.classList.toggle('lq-off', off); if (!off) n++; }
+  if (ST.classList.contains('one') !== (n < 2)) ST.classList.toggle('one', n < 2);
+  const sum = ids => ids.reduce((a, id) => { const e = $(id), b = e && e.closest('button'); return a + (b && !b.classList.contains('hide') ? (parseInt(e.textContent, 10) || 0) : 0); }, 0);
+  const ib = $('g-inbox-n'), pb = $('g-people-n'), ni = sum(['rep-n', 'inq-n', 'err-n']), np = sum(['mem-n']);
+  if (ib && ib.textContent !== (ni ? String(ni) : '')) ib.textContent = ni || ''; if (pb && pb.textContent !== (np ? String(np) : '')) pb.textContent = np || '';
+  if (ib) ib.classList.toggle('hot', !!sum(['rep-n']));
+  const t = on ? on.dataset.t : null;
+  if (t !== LQG.t) { if (LQG.t !== null) lqGo(); LQG.t = t; }
+  requestAnimationFrame(() => { lqBumpTo(GT.querySelector('button[data-g].on')); lqLineTo(on); });
+}
+if ($('gtabs')) {
+  $('gtabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-g]'); if (!b) return; const g = b.dataset.g, ST = $('stabs');
+    let tb = LQG.last[g] && ST.querySelector(`button[data-t="${LQG.last[g]}"]`);
+    if (!tb || tb.classList.contains('hide')) tb = [...ST.querySelectorAll(`button[data-g="${g}"]`)].find(x => !x.classList.contains('hide'));
+    if (tb) tb.click();
+  });
+  new MutationObserver(() => { clearTimeout(LQG._t); LQG._t = setTimeout(lqSync, 0); }).observe($('stabs'), { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });
+  new MutationObserver(() => { if (!$('tabs').classList.contains('hide')) { LQB.cur = null; LQL.cur = null; lqSync(); } }).observe($('tabs'), { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => { clearTimeout(LQG._r); LQG._r = setTimeout(() => { LQB.cur = null; LQL.cur = null; lqSync(); }, 120); });
+  lqSync();
+}
+// 대회 단계 막대 = 고른 칸 뒤 물방울(다시 그려도 그 자리 · 고른 칸이 바뀔 때만 옮겨 감)
+const LQS = { cur: null, raf: 0, k: '', v: '' };
+function lqSteps() {
+  const bar = document.querySelector('#tn-detail .tn-steps'); if (!bar) { LQS.cur = null; return; }
+  let blob = bar.querySelector(':scope>.lq-blob'); if (!blob) { blob = document.createElement('i'); blob.className = 'lq-blob'; bar.prepend(blob); }
+  const on = bar.querySelector('.tn-step.on'), k = String(TSEL || ''), v = String(TVIEW || '');
+  if (k + '|' + v !== LQS.k + '|' + LQS.v) { if (LQS.k || LQS.v) lqGo(); }
+  const same = k === LQS.k; LQS.k = k; LQS.v = v;
+  if (!on) { blob.style.width = '0'; LQS.cur = null; return; }
+  const to = { l: on.offsetLeft, t: on.offsetTop, r: on.offsetLeft + on.offsetWidth, b: on.offsetTop + on.offsetHeight };
+  if (!same) LQS.cur = null;
+  const eq = (a, c) => a && c && ['l', 't', 'r', 'b'].every(e => Math.abs(a[e] - c[e]) < .5);
+  if (LQS.cur && eq(LQS.to, to)) { lqBox(blob, LQS.busy ? LQS.cur : to); return; }   // 같은 칸 = 움직이던 그대로
+  lqStretch(LQS, to, r => lqBox(document.querySelector('#tn-detail .tn-steps>.lq-blob'), r), 540);
+}
+// 팀 칸 = 줄마다 같은 수(4팀이면 3+1 대신 2+2 · 사장님: 빈 공간 때문에 비율이 안 맞아 보임)
+function lqGrid() {
+  document.querySelectorAll('#tn-detail .tn-grid').forEach(g => {
+    if (g.classList.contains('dense')) { g.style.gridTemplateColumns = ''; return; }
+    const n = g.children.length, W = g.clientWidth; if (!n || !W) return;
+    const minW = g.closest('.tn-reg') ? 270 : 330, mx = Math.max(1, Math.floor((W + 10) / (minW + 10))), rows = Math.ceil(n / mx), cols = Math.min(mx, Math.ceil(n / rows));
+    g.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+  });
+}
+addEventListener('resize', () => { clearTimeout(lqGrid._t); lqGrid._t = setTimeout(lqGrid, 120); });
+{ const _rtd2 = renderTourDetail; renderTourDetail = function () { _rtd2.apply(this, arguments); try { lqGrid(); lqSteps(); } catch (_) {} }; }
