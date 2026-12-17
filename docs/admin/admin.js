@@ -2137,7 +2137,7 @@ function tnPtsHtml(t, PC, EV) {
   const fbar = rows.length >= 6 ? `<div class="tn-pfb"><input id="tn-pfq" class="in" placeholder="표에서 찾기 · 이름" value="${esc(TPFQ)}" autocomplete="off">${fChip('all', '전체')}${fChip('need', '티어 입력 필요')}${fChip('nopos', '포지션 없음')}${fChip('noteam', '팀 미배정')}${fChip('nf', '아이디 못 찾음')}${fChip('few', '판 적음')}${fChip('smurf', '부계정?')}${fChip('xid', '앱 없음')}${fChip('oc', '오더 가능')}<span class="cnt" id="tn-pfn"></span></div>` : '';
   const supply = tnSupplyHtml(t, PC);
   const table = rows.length ? `<div class="tw tn-ptw"><table class="tn-pt"><thead><tr><th>선수</th><th title="라이엇 공식 정보 · 이번 시즌 랭크 + 최근 랭크 20판(포지션·많이 한 챔피언)">라이엇 · 최근 랭크</th><th>대회 점수</th><th>티어 <small>현재 · 최고</small></th>${sr ? '<th>포지션 <small>주 · 부</small></th>' : ''}<th title="우리 서버 내전·대회 경기 · 상대 팀 실력에 비해 이겼나">기록 보정</th><th>조정 · 사유</th><th></th></tr></thead><tbody>${rows.map(({ k, p, v }) => { const ev = EV[k], ea = TNC.evAdj(ev, PC), top = tnTopPos(ev);
-      return `<tr class="${v == null ? 'need' : ''}" data-f="${fl(k, p, v)}" data-n="${esc(String(tnPN(k, p) + (p.rid ? ' ' + p.rid : '')).toLowerCase().replace(/\s/g, ''))}"><td class="nm"><b>${ttMini(k)}${nm(k)}</b>${tnIsX(k) ? `<small class="tg">#${esc(p.tg || '')}</small><small class="src xid" title="앱 계정 없이 라이엇 아이디로 넣은 참가자 · 앱에 들어와 기록 공개에 동의하면 「앱 계정과 잇기」">앱 없음</small>` : ''}${teamOf[k] ? `<small>${esc(teamOf[k])}</small>` : ''}${srcTx(k, p)}</td><td class="ri">${tnRiHtml(k, p, dis)}</td>`
+      return `<tr class="${v == null ? 'need' : ''}" data-f="${fl(k, p, v)}" data-n="${esc(String(tnPN(k, p) + (p.rid ? ' ' + p.rid : '')).toLowerCase().replace(/\s/g, ''))}"><td class="nm"><b>${ttMini(k)}${nm(k)}</b>${tnIsX(k) ? `<small class="tg">#${esc(p.tg || '')}</small><small class="src xid" title="앱 계정 없이 라이엇 아이디로 넣은 참가자 · 앱에 들어와 기록 공개에 동의하면 「앱 계정과 잇기」">앱 없음</small>` : ''}${teamOf[k] ? `<small>${esc(teamOf[k])}</small>` : ''}${srcTx(k, p)}${tnRiOne(k, p)}</td><td class="ri">${tnRiHtml(k, p, dis)}</td>`
         + `<td class="pv" title="${esc(tnWhyTx(p, PC, ev))}">${v == null ? '<span class="need">티어 입력</span>' : `<b>${v}</b>${tnPotTag(POTS.m[k], POTS.nT)}${sr ? tnPp5(p, PC, ev) : ''}`}</td>`
         + `<td class="tq"><div class="tn-tr"><em>현재</em><div class="tn-tier"><select class="in" data-pf="t" data-k="${esc(k)}"${dis}>${tierOpt(p.t, '티어')}</select>${hiT(p.t) ? `<input class="in lp" type="number" min="0" step="1" placeholder="LP" value="${p.lp != null ? esc(p.lp) : ''}" data-pf="lp" data-k="${esc(k)}"${dis}>` : `<select class="in dv" data-pf="d" data-k="${esc(k)}"${dis || (p.t ? '' : ' disabled')}>${divOpt(p.d)}</select>`}</div>${p.fq ? `<small class="tn-hs" title="솔로 랭크가 없어 자유 랭크 티어 · 점수는 ${PC.flexAdj}점">자유 랭크</small>` : ''}</div>`
         + `<div class="tn-tr"><em>최고</em><div class="tn-tier"><select class="in" data-pf="ht" data-k="${esc(k)}"${dis}>${tierOpt(p.ht, '모름')}</select>${hiT(p.ht) ? '' : `<select class="in dv" data-pf="hd" data-k="${esc(k)}"${dis || (p.ht ? '' : ' disabled')}>${divOpt(p.hd)}</select>`}</div>${p.hs ? `<small class="tn-hs" title="신청 글에 적은 최고 티어 · 앱으로 확인 전이라 점수에 조금만(지금 +1티어까지 · 반만) · 앱 계정과 이으면 확인된 값으로 바뀜">신청 글</small>` : ''}${p.hsx ? `<small class="tn-hs bad" title="신청 글에는 ${esc(p.hsx)}라고 적었는데 앱으로 확인한 최고 티어가 1티어 넘게 낮음">신청 글 ${esc(p.hsx)} ≠</small>` : ''}</div></td>`
@@ -2323,7 +2323,8 @@ const tnRidNorm = r => String(r || '').toLowerCase().replace(/\s/g, '');
 const tnPN = (k, p) => ((S.accounts || {})[k] || {}).name || (p && (p.xn || (typeof p.n === 'string' ? p.n : ''))) || '?';
 function tnXKey(rid) { const s = tnRidNorm(rid); let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return 'x_' + (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 const tnIsX = k => String(k || '').startsWith('x_');
-function tnRidOf(k, p) { if (p && p.rid) return p.rid; const a = (S.accounts || {})[k]; return a && a.name && a.tag ? a.name + '#' + a.tag : ''; }
+function tnRidOf(k, p) { const a = tnIsX(k) ? null : (S.accounts || {})[k]; if (a && a.name && a.tag) return a.name + '#' + a.tag; return p && p.rid ? p.rid : ''; }   // 🪪 2026-12-17 앱 계정 = 롤 클라가 준 정확한 아이디가 먼저(손으로 「왜 불러」 → 「왜불러」로 고친 칸이 다른 계정(Lv 25·언랭)을 찾던 것 · 라이엇은 이름 띄어쓰기는 무시하지만 태그 띄어쓰기는 다른 계정)
+const tnRidApp = k => { const a = tnIsX(k) ? null : (S.accounts || {})[k]; return !!(a && a.name && a.tag); };
 function tnRidSplit(r) { const m = /^(.+?)\s*#\s*([0-9A-Za-z가-힣](?:[0-9A-Za-z가-힣 ]{0,3}[0-9A-Za-z가-힣]))$/.exec(String(r || '').trim()); return m && m[1].trim() ? { n: m[1].trim().slice(0, 24), t: m[2] } : null; }   // 🏷️ 2026-12-17 태그 안 띄어쓰기도(「야 김최우제#왜 불러」 = 라이엇 API로 찾아짐 · 예전엔 묻지도 않고 못 찾음)
 function tnRidFind(t, rid) { const n = tnRidNorm(rid); for (const [k, p] of Object.entries(t.pts || {})) if (tnRidNorm(tnRidOf(k, p || {})) === n) return k; return null; }
 function tnAppByRid(rid) { const n = tnRidNorm(rid); return people(true).find(x => PKEY.test(x.key) && !tnIsX(x.key) && tnRidNorm(x.name + '#' + x.tag) === n) || null; }
@@ -2360,7 +2361,7 @@ function tnLinkUp(t, L) {
 //   한도 = 키 하나 1초 20 · 2분 100 → 보드가 2분 안 95번까지만(한 사람 = 계정 3 + 판 21 = 2분에 약 4명 · 80명 약 40분 · 두 단계: 티어 전원 먼저(80명 약 5분) → 판) · 429면 중계가 알려 준 초만큼 기다렸다 이어서
 //   이미 받은 사람(6시간 안)은 건너뜀 = 멈췄다 다시 눌러도 이어서 · 「모두 다시」 = 전부
 let RQ = { run: false, stage: 1, n1: 0, fail2: 0, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], msg: '' };
-const RQ_WIN = 121000, RQ_MAX = 95, RQ_FRESH = 6 * 3600e3;
+const RQ_WIN = 121000, RQ_MAX = 95, RQ_FRESH = 6 * 3600e3, RQ_NF_RETRY = 3600e3;   // 못 찾음 = 1시간 뒤 다시
 function rqPaint() {
   const el = $('tn-rq'); if (!el) return;
   if (RQ.run) { const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0;
@@ -2407,12 +2408,13 @@ function tnRiotUp(k, p, ri) {   // 라이엇 현재 티어 → 티어 칸(운영
 }
 function rqList(t, all) {
   const PP = t.pts || {}, now = Date.now();
-  return Object.keys(PP).filter(k => { const p = PP[k] || {}, rid = tnRidOf(k, p), ri = p.ri; if (!rid) return false; if (all || !ri) return true; if (tnRidNorm(ri.rid) !== tnRidNorm(rid)) return true; if (ri.nf) return false; return now - (Number(ri.at) || 0) > RQ_FRESH || !p.rg; });
+  return Object.keys(PP).filter(k => { const p = PP[k] || {}, rid = tnRidOf(k, p), ri = p.ri; if (!rid) return false; if (all || !ri) return true; if (tnRidNorm(ri.rid) !== tnRidNorm(rid)) return true; if (ri.nf) return now - (Number(ri.at) || 0) > RQ_NF_RETRY; return now - (Number(ri.at) || 0) > RQ_FRESH || !p.rg; });
 }
-async function rqRun(t, all) {
+async function rqRun(t, all, only) {   // only = [참가자 번호] = 그 사람만 처음부터(티어·레벨 → 최근 랭크 20판)
   // 2026-12-11 사장님: 두 단계 = ① 전원 티어·레벨(한 사람 3번 · 80명 약 5분) → 바로 팀 짜기 가능 ② 그 뒤 최근 랭크 20판(한 사람 21번 · 뒤에서 이어 받음)
+  if (RQ.run && only) return toast('라이엇 정보를 받는 중입니다 · 끝난 뒤 눌러 주세요', true);
   if (RQ.run) { RQ.gen++; RQ.run = false; RQ.wait = 0; RQ.msg = `멈췄습니다 · ${RQ.stage === 2 ? `티어는 다 받음 · 최근 판 ${RQ.done}/${RQ.tot}명` : `티어 ${RQ.done}/${RQ.tot}명`} · 다시 누르면 이어서`; rqPaint(); return; }
-  const tid = TSEL, list = rqList(t, all);
+  const tid = TSEL, list = only ? only.filter(k => (t.pts || {})[k] && tnRidOf(k, t.pts[k])) : rqList(t, all); if (only) all = true;
   if (!list.length) { RQ.msg = '새로 받을 사람이 없습니다 · 6시간 안에 받은 사람은 건너뜀(「모두 다시」로 전부)'; rqPaint(); return; }
   const gen = ++RQ.gen, now0 = Date.now(), PP0 = t.pts || {};
   const need1 = list.filter(k => { const p = PP0[k] || {}, ri = p.ri, rid = tnRidOf(k, p); return all || !ri || ri.nf || !ri.ap || tnRidNorm(ri.rid) !== tnRidNorm(rid) || now0 - (Number(ri.at) || 0) > RQ_FRESH; });
@@ -2466,7 +2468,7 @@ async function rqRun(t, all) {
   if (gen !== RQ.gen) return;
   const n1 = RQ.stage === 2 ? RQ.n1 : RQ.done;
   RQ.run = false; RQ.cur = ''; RQ.wait = 0;
-  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · 일부 실패 ${RQ.fail + RQ.fail2}명` : ''}`;
+  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + (only && only.length === 1 ? `${esc(tnPN(only[0], ((S.tn[tid] || {}).pts || {})[only[0]]))} · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · 일부 실패 ${RQ.fail + RQ.fail2}명` : ''}`;
   rqPaint(); await loadTour();
 }
 // 🔎 라이엇 정보 표시(참가자 표) — 판 수가 적으면 티어가 실력과 다를 수 있음 = 「판 적음」 · 레벨이 낮은데 티어가 높으면 「부계정?」(다른 계정이 본계정일 수 있음)
@@ -2480,10 +2482,12 @@ function tnRiFlags(p) {
   const rg = p.rg; if (rg && rg.n >= 5 && p.p1) { const e = Object.entries(rg.pos || {}).sort((a, b) => b[1] - a[1])[0]; if (e && e[0] !== p.p1 && e[1] / rg.n >= 0.5) f.pmis = e[0]; }
   return f;
 }
+function tnRiOne(k, p) { const rid = tnRidOf(k, p); return rid ? `<button class="ri-re" data-ta="priot1" data-k="${esc(k)}"${RQ.run ? ' disabled' : ''} title="${esc(rid)} · 이 사람만 라이엇 정보를 다시 받습니다(티어·레벨 → 최근 랭크 20판 · 약 30초 · 점수 잠금 중엔 티어 칸은 그대로)">라이엇 다시 받기</button>` : ''; }   // 🔁 2026-12-17 사장님: 「각 사람마다 각자 갱신」 = 이름 칸 아래(라이엇 칸은 좁아 줄이 늘어남)
 function tnRiHtml(k, p, dis) {
   const rid = tnRidOf(k, p), ri = p.ri;
   if (!rid) return '<span class="mute">아이디 없음</span>';
   if (!ri || tnRidNorm(ri.rid) !== tnRidNorm(rid)) return '<span class="mute">아직 안 받음</span>';
+  if (ri.nf && tnRidApp(k)) return `<div class="ri-nf"><b>라이엇 아이디를 못 찾음</b><span class="mute">앱 계정 ${esc(rid)}</span></div>`;
   if (ri.nf) return `<div class="ri-nf"><b>라이엇 아이디를 못 찾음</b><input class="in" data-rid="${esc(k)}" value="${esc(rid)}" placeholder="이름#태그" title="고쳐 쓰고 Enter · 다시 받기에 들어감"${dis}></div>`;
   const q = tnRiQ(ri), F = tnRiFlags(p), rg = p.rg, n = q ? (Number(q.w) || 0) + (Number(q.l) || 0) : 0;
   const REL = { many: ['판 많음', 'ok'], mid: ['보통', ''], few: ['판 적음', 'warn'] }[F.rel] || ['', ''];
@@ -2589,6 +2593,7 @@ function tnPtAct(b, t, a, k, teams) {
     const r = tnXUp(rid, null, null, PC.game === 'sr'); TPQ = '';
     return tnDo(() => api('PATCH', tnP(TSEL), r.up), `${r0.n}#${r0.t}님을 라이엇 아이디로 더했습니다 · 「라이엇 정보 받기」로 티어를 채웁니다`); }
   if (a === 'priot') return rqRun(t, false);
+  if (a === 'priot1') return k ? rqRun(t, true, [k]) : undefined;   // 🔁 그 사람만 다시 받기(점수 잠금과 상관없음 = 라이엇 정보만)
   if (a === 'priotall') { if (RQ.run) return; if (!confirm('참가자 전원의 라이엇 정보를 처음부터 다시 받을까요? (한 사람에 약 30초 · 80명이면 약 40분)')) return; return rqRun(t, true); }
   if (a === 'plink') { const L = tnLinkable(t); if (!L.length) return; if (!confirm(`${L.map(x => x.n).join(', ')}님이 앱에 들어와 기록 공개에 동의했습니다.\n라이엇 아이디로 넣은 참가자를 앱 계정으로 이을까요? (팀 명단·지명 기록도 같이 옮김)`)) return;
     return tnDo(async () => { await tnRatings(true); await api('PATCH', tnP(TSEL), tnLinkUp(t, L)); await logIt({ act: 'tpts', target: TSEL, name: t.name, reason: `앱 계정과 잇기 ${L.length}명` }); }, `${L.length}명을 앱 계정과 이었습니다`); }   // 다 찾았으면 붙여넣기 칸을 접음(표가 바로 보이게 · 결과 글은 남음)
