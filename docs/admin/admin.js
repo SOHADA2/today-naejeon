@@ -2127,7 +2127,7 @@ function tnPtsHtml(t, PC, EV) {
   const ridQ = tnRidSplit(TPQ) && !tnRidFind(t, TPQ) && !cand.some(x => tnRidNorm(x.name + '#' + x.tag) === tnRidNorm(TPQ)) ? tnRidSplit(TPQ) : null;
   const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="한 명 더하기 · 이름#태그 또는 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${ridQ ? `<button class="btn sm gold" data-ta="pxadd"${dis} title="앱 계정이 있으면 그 계정 · 없으면 라이엇 아이디로">＋ ${esc(ridQ.n)}<small>#${esc(ridQ.t)}</small> 참가자로</button>` : ''}${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length && !ridQ ? `<span class="mute">${/#/.test(TPQ) ? '「이름#태그」 모양으로 적어 주세요' : '앱 계정이 없으면 「이름#태그」로 적어 주세요'}</span>` : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
     + `<details class="tn-paste"${(TPASTE.open == null ? !Object.keys(t.pts || {}).length : TPASTE.open) ? ' open' : ''}><summary>신청 명단 붙여넣기</summary><p class="tn-help">디스코드·카톡에 모인 신청 글을 그대로 붙여 넣습니다 · 한 줄에 한 사람 「이름#태그」 · 「탑/정글」 같은 포지션 낱말이 있으면 이 대회 주·부 포지션으로 · 앱 계정이 있으면 그 계정으로 · 없으면 라이엇 아이디로 넣습니다(앱이 없어도 참가자가 됨)</p>`
-    + `<textarea id="tn-paste" class="in" rows="5" placeholder="예)\n1. 테스터#KR1 정글/미드\n2. 열여섯글자이름 탑"${dis}>${esc(TPASTE.txt || '')}</textarea><div class="row"><button class="btn sm gold" data-ta="ppaste"${dis}>명단으로 참가자 더하기</button></div></details>${TPASTE.msg ? `<p class="tn-help tn-pmsg">${TPASTE.msg}</p>` : ''}`;
+    + `<textarea id="tn-paste" class="in" rows="5" placeholder="예)\n1. 테스터#KR1 정글/미드\n2. 열여섯글자이름 탑"${dis}>${esc(TPASTE.txt || '')}</textarea><div class="row"><button class="btn sm gold" data-ta="ppaste"${dis}>명단으로 참가자 더하기</button></div></details>${TPASTE.msg ? `<p class="tn-help tn-pmsg">${TPASTE.msg}</p>` : ''}` + tnMemHtml(t, dis);
   const known = rows.filter(r => r.v != null).length;
   // 🔎 2026-12-08 표 안에서 찾기·거르기(사장님: 많은 인원 관리) — 다시 그리지 않고 줄만 숨김(입력 중인 칸을 안 건드림) · 고른 거르기는 다시 그려도 유지
   const hasTm = !IHp && tnTeams(t).length > 0, fl = (k, p, v) => { const F = tnRiFlags(p); return [v == null ? 'need' : '', sr && !p.p1 && !tnAccPos(k).p1 ? 'nopos' : '', hasTm && !teamOf[k] ? 'noteam' : '', p.ri && p.ri.nf ? 'nf' : '', F.rel === 'few' ? 'few' : '', F.smurf ? 'smurf' : '', tnIsX(k) ? 'xid' : '', ttCan(k) ? 'oc' : ''].filter(Boolean).join(' '); };
@@ -2151,7 +2151,7 @@ function tnPtsHtml(t, PC, EV) {
   const intro = `<details class="sec card tn-intro"${introOpen ? ' open' : ''}><summary><h3>참가 접수는 무엇을 하는 단계인가요?</h3><small>${introOpen ? '접기' : '설명 보기'}</small></summary>`
     + `<p>이 대회에 나올 사람을 모아 한 명씩 <b>대회 점수</b>(실력 점수)를 매기는 곳입니다. ${IHp ? '운영 내전은 <b>여기 넣은 사람으로 판마다 팀을 짭니다</b>(2명 이상 필요).' : '이 점수는 다음 단계 「팀 구성」에서 <b>팀마다 합계</b>로 보이고, 팀끼리 실력 차이가 크면 알려 주고, 「자동 배치」로 팀을 고르게 짜는 데 씁니다.'} 점수는 선수 앱·대회 페이지에는 나오지 않습니다.</p>`
     + (IHp ? '' : `<div class="two"><div><b>이럴 때 쓰세요</b>신청을 받아 운영진이 팀을 새로 짤 때 · 팀끼리 실력을 비슷하게 맞추고 싶을 때</div><div class="skip"><b>건너뛰어도 됩니다</b>팀이 이미 정해져 왔으면 비워 두고 아래 「다음」 → 「팀 구성」에서 바로 팀에 넣으면 됩니다</div></div>`)
-    + `<ol><li><b>사람 더하기</b> · 「신청 명단 붙여넣기」(디스코드·카톡 신청 글 그대로 · 「이름#태그」) 또는 한 명씩 · 앱이 없어도 라이엇 아이디로 참가자가 됩니다</li>`
+    + `<ol><li><b>사람 더하기</b> · 「신청 명단 붙여넣기」(디스코드·카톡 신청 글 그대로 · 「이름#태그」) · 「회원 불러오기」(입장 코드로 들어온 회원 중 골라서) · 또는 한 명씩 · 앱이 없어도 라이엇 아이디로 참가자가 됩니다</li>`
     + `<li><b>라이엇 정보 받기</b> · 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·많이 한 챔피언)을 받아 티어를 채웁니다 · 판 적음·부계정?·아이디 못 찾음은 표에 표시</li>`
     + (sr ? `<li><b>포지션</b> · 주·부 포지션 · 주 포지션은 팀 구성에서 라인 칸에 저절로 들어가고 롤 로비 라인 선택에도 쓰입니다</li>` : '')
     + `<li><b>점수 확정</b> · 다 넣었으면 아래 「점수 계산 방법」 칸의 「점수 확정」(계산 방법은 그대로 둬도 됩니다 · 확정하면 실수로 바뀌지 않게 잠김 · <b>대회를 시작하면 저절로 확정</b>)</li></ol></details>`;
@@ -2227,7 +2227,9 @@ function tnPtsInit(box, t) {
     tnDo(() => api('PATCH', tnP(TSEL), up), '아이디를 고쳤습니다 · 「라이엇 정보 받기」로 다시 받습니다'); }; });
   { const fq = $('tn-pfq'); if (fq) fq.oninput = () => { TPFQ = fq.value; tnPfApply(); };
     box.querySelectorAll('[data-pfl]').forEach(b => b.onclick = () => { TPFL = b.dataset.pfl; box.querySelectorAll('[data-pfl]').forEach(x => x.classList.toggle('on', x === b)); tnPfApply(); });
-    box.querySelectorAll('details.tn-paste > summary').forEach(sm => { sm.onclick = () => { TPASTE.open = !sm.parentNode.open; }; });
+    box.querySelectorAll('details.tn-paste:not(.tn-mimp) > summary').forEach(sm => { sm.onclick = () => { TPASTE.open = !sm.parentNode.open; }; });
+    box.querySelectorAll('details.tn-mimp > summary').forEach(sm => { sm.onclick = () => { TPMEM.open = !sm.parentNode.open; }; });
+    box.querySelectorAll('[data-pmem]').forEach(el => el.onchange = () => { if (el.checked) TPMEM.sel.add(el.dataset.pmem); else TPMEM.sel.delete(el.dataset.pmem); tnMemPaint(el.closest('details')); });
     box.querySelectorAll('details.tn-qh > summary').forEach(sm => { sm.onclick = () => { TQH = !sm.parentNode.open; }; }); box.querySelectorAll('details.tn-qh').forEach(d => { d.open = !!TQH; });
     box.querySelectorAll('details.tn-intro > summary').forEach(sm => { sm.onclick = () => { const d = sm.parentNode; TINTRO = !d.open; const x = sm.querySelector('small'); if (x) x.textContent = TINTRO ? '접기' : '설명 보기'; }; });   // ⚠️ toggle 이벤트는 처음 펼쳐진 채로 그려질 때도 와서 안 씀
     tnPfApply(); }
@@ -2248,6 +2250,38 @@ function tnPtsInit(box, t) {
   box.querySelectorAll('[data-pc]').forEach(el => el.onchange = () => { if (lock) return; const f = el.dataset.pc; let v = el.value.trim() === '' ? null : Number(el.value);
     if (v != null && !isFinite(v)) return; if (f === 'hi' && v != null) v = Math.max(0, Math.min(100, v)) / 100; if (f === 'cap' && v != null) v = v > 0 ? Math.round(v) : null; if ((f === 'sub' || f === 'exp' || f === 'off') && v != null) v = Math.max(-30, Math.min(0, Math.round(v))); if (['hiMax', 'hiMin', 'selfW'].includes(f) && v != null) v = Math.max(0, Math.min(100, v)) / 100; if (f === 'hiK' && v != null) v = Math.max(1, Math.min(200, Math.round(v))); if (f === 'decN' && v != null) v = Math.max(0, Math.min(500, Math.round(v))); if (f === 'flexAdj' && v != null) v = Math.max(-16, Math.min(0, Math.round(v))); if (f === 'evDays' && v != null) v = Math.max(1, Math.min(365, Math.round(v))); if (f === 'hiFew' && v != null) v = Math.max(0, Math.min(100, v)) / 100; if (f === 'fewN' && v != null) v = Math.max(0, Math.min(200, Math.round(v))); if (f === 'tw' && v != null) v = Math.max(1, Math.min(3, Math.round(v * 10) / 10));
     tnDo(() => api('PUT', tnP(TSEL, `pcfg/${f}`), v)); });
+}
+// 📥 2026-12-17 회원 불러오기(사장님: 「초대는 됐지만 대회엔 안 나오는 사람도 있으니 골라서」) — 이 서버 회원(입장 코드를 쓴 사람 · 이용 기간 남음) 중 아직 이 대회 참가자가 아닌 사람 → 골라서 참가자로
+//   기본은 아무도 안 고름 · 기록 공개 동의 전이면 못 고름(팀에 못 넣음) · 이름 옆 = 남은 기간 · 코드 메모(「DM 보냄 @아이디」 등)
+let TPMEM = { open: false, sel: new Set() };
+function tnMemList(t) {
+  if (!COMM) return null;
+  const now = Date.now(), PP = t.pts || {}, codeOf = {}, L = []; let gone = 0;
+  for (const p of Object.values(S.passes || {})) if (p && p.u) codeOf[p.u] = p;
+  for (const [k, m] of Object.entries(S.members || {})) {
+    if (!m || m.st !== 'ok' || !PKEY.test(k) || PP[k]) continue;
+    const n = memName(k, m); if (/#/.test(n) && tnRidFind(t, n)) continue;   // 라이엇 아이디로 이미 넣은 사람
+    if (m.exp && m.exp <= now) { gone++; continue; }
+    const ps = codeOf[k];
+    L.push({ k, n, pub: ((S.accounts || {})[k] || {}).pub > 0, exp: m.exp || 0, at: m.at || 0, memo: (ps && ps.memo) || m.memo || '' });
+  }
+  L.sort((a, b) => (b.pub - a.pub) || (b.at - a.at));
+  for (const k of [...TPMEM.sel]) if (!L.some(x => x.k === k && x.pub)) TPMEM.sel.delete(k);
+  return { L, gone };
+}
+function tnMemHtml(t, dis) {
+  const R = tnMemList(t); if (!R || (!R.L.length && !R.gone)) return '';
+  const ok = R.L.filter(x => x.pub).length, all = ok && TPMEM.sel.size === ok;
+  const rows = R.L.map(x => `<label class="tn-mrow${x.pub ? '' : ' off'}"><input type="checkbox" data-pmem="${esc(x.k)}"${x.pub && TPMEM.sel.has(x.k) ? ' checked' : ''}${x.pub ? dis : ' disabled'}><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.exp ? `${Math.ceil((x.exp - Date.now()) / 86400e3)}일 남음` : '기간 없음'}${x.memo ? ' · ' + esc(x.memo) : ''}</small>${x.pub ? '' : '<span class="tag gold">기록 공개 동의 전</span>'}</label>`).join('');
+  return `<details class="tn-paste tn-mimp"${TPMEM.open ? ' open' : ''}><summary>회원 불러오기 <small>${R.L.length}명 · 아직 참가자 아님</small></summary>`
+    + `<p class="tn-help">입장 코드를 써서 이 서버 회원이 된 사람 중 아직 이 대회 참가자가 아닌 사람입니다 · 나올 사람만 골라 넣습니다${R.gone ? ` · 이용 기간이 끝난 ${R.gone}명은 뺐습니다` : ''}</p>`
+    + (R.L.length ? `<div class="tn-mlist">${rows}</div><div class="row"><button class="btn sm" data-ta="pmemall"${ok ? dis : ' disabled'}>${all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`}</button> <button class="btn sm gold" data-ta="pmem"${TPMEM.sel.size ? dis : ' disabled'}>고른 ${TPMEM.sel.size}명 참가자로</button></div>` : '<p class="tn-help">새로 넣을 회원이 없습니다</p>')
+    + '</details>';
+}
+function tnMemPaint(box) {
+  const cs = [...box.querySelectorAll('[data-pmem]')].filter(c => !c.disabled || TPMEM.sel.has(c.dataset.pmem)), ok = cs.length, all = ok && TPMEM.sel.size === ok;
+  const g = box.querySelector('[data-ta="pmem"]'); if (g) { g.disabled = !TPMEM.sel.size; g.textContent = `고른 ${TPMEM.sel.size}명 참가자로`; }
+  const a = box.querySelector('[data-ta="pmemall"]'); if (a) a.textContent = all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`;
 }
 // 📋 v0.1.353 신청 명단 붙여넣기 — 줄마다 「이름#태그」(없으면 이름만) · 번호·기호 떼고 · 포지션 낱말(탑·정글·미드·원딜·서폿 등) = 나온 순서대로 주·부
 let TPASTE = { txt: '', msg: '', open: null };   // 🫧 2026-12-15 null = 참가자가 없을 때만 펼침(사장님: 빈 공간·비율 — 붙여넣기 칸이 표를 아래로 밀어냄)   // 🪪 2026-12-11 처음엔 펼쳐 둠(접수 = 붙여넣기가 기본)
@@ -2526,9 +2560,17 @@ function tnTraitsHtml(tm, t, PC, EV, POTS) {
 }
 function tnPtAct(b, t, a, k, teams) {
   const PP = t.pts || {}, PC = TNC.ptCfg(t), lock = !!(t.pcfg && t.pcfg.lock);
-  if (lock && /^(padd|pxadd|plink|pdel|pteams|pgame|pdef|pcap|pfill)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
+  if (lock && /^(padd|pxadd|plink|pdel|pteams|pgame|pdef|pcap|pfill|pmem|pmemall)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
   if (a === 'padd') { const acc = (S.accounts || {})[k] || {}, ap = tnAccPos(k); TPQ = '';
     return tnDo(async () => { await tnRatings(true); const ar = tnAppRank(k), up = { [`pts/${k}/n`]: acc.name || '?', [`pts/${k}/xn`]: acc.name || '?' };   /* xn = 이름(n은 랭크 판 수로 덮임) */ if (PC.game === 'sr') { if (ap.p1) up[`pts/${k}/p1`] = ap.p1; if (ap.p2) up[`pts/${k}/p2`] = ap.p2; } if (ar) Object.assign(up, tnRankUp(k, ar)); await api('PATCH', tnP(TSEL), up); }, `${acc.name || '?'}님을 참가자로 더했습니다`); }
+  if (a === 'pmemall') { const box = b.closest('details'), cs = [...box.querySelectorAll('[data-pmem]:not(:disabled)')], all = cs.length && cs.every(c => c.checked);
+    for (const c of cs) { c.checked = !all; if (all) TPMEM.sel.delete(c.dataset.pmem); else TPMEM.sel.add(c.dataset.pmem); } tnMemPaint(box); return; }
+  if (a === 'pmem') { const ks = [...TPMEM.sel].filter(x => !PP[x] && PKEY.test(x) && (((S.accounts || {})[x] || {}).pub > 0)); if (!ks.length) return;
+    return tnDo(async () => { await tnRatings(true); const up = {};
+      for (const k2 of ks) { const acc = (S.accounts || {})[k2] || {}, ap = tnAccPos(k2), ar = tnAppRank(k2), nm = acc.name || memName(k2, (S.members || {})[k2]).split('#')[0];
+        up[`pts/${k2}/n`] = nm; up[`pts/${k2}/xn`] = nm; if (PC.game === 'sr') { if (ap.p1) up[`pts/${k2}/p1`] = ap.p1; if (ap.p2) up[`pts/${k2}/p2`] = ap.p2; } if (ar) Object.assign(up, tnRankUp(k2, ar)); }
+      await api('PATCH', tnP(TSEL), up); TPMEM.sel.clear();
+      await logIt({ act: 'tpts', target: TSEL, name: t.name, reason: `회원 불러오기 ${ks.length}명` }); }, `회원 ${ks.length}명을 참가자로 더했습니다`); }
   if (a === 'ppaste') { const txt = ($('tn-paste') || {}).value || ''; TPASTE.txt = txt; TPASTE.open = true;
     const P = tnPasteParse(txt), EV = tnEvs(t) || {}; if (!P.lines) return toast('붙여 넣은 줄이 없습니다', true);
     return tnDo(async () => { await tnRatings(true); const up = {}; let n = 0;
