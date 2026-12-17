@@ -2261,9 +2261,10 @@ function tnMemList(t) {
   for (const [k, m] of Object.entries(S.members || {})) {
     if (!m || m.st !== 'ok' || !PKEY.test(k) || PP[k]) continue;
     const n = memName(k, m); if (/#/.test(n) && tnRidFind(t, n)) continue;   // 라이엇 아이디로 이미 넣은 사람
-    if (m.exp && m.exp <= now) { gone++; continue; }
+    const end = !!(m.exp && m.exp <= now);
+    if (end && S.gate && S.gate.on === true) { gone++; continue; }   // 🛂 2026-12-17 기간 끝 = 「입장 코드로만 참가」가 켜져 있을 때만 뺌(꺼져 있으면 참가는 되니 목록에 「기간 끝」으로 · 리허설 서헬몬·웅다이)
     const ps = codeOf[k];
-    L.push({ k, n, pub: ((S.accounts || {})[k] || {}).pub > 0, exp: m.exp || 0, at: m.at || 0, memo: (ps && ps.memo) || m.memo || '' });
+    L.push({ k, n, end, pub: ((S.accounts || {})[k] || {}).pub > 0, exp: m.exp || 0, at: m.at || 0, memo: (ps && ps.memo) || m.memo || '' });
   }
   L.sort((a, b) => (b.pub - a.pub) || (b.at - a.at));
   for (const k of [...TPMEM.sel]) if (!L.some(x => x.k === k && x.pub)) TPMEM.sel.delete(k);
@@ -2272,7 +2273,7 @@ function tnMemList(t) {
 function tnMemHtml(t, dis) {
   const R = tnMemList(t); if (!R || (!R.L.length && !R.gone)) return '';
   const ok = R.L.filter(x => x.pub).length, all = ok && TPMEM.sel.size === ok;
-  const rows = R.L.map(x => `<label class="tn-mrow${x.pub ? '' : ' off'}"><input type="checkbox" data-pmem="${esc(x.k)}"${x.pub && TPMEM.sel.has(x.k) ? ' checked' : ''}${x.pub ? dis : ' disabled'}><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.exp ? `${Math.ceil((x.exp - Date.now()) / 86400e3)}일 남음` : '기간 없음'}${x.memo ? ' · ' + esc(x.memo) : ''}</small>${x.pub ? '' : '<span class="tag gold">기록 공개 동의 전</span>'}</label>`).join('');
+  const rows = R.L.map(x => `<label class="tn-mrow${x.pub ? '' : ' off'}"><input type="checkbox" data-pmem="${esc(x.k)}"${x.pub && TPMEM.sel.has(x.k) ? ' checked' : ''}${x.pub ? dis : ' disabled'}><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.end ? '이용 기간 끝 · 참가는 됨' : x.exp ? `${Math.ceil((x.exp - Date.now()) / 86400e3)}일 남음` : '기간 없음'}${x.memo ? ' · ' + esc(x.memo) : ''}</small>${x.pub ? '' : '<span class="tag gold">기록 공개 동의 전</span>'}</label>`).join('');
   return `<details class="tn-paste tn-mimp"${TPMEM.open ? ' open' : ''}><summary>회원 불러오기 <small>${R.L.length}명 · 아직 참가자 아님</small></summary>`
     + `<p class="tn-help">입장 코드를 써서 이 서버 회원이 된 사람 중 아직 이 대회 참가자가 아닌 사람입니다 · 나올 사람만 골라 넣습니다${R.gone ? ` · 이용 기간이 끝난 ${R.gone}명은 뺐습니다` : ''}</p>`
     + (R.L.length ? `<div class="tn-mlist">${rows}</div><div class="row"><button class="btn sm" data-ta="pmemall"${ok ? dis : ' disabled'}>${all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`}</button> <button class="btn sm gold" data-ta="pmem"${TPMEM.sel.size ? dis : ' disabled'}>고른 ${TPMEM.sel.size}명 참가자로</button></div>` : '<p class="tn-help">새로 넣을 회원이 없습니다</p>')
