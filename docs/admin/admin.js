@@ -1655,16 +1655,16 @@ function tnPdHtml(t, PC, EV) {
   const poolH = `<div class="pd-pool"><div class="ph"><b>남은 선수 <em>${pool.length}</em></b><input id="pd-q" class="in" placeholder="이름 찾기" value="${esc(PDS.q)}" autocomplete="off"></div>`
     + (sr ? `<div class="tn-seg pd-pf">${posChip('', '전체')}${TNC.POS.map(x => posChip(x, TNC.POS_KO[x])).join('')}</div>` : '')
     + (window.TT ? (() => { const nOc = pool.filter(x => ttCan(x.k)).length, nNo = pool.filter(x => !ttOf(x.k)).length;
-        return `<div class="pd-oc"><button class="pd-ocb${PDS.oc ? ' on' : ''}" data-pdoc title="메인·서브 오더 배지를 단 선수만">${window.TT.icon('oc')}오더 가능만 <em>${nOc}</em></button>${nNo ? `<small title="팀 플레이 유형 테스트를 아직 안 한 선수 · 초대장·앱 설정에서 할 수 있습니다">유형 없음 ${nNo}명</small>` : ''}</div>`; })() : '')
+        return `<div class="pd-oc"><button class="pd-ocb${PDS.oc ? ' on' : ''}" data-pdoc title="메인·서브 오더 태그를 단 선수만">${window.TT.icon('oc')}오더 가능만 <em>${nOc}</em></button>${nNo ? `<small title="케미태그 테스트를 아직 안 한 선수 · 초대장·앱 설정에서 할 수 있습니다">케미태그 없음 ${nNo}명</small>` : ''}</div>`; })() : '')
     + `<div class="pd-list" id="pd-list">${pool.map(x => { const h = hint(x), o = over(x);
         return `<button class="pd-p${PDS.sel === x.k ? ' sel' : ''}${h || o || !x.pub ? ' dim' : ''}" data-pk2="${esc(x.k)}" data-pos="${esc([x.p.p1, x.p.p2].filter(Boolean).join(' '))}" data-oc="${ttCan(x.k) ? 1 : ''}" data-q="${esc(String(x.n).toLowerCase().replace(/\s/g, ''))}" title="${!x.pub ? '아직 「내전 기록 공개」에 동의하지 않아 팀에 넣을 수 없습니다' : h ? '이 팀은 이 선수의 주·부 포지션이 이미 찼습니다(넣을 수는 있음 · 라인은 팀 구성에서)' : o ? `이 팀 점수 상한(${capPts})을 넘습니다` : ''}"><b>${ttMini(x.k)}${pdNm(x.n)}</b><span class="tr">${esc(tierTx(x.p))}</span>${sr ? `<span class="ps">${x.p.p1 ? TNC.POS_KO[x.p.p1] : '—'}${x.p.p2 ? ' · ' + TNC.POS_KO[x.p.p2] : ''}</span>` : ''}<em>${x.v == null ? '?' : x.v}</em></button>`; }).join('') || '<div class="empty">남은 참가자가 없습니다</div>'}</div>`
-    + (ST.done || !PDS.sel || !window.TT ? '' : (() => { const x = pool.find(y => y.k === PDS.sel), c = x && ttCard(x.k, x.n); return `<div class="pd-tt${c ? '' : ' none'}">${c || '팀 플레이 유형 테스트를 아직 안 한 선수입니다'}</div>`; })())
+    + (ST.done || !PDS.sel || !window.TT ? '' : (() => { const x = pool.find(y => y.k === PDS.sel), c = x && ttCard(x.k, x.n); return `<div class="pd-tt${c ? '' : ' none'}">${c || '케미태그 테스트를 아직 안 한 선수입니다'}</div>`; })())
     + (ST.done ? '' : `<div class="pd-pick">${PDS.sel ? (() => { const x = pool.find(y => y.k === PDS.sel), L = sr && curTm ? TNC.pdLane(curTm, x.p, PP) : null; return `<span><b>${pdNm(x.n)}</b> → ${esc(curTm.name || '')}${L ? ` · ${TNC.POS_KO[L]}` : ''}</span><button class="btn gold" data-pd="pick">지명 확정 <small>Enter</small></button>`; })() : '<span class="mute">선수를 누른 뒤 「지명 확정」(또는 Enter)</span>'}</div>`) + '</div>';
   const R = Math.max(1, Math.min(6, Math.floor(Number(pd.rounds) || 4)));
   const cards = (pd.ord || []).filter(id => byId[id]).map(id => { const tm = Object.assign({ id }, byId[id]), c = pdCap(tm), mine = ST.picks.filter(p => p.tm === id), other = Object.entries(tm.mem || {}).filter(([k, m]) => m && m.r !== 'cap' && !mine.find(p => p.k === k)), sum = TNC.teamPts(tm, t, EV).sum;
     const row = (lab, n, pos, cls, k) => `<li class="${cls || ''}"><i>${lab}</i><b>${k ? ttMini(k) : ''}${n}</b>${pos ? `<small>${TNC.POS_KO[pos] || ''}</small>` : ''}</li>`;
     const ks = [c && c.k, ...mine.map(p => p.k), ...other.map(([k]) => k)].filter(Boolean), nOc = ks.filter(ttCan).length, nNo = ks.filter(k => !ttOf(k)).length;
-    const ocx = window.TT ? `<span class="pd-ocx${nOc ? '' : ' no'}" title="${nOc ? `오더 가능한 선수 ${nOc}명` : '메인·서브 오더 배지를 단 선수가 없습니다'}${nNo ? ` · 유형 테스트 안 한 선수 ${nNo}명` : ''}">${nOc ? window.TT.icon('oc') + nOc : '오더 없음'}</span>` : '';
+    const ocx = window.TT ? `<span class="pd-ocx${nOc ? '' : ' no'}" title="${nOc ? `오더 가능한 선수 ${nOc}명` : '메인·서브 오더 태그를 단 선수가 없습니다'}${nNo ? ` · 케미태그 없는 선수 ${nNo}명` : ''}">${nOc ? window.TT.icon('oc') + nOc : '오더 없음'}</span>` : '';
     return `<div class="pd-team${cur && cur.tm === id ? ' on' : ''}" style="--h:${tnHue(t, id)}"><div class="top">${emb(tm)}<b>${esc(tm.name)}</b>${ocx}<span class="pt">${sum}${capPts ? `<small>/${capPts}</small>` : ''}</span></div><ul>`
       + row('♛', c ? pdNm(c.n) : '—', c && (c.pos || (PP[c.k] || {}).p1), 'cap', c && c.k)
       + mine.map(p => row(String(ST.picks.indexOf(p) + 1), pdNm(p.n), p.pos, '', p.k)).join('')
@@ -2554,7 +2554,7 @@ function tnTraitsHtml(tm, t, PC, EV, POTS) {
   let rw = 0, rn = 0; for (const k of mem) { const g = PP[k] && PP[k].rg; if (g && g.n) { rw += g.w; rn += g.n; } }
   const potRow = Object.keys(PP).length ? `<span class="tn-potrow" title="이 팀 선수의 실력 묶음 · 묶음마다 한 명이면 고르게">${Array.from({ length: TNC.MAIN_MAX }, (_, i) => i + 1).map(g => `<i class="p${g}${cnt[g] > 1 ? ' dup' : cnt[g] ? ' on' : ''}" title="${g}묶음${cnt[g] > 1 ? ' · ' + cnt[g] + '명(겹침)' : cnt[g] ? '' : ' · 없음'}">${g}</i>`).join('')}</span>` : '';
   const nOc = mem.filter(ttCan).length, nTt = mem.filter(k => ttOf(k)).length;   // 🧩 오더 가능(메인·서브 오더 배지) 수 · 유형을 아는 선수가 있을 때만
-  const ocChip = window.TT && nTt ? (nOc ? `<em class="oc" title="메인·서브 오더 배지를 단 선수">${window.TT.icon('oc')}오더 ${nOc}</em>` : `<em class="warn" title="메인·서브 오더 배지를 단 선수가 없습니다${nTt < mem.length ? ` · 유형 테스트 안 한 선수 ${mem.length - nTt}명` : ''}">오더 없음</em>`) : '';
+  const ocChip = window.TT && nTt ? (nOc ? `<em class="oc" title="메인·서브 오더 태그를 단 선수">${window.TT.icon('oc')}오더 ${nOc}</em>` : `<em class="warn" title="메인·서브 오더 태그를 단 선수가 없습니다${nTt < mem.length ? ` · 케미태그 없는 선수 ${mem.length - nTt}명` : ''}">오더 없음</em>`) : '';
   const chips = [ocChip, few ? `<em class="warn" title="이번 시즌 랭크 판이 적은 선수 · 티어가 실력과 다를 수 있음">판 적음 ${few}</em>` : '', smurf ? `<em class="bad" title="레벨이 낮은데 티어가 높은 선수">부계정? ${smurf}</em>` : '', rn >= 20 ? `<em title="이 팀 선수들의 최근 랭크 ${rn}판(참고)">최근 랭크 ${Math.round(rw / rn * 100)}%</em>` : ''].filter(Boolean).join('');
   return `<div class="tn-traits">${potRow}${chips}<input class="in tn-note" data-tnote="${esc(tm.id)}" maxlength="60" placeholder="팀 메모 · 특징·주의할 점" value="${esc(tm.note || '')}"></div>`;
 }
@@ -2788,7 +2788,7 @@ async function openPerson(key) {
       <dt>지금 있는 방</dt><dd>${room ? esc(room.name) : '—'}</dd>
       <dt>계정 번호</dt><dd class="mute">${esc(key)}</dd>
       <dt>기록</dt><dd id="pn-games" class="mute">불러오는 중…</dd></dl>
-    ${window.TT ? `<div class="box pn-tt"><h4>팀 플레이 유형</h4>${ttCard(key, x.name) || '<div class="mute">아직 테스트를 안 했습니다 · 초대장이나 앱 설정 → 계정에서 할 수 있습니다</div>'}</div>` : ''}
+    ${window.TT ? `<div class="box pn-tt"><h4>케미태그</h4>${ttCard(key, x.name) || '<div class="mute">아직 테스트를 안 했습니다 · 초대장이나 앱 설정 → 계정에서 할 수 있습니다</div>'}</div>` : ''}
     ${banOn(b) ? `<div class="box banbox"><h4>정지 중 · ${until(b)}</h4><div class="mute">사유 · ${esc(b.reason || '—')} · ${esc(b.by || '')} ${fmt(b.at || 0)}</div><div class="row" style="margin-top:10px"><button class="btn" data-unban="${esc(key)}">정지 해제</button></div></div>`
       : `<div class="box banbox"><h4>정지하기</h4>
         <div class="row"><select id="ban-d"><option value="1">1일</option><option value="3" selected>3일</option><option value="7">7일</option><option value="30">30일</option><option value="0">영구</option></select><span class="mute">정지하면 있던 방에서 바로 내보냅니다 · 기간이 끝나면 저절로 풀립니다</span></div>

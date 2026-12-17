@@ -33,6 +33,17 @@
     { k: 'mic', q: '내전 날, 디스코드 음성 채널에 들어갔다', o: [['y', '마이크를 켜고 같이 이야기한다'], ['n', '듣기만 하고 채팅과 핑으로 답한다']] },
   ];
   const AX = [['L', '리드', 'F', '팔로우', '콜'], ['C', '캐리', 'A', '어시스트', '역할'], ['S', '세이프', 'R', '리스크', '플레이'], ['M', '무드', 'Q', '콰이엇', '소통']];
+  // 🧩 2026-12-17 결과 화면 = 축마다 「게임에서 어떻게 움직이는지」(사장님: 캐릭터 작게 · 성향 특성이 확실히 드러나게) · [한 줄, 설명]
+  const TRAIT = {
+    L: ['콜을 먼저 냅니다', '싸움과 오브젝트 타이밍을 먼저 정하고, 모일 곳에 핑을 찍습니다'],
+    F: ['콜에 빠르게 맞춥니다', '정해진 콜을 믿고 따라가며, 맡은 자리에서 할 일을 해냅니다'],
+    C: ['직접 끝내려 합니다', '킬과 피해량으로 판을 가져오고, 성장 자원을 먼저 챙깁니다'],
+    A: ['팀원을 키웁니다', '보호막·시야·합류로 팀원이 잘하게 만들고, 그걸로 이깁니다'],
+    S: ['기회를 기다립니다', '무리하지 않고 시야와 거리를 지키다가 상대 실수를 잡습니다'],
+    R: ['먼저 걸어 봅니다', '흐름이 막히면 과감한 진입이나 스틸로 판을 흔듭니다'],
+    M: ['분위기를 띄웁니다', '음성으로 말을 자주 건네고, 실수가 나와도 팀을 다독입니다'],
+    Q: ['말보다 핑입니다', '말수는 적고, 핑과 플레이로 필요한 정보만 전합니다'],
+  };
   const AXMAX = AX.map((_, x) => Q.filter(q => q.x === x).reduce((s, q) => s + (q.w || 1), 0));   // 축마다 5
   const TYPES = {
     LCSM: ['총사령관', '판을 짜고, 말로 이끌고, 마무리까지 직접 한다'],
@@ -57,7 +68,7 @@
   const MO = { LCSM: 'cmd', LCSQ: 'nod', LCRM: 'dash', LCRQ: 'pounce', LASM: 'sway', LASQ: 'ponder', LARM: 'charge', LARQ: 'walk',
     FCSM: 'wave', FCSQ: 'breathe', FCRM: 'jump', FCRQ: 'sneak', FASM: 'bounce', FASQ: 'stomp', FARM: 'dive', FARQ: 'plop' };
   let IMG = 'img/tt/';
-  const pic = t => `${IMG}${t}.png`;
+  const pic = t => `${IMG}${t}.png?v=2`;   // ?v = 그림을 바꿀 때 올림(2026-12-17 소품 그림 = 2)
   // 배지 14개 · 순서 = 우선순위(추천이 5개를 넘으면 앞에서부터) · g = 묶음 · 같은 x끼리는 함께 못 고름 · d = 팀장이 보는 설명
   // 🎯 2026-12-13 사장님: 배지는 이름 옆 장식이 아니라 「팀장이 누구를 고를지」 정보 · 특히 팀장이 오더를 못 하면 오더 가능한 사람을 고르게
   //   → 오더 묶음은 꼭 하나(뺄 수 없음 · 바꾸기만) · 팀장 카드에 맨 앞 크게 · 배지마다 모양이 다른 그림(ICO)
@@ -126,8 +137,8 @@
     let i = 0; while (i < Q.length && ans[i] != null) i++;
     let res = null, picked = null;
     const keep = () => { if (o.resume) ss.set(o.resume, { ans }); };
-    const box = document.createElement('div'); box.id = 'tt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '팀 플레이 유형 테스트');
-    box.innerHTML = `<div class="tt-in"><div class="tt-top"><b>팀 플레이 유형</b><span class="tt-n" id="tt-n"></span><button class="tt-x" id="tt-x" type="button">${o.resume ? '잠시 닫기' : '닫기'}</button></div>
+    const box = document.createElement('div'); box.id = 'tt'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '케미태그 테스트');
+    box.innerHTML = `<div class="tt-in"><div class="tt-top"><b>케미태그</b><span class="tt-n" id="tt-n"></span><button class="tt-x" id="tt-x" type="button">${o.resume ? '잠시 닫기' : '닫기'}</button></div>
       <div class="tt-bar"><i id="tt-bar"></i></div><div class="tt-body" id="tt-body"></div></div>`;
     document.body.appendChild(box); document.documentElement.classList.add('tt-lock');
     const $ = id => box.querySelector('#' + id), body = $('tt-body'), TOTAL = Q.length;
@@ -158,16 +169,19 @@
       if (!res) { res = result(ans); picked = new Set(res.rec); }
       prog();
       const [nm, line] = TYPES[res.t], call = res.t[0];
-      body.innerHTML = `<section class="tt-card tt-res"><div class="tt-qn">나의 팀 플레이 유형</div>
+      body.innerHTML = `<section class="tt-card tt-res"><div class="tt-qn">나의 케미태그</div>
         <div class="tt-hero"><div class="tt-ch m-${MO[res.t]}"><img src="${pic(res.t)}" alt=""></div><div class="tt-hx">
-        <div class="tt-code">${[...res.t].map((ch, k) => { const first = ch === AX[k][0], pc = first ? res.p[k] : 100 - res.p[k];
-          return `<div class="tt-l" style="--i:${k}"><b>${ch}</b><small>${esc(AX[k][first ? 1 : 3])} ${pc}%</small></div>`; }).join('')}</div>
+        <div class="tt-cd">${[...res.t].map(ch => `<b>${ch}</b>`).join('')}</div>
         <h2 class="tt-nm">${esc(nm)}</h2><p class="tt-line">${esc(line)}</p></div></div>
-        <div class="tt-ax">${AX.map((a, k) => `<div class="tt-axr"><span${res.p[k] * 2 > 100 ? ' class="on"' : ''}>${esc(a[1])}</span><i><em style="${res.p[k] * 2 >= 100 ? `left:0;width:${res.p[k]}%` : `right:0;left:auto;width:${100 - res.p[k]}%;transform-origin:right`}"></em></i><span${res.p[k] * 2 < 100 ? ' class="on"' : ''}>${esc(a[3])}</span></div>`).join('')}</div>
+        <div class="tt-tr">${[...res.t].map((ch, k) => { const a = AX[k], first = ch === a[0], pc = first ? res.p[k] : 100 - res.p[k], other = first ? a[3] : a[1], [hd, ds] = TRAIT[ch];
+          const lv = pc >= 90 ? '아주 뚜렷' : pc >= 70 ? '뚜렷' : '살짝';
+          return `<div class="tt-t" style="--i:${k}"><div class="tt-th"><b>${ch}</b><span><small>${esc(a[4])}</small>${esc(a[first ? 1 : 3])}</span><em class="${pc >= 70 ? 'hi' : ''}">${lv} · ${pc}%</em></div>
+            <strong>${esc(hd)}</strong><p>${esc(ds)}${pc < 70 ? `<span>${esc(other)} 쪽 모습도 자주 보입니다</span>` : ''}</p>
+            <div class="tt-tb"><span class="on">${esc(a[first ? 1 : 3])}</span><i><em style="width:${pc}%"></em></i><span>${esc(other)}</span></div></div>`; }).join('')}</div>
         <p class="tt-match"><b>잘 맞는 팀원</b>${call === 'L' ? '콜을 믿고 따라와 주는 팔로우(F) 유형' : '판을 짜 주는 리드(L) 유형'}${call === 'L' ? '<span>리드 유형이 한 팀에 여럿이면 메인 오더를 한 명으로 정해 주세요</span>' : ''}</p>
-        <div class="tt-bh"><b>내 배지</b><span id="tt-bc"></span></div><p class="tt-bt">팀장이 선수를 고를 때 보는 정보입니다 · 오더는 꼭 하나 · 나머지는 넣고 뺄 수 있어요(모두 ${MAX}개까지)</p>
+        <div class="tt-bh"><b>내 태그</b><span id="tt-bc"></span></div><p class="tt-bt">팀장이 선수를 고를 때 보는 정보입니다 · 오더는 꼭 하나 · 나머지는 넣고 뺄 수 있습니다(모두 ${MAX}개까지)</p>
         <div class="tt-bg" id="tt-bg"></div>
-        <div class="tt-cap"><div class="tt-cap-h">팀장에게는 이렇게 보여요</div><div class="tt-pc" id="tt-pc"></div></div>
+        <div class="tt-cap"><div class="tt-cap-h">팀장에게는 이렇게 보입니다</div><div class="tt-pc" id="tt-pc"></div></div>
         <div class="tt-nav"><button type="button" class="tt-back" id="tt-re">처음부터 다시</button><button type="button" class="tt-go" id="tt-save">이대로 저장</button></div></section>`;
       enter(1);
       drawBadges();
@@ -178,7 +192,7 @@
       const grp = []; for (const b of BADGES) { let g = grp.find(x => x.g === b.g); if (!g) grp.push(g = { g: b.g, L: [] }); g.L.push(b); }
       const full = picked.size >= MAX, blocked = id => { const x = BN[id].x; return x && x !== REQ && [...picked].some(p => p !== id && BN[p].x === x); };
       $('tt-bg').innerHTML = grp.map(g => `<div class="tt-gr${g.L[0].x === REQ ? ' req' : ''}"><span>${esc(g.g)}${g.L[0].x === REQ ? '<em>꼭 하나</em>' : ''}</span><div>${g.L.map(b => { const on = picked.has(b.id), req = b.x === REQ, dis = !on && !req && (full || blocked(b.id));
-        return `<button type="button" class="tt-b${on ? ' on' : ''}" data-id="${b.id}"${dis ? ' disabled' : ''} title="${esc(dis && !full ? '같은 줄의 다른 배지와 함께 고를 수 없어요' : b.d)}">${icon(b.id)}<span>${esc(b.n)}</span></button>`; }).join('')}</div></div>`).join('');
+        return `<button type="button" class="tt-b${on ? ' on' : ''}" data-id="${b.id}"${dis ? ' disabled' : ''} title="${esc(dis && !full ? '같은 줄의 다른 태그와 함께 고를 수 없습니다' : b.d)}">${icon(b.id)}<span>${esc(b.n)}</span></button>`; }).join('')}</div></div>`).join('');
       $('tt-bc').textContent = `${picked.size} / ${MAX}`;
       $('tt-bg').querySelectorAll('.tt-b').forEach(b => b.onclick = () => {
         const id = b.dataset.id;

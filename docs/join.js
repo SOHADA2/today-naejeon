@@ -154,13 +154,13 @@
       $('ttc').classList.toggle('need', !done); $('ok').classList.toggle('tt-lockd', !done);
       const pc = $('ttc-pic'); if (done) { if (pc.getAttribute('src') !== window.TT.pic(r.t)) { pc.hidden = true; pc.src = window.TT.pic(r.t); void pc.offsetWidth; } pc.hidden = false; } else pc.hidden = true;
       $('ttc-t').innerHTML = done
-        ? `<b><span class="ttc-cd">${esc(r.t)}</span>${esc(window.TT.name(r.t))}</b><span>팀장이 선수를 고를 때 보는 정보입니다 · 앱 설정에서도 바꿀 수 있어요</span><div class="ttc-chips">${window.TT.chips(r)}</div>`
+        ? `<b><span class="ttc-cd">${esc(r.t)}</span>${esc(window.TT.name(r.t))}</b><span>팀장이 선수를 고를 때 보는 정보입니다 · 앱 설정에서도 바꿀 수 있습니다</span><div class="ttc-chips">${window.TT.chips(r)}</div>`
         : pend ? `<small>STEP 1</small><b>결과를 저장하지 못했습니다</b><span>${esc(err || '인터넷 연결을 확인하고 다시 눌러 주세요')}</span>`
-        : `<small>STEP 1</small><b>먼저 팀 플레이 유형 테스트를 해 주세요</b><span>질문 ${N}개 · 2분 · 끝나면 아래 버튼이 열립니다 · 팀장이 선수를 고를 때 결과 배지를 봅니다</span>`;
+        : `<small>STEP 1</small><b>먼저 케미태그 테스트를 해 주세요</b><span>질문 ${N}개 · 2분 · 끝나면 아래 버튼이 열립니다 · 팀장이 선수를 고를 때 이 태그를 봅니다</span>`;
       $('ttc-go').textContent = done ? '다시 하기' : pend ? '다시 저장' : n ? `이어서 하기 (${n}/${N})` : '테스트 시작';
       $('ttc-go').className = 'btn btn-dl';
       $('hint').className = 'hint' + (done ? '' : ' ok');
-      $('hint').textContent = done ? hint0 : '팀 플레이 유형 테스트를 마치면 다음 단계로 넘어갈 수 있습니다';
+      $('hint').textContent = done ? hint0 : '케미태그 테스트를 마치면 다음 단계로 넘어갈 수 있습니다';
     }
     $('ok').addEventListener('click', e => {   // 잠긴 버튼 = 테스트로
       if (!$('ok').classList.contains('tt-lockd') || !e.target.closest('#open, #dl, #link')) return;
