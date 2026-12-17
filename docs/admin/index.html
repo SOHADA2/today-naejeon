@@ -898,6 +898,12 @@ section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
 .tn-hd .meta span{white-space:nowrap}
 @media (max-width:640px){.tn-hd{grid-template-columns:minmax(0,1fr)} .tn-hd-r{justify-content:flex-start;flex-wrap:wrap} .tn-hd-r .btn{padding:6px 10px}}
 #tn-list{min-width:280px}
+/* 🗂️ 2026-12-18 끝난 대회 접기 · 정리 · 시작 전 준비 */
+#tn-list .tnb.fold{margin-top:4px;padding-top:9px;border-top:1px solid var(--rule);color:var(--ink-3,#8b877d);font-weight:700;font-size:12.5px}
+#tn-list .tnb.dclean{color:var(--t2,#e07a6a);font-size:12.5px;font-weight:700}
+#tn-list .tn-none{padding:8px 10px;font-size:12.5px}
+#tn-pick .tn-pd{font-size:11px;color:var(--ink-3,#8b877d);margin-left:2px}
+.wz-auto{margin-top:12px}
 #tn-list .tnb.new{margin-top:4px;padding-top:9px;border-top:1px solid var(--rule);color:var(--gold);font-weight:800;justify-content:flex-start}
 .tn-newc{margin-top:14px}
 .tn-adv{margin:10px 0 4px;border-top:1px solid var(--rule);padding-top:8px}.tn-adv>summary{cursor:pointer;color:var(--ink-3,#8b877d);font-size:12.5px;list-style:none}.tn-adv>summary::before{content:'▸ '}.tn-adv[open]>summary::before{content:'▾ '}.tn-adv>summary::-webkit-details-marker{display:none}
@@ -1484,6 +1490,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612181500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612181900"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
