@@ -965,7 +965,14 @@ function tnBackupDl(list) {   // 지우기 전 백업 = 대회 칸 통째(JSON) 
   a.download = `대회백업-${(COMMS[COMM] || {}).name || COMM || '기본'}-${list.length === 1 ? String(list[0][1].name || '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 30) : list.length + '개'}-${d}.json`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+async function tnDcFree(id, t) {   // 🏟️ 2026-12-18 지우기 전 디스코드 정리(큐 테스트 대회 4개 = 끝났는데 dc 기록이 남아 있었음) · 서버 아레나는 그대로 · 이 대회 경기 채널(봇이 만든 것)만 · 이미 지운 카테고리면 중계가 할 일 없이 ok
+  if (!tnDcBusy(t)) return true;
+  const j = await tnDc({ act: 'end', hall: t.dc.hall, cat: t.dc.cat, tid: id }, true);
+  if (!j || j.err) return false;
+  tnDcLeft(j); await api('DELETE', tnP(id, 'dc')); t.dc = null; await logIt({ act: 'tdc', target: id, name: t.name, reason: '대회 지우기 전 디스코드 정리' }); return true;
+}
 async function tnDelOne(id, t) {   // 대회 칸 + 남은 이 대회 경기 방 지움
+  if (!(await tnDcFree(id, t))) throw new Error(`「${t.name}」 디스코드 경기 채널을 정리하지 못해 지우지 않았습니다 · 대회 설정 「${t.dc && t.dc.ext ? '아레나 사용 끝내기' : '아레나 닫기'}」를 먼저 눌러 주세요`);
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   for (const rid0 of Object.keys(rl).filter(x => rl[x] && String(rl[x].tm || '').startsWith(id + '|'))) { await api('DELETE', `${CT}/roomList/${rid0}`); await api('DELETE', `${CT}/rooms/${rid0}`); }
   await api('DELETE', tnP(id)); await logIt({ act: 'tdel', target: id, name: t.name, reason: tnResN(t) ? `결과 ${tnResN(t)}판 · 백업 내려받음` : '' });
@@ -974,14 +981,15 @@ let TNDONE = false;   // 대회 목록 「끝난 대회」 펼침
 async function tnCleanDone() {   // 🧹 끝난 대회 여러 개 한꺼번에 지우기(번호로 고름 · 백업 먼저)
   const LD = Object.entries(S.tn || {}).filter(([, t]) => t && t.name && (t.st === 'done' || t.hid) && t.st !== 'live').sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   if (!LD.length) return toast('끝난 대회가 없습니다');
-  const ln = LD.map(([, t], i) => `${i + 1}. ${t.name}${tnResN(t) ? ` · 결과 ${tnResN(t)}판` : ''}${tnDcBusy(t) ? ' · 디스코드 아레나 열림(못 지움)' : ''}`).join('\n');
+  const ln = LD.map(([, t], i) => `${i + 1}. ${t.name}${tnResN(t) ? ` · 결과 ${tnResN(t)}판` : ''}${tnDcBusy(t) ? ' · 디스코드 경기 채널도 정리' : ''}`).join('\n');
   const ans = (prompt(`지울 끝난 대회 번호를 적어 주세요(쉼표로 · 「모두」 = 전부)\n\n${ln}\n\n지우기 전에 백업 파일(JSON)을 내려받습니다 · 판 기록 자체는 남습니다`, '') || '').trim(); if (!ans) return;
   const pick = /^(모두|전부|all)$/i.test(ans) ? LD : [...new Set(ans.split(/[\s,·]+/).map(Number).filter(n => n >= 1 && n <= LD.length))].map(n => LD[n - 1]);
-  const ok = pick.filter(([, t]) => !tnDcBusy(t)), skip = pick.length - ok.length;
-  if (!ok.length) return toast(skip ? '고른 대회 모두 디스코드 아레나가 열려 있어 못 지웁니다 · 그 대회 설정에서 아레나를 먼저 닫아 주세요' : '고른 대회가 없습니다', true);
-  if ((prompt(`이 ${ok.length}개 대회를 지웁니다. 되돌릴 수 없습니다.\n${ok.map(([, t]) => '· ' + t.name).join('\n')}${skip ? `\n(디스코드 아레나가 열린 ${skip}개는 건너뜀)` : ''}\n\n지우려면 「지우기」라고 적어 주세요.`) || '').trim() !== '지우기') return;
+  const ok = pick; if (!ok.length) return toast('고른 대회가 없습니다', true);
+  if ((prompt(`이 ${ok.length}개 대회를 지웁니다. 되돌릴 수 없습니다.\n${ok.map(([, t]) => '· ' + t.name).join('\n')}${ok.some(([, t]) => tnDcBusy(t)) ? '\n(디스코드 아레나를 쓴 대회 = 이 대회 경기 채널만 정리 · 아레나는 그대로)' : ''}\n\n지우려면 「지우기」라고 적어 주세요.`) || '').trim() !== '지우기') return;
   tnBackupDl(ok);
-  return tnDo(async () => { for (const [id, t] of ok) await tnDelOne(id, t); if (ok.some(([id]) => id === TSEL)) { TSEL = null; TVIEW = null; TMSEL = null; } }, `끝난 대회 ${ok.length}개를 지웠습니다 · 백업 파일은 내려받은 폴더에 있습니다${skip ? ` · ${skip}개는 디스코드 아레나 때문에 건너뜀` : ''}`);
+  const fail = [];
+  await tnDo(async () => { for (const [id, t] of ok) { try { await tnDelOne(id, t); } catch (e) { fail.push(t.name); } } if (ok.some(([id]) => id === TSEL && !fail.includes(S.tn[id] && S.tn[id].name))) { TSEL = null; TVIEW = null; TMSEL = null; } }, `끝난 대회 ${ok.length - fail.length}개를 지웠습니다 · 백업 파일은 내려받은 폴더에 있습니다`);
+  if (fail.length) toast(`못 지운 대회 ${fail.length}개(디스코드 경기 채널 정리 실패): ${fail.join(', ')} · 그 대회 설정에서 아레나를 먼저 정리해 주세요`, true);
 }
 async function tnDup(t) {   // 🔁 같은 참가자·팀·설정으로 새 준비 중 대회
   const names = new Set(Object.values(S.tn || {}).map(x => x && x.name));
@@ -2751,7 +2759,6 @@ function tnAct(b) {
   if (a === 'hide') { const on = b.dataset.v === '1';   // 🗄️ 2026-12-14 끝난 대회 숨기기 = 지우지 않음(hid 칸만)
     return tnDo(async () => { if (on) await api('PUT', tnP(TSEL, 'hid'), Date.now()); else await api('DELETE', tnP(TSEL, 'hid')); await logIt({ act: 'thide', target: TSEL, name: t.name, reason: on ? '숨김' : '다시 보임' }); }, on ? '숨겼습니다 · 앱·대회 페이지에서 안 보이고 기록은 남습니다' : '다시 보이게 했습니다'); }
   if (a === 'del') { if (!tnCanDel(t)) return toast('진행 중인 대회는 지울 수 없습니다 · 먼저 「대회 끝내기」', true);
-    if (tnDcBusy(t)) return toast(`디스코드 아레나가 아직 이 대회에 열려 있습니다 · 대회 설정 「${t.dc.ext ? '아레나 사용 끝내기' : '아레나 닫기'}」를 먼저 눌러 주세요(안 하면 경기 채널이 남음)`, true);
     const quick = b.classList.contains('wz-x') && t.st === 'draft' && !tnResN(t);   // 🧭 준비 중 「만들기 취소」 = 확인 한 번
     if (quick ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : (prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(판 기록 자체는 남음).\n누르면 먼저 백업 파일(JSON)을 내려받습니다.\n\n지우려면 대회 이름을 그대로 적어 주세요.`) || '').trim() !== t.name) return;
     if (!quick) tnBackupDl([[TSEL, t]]);
