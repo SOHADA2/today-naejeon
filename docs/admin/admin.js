@@ -897,7 +897,7 @@ document.querySelector('section[data-p="bans"]').onclick = e => {
   const u = e.target.closest('[data-unban]'), c = e.target.closest('[data-clear]'), p = e.target.closest('[data-k]');
   if (u) unban(u.dataset.unban); else if (c) unban(c.dataset.clear, true); else if (p) openPerson(p.dataset.k);
 };
-const ACT = { tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 아레나', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdm: '초대장 디스코드로 보냄', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', thide: '대회 숨김·보임', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
+const ACT = { tdrcan: '밴픽 취소하고 다시', tdrrf: '롤 화면 새로고침', tcs: '팀장 출사표', tpd: '선수 지명', tasec: '자동 게임 시작 바꿈', tdc: '디스코드 아레나', tpts: '대회 점수', tauto: '자동 배치', commadd: '커뮤니티 만듦', tgame: '대회 게임 바꿈', ihround: '운영 내전 판', commdc: '커뮤니티 디스코드', tfl: '피어리스 바꿈', trpw: '경기 방 공개 설정', tmopen: '경기 방 엶', tmclose: '경기 방 닫음', flags: '원격 끄기 바꿈', pageedit: '서버 페이지 고침', inqreply: '문의 답변', inqdone: '문의 처리 끝', passmake: '입장 코드 만듦', passdm: '초대장 디스코드로 보냄', passdel: '입장 코드 지움', mexp: '이용 기간 바꿈', gateon: '입장 코드 켬', gateoff: '입장 코드 끔', mapprove: '가입 승인', mreject: '가입 거절', mmemo: '가입 메모', mdel: '가입 기록 지움', gamefix: '경기 기록 고침', gamedel: '경기 기록 지움', wipe: '개인정보 지움', cap: '자리 한도 바꿈', tnew: '대회 만듦', tdel: '대회 지움', thide: '대회 숨김·보임', tst: '대회 상태 바꿈', tgen: '대진 짬', twin: '대회 승자 정함', tres: '대회 결과 지움', opadd: '운영자 추가', opdel: '운영자 뺌', ban: '정지', unban: '정지 해제', kick: '방에서 내보냄', roomdel: '방 지움', warn: '경고', mute: '채팅 금지', unmute: '채팅 금지 해제', report: '신고 처리', notice: '공지', unnotice: '공지 내림' };
 const warnN = k => Object.keys(S.warns[k] || {}).length;
 const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id, ...r })).filter(r => r && r.st !== 'done');
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
@@ -988,7 +988,7 @@ async function tmLoad(force) {
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   const mine = {}; for (const [id, r] of Object.entries(rl)) if (r && r.tm && String(r.tm).startsWith(TSEL + '|')) mine[id] = r;
   const lob = {};
-  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tres: L && L.tresFail, tdc: L && L.tdcFail, tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, phase: ph, host: h }; } catch (_) {} }));
+  await Promise.all(Object.keys(mine).map(async id => { try { const [L, ph, h] = await Promise.all([api('GET', `${CT}/rooms/${id}/lobby`), api('GET', `${CT}/rooms/${id}/session/phase`), api('GET', `${CT}/rooms/${id}/host`)]); lob[id] = { tres: L && L.tresFail, tdc: L && L.tdcFail, tready: L && L.tready, thold: L && L.thold, thost: L && L.thost, tside: L && L.tside, ds: L && Number(L.ds) || 0, tdr: L && L.tdr, tcan: L && L.tcan, phase: ph, host: h }; } catch (_) {} }));
   if (_ct !== CT || _ts !== TSEL) return;   // 받는 사이 서버·대회를 바꿈
   S.tmr = mine; S.tml = lob;
   if ($('tn-detail') && TVIEW !== 'teams' && TVIEW !== 'pts' && TVIEW !== 'pd' && TVIEW !== 'cs' && !busyIn('section[data-p="tour"]')) renderTourDetail();   // 입력 중이면 안 건드림(경기 시간·방장 고르기)
@@ -1098,11 +1098,18 @@ function tmRoomHtml(t, m) {
   const hostNm = L.host && L.host.name ? L.host.name : '없음';
   const pvTx = r.priv ? '<span class="tag gold" title="등록 선수는 자동 입장 · 그 밖은 비밀번호">비공개</span>' : tmPriv(t) ? '<span class="tag" title="비공개로 정하기 전에 연 방입니다 · 닫았다 다시 열면 비공개로 열립니다">공개로 열림</span>' : '';
   const dsTx = L.ds || _tmDsNew[id] ? `<span class="tag" title="디스코드 서버에서 이름에 이 번호가 든 카테고리(예: 「경기 ${L.ds || _tmDsNew[id]}」)의 「대기」 채널로 선수를 안내합니다">디스코드 경기 ${L.ds || _tmDsNew[id]}</span>` : '';
-  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${pvTx}${dsTx}<span class="mute">방에 ${tnRoomN(id, r)}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
+  // 🔁 2026-12-18 밴픽 다시 하기 — 방장 앱이 lobby/tdr에 밴픽 중(cs)·다시 하는 중(redo) · 팀장 요청 lobby/tcan a·b
+  const D = L.tdr && typeof L.tdr === 'object' ? L.tdr : null, Q = L.tcan || {}, csOn = !!(D && D.st === 'cs' && (L.phase === 'teams' || L.phase === 'draft') && now - Number(D.at) < 20 * 60e3);
+  const qf = v => v && now - Number(v.at) < 90000, an = (t.teams[m.a] || {}).name || '1팀', bn = (t.teams[m.b] || {}).name || '2팀';
+  const drTx = (csOn ? '<span class="tag gold">밴픽 중</span>' : D && D.st === 'redo' && now - Number(D.at) < 5 * 60e3 ? '<span class="tag gold">밴픽 다시 하는 중</span>' : '') + (D && Number(D.n) > 0 ? `<span class="tag" title="이 판에서 밴픽이 끝나지 않고 롤 로비로 돌아간 횟수">밴픽 다시 ${Number(D.n)}번</span>` : '');
+  const drReq = csOn ? [qf(Q.a) ? an + ' 팀장' : '', qf(Q.b) ? bn + ' 팀장' : ''].filter(Boolean) : [];
+  const drRow = csOn ? `<div class="tr-a tr-dr"><button class="btn sm" data-ta="rmrf" data-k="${esc(m.id)}" title="방 사람 모두의 롤 화면만 다시 켬(밴픽은 그대로) · 롤 화면이 멈춘 듯할 때 먼저">모두 롤 화면 새로고침</button><button class="btn sm red" data-ta="rmcan" data-k="${esc(m.id)}" title="방장 롤이 지금 밴픽을 취소 → 같은 팀·같은 자리로 다시(30초 뒤 자동 시작) · 이번 밴픽은 기록 안 함">밴픽 취소하고 다시</button>`
+    + `<span class="mute">${Q.err && now - Number(Q.eat) < 60000 ? '<b style="color:var(--t2)">' + esc(String(Q.err).slice(0, 60)) + '</b>' : qf(Q.op) ? '취소 신호 보냄 · 방장 앱이 받는 중' : drReq.length ? esc(drReq.join('·')) + ' 다시 하기 요청' + (drReq.length < 2 ? ' · 상대 팀장 동의 기다림' : '') : '팀장 두 명이 앱에서 요청해도 다시 합니다'}</span></div>` : '';
+  return `<label>경기 방</label><div class="tn-room on"><div class="tr-h">${st}${drTx}${pvTx}${dsTx}<span class="mute">방에 ${tnRoomN(id, r)}명${L.host && L.host.name ? ' · 방장 ' + esc(L.host.name) : ''}</span></div>`
     + `<div class="tr-a"><button class="btn sm gold" data-ta="rmgo" data-k="${esc(m.id)}" title="두 팀이 다 안 모여도 5초 뒤 진영 줄다리기 → 시작(방에 있는 등록 선수로)">지금 시작</button>`
     + (L.thold ? `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="0">다시(자동 시작)</button>` : `<button class="btn sm" data-ta="rmhold" data-k="${esc(m.id)}" data-v="1" title="다 모여도 자동으로 시작하지 않음">멈춤</button>`)
     + `<select data-tmhost="${esc(m.id)}" title="롤 로비를 만들고 결과를 기록하는 방장 · 비우면 1팀(대진표 왼쪽) 팀장"><option value="">방장: 자동(${esc(hostNm)})</option>${regs.map(([k, n]) => `<option value="${esc(k)}"${L.thost === k ? ' selected' : ''}>방장: ${esc(n)}</option>`).join('')}</select>`
-    + `<button class="btn sm red" data-ta="rmclose" data-k="${esc(m.id)}">방 닫기</button></div></div>`;
+    + `<button class="btn sm red" data-ta="rmclose" data-k="${esc(m.id)}">방 닫기</button></div>${drRow}</div>`;
 }
 // 🎨 2026-12-04 시안 2 — 「다음 할 일」 한 칸 + 진행 중 관제판(사장님: 실제 운영 때 진행 상황이 안 보이고 다음에 뭘 할지 모름)
 const tnNm = x => String(x || '').toLowerCase().replace(/#.*$/, '').replace(/\s+/g, '');
@@ -2688,6 +2695,12 @@ function tnAct(b) {
       if (st && st.A && st.B && (!st.A.n || !st.B.n)) return toast(`${!st.A.n ? '1팀' : '2팀'} 등록 선수가 아직 방에 없습니다 · 두 팀에서 한 명 이상씩 들어와야 시작할 수 있습니다(혼자 시험은 안 됨 · 부계정이나 다른 선수를 같이 넣어 주세요)`, true); }
     if (!confirm('이 경기를 지금 시작할까요?\n방에 있는 등록 선수로 5초 뒤 진영을 정하고 팀을 확정합니다(방장 앱이 방에 있어야 함).')) return;
     return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, { tgo: Date.now(), thold: null }); _tmLoadAt = 0; }, '시작 신호를 보냈습니다 · 방장 앱이 받으면 5초 뒤 시작'); }
+  if (a === 'rmrf' || a === 'rmcan') {   // 🔁 2026-12-18 밴픽 다시 하기 · 롤 화면 새로고침(경기 방 lobby/trf · lobby/tcan/op)
+    const rf = a === 'rmrf', m2 = TNC.resolve(t).matches[k], nm2 = m2 && m2.ta && m2.tb ? `${m2.ta.name} vs ${m2.tb.name}` : k;
+    if (!confirm(rf ? '방 사람 모두의 롤 화면을 새로고침할까요?\n밴픽 중인 사람 앱마다 롤 화면만 다시 켭니다(몇 초 · 밴픽·남은 시간은 그대로).' : '지금 밴픽을 취소하고 다시 할까요?\n방장 롤이 밴픽을 취소 → 모두 롤 로비로 돌아가 같은 팀·같은 자리로 다시 합니다(30초 뒤 자동 시작).\n이번 밴픽은 기록하지 않고 대진·피어리스도 그대로입니다.\n롤을 껐던 사람은 다시 켜면 초대가 갑니다.')) return;
+    return tnDo(async () => { const id = tmRid(TSEL, k), v = { at: Date.now() };
+      await api('PATCH', `${CT}/rooms/${id}/lobby`, rf ? { trf: v } : { 'tcan/op': Object.assign({ by: String((ME && ME.name) || '운영진').slice(0, 20) }, v), 'tcan/err': null, 'tcan/eat': null });
+      await logIt({ act: rf ? 'tdrrf' : 'tdrcan', target: TSEL, name: t.name, reason: nm2 }); _tmLoadAt = 0; }, rf ? '새로고침 신호를 보냈습니다 · 밴픽 중인 앱이 1분 안에 받으면 롤 화면을 다시 켭니다' : '밴픽 취소 신호를 보냈습니다 · 방장 앱이 받으면 롤이 밴픽을 취소합니다'); }
   if (a === 'rmhold') { const on = b.dataset.v === '1';
     return tnDo(async () => { await api('PATCH', `${CT}/rooms/${tmRid(TSEL, k)}/lobby`, on ? { thold: true, tready: null, tside: null } : { thold: null }); _tmLoadAt = 0; }, on ? '자동 시작을 멈췄습니다' : '자동 시작을 다시 켰습니다'); }
   if (a === 'whenq') { const v = b.dataset.v, d = new Date(); let ms;
