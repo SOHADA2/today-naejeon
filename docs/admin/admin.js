@@ -2640,13 +2640,17 @@ function tnAct(b) {
   { const a0 = b.dataset.ta; if (/^ih/.test(a0) && TSEL && S.tn[TSEL]) return tnIhAct(b, S.tn[TSEL], a0); }
   const t = S.tn[TSEL], a = b.dataset.ta, k = b.dataset.k, teams = tnTeams(t); if (!t) return;
   if (/^(p|auto|mpos)/.test(a) && tnPtAct(b, t, a, k, teams) !== false) return;
-  if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남고, 남아 있는 이 대회 경기 방도 닫습니다.')) return;
+  if (a === 'st') { const v = b.dataset.v; if (v === 'done' && !confirm('대회를 끝낼까요? 앱에는 「끝남」으로 남고, 남아 있는 이 대회 경기 방과 디스코드 경기 채널도 정리합니다(아레나는 그대로).')) return;
     const autoLock = v === 'live' && t.st === 'draft' && t.fmt !== 'ih' && Object.keys(t.pts || {}).length && !(t.pcfg && t.pcfg.lock);   // 🧮 2026-12-08 대회 시작 = 점수 확정(도중에 랭크·기록이 바뀌어도 그대로) · 운영 내전은 판마다 사람이 바뀌어 안 함
     return tnDo(async () => { await api('PUT', tnP(TSEL, 'st'), v); await logIt({ act: 'tst', target: TSEL, name: t.name, reason: TN_ST[v] });
       if (autoLock) { await api('PATCH', tnP(TSEL), tnLockUp(t, true)); await logIt({ act: 'tpts', target: TSEL, name: t.name, reason: `대회 시작 · 점수 자동 확정 · ${Object.keys(t.pts || {}).length}명` }); }
       if (v === 'done') { let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}   // 🏁 v0.1.359 끝낸 대회 경기 방 = 같이 닫음(12-03 시험 = 끝난 뒤에도 방이 남음)
         const ids = Object.keys(rl).filter(id => rl[id] && String(rl[id].tm || '').startsWith(TSEL + '|'));
         await tnDcClose(t, ids).catch(() => {});   // 🏟️ 경기 채널 → 아레나 · 아레나는 남김(대회 설정 「아레나 닫기」)
+        if (t.dc && t.dc.ext) {   // 🏟️ 2026-12-18 사장님: 「1팀·2팀은 지워지는데 카테고리가 안 사라짐(운영진이 직접 지움)」 = 끝낸 대회도 dc가 남아 있었음 → 서버 아레나를 쓴 대회는 끝낼 때 이 대회 경기 채널 정리까지(아레나는 그대로)
+          const j = await tnDc({ act: 'end', hall: t.dc.hall, cat: t.dc.cat }, true);
+          if (j && !j.err) { tnDcLeft(j); t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '대회 끝 · 서버 아레나 사용 끝' }); }
+          else _tnDcWarn = '디스코드 경기 채널을 정리하지 못했습니다 · 마무리 칸 「아레나 사용 끝내기」를 눌러 주세요'; }
         for (const id of ids) { await api('DELETE', `${CT}/roomList/${id}`); await api('DELETE', `${CT}/rooms/${id}`); }
         if (ids.length) await logIt({ act: 'tmclose', target: TSEL, name: t.name, reason: ids.join(', ').slice(0, 200) }); S.tmr = {}; S.tml = {}; } }, `「${TN_ST[v]}」(으)로 바꿨습니다`); }
   if (a === 'rpw') { const v = b.dataset.v;   // 🔒 경기 방 공개/비공개(비밀번호)
@@ -2660,7 +2664,7 @@ function tnAct(b) {
       const pick = t.dc && t.dc.hall ? '' : tnHallPick(), q = t.dc && t.dc.hall ? { hall: t.dc.hall, cat: t.dc.cat } : pick === 'new' || !pick ? { mode: 'new' } : { hall: pick };
       const j = await tnDc(Object.assign({ act: 'hall', tn: t.name }, q)); if (!j || !j.hall) throw new Error('아레나를 정하지 못했습니다'); await tnDcSave(t, j); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: j.ext ? '서버 아레나 사용' : '아레나 열기' }); }, '디스코드 아레나를 정했습니다 · 선수들에게 아레나로 모이라고 알려 주세요');
     if (t.dc && t.dc.ext) {   // 🏛️ 서버 원래 아레나 = 아레나는 그대로 · 우리 「🏆 대회 이름」 카테고리(경기 채널)만 지움
-      if (!confirm(`이 대회에서 아레나 「${tnHallName(t)}」 사용을 끝냅니다.\n아레나는 그대로 둡니다${t.dc.cat ? ` · 경기 채널 카테고리 「🏆 ${t.name}」를 지웁니다(경기 채널에 남은 사람은 음성이 끊깁니다)` : ''}.`)) return;
+      if (!confirm(`이 대회에서 아레나 「${tnHallName(t)}」 사용을 끝냅니다.\n아레나와 그 카테고리는 그대로 둡니다${t.dc.cat ? ` · 이 대회 경기 채널(봇이 만든 것)을 지웁니다(경기 채널에 남은 사람은 음성이 끊깁니다)` : ''}.`)) return;
       return tnDo(async () => { if (t.dc.cat) { const j = await tnDc({ act: 'end', hall: t.dc.hall, cat: t.dc.cat }); if (!j) throw new Error('경기 채널을 지우지 못했습니다'); tnDcLeft(j); } t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '서버 아레나 사용 끝' }); }, '아레나 사용을 끝냈습니다 · 아레나는 그대로입니다'); }
     if (!confirm(`디스코드 「🏆 ${t.name}」 카테고리를 통째로 지웁니다(아레나 · 남은 경기 채널).\n들어가 있는 사람은 음성이 끊깁니다.`)) return;
     return tnDo(async () => { const j = await tnDc({ act: 'end', cat: t.dc && t.dc.cat, hall: t.dc && t.dc.hall }); if (!j) throw new Error('지우지 못했습니다'); tnDcLeft(j); t.dc = null; await api('DELETE', tnP(TSEL, 'dc')); await logIt({ act: 'tdc', target: TSEL, name: t.name, reason: '아레나 닫기' }); }, '디스코드 아레나를 닫았습니다'); }
