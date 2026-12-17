@@ -2324,7 +2324,7 @@ const tnPN = (k, p) => ((S.accounts || {})[k] || {}).name || (p && (p.xn || (typ
 function tnXKey(rid) { const s = tnRidNorm(rid); let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return 'x_' + (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 const tnIsX = k => String(k || '').startsWith('x_');
 function tnRidOf(k, p) { if (p && p.rid) return p.rid; const a = (S.accounts || {})[k]; return a && a.name && a.tag ? a.name + '#' + a.tag : ''; }
-function tnRidSplit(r) { const m = /^(.+?)\s*#\s*([0-9A-Za-z가-힣]{2,5})$/.exec(String(r || '').trim()); return m && m[1].trim() ? { n: m[1].trim().slice(0, 24), t: m[2] } : null; }
+function tnRidSplit(r) { const m = /^(.+?)\s*#\s*([0-9A-Za-z가-힣](?:[0-9A-Za-z가-힣 ]{0,3}[0-9A-Za-z가-힣]))$/.exec(String(r || '').trim()); return m && m[1].trim() ? { n: m[1].trim().slice(0, 24), t: m[2] } : null; }   // 🏷️ 2026-12-17 태그 안 띄어쓰기도(「야 김최우제#왜 불러」 = 라이엇 API로 찾아짐 · 예전엔 묻지도 않고 못 찾음)
 function tnRidFind(t, rid) { const n = tnRidNorm(rid); for (const [k, p] of Object.entries(t.pts || {})) if (tnRidNorm(tnRidOf(k, p || {})) === n) return k; return null; }
 function tnAppByRid(rid) { const n = tnRidNorm(rid); return people(true).find(x => PKEY.test(x.key) && !tnIsX(x.key) && tnRidNorm(x.name + '#' + x.tag) === n) || null; }
 function tnXUp(rid, p1, p2, sr, tier) {   // 앱 없는 참가자 한 명 PATCH 조각 · tier = 신청 글 최고 티어(본인 신고)
