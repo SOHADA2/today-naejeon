@@ -996,6 +996,18 @@ details.tn-intro[open] > summary{margin-bottom:8px} details.tn-intro:not([open])
 .tn-pt td{padding:4px 6px} .tn-pt td.nm b{display:inline-block;vertical-align:bottom;max-width:128px} .tn-pt td.nm b + small{margin-left:6px}
 .tn-pt td.nm small.src{line-height:1.25} .tn-pt td.pv small{line-height:1.2}
 .tn-pt tbody tr:hover td{background:rgba(244,241,234,.05)}
+/* 🧾 2026-12-17 참가 접수 표(사장님: 「스크롤 때문에 보기 힘듦」) = 현재·최고 티어, 주·부 포지션, 조정·사유를 한 칸에 위아래로 · 이름 옆 #태그 · 표 안 스크롤 없이 단계 화면 하나로만 */
+.tn-pt th small{margin-left:3px;font-size:10.5px;font-weight:400;color:var(--ink-3)}
+.tn-pt td.tq{white-space:nowrap}
+.tn-pt .tn-tr{display:flex;align-items:center;gap:6px} .tn-pt .tn-tr + .tn-tr{margin-top:4px}
+.tn-pt .tn-tr em{flex:none;width:24px;font-style:normal;font-size:11px;color:var(--ink-3)} .tn-pt .tn-tr small.tn-hs{margin-top:0}
+.tn-pt td.tq > select.in{display:block} .tn-pt td.tq > select.in + select.in,.tn-pt td.tq > small + select.in{margin-top:4px} .tn-pt td.tq > small.tn-hs{display:table;margin-top:2px}
+.tn-pt .tn-tier .lp{width:64px}
+.tn-pt td.nm small.tg{display:inline;margin-left:6px} .tn-pt td.nm small.tg::after{content:"";display:block}
+.tn-pt td.nm small.src.xid{display:inline-block;margin-right:6px} .tn-pt td.nm small.src.xid ~ small.src{display:inline-block}
+.tn-pt td.ri{min-width:190px}
+.tn-pt .tn-adj{flex-direction:column} .tn-pt .tn-adj input.in:first-child{width:64px} .tn-pt .tn-adj input.in:last-child{width:120px}
+@media (min-width:901px) and (min-height:620px){ section.wz .wz-work .card:has(.tn-ptw){overflow:visible} section.wz .wz-work .tn-ptw{max-height:none;overflow:visible} }
 /* 알림(toast)이 단계 막대(아래 고정)의 글을 가리지 않게 = 막대 위로 */
 body:has(.wz-bar) .toast{bottom:104px}
 /* 2026-12-08 팀 등록 「간단히」 = 팀이 많을 때 한 화면에 더 많은 팀(카드 폭·줄 높이 줄임 · 빈 후보 칸은 끌 때만) */
@@ -1471,6 +1483,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612171900"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612172100"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
