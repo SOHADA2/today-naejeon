@@ -548,11 +548,11 @@ html,body{background:var(--bg)}
 body{letter-spacing:-.01em}
 a{color:var(--ghi)}
 .en{font:700 11px/1.2 var(--en);letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
-.wrap{max-width:1240px;margin:0 auto;padding:4px 24px 60px}
+.wrap{max-width:1680px;margin:0 auto;padding:4px 24px 60px} /* 🧾 2026-12-18 사장님: 「창이 좁게 느껴짐 · 정보 과밀 · 좌우로 더 키울 수 없나」 → 1240 → 1680 */
 
 /* ── 위쪽 메뉴 ── */
 header.top{position:sticky;top:0;z-index:15;background:rgba(11,12,14,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
-header.top .tb{max-width:1240px;margin:0 auto;padding:12px 24px 8px;display:flex;align-items:center;gap:16px}
+header.top .tb{max-width:1680px;margin:0 auto;padding:12px 24px 8px;display:flex;align-items:center;gap:16px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
 .brand img{display:block;height:20px;width:auto}
 .brand span{font-size:12.5px;font-weight:700;color:var(--ink-3);padding-left:10px;border-left:1px solid var(--rule-2);line-height:1.1}
@@ -564,7 +564,7 @@ header.top .tb{max-width:1240px;margin:0 auto;padding:12px 24px 8px;display:flex
 .srv-menu{left:0;right:auto;min-width:240px;background:var(--bg-2);border:1px solid var(--rule-2);border-radius:var(--r-sm)}
 .who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink-3);min-width:0}
 .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
-nav.tabs{max-width:1240px;margin:0 auto;padding:0 16px;display:flex;align-items:stretch;gap:0;overflow-x:auto;scrollbar-width:none}
+nav.tabs{max-width:1680px;margin:0 auto;padding:0 16px;display:flex;align-items:stretch;gap:0;overflow-x:auto;scrollbar-width:none}
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs .grp{display:flex;flex:none;gap:0}
 nav.tabs .grp+.grp{margin-left:6px;padding-left:6px;position:relative}
@@ -1562,6 +1562,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612190400"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612190700"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190800"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

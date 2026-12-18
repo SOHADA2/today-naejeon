@@ -1581,11 +1581,13 @@ function renderTourDetail() {
   }
   if (wz) h = h.slice(0, hw) + `<div class="wz-work${view === 'teams' ? ' fit' : ''}">` + h.slice(hw) + '</div>' + tnWzBar(t, view === 'pd' || view === 'cs' ? 'teams' : view, WZ, { teams, hasM, nPts, IH });
   { const pk = $('tn-pick'), home = document.querySelector('.tn-pick'); if (pk && home && box.contains(pk)) home.appendChild(pk); }   // 다시 그리기 전에 「대회 목록」 버튼을 제자리로(지워지지 않게)
-  const sideY = (box.querySelector('.op-side') || {}).scrollTop || 0;   // 다시 그려도 오른쪽 칸 스크롤 그대로
-  box.innerHTML = h;
-  if (sideY) { const sd = box.querySelector('.op-side'); if (sd) sd.scrollTop = sideY; }
+  // 🧾 2026-12-18 사장님: 「라이엇 정보 받기 = 한 명 받을 때마다 위로 스크롤이 바뀜」 = 단계 화면(.wz-work)·표·회원 목록이 새로 만들어져 스크롤 0 → 같은 대회·같은 화면이면 스크롤 그대로
+  const SCR = ['.wz-work', '.op-side', '.tn-ptw', '.tn-mlist', '.tn-pool'], keyV = TSEL + '|' + view, keep = box.dataset.v === keyV;
+  const scr = keep ? SCR.map(q => { const e = box.querySelector(q); return e ? [e.scrollTop, e.scrollLeft] : null; }) : [];
+  box.innerHTML = h; box.dataset.v = keyV;
   { const slot = box.querySelector('.tn-pk-slot'), pk = $('tn-pick'); if (slot && pk) slot.appendChild(pk); }
   { const sec = box.closest('section'); if (sec) { sec.classList.toggle('wz', wz); if (wz) { const y = sec.getBoundingClientRect().top + window.scrollY; sec.style.setProperty('--wzTop', Math.round(y) + 'px'); } } wzFit(); }
+  if (keep) SCR.forEach((q, i) => { const e = box.querySelector(q), v = scr[i]; if (e && v && (v[0] || v[1])) { e.scrollTop = v[0]; e.scrollLeft = v[1]; } });
   box.querySelectorAll('[data-wz]').forEach(b => b.onclick = () => { const i = WZ.indexOf(view === 'pd' || view === 'cs' ? 'teams' : view), go = b.dataset.wz === 'prev' ? WZ[Math.max(0, i - 1)] : WZ[Math.min(WZ.length - 1, i + 1)];
     if (b.dataset.wz === 'next' && !tnWzOk(t, go, { teams, hasM, nPts, IH })) return;
     TVIEW = go; renderTourDetail(); try { window.scrollTo(0, 0); } catch (_) {} });
@@ -2575,22 +2577,27 @@ function tnLinkUp(t, L) {
 //   티어 칸 = 운영진이 직접 고치지 않았고(src admin 아님) 앱 랭크(src app · 최고 티어까지 있음)도 없으면 라이엇 현재 티어로(src riot · 솔로 → 없으면 자유)
 //   한도 = 키 하나 1초 20 · 2분 100 → 보드가 2분 안 95번까지만(한 사람 = 계정 3 + 판 21 = 2분에 약 4명 · 80명 약 40분 · 두 단계: 티어 전원 먼저(80명 약 5분) → 판) · 429면 중계가 알려 준 초만큼 기다렸다 이어서
 //   이미 받은 사람(6시간 안)은 건너뜀 = 멈췄다 다시 눌러도 이어서 · 「모두 다시」 = 전부
-let RQ = { run: false, stage: 1, n1: 0, fail2: 0, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], msg: '' };
+let RQ = { run: false, stage: 1, n1: 0, fail2: 0, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], posts: [], msg: '' };
 const RQ_WIN = 121000, RQ_MAX = 95, RQ_FRESH = 6 * 3600e3, RQ_NF_RETRY = 3600e3;   // 못 찾음 = 1시간 뒤 다시
 function rqPaint() {
   const el = $('tn-rq'); if (!el) return;
   if (RQ.run) { const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0;
-    el.innerHTML = `<span class="rq-st">${RQ.stage === 2 ? '2단계 · 최근 랭크 20판 <small>(티어는 다 받음 · 팀 짜기 해도 됩니다)</small>' : '1단계 · 티어·레벨'}</span><span class="rq-bar"><i style="width:${RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0}%"></i></span><b>${RQ.done}/${RQ.tot}</b>${w ? `<small>라이엇 요청 한도 · ${w}초 뒤 이어서</small>` : RQ.cur ? `<small>${esc(RQ.cur)}</small>` : ''}`; el.hidden = false; }
+    el.innerHTML = `<span class="rq-st">${RQ.stage === 2 ? '2단계 · 최근 랭크 20판 <small>(티어는 다 받음 · 팀 짜기 해도 됩니다)</small>' : '1단계 · 티어·레벨'}</span><span class="rq-bar"><i style="width:${RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0}%"></i></span><b>${RQ.done}/${RQ.tot}</b>${w ? `<small>요청 한도 · ${w}초 뒤 저절로 이어서</small>` : RQ.cur ? `<small>${esc(RQ.cur)}</small>` : ''}`; el.hidden = false; }
   else if (RQ.msg) { el.innerHTML = `<small>${RQ.msg}</small>`; el.hidden = false; }
   else el.hidden = true;
   const b = $('tn-rqb'); if (b) b.textContent = RQ.run ? '멈추기' : b.dataset.lab || '라이엇 정보 받기';
 }
 async function rqSleep(ms, gen) { const end = Date.now() + ms; RQ.wait = end; while (Date.now() < end) { if (gen !== RQ.gen) throw new Error('stop'); rqPaint(); await new Promise(f => setTimeout(f, Math.min(1000, Math.max(50, end - Date.now())))); } RQ.wait = 0; rqPaint(); }
-async function rqWait(need, gen) { for (;;) { if (gen !== RQ.gen) throw new Error('stop'); const now = Date.now(); RQ.win = RQ.win.filter(x => now - x.t < RQ_WIN); const used = RQ.win.reduce((s, x) => s + x.n, 0); if (used + need <= RQ_MAX || !RQ.win.length) return; await rqSleep(Math.max(300, RQ.win[0].t + RQ_WIN - now), gen); } }
+// 🧾 2026-12-18 사장님: 「라이엇 정보 받기 = 일부 실패」 = 중계가 한 사람(운영자) 요청을 1분 10번까지만 받음(UP_LIMIT · 429 too many) → 10명 티어 뒤 최근 판 요청이 막혀 9명 실패로 셌음
+//   → 보드가 1분 9번까지만 보냄(RQ_PM) + 그래도 막히면(다른 창·다른 운영진) 기다렸다 이어서
+const RQ_PM = 9, RQ_PM_WIN = 61000;
+async function rqWait(need, gen) { for (;;) { if (gen !== RQ.gen) throw new Error('stop'); const now = Date.now(); RQ.win = RQ.win.filter(x => now - x.t < RQ_WIN); RQ.posts = RQ.posts.filter(t => now - t < RQ_PM_WIN); const used = RQ.win.reduce((s, x) => s + x.n, 0);
+  if (RQ.posts.length >= (window.__rqPm || RQ_PM)) { await rqSleep(Math.max(300, RQ.posts[0] + RQ_PM_WIN - now), gen); continue; }
+  if (used + need <= RQ_MAX || !RQ.win.length) return; await rqSleep(Math.max(300, RQ.win[0].t + RQ_WIN - now), gen); } }
 function rqErr(a) { return a.st === 403 ? '운영자 확인에 실패했습니다(다시 로그인해 주세요)' : a.st === 501 ? '중계에 라이엇 키가 없습니다' : a.st === 401 ? '로그인이 필요합니다' : `라이엇 정보를 받지 못했습니다(${a.st}${a.j && a.j.err ? ' · ' + esc(a.j.err) : ''})`; }
 async function rqCall(body, need, gen) {
-  for (let i = 0; i < 8; i++) {
-    await rqWait(need, gen); const slot = { t: Date.now(), n: need }; RQ.win.push(slot);
+  for (let i = 0, busy = 0; i < 8; i++) {
+    await rqWait(need, gen); const slot = { t: Date.now(), n: need }; RQ.win.push(slot); RQ.posts.push(slot.t);
     if (_tnPx === undefined) { try { _tnPx = (await get('today/config/clipProxy')) || null; } catch (_) { _tnPx = null; } }
     if (!_tnPx) throw new Error('중계 주소가 없습니다');
     const h = { 'content-type': 'application/json', 'x-tn-app': 'today-naejeon', authorization: 'Bearer ' + await auth.currentUser.getIdToken() };
@@ -2599,6 +2606,7 @@ async function rqCall(body, need, gen) {
     const j = (await r.json().catch(() => null)) || {};
     slot.n = Number(j.calls) || (r.ok ? need : 1);
     if (r.status === 429 && j.err === 'rate') { await rqSleep(Math.max(1, Math.min(130, Number(j.retry) || 10)) * 1000 + 300, gen); continue; }
+    if (r.status === 429 && busy < 12) { busy++; i--; slot.n = 0; await rqSleep(15000, gen); continue; }   // 중계 1분 한도(too many) = 라이엇은 안 부름 · 15초씩 기다렸다 다시(3분까지)
     return { st: r.status, j };
   }
   throw new Error('라이엇 요청 한도가 계속 막혀 멈췄습니다 · 잠시 뒤 다시 눌러 주세요');
@@ -2683,7 +2691,7 @@ async function rqRun(t, all, only) {   // only = [참가자 번호] = 그 사람
   if (gen !== RQ.gen) return;
   const n1 = RQ.stage === 2 ? RQ.n1 : RQ.done;
   RQ.run = false; RQ.cur = ''; RQ.wait = 0;
-  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + (only && only.length === 1 ? `${esc(tnPN(only[0], ((S.tn[tid] || {}).pts || {})[only[0]]))} · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · 일부 실패 ${RQ.fail + RQ.fail2}명` : ''}`;
+  RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + (only && only.length === 1 ? `${esc(tnPN(only[0], ((S.tn[tid] || {}).pts || {})[only[0]]))} · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · <b class="bad">못 받음 ${RQ.fail + RQ.fail2}명</b>(다시 누르면 못 받은 사람만 이어서)` : ''}`;
   rqPaint(); await loadTour();
 }
 // 🔎 라이엇 정보 표시(참가자 표) — 판 수가 적으면 티어가 실력과 다를 수 있음 = 「판 적음」 · 레벨이 낮은데 티어가 높으면 「부계정?」(다른 계정이 본계정일 수 있음)
