@@ -700,6 +700,8 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .tn-newc:has(.tn-form.hide){display:none}
 .tn-newc .tn-form{margin:0;padding:0;border:0}
 .tn-fpk{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--rule)}.tn-fpk b{display:block;font-size:14px;color:#E9E5DB}.tn-fpk small{display:block;margin-top:3px;font-size:12.5px;color:var(--ink-3)}
+.tn-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tn-kind{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--rule);cursor:pointer;position:relative}.tn-kind input{position:absolute;opacity:0;pointer-events:none}.tn-kind:has(input:checked){border-color:#F4F1EA;background:rgba(244,241,234,.04)}.tn-kind .kh{display:flex;align-items:baseline;gap:8px}.tn-kind .kh b{font-size:15px;color:#E9E5DB}.tn-kind .kh em{font-style:normal;font-size:12px;color:var(--ink-3)}.tn-kind .kf{font-size:12.5px;color:#E9E5DB}.tn-kind small{font-size:12px;line-height:1.5;color:var(--ink-3)}
+@media (max-width:520px){.tn-kinds{grid-template-columns:1fr}}
 .tn-fh{margin:14px 0 8px;font-size:13px;font-weight:700;color:#E9E5DB}.tn-fh small{margin-left:8px;font-weight:400;color:var(--ink-3)}
 .tn-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 10px}
 .tn-f{display:flex;flex-direction:column;gap:5px;min-width:0}.tn-f span{font-size:12px;color:var(--ink-3)}.tn-f select{width:100%;min-width:0}
@@ -1460,16 +1462,17 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
         <div id="tn-form" class="tn-form hide">
           <div class="tn-fpk hide" id="tn-fpk"><div><b>진행 중·준비 중인 대회가 없습니다</b><small>새 대회를 만들거나 「대회 목록」에서 끝난 대회를 엽니다</small></div><span class="tn-pk-slot" id="tn-fpk-slot"></span></div>
           <div class="row"><input id="tn-name" class="in" maxlength="30" placeholder="대회 이름 (예: 가을 멸망전)" style="flex:1;min-width:180px"></div>
-          <div class="tn-fh">경기 규칙 <small>선수에게 미리 알릴 것 · 만든 뒤 「이 대회 설정」에서 바꿀 수 있습니다</small></div>
+          <div class="tn-fh">대회 종류 <small>종류에 따라 팀 짜는 방법과 진행 순서가 정해집니다</small></div>
+          <div class="tn-kinds">
+            <label class="tn-kind"><input type="radio" name="tn-kind" value="qcup" checked><span class="kh"><b>큐컵</b><em>80명 규모 · 16팀</em></span><span class="kf">참가 접수 → 팀장 투표 → 팀장 드래프트 → 스크림 → 본선</span><small>팀장 후보가 각오를 올리고 참가자 투표로 팀장을 뽑습니다 · 표를 적게 받은 팀장부터 차례대로 선수를 지명합니다 · 본선 전에 팀끼리 스크림을 합니다</small></label>
+            <label class="tn-kind"><input type="radio" name="tn-kind" value="small"><span class="kh"><b>소규모 대회</b><em>40명 규모 · 8팀</em></span><span class="kf">참가 접수 → 자동 팀 짜기 → 본선</span><small>스크림 없이 바로 본선이라 팀장이 팀원을 알고 고르기 어렵습니다 · 운영 보드가 티어·포지션 점수로 팀을 고르게 나눕니다</small></label>
+          </div>
+          <div class="tn-fh">본선 <small>선수에게 미리 알릴 것</small></div>
           <div class="tn-fg">
-            <label class="tn-f"><span>방식</span><select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option><option value="ih">운영 내전(판마다 운영진이 팀을 짬)</option></select></label>
-            <label class="tn-f"><span>팀 짜는 방법</span><select id="tn-how"><option value="auto">운영진이 짜기</option><option value="pd">팀장 지명</option><option value="cs">출사표 + 팀장 지명</option></select></label>
+            <label class="tn-f"><span>방식</span><select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option><option value="ih" hidden>운영 내전</option></select></label>
             <label class="tn-f"><span>판 수</span><select id="tn-bo"><option value="1">단판</option><option value="3" selected>3판 2선승</option><option value="5">5판 3선승</option></select></label>
             <label class="tn-f"><span>결승</span><select id="tn-bof"><option value="0">다른 경기와 같게</option><option value="3">3판 2선승</option><option value="5">5판 3선승</option></select></label>
-            <label class="tn-f"><span>게임</span><select id="tn-game"><option value="sr">협곡 · 토너먼트 교차 선택</option><option value="aram">아수라장</option></select></label>
             <label class="tn-f"><span>피어리스</span><select id="tn-fl"><option value="">끔</option><option value="soft">소프트 · 우리 팀이 쓴 챔피언</option><option value="hard">하드 · 두 팀이 쓴 챔피언</option></select></label>
-            <label class="tn-f"><span>자동 게임 시작</span><select id="tn-asec"><option value="0">끔 · 방장이 직접</option><option value="60">1분</option><option value="120">2분</option><option value="180" selected>3분 (기본)</option><option value="300">5분</option><option value="600">10분</option></select></label>
-            <label class="tn-f"><span>관전 지연</span><select id="tn-spd"><option value="">끔 · 실시간 (기본)</option><option value="1">켬 · 롤 관전 지연</option></select></label>
           </div>
           <p class="tn-help" id="tn-fhelp"></p>
           <div class="row tn-fbtn"><p class="tn-help">이름에 라이엇 공식 대회 이름(LCK·월즈·MSI 등)이나 「공식」은 쓸 수 없습니다 · 경기 방 비공개·디스코드 아레나는 만든 뒤 「이 대회 설정」에서</p><button class="btn" id="tn-cancel">취소</button><button class="btn gold" id="tn-go">만들기 · 다음 →</button></div>
@@ -1507,6 +1510,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612182330"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190000"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
