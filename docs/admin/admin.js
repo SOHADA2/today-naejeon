@@ -942,13 +942,28 @@ document.body.appendChild($('tn-list'));
 $('tn-pick').onclick = e => { e.stopPropagation(); const L = $('tn-list'); L.classList.toggle('hide'); if (!L.classList.contains('hide')) { const r = $('tn-pick').getBoundingClientRect(); L.style.position = 'fixed'; L.style.top = Math.round(r.bottom + 4) + 'px'; L.style.left = Math.round(Math.max(8, Math.min(r.right - L.offsetWidth, innerWidth - L.offsetWidth - 8))) + 'px'; } };
 window.addEventListener('scroll', () => $('tn-list').classList.add('hide'), { passive: true });
 document.addEventListener('click', e => { if (!e.target.closest('#tn-pick') && !e.target.closest('#tn-list')) $('tn-list').classList.add('hide'); });
-$('tn-fmt').onchange = () => { const f = $('tn-fmt').value; $('tn-bof').disabled = f !== 'se'; $('tn-bo').disabled = f === 'ih'; if ($('tn-how')) $('tn-how').disabled = f === 'ih'; };   // 🎲 운영 내전 = 판 수는 판마다 정함
+function tnFormSync() {   // 🧾 2026-12-18 만들 때 경기 규칙(사장님: 피어리스 같은 설정을 처음 단계에서) · 안 쓰는 칸은 흐리게
+  const f = $('tn-fmt').value, ih = f === 'ih', bo = Number($('tn-bo').value) || 1, bf = Number($('tn-bof').value) || 0;
+  $('tn-bof').disabled = f !== 'se'; $('tn-bo').disabled = ih; $('tn-how').disabled = ih;
+  const many = !ih && (bo > 1 || (f === 'se' && bf > 1)); $('tn-fl').disabled = !many; if (!many) $('tn-fl').value = '';
+  $('tn-fhelp').textContent = ih ? '운영 내전 = 판마다 운영진이 팀을 짜고 한 판씩 · 판 수·피어리스는 쓰지 않습니다'
+    : !many ? '피어리스 = 3·5판 경기에서만 씁니다(판 수를 3판 이상으로 하면 고를 수 있음)'
+    : $('tn-fl').value ? `피어리스 ${$('tn-fl').value === 'hard' ? '하드 = 두 팀이 앞 판에 쓴 챔피언' : '소프트 = 우리 팀이 앞 판에 쓴 챔피언'}을 같은 경기에서 다시 못 씀 · 앱이 챔피언 선택 때 알려 주고 위반은 기록(롤 자체는 못 막음)`
+    : '자동 게임 시작 = 두 팀이 모두 롤 로비 자기 자리에 앉으면 이 시간 뒤 앱이 「게임 시작」을 누름 · 관전 지연을 켜면 관전석이 롤 관전 지연(약 2분 30초)으로 봄';
+}
+for (const k of ['tn-fmt', 'tn-bo', 'tn-bof', 'tn-fl']) $(k).onchange = tnFormSync;
+tnFormSync();   // 🎲 운영 내전 = 판 수는 판마다 정함
 $('tn-go').onclick = () => {
   const name = $('tn-name').value.trim().slice(0, 30); if (!name) return toast('대회 이름을 적어 주세요', true);
   if (TN_BAN.test(name)) return toast('라이엇 공식 대회 이름이나 「공식」·「라이엇」은 대회 이름에 쓸 수 없습니다', true);
   const fmt = ['rr', 'ih'].includes($('tn-fmt').value) ? $('tn-fmt').value : 'se', bo = fmt === 'ih' ? 1 : Number($('tn-bo').value) || 1, boF = fmt === 'se' ? Number($('tn-bof').value) || 0 : 0, id = rid('t');
   const how = fmt !== 'ih' && $('tn-how') && TN_HOW[$('tn-how').value] ? $('tn-how').value : null;   // 🫧 2026-12-15 팀 짜는 방법을 만들 때 한 번(시안 F1)
-  tnDo(async () => { await api('PUT', tnP(id), Object.assign({ name, fmt, bo, st: 'draft', at: Date.now(), by: ME.name }, boF ? { boF } : {}, how ? { how } : {})); await logIt({ act: 'tnew', target: id, name }); TSEL = id; TVIEW = null; TMSEL = null; TNEW = false; $('tn-name').value = ''; }, '대회를 만들었습니다 · 이제 팀을 등록하세요');
+  // 🧾 2026-12-18 경기 규칙도 만들 때 = 게임·피어리스·자동 게임 시작·관전 지연(기본값이면 안 씀 = 예전 대회와 같은 모양)
+  const game = $('tn-game').value === 'aram' ? 'aram' : 'sr', fl = !$('tn-fl').disabled && ['soft', 'hard'].includes($('tn-fl').value) ? $('tn-fl').value : null;
+  const asec = Math.max(0, Math.min(1800, Math.round(Number($('tn-asec').value)))), spd = $('tn-spd').value === '1' ? 1 : null;
+  const ex = Object.assign({}, boF ? { boF } : {}, how ? { how } : {}, game === 'aram' ? { pcfg: { game } } : {}, fl ? { fearless: fl } : {}, isFinite(asec) && asec !== 180 ? { asec } : {}, spd ? { spd } : {});
+  const why = [game === 'aram' ? '아수라장' : '', fl ? `피어리스 ${fl === 'hard' ? '하드' : '소프트'}` : '', 'asec' in ex ? (asec ? `자동 시작 ${asec / 60}분` : '자동 시작 끔') : '', spd ? '관전 지연' : ''].filter(Boolean).join(' · ');
+  tnDo(async () => { await api('PUT', tnP(id), Object.assign({ name, fmt, bo, st: 'draft', at: Date.now(), by: ME.name }, ex)); await logIt({ act: 'tnew', target: id, name, reason: why }); TSEL = id; TVIEW = null; TMSEL = null; TNEW = false; $('tn-name').value = ''; for (const [k, v] of [['tn-game', 'sr'], ['tn-fl', ''], ['tn-asec', '180'], ['tn-spd', '']]) $(k).value = v; tnFormSync(); }, '대회를 만들었습니다 · 이제 팀을 등록하세요');
 };
 // 🫧 2026-12-15 팀 짜는 방법(how) = auto 운영진이 짜기 · pd 팀장 지명 · cs 출사표 + 지명 · 없음(예전 대회) = 버튼 모두
 const TN_HOW = { auto: '운영진이 짜기', pd: '팀장 지명', cs: '출사표 + 팀장 지명' };
