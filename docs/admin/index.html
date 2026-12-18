@@ -699,6 +699,7 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .tnb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:none;font-weight:700}
 .tn-newc:has(.tn-form.hide){display:none}
 .tn-newc .tn-form{margin:0;padding:0;border:0}
+.tn-fpk{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--rule)}.tn-fpk b{display:block;font-size:14px;color:#E9E5DB}.tn-fpk small{display:block;margin-top:3px;font-size:12.5px;color:var(--ink-3)}
 .tn-fh{margin:14px 0 8px;font-size:13px;font-weight:700;color:#E9E5DB}.tn-fh small{margin-left:8px;font-weight:400;color:var(--ink-3)}
 .tn-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 10px}
 .tn-f{display:flex;flex-direction:column;gap:5px;min-width:0}.tn-f span{font-size:12px;color:var(--ink-3)}.tn-f select{width:100%;min-width:0}
@@ -1456,6 +1457,7 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
       <div class="tn-bar"><div class="tn-pick"><button class="btn" id="tn-pick" type="button"></button><div class="tn-list hide" id="tn-list"></div></div><span class="sp"></span><button class="btn" id="tn-new-btn">＋ 새 대회</button></div>
       <div class="sec card tn-newc">
         <div id="tn-form" class="tn-form hide">
+          <div class="tn-fpk hide" id="tn-fpk"><div><b>진행 중·준비 중인 대회가 없습니다</b><small>새 대회를 만들거나 「대회 목록」에서 끝난 대회를 엽니다</small></div><span class="tn-pk-slot" id="tn-fpk-slot"></span></div>
           <div class="row"><input id="tn-name" class="in" maxlength="30" placeholder="대회 이름 (예: 가을 멸망전)" style="flex:1;min-width:180px"></div>
           <div class="tn-fh">경기 규칙 <small>선수에게 미리 알릴 것 · 만든 뒤 「대회 설정」에서 바꿀 수 있습니다</small></div>
           <div class="tn-fg">
@@ -1504,6 +1506,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612182100"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612182200"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

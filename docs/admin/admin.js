@@ -918,7 +918,7 @@ function renderTour() {
   const L = Object.entries(S.tn || {}).filter(([, t]) => t && t.name).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   // 🗂️ 2026-12-18 사장님: 「목록을 펼치면 끝난 대회까지 쭉 나옴」 → 진행 중·준비 중 먼저 · 끝난·숨긴 대회는 「끝난 대회 n개」 아래로 접음
   const LA = L.filter(([, t]) => t.st !== 'done' && !t.hid), LD = L.filter(([, t]) => t.st === 'done' || t.hid);
-  if (TSEL && !(S.tn || {})[TSEL]) TSEL = null; if (!TSEL && L.length) TSEL = (LA[0] || L[0])[0];
+  if (TSEL && !(S.tn || {})[TSEL]) TSEL = null; if (!TSEL && LA.length) TSEL = LA[0][0];   // 🧾 2026-12-18 사장님: 다 끝남인데 들어오면 끝난 대회가 떠 있고 새 대회 만들라고 안 뜸 → 진행 중·준비 중이 없으면 안 고름 = 만들기 칸(끝난 대회는 「대회 목록」에서)
   const tnbH = ([id, t]) => `<button class="tnb${id === TSEL ? ' on' : ''}" data-tsel="${esc(id)}"><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</button>`;
   // 🧭 2026-12-04 대회 고르기 = 「대회 목록 ▾」 메뉴 하나(사장님: 버튼이 너무 많고 정신 사나움)
   $('tn-list').innerHTML = L.length ? (LA.length ? LA.map(tnbH).join('') : '<span class="mute tn-none">진행 중·준비 중인 대회가 없습니다</span>')
@@ -930,9 +930,10 @@ function renderTour() {
   { const nb = $('tn-list').querySelector('[data-tnew]'); if (nb) nb.onclick = () => { $('tn-list').classList.add('hide'); TNEW = true; renderTour(); setTimeout(() => { try { $('tn-name').focus(); window.scrollTo(0, 0); } catch (_) {} }); }; }
   $('tn-list').querySelectorAll('[data-tsel]').forEach(b => b.onclick = () => { TSEL = b.dataset.tsel; TVIEW = null; TMSEL = null; TSET = false; $('tn-list').classList.add('hide'); renderTour(); });
   { const cur = TSEL && S.tn[TSEL]; $('tn-pick').innerHTML = L.length ? `<span>대회 목록</span><b>${LA.length}</b>${LD.length ? `<small class="tn-pd">끝남 ${LD.length}</small>` : ''}<i>▾</i>` : '<span>대회 목록</span><b>0</b>'; $('tn-pick').disabled = !L.length; void cur; }
-  $('tn-form').classList.toggle('hide', !(TNEW || !L.length));
-  $('tn-new-btn').textContent = TNEW && L.length ? '닫기' : '＋ 새 대회'; $('tn-new-btn').classList.toggle('hide', !L.length); $('tn-cancel').classList.toggle('hide', !L.length); $('tn-detail').classList.toggle('hide', !!(TNEW && L.length));   // 새 대회를 만드는 동안 = 그 칸만
+  const noSel = !TSEL; $('tn-form').classList.toggle('hide', !(TNEW || noSel));
+  $('tn-new-btn').textContent = TNEW && L.length ? '닫기' : '＋ 새 대회'; $('tn-new-btn').classList.toggle('hide', noSel); $('tn-cancel').classList.toggle('hide', noSel); $('tn-detail').classList.toggle('hide', !!(TNEW && L.length));   // 새 대회를 만드는 동안 = 그 칸만
   renderTourDetail();
+  { const fp = $('tn-fpk'), on = noSel && L.length > 0; fp.classList.toggle('hide', !on); if (on) $('tn-fpk-slot').appendChild($('tn-pick')); }   // 🧾 2026-12-18 안 고름 = 「대회 목록」 버튼을 만들기 칸 위로(위쪽 줄 .tn-bar는 숨김)
   { const lv = $('tn-lv'); if (lv) lv.textContent = L.some(([, t]) => t.st === 'live') ? 'LIVE' : ''; }   // 🎨 왼쪽 메뉴 대회 옆 LIVE
   renderHome();
 }
