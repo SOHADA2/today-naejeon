@@ -2221,27 +2221,13 @@ function tnIhAct(b, t, a) {
     return tnDo(async () => { await api('PATCH', tnP(TSEL), up); await logIt({ act: 'ihround', target: TSEL, name: t.name, reason: `${H.last}판째 지움` }); TMSEL = null; }, `${H.last}판째를 지웠습니다`); }
 }
 // 📖 2026-12-07 점수 계산 쉬운 설명(사장님: 「계산법이 적혀 있긴 한데 어려움」) — 말 + 지금 설정으로 계산한 예시 한 사람
-let TPFL = 'all', TPFQ = '', TINTRO = null, TQH = false;   // 참가자 표 거르기·찾기 · 설명 펼침(null = 참가자 10명 미만이면 펼침)
+let TPFL = 'all', TPFQ = '', TQH = false;   // 참가자 표 거르기·찾기
 function tnPfApply() {   // 참가자 표 = 거르기·찾기에 안 맞는 줄 숨김
   const q = TPFQ.trim().toLowerCase().replace(/\s/g, ''); let n = 0, all = 0;
   document.querySelectorAll('.tn-pt tbody tr').forEach(tr => { all++; const ok = (TPFL === 'all' || (' ' + (tr.dataset.f || '') + ' ').includes(' ' + TPFL + ' ')) && (!q || (tr.dataset.n || '').includes(q)); tr.hidden = !ok; if (ok) n++; });
   const c = $('tn-pfn'); if (c) c.textContent = n === all ? '' : n ? `${n}명 보임` : '맞는 사람이 없습니다';
 }
 let TCSET = false;   // 「계산 방법 바꾸기」 펼침(다시 그려도 유지)
-function tnCalcEasy(PC, sr) {
-  const ex = { t: 'GOLD', d: 2, ht: 'PLATINUM', hd: 3, n: 40, p1: 'JUNGLE' }, ev = { w: 7, l: 3 };
-  const cur = TNC.tierPts('GOLD', 2), hi = TNC.tierPts('PLATINUM', 3), b = TNC.basePts(ex, PC), ea = TNC.evAdj(ev, PC), b2 = Math.round((b + ea) * 10) / 10;
-  const jw = PC.w.JUNGLE, fin = TNC.playerPts(ex, 'JUNGLE', PC, ev), hw = n => Math.round((PC.hiMin + (PC.hiMax - PC.hiMin) * PC.hiK / (n + PC.hiK)) * 100);
-  const sg = v => (v > 0 ? '+' : '') + v;
-  const li = (n, h, tx, e) => `<li><i>${n}</i><div><b>${h}</b><p>${tx}</p>${e ? `<span class="ex">${e}</span>` : ''}</div></li>`;
-  return `<div class="tn-easy"><p class="lead"><b>대회 점수</b> = 그 사람 실력을 숫자 하나로 나타낸 것입니다 · 아이언 22점 ~ 챌린저 90점대(티어 하나에 8점) · <b>높을수록 잘하는 사람</b></p>`
-    + `<ol>`
-    + li(1, '랭크로 기본 점수', `티어마다 점수가 정해져 있습니다(한 단계 오를 때마다 +2 · 마스터부터는 LP로 조금 더). 지금 티어와 최고 티어(이번·지난 시즌 중 높은 것)를 섞는데, <b>이번 시즌 판이 적을수록 최고를 더 믿습니다</b>(판 0 = 최고 ${hw(0)}% · ${PC.hiK}판 = ${hw(PC.hiK)}% · 100판 = ${hw(100)}%) · 판을 ${PC.decN}판 넘게 했는데도 최고가 2티어 이상 높으면 실력이 내려온 것으로 보고 최고를 덜 믿음 · 지금 티어가 <b>자유 랭크뿐</b>이면 ${PC.flexAdj}점 · 최고 티어가 <b>신청 글에 적은 것뿐</b>(앱 확인 전)이면 지금 +1티어까지만 · 반만 믿음 · 지금 언랭이면 최고에서 반 티어 낮게${PC.game === 'aram' ? ' · 아수라장 대회는 앱의 아수라장 점수가 있으면 그것을 씀' : ''}`, `예) 지금 골드 2 = ${cur}점 · 최고 플래티넘 3 = ${hi}점 · 이번 시즌 40판(최고 ${hw(40)}%) → <b>${b}점</b>`)
-    + li(2, '우리 서버 기록', `최근 ${PC.evDays}일 이 서버 내전·대회 경기에서 <b>상대 팀 실력에 비해</b> 이겼나로 조금 올리고 내립니다(센 팀을 이기면 크게 · 약한 팀에 지면 크게) · 대회 경기는 ${PC.tw}배로 셈 · 판이 적으면 작게 · 아무리 많아도 ±${PC.evMax}점 안 · <b>대회를 시작하면 고정</b>`, `예) 비슷한 팀끼리 7승 3패 → ${sg(ea)}점 → <b>${b2}점</b>`)
-    + li(3, '운영진 조정', '아래 표 「조정」 칸에 직접 ± 점수와 사유를 적습니다(예: 오래 쉬었음 −4 · 부캐 확인 +8)', '안 적으면 그대로')
-    + (sr ? li(4, '포지션', `<b>그 자리에 섰을 때 점수</b>입니다(사람마다 포지션 다섯 개 점수) · 숙련도로 깎음 = 주 0 · 부 ${PC.sub} · 경험 ${PC.exp} · 안 해 봄 ${PC.off} · 숙련도 근거 = 신청한 주·부 포지션 + 최근 랭크 20판에서 실제로 간 포지션(30% 넘으면 부 · 3판 넘으면 경험) · 그다음 라인마다 무게를 곱합니다(정글 ×${PC.w.JUNGLE} · 미드 ×${PC.w.MIDDLE} · 탑 ×${PC.w.TOP} · 원딜 ×${PC.w.BOTTOM} · 서폿 ×${PC.w.UTILITY}) · 포지션이 모자라 옮겨야 하면 자동 배치가 부 → 경험 → 안 해 봄 순서로 고르고 팀마다 고르게 나눔`, `예) 주 포지션 정글로 뛰면 ${b2} × ${jw} = <b>${fin}점</b> · 안 해 본 서폿이면 (${b2} ${PC.off}) × ${PC.w.UTILITY} = <b>${TNC.playerPts(ex, 'UTILITY', PC, ev)}점</b>`) : '')
-    + `</ol><p class="team"><b>팀 점수</b> = 선수 5명 점수를 더한 것(후보 빼고) · 팀끼리 이 합이 비슷하면 실력이 비슷한 팀입니다 · 「팀 점수 상한」을 정하면 넘는 팀을 알려 줍니다(아래 「계산 방법 바꾸기」)</p></div>`;
-}
 // 🧮 2026-12-08 점수 칸 마우스 = 계산 단계(랭크 → 기록 → 조정 → 포지션)
 function tnWhyTx(p, PC, ev) {
   const b = TNC.baseWhy(p, PC); if (!b) return '티어를 넣으면 계산합니다';
@@ -2285,24 +2271,27 @@ function tnPtsHtml(t, PC, EV) {
     if (p.src === 'admin') return `<small class="src" title="운영진이 고친 값 · 「앱 랭크로 채우기」에서 빠짐${a ? ' · 앱 랭크: ' + esc(TNC.TIER_KO[a.t || a.ht] || '') : ''}">직접 입력</small>`;
     return a ? '<small class="src">앱 랭크 있음</small>' : (p.t ? '' : `<small class="src no" title="「라이엇 정보 받기」로 채우거나 직접 넣어 주세요">랭크 미확인</small>`); };
   const EVp = EV || {}, POTS = tnPots(t, PC, EVp), LINK = tnLinkable(t);
-  const cfgRow = `<div class="sec card tn-pcfg"><div class="tn-pc-h"><b>점수 계산 방법</b>${lock ? `<span class="tag gold">확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span><span class="tn-seg"><button class="${sr ? 'on' : ''}" data-ta="pgame" data-v="sr"${dis}>협곡</button><button class="${sr ? '' : 'on'}" data-ta="pgame" data-v="aram"${dis}>아수라장</button></span><button class="btn sm${lock ? '' : ' gold'}" data-ta="plock">${lock ? '확정 풀기' : '점수 확정'}</button></div>`
-    + tnCalcEasy(PC, sr)
-    + `<details class="tn-cset"${TCSET ? ' open' : ''}><summary>계산 방법 바꾸기 <small>보통은 그대로 두세요</small></summary>`
+  // ✂️ 2026-12-18 사장님: 「참가 접수 설명·점수 계산 방법 칸은 필요 없음」 → 큰 설명 칸(tnCalcEasy)·게임 고르기(= 「이 대회 설정」에 있음) 뺌 · 상한·확정·계산 바꾸기만 참가자 칸 아래 한 줄로
+  const cfgRow = `<div class="tn-pfoot"><span class="tn-capl">팀 점수 상한<span class="u"><input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}>점</span></span><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button><span class="sp"></span></div>`
+    + `<details class="tn-cset"${TCSET ? ' open' : ''}><summary>점수 계산 바꾸기 <small>보통은 그대로 두세요</small></summary>`
     + `<div class="tn-pcg">`
     + `<div class="tn-pcb"><h4>랭크<small>최고 티어를 얼마나 믿을지</small></h4><label title="이번 시즌 랭크 0판일 때">판 0일 때 최고<span class="u"><input class="in" type="number" step="5" min="0" max="100" value="${Math.round(PC.hiMax * 100)}" data-pc="hiMax"${dis}>%</span></label><label title="판이 아주 많을 때(이 값에 가까워짐)">판 많을 때 최고<span class="u"><input class="in" type="number" step="5" min="0" max="100" value="${Math.round(PC.hiMin * 100)}" data-pc="hiMin"${dis}>%</span></label><label title="이 판 수에서 두 값의 가운데">가운데 판 수<span class="u"><input class="in" type="number" step="1" min="1" max="200" value="${PC.hiK}" data-pc="hiK"${dis}>판</span></label><label title="이 판 넘게 했는데 최고가 2티어 이상 높으면 = 내려온 것(최고를 덜 믿음)">내려옴 기준<span class="u"><input class="in" type="number" step="5" min="0" max="500" value="${PC.decN}" data-pc="decN"${dis}>판</span></label><label title="솔로 랭크가 없어 자유 랭크 티어를 쓸 때">자유 랭크만<span class="u"><input class="in" type="number" step="1" min="-16" max="0" value="${PC.flexAdj}" data-pc="flexAdj"${dis}>점</span></label><label title="최고 티어가 신청 글에 적은 것뿐일 때 위 비율에 곱함 · 앱으로 확인되면 그대로">신고 최고 티어<span class="u"><input class="in" type="number" step="10" min="0" max="100" value="${Math.round(PC.selfW * 100)}" data-pc="selfW"${dis}>%</span></label></div>`
     + `<div class="tn-pcb"><h4>기록 보정</h4><label>기간<span class="u"><input class="in" type="number" step="1" min="1" max="365" value="${PC.evDays}" data-pc="evDays"${dis}>일</span></label><label title="대회 경기 한 판을 내전 몇 판처럼 셀지">대회 경기 무게<span class="u"><input class="in" type="number" step="0.1" min="1" max="3" value="${PC.tw}" data-pc="tw"${dis}>배</span></label></div>`
     + (sr ? `<div class="tn-pcb wide"><h4>포지션 가중치<small>점수에 곱함</small></h4><div class="tn-pwg">${TNC.POS.map(x => `<label>${TNC.POS_KO[x]}<input class="in" type="number" step="0.01" min="0.6" max="1.4" value="${PC.w[x]}" data-pw="${x}"${dis}></label>`).join('')}</div></div>`
       + `<div class="tn-pcb"><h4>포지션 감점<small>주 포지션이 아닐 때</small></h4><label>부 포지션<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.sub}" data-pc="sub"${dis}>점</span></label><label title="최근 랭크 20판 중 3판 넘게 간 포지션">경험 있음<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.exp}" data-pc="exp"${dis}>점</span></label><label>안 해 봄<span class="u"><input class="in" type="number" step="1" max="0" min="-30" value="${PC.off}" data-pc="off"${dis}>점</span></label></div>` : '')
-    + `<div class="tn-pcb"><h4>팀 점수 상한<small>5명 합</small></h4><label>상한<span class="u"><input class="in" type="number" step="1" min="0" max="999" value="${PC.cap || ''}" placeholder="없음" data-pc="cap"${dis}>점</span></label><button class="btn sm" data-ta="pcap"${dis} title="자동 배치로 가장 고르게 짰을 때 가장 높은 팀 합 = 이 상한이면 모든 팀을 짤 수 있음">자동 제안</button></div>`
     + `</div>`
     + `<div class="tn-pcf"><button class="btn sm" data-ta="pdef"${dis}>가정값으로</button><span class="tn-help warn">가중치·감점은 가정값입니다(정글·미드·원딜 조금 높게 · 서폿 조금 낮게 · 원딜은 솔로랭크 2천여 판 라인전 결과로 올림) · 대회를 치르며 고쳐 주세요</span></div>`
-    + `</details></div>`;
+    + `</details>`;
   const q = TPQ.trim().toLowerCase().replace(/\s/g, ''), cand = q ? people(true).filter(x => PKEY.test(x.key) && !PP[x.key] && ((S.accounts || {})[x.key] || {}).pub > 0 && (x.name + '#' + x.tag).toLowerCase().replace(/\s/g, '').includes(q)).slice(0, 8) : [];
   const inTeams = tnTeams(t).flatMap(tm => Object.keys(tm.mem || {})).filter(k => !PP[k]).length;
   const ridQ = tnRidSplit(TPQ) && !tnRidFind(t, TPQ) && !cand.some(x => tnRidNorm(x.name + '#' + x.tag) === tnRidNorm(TPQ)) ? tnRidSplit(TPQ) : null;
-  const add = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="한 명 더하기 · 이름#태그 또는 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${ridQ ? `<button class="btn sm gold" data-ta="pxadd"${dis} title="앱 계정이 있으면 그 계정 · 없으면 라이엇 아이디로">＋ ${esc(ridQ.n)}<small>#${esc(ridQ.t)}</small> 참가자로</button>` : ''}${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length && !ridQ ? `<span class="mute">${/#/.test(TPQ) ? '「이름#태그」 모양으로 적어 주세요' : '앱 계정이 없으면 「이름#태그」로 적어 주세요'}</span>` : ''}${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
-    + `<details class="tn-paste"${(TPASTE.open == null ? !Object.keys(t.pts || {}).length : TPASTE.open) ? ' open' : ''}><summary>신청 명단 붙여넣기</summary><p class="tn-help">디스코드·카톡에 모인 신청 글을 그대로 붙여 넣습니다 · 한 줄에 한 사람 「이름#태그」 · 「탑/정글」 같은 포지션 낱말이 있으면 이 대회 주·부 포지션으로 · 앱 계정이 있으면 그 계정으로 · 없으면 라이엇 아이디로 넣습니다(앱이 없어도 참가자가 됨)</p>`
-    + `<textarea id="tn-paste" class="in" rows="5" placeholder="예)\n1. 테스터#KR1 정글/미드\n2. 열여섯글자이름 탑"${dis}>${esc(TPASTE.txt || '')}</textarea><div class="row"><button class="btn sm gold" data-ta="ppaste"${dis}>명단으로 참가자 더하기</button></div></details>${TPASTE.msg ? `<p class="tn-help tn-pmsg">${TPASTE.msg}</p>` : ''}` + tnMemHtml(t, dis);
+  // ➕ 2026-12-18 참가자 더하기 = 접지 않고 맨 위 한 칸(사장님: 「참가자 이 부분을 접어 놓지 말고 직관적으로」) · 왼쪽 회원에서 고르기 · 오른쪽 신청 명단 붙여넣기 + 한 명 더하기
+  const one = `<div class="tn-padd"><input id="tn-pq" class="in" placeholder="이름#태그 또는 이름 검색" value="${esc(TPQ)}" autocomplete="off"${dis}>${ridQ ? `<button class="btn sm gold" data-ta="pxadd"${dis} title="앱 계정이 있으면 그 계정 · 없으면 라이엇 아이디로">＋ ${esc(ridQ.n)}<small>#${esc(ridQ.t)}</small> 참가자로</button>` : ''}${cand.map(x => `<button class="btn sm" data-ta="padd" data-k="${esc(x.key)}"${dis}>＋ ${esc(x.name)}<small>#${esc(x.tag)}</small></button>`).join('')}${q && !cand.length && !ridQ ? `<span class="mute">${/#/.test(TPQ) ? '「이름#태그」 모양으로 적어 주세요' : '앱 계정이 없으면 「이름#태그」로 적어 주세요'}</span>` : ''}</div>`;
+  const mem = tnMemHtml(t, dis);
+  const add = `<div class="sec card tn-addc"><div class="tn-pc-h"><b>참가자 더하기</b>${lock ? '<span class="mute">점수 확정 중 · 「확정 풀기」를 누르면 더할 수 있습니다</span>' : ''}<span class="sp"></span>${inTeams ? `<button class="btn sm" data-ta="pteams"${dis}>팀에 넣은 ${inTeams}명 모두 참가자로</button>` : ''}</div>`
+    + `<div class="tn-addg${mem ? ' m' : ''}">${mem}<div class="tn-addp"><h4>신청 명단 붙여넣기<small>디스코드·카톡 신청 글 그대로 · 한 줄에 한 사람</small></h4>`
+    + `<textarea id="tn-paste" class="in" rows="3" placeholder="예)\n1. 테스터#KR1 정글/미드\n2. 열여섯글자이름#KR1 탑"${dis}>${esc(TPASTE.txt || '')}</textarea><div class="row"><button class="btn sm gold" data-ta="ppaste"${dis}>명단으로 참가자 더하기</button><span class="tn-help">「탑/정글」 낱말 = 주·부 포지션 · 앱이 없어도 라이엇 아이디로 참가</span></div>${TPASTE.msg ? `<p class="tn-help tn-pmsg">${TPASTE.msg}</p>` : ''}`
+    + `</div><div class="tn-add1"><h4>한 명 더하기<small>앱 계정 이름 검색 또는 이름#태그</small></h4>${one}</div></div></div>`;
   const known = rows.filter(r => r.v != null).length;
   // 🔎 2026-12-08 표 안에서 찾기·거르기(사장님: 많은 인원 관리) — 다시 그리지 않고 줄만 숨김(입력 중인 칸을 안 건드림) · 고른 거르기는 다시 그려도 유지
   const hasTm = !IHp && tnTeams(t).length > 0, fl = (k, p, v) => { const F = tnRiFlags(p); return [v == null ? 'need' : '', sr && !p.p1 && !tnAccPos(k).p1 ? 'nopos' : '', hasTm && !teamOf[k] ? 'noteam' : '', p.ri && p.ri.nf ? 'nf' : '', F.rel === 'few' ? 'few' : '', F.smurf ? 'smurf' : '', tnIsX(k) ? 'xid' : '', ttCan(k) ? 'oc' : ''].filter(Boolean).join(' '); };
@@ -2321,18 +2310,9 @@ function tnPtsHtml(t, PC, EV) {
           return `${ev && ev.w + ev.l ? `${ev.w}승 ${ev.l}패${ev.tg ? ` <small title="대회 경기 = ${PC.tw}배로 셈">대회 ${ev.tg}</small>` : ''}` : ''} <b class="${eo > 0 ? 'up' : eo < 0 ? 'dn' : ''}" title="${fz ? '점수 확정 때 고정한 값' : '상대 팀 실력에 비해 이겼나 · 판이 쌓일수록 크게 · 최대 ±' + PC.evMax}">${eo > 0 ? '+' : ''}${eo}${fz ? ' 고정' : ''}</b>`; })()}</td>`
         + `<td><div class="tn-adj"><input class="in" type="number" step="0.5" min="-30" max="30" value="${p.adj ? esc(p.adj) : ''}" placeholder="±" data-pf="adj" data-k="${esc(k)}"${dis}><input class="in" maxlength="40" placeholder="사유" value="${esc(p.why || '')}" data-pf="why" data-k="${esc(k)}"${dis}></div></td>`
         + `<td><button class="tn-ib" title="참가자에서 빼기" data-ta="pdel" data-k="${esc(k)}"${dis}>✕</button></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">참가자를 더하면 여기에서 티어·포지션을 넣고 대회 점수를 봅니다</div>';
-  // 📖 2026-12-07 이 단계 설명(사장님: 「설명이 하나도 없어서 이해하기 힘듦」) — 맨 위 · 참가자 표 → 점수 계산 방법(고칠 때만) 순서
-  const introOpen = TINTRO == null ? rows.length < 10 : TINTRO;   // 참가자가 많으면(10명+) 설명은 접어 둠(한 줄 · 누르면 펼침) = 표가 바로 보이게
-  const intro = `<details class="sec card tn-intro"${introOpen ? ' open' : ''}><summary><h3>참가 접수는 무엇을 하는 단계인가요?</h3><small>${introOpen ? '접기' : '설명 보기'}</small></summary>`
-    + `<p>이 대회에 나올 사람을 모아 한 명씩 <b>대회 점수</b>(실력 점수)를 매기는 곳입니다. ${IHp ? '운영 내전은 <b>여기 넣은 사람으로 판마다 팀을 짭니다</b>(2명 이상 필요).' : '이 점수는 다음 단계 「팀 구성」에서 <b>팀마다 합계</b>로 보이고, 팀끼리 실력 차이가 크면 알려 주고, 「자동 배치」로 팀을 고르게 짜는 데 씁니다.'} 점수는 선수 앱·대회 페이지에는 나오지 않습니다.</p>`
-    + (IHp ? '' : `<div class="two"><div><b>이럴 때 쓰세요</b>신청을 받아 운영진이 팀을 새로 짤 때 · 팀끼리 실력을 비슷하게 맞추고 싶을 때</div><div class="skip"><b>건너뛰어도 됩니다</b>팀이 이미 정해져 왔으면 비워 두고 아래 「다음」 → 「팀 구성」에서 바로 팀에 넣으면 됩니다</div></div>`)
-    + `<ol><li><b>사람 더하기</b> · 「신청 명단 붙여넣기」(디스코드·카톡 신청 글 그대로 · 「이름#태그」) · 「회원 불러오기」(입장 코드로 들어온 회원 중 골라서) · 또는 한 명씩 · 앱이 없어도 라이엇 아이디로 참가자가 됩니다</li>`
-    + `<li><b>라이엇 정보 받기</b> · 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·많이 한 챔피언)을 받아 티어를 채웁니다 · 판 적음·부계정?·아이디 못 찾음은 표에 표시</li>`
-    + (sr ? `<li><b>포지션</b> · 주·부 포지션 · 주 포지션은 팀 구성에서 라인 칸에 저절로 들어가고 롤 로비 라인 선택에도 쓰입니다</li>` : '')
-    + `<li><b>점수 확정</b> · 다 넣었으면 아래 「점수 계산 방법」 칸의 「점수 확정」(계산 방법은 그대로 둬도 됩니다 · 확정하면 실수로 바뀌지 않게 잠김 · <b>대회를 시작하면 저절로 확정</b>)</li></ol></details>`;
-  return intro + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span><span class="sp"></span>${rows.length ? (() => { const rn = rqList(t, false).length, lab = rn ? `라이엇 정보 받기 ${rn}명` : '라이엇 정보 받기'; return `<button class="btn sm${rn ? ' gold' : ''}" id="tn-rqb" data-lab="${lab}" data-ta="priot" title="라이엇 공식 정보로 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·챔피언)을 받습니다 · 한 사람에 약 30초 · 이미 받은 사람(6시간 안)은 건너뜀">${RQ.run ? '멈추기' : lab}</button><button class="btn sm" data-ta="priotall"${RQ.run ? ' disabled' : ''} title="받은 사람도 처음부터 다시">모두 다시</button>`; })() : ''}${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}</div><div class="tn-rq" id="tn-rq" hidden></div>`
+  return add + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span>${lock ? `<span class="tag gold">점수 확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span>${rows.length ? (() => { const rn = rqList(t, false).length, lab = rn ? `라이엇 정보 받기 ${rn}명` : '라이엇 정보 받기'; return `<button class="btn sm${rn ? ' gold' : ''}" id="tn-rqb" data-lab="${lab}" data-ta="priot" title="라이엇 공식 정보로 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·챔피언)을 받습니다 · 한 사람에 약 30초 · 이미 받은 사람(6시간 안)은 건너뜀">${RQ.run ? '멈추기' : lab}</button><button class="btn sm" data-ta="priotall"${RQ.run ? ' disabled' : ''} title="받은 사람도 처음부터 다시">모두 다시</button>`; })() : ''}${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}${rows.length ? `<button class="btn sm${lock ? '' : ' gold'}" data-ta="plock" title="확정하면 실수로 바뀌지 않게 잠김 · 대회를 시작하면 저절로 확정">${lock ? '확정 풀기' : '점수 확정'}</button>` : ''}</div><div class="tn-rq" id="tn-rq" hidden></div>`
     + (LINK.length ? `<div class="tn-link"><span>앱에 들어와 기록 공개에 동의한 참가자 <b>${LINK.length}명</b> · ${LINK.slice(0, 5).map(x => esc(x.n)).join(', ')}${LINK.length > 5 ? ' …' : ''}</span><button class="btn sm gold" data-ta="plink" title="점수는 그대로 · 대회 칸 번호만 앱 계정으로(점수를 잠근 뒤·대회 중에도 됨)">앱 계정과 잇기</button></div>` : '')
-    + `<details class="tn-qh"><summary>표 보는 법</summary><p class="tn-help">티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 크림 · 부 민트 · 경험 흐림 · 안 해 봄 빨강)</p></details>${add}${supply}${fbar}${table}</div>` + cfgRow;
+    + `<details class="tn-qh"><summary>표 보는 법</summary><p class="tn-help">티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 크림 · 부 민트 · 경험 흐림 · 안 해 봄 빨강)</p></details>${supply}${fbar}${table}${cfgRow}</div>`;
 }
 // 🧮 2026-12-08 점수 확정 PATCH 조각 = 잠금 시각 + 사람마다 그때 기록 보정(evf · 확정 뒤엔 이 값 · 풀면 지움)
 function tnLockUp(t, on) {
@@ -2402,11 +2382,8 @@ function tnPtsInit(box, t) {
     tnDo(() => api('PATCH', tnP(TSEL), up), '아이디를 고쳤습니다 · 「라이엇 정보 받기」로 다시 받습니다'); }; });
   { const fq = $('tn-pfq'); if (fq) fq.oninput = () => { TPFQ = fq.value; tnPfApply(); };
     box.querySelectorAll('[data-pfl]').forEach(b => b.onclick = () => { TPFL = b.dataset.pfl; box.querySelectorAll('[data-pfl]').forEach(x => x.classList.toggle('on', x === b)); tnPfApply(); });
-    box.querySelectorAll('details.tn-paste:not(.tn-mimp) > summary').forEach(sm => { sm.onclick = () => { TPASTE.open = !sm.parentNode.open; }; });
-    box.querySelectorAll('details.tn-mimp > summary').forEach(sm => { sm.onclick = () => { TPMEM.open = !sm.parentNode.open; }; });
-    box.querySelectorAll('[data-pmem]').forEach(el => el.onchange = () => { if (el.checked) TPMEM.sel.add(el.dataset.pmem); else TPMEM.sel.delete(el.dataset.pmem); tnMemPaint(el.closest('details')); });
+    box.querySelectorAll('[data-pmem]').forEach(el => el.onchange = () => { if (el.checked) TPMEM.sel.add(el.dataset.pmem); else TPMEM.sel.delete(el.dataset.pmem); tnMemPaint(el.closest('.tn-mimp')); });
     box.querySelectorAll('details.tn-qh > summary').forEach(sm => { sm.onclick = () => { TQH = !sm.parentNode.open; }; }); box.querySelectorAll('details.tn-qh').forEach(d => { d.open = !!TQH; });
-    box.querySelectorAll('details.tn-intro > summary').forEach(sm => { sm.onclick = () => { const d = sm.parentNode; TINTRO = !d.open; const x = sm.querySelector('small'); if (x) x.textContent = TINTRO ? '접기' : '설명 보기'; }; });   // ⚠️ toggle 이벤트는 처음 펼쳐진 채로 그려질 때도 와서 안 씀
     tnPfApply(); }
   box.querySelectorAll('[data-pf]').forEach(el => el.onchange = () => { if (lock) return; const k = el.dataset.k, f = el.dataset.pf; let v = el.value.trim();
     if (['d', 'hd', 'lp'].includes(f)) v = v === '' ? null : Math.max(0, Math.round(Number(v)) || 0);
@@ -2428,7 +2405,7 @@ function tnPtsInit(box, t) {
 }
 // 📥 2026-12-17 회원 불러오기(사장님: 「초대는 됐지만 대회엔 안 나오는 사람도 있으니 골라서」) — 이 서버 회원(입장 코드를 쓴 사람 · 이용 기간 남음) 중 아직 이 대회 참가자가 아닌 사람 → 골라서 참가자로
 //   기본은 아무도 안 고름 · 기록 공개 동의 전이면 못 고름(팀에 못 넣음) · 이름 옆 = 남은 기간 · 코드 메모(「DM 보냄 @아이디」 등)
-let TPMEM = { open: false, sel: new Set() };
+let TPMEM = { sel: new Set() };
 function tnMemList(t) {
   if (!COMM) return null;
   const now = Date.now(), PP = t.pts || {}, codeOf = {}, L = []; let gone = 0;
@@ -2445,14 +2422,13 @@ function tnMemList(t) {
   for (const k of [...TPMEM.sel]) if (!L.some(x => x.k === k && x.pub)) TPMEM.sel.delete(k);
   return { L, gone };
 }
-function tnMemHtml(t, dis) {
+function tnMemHtml(t, dis) {   // ➕ 2026-12-18 접지 않음(사장님) · 줄 누르면 고름 · 고른 줄 밝게
   const R = tnMemList(t); if (!R || (!R.L.length && !R.gone)) return '';
   const ok = R.L.filter(x => x.pub).length, all = ok && TPMEM.sel.size === ok;
   const rows = R.L.map(x => `<label class="tn-mrow${x.pub ? '' : ' off'}"><input type="checkbox" data-pmem="${esc(x.k)}"${x.pub && TPMEM.sel.has(x.k) ? ' checked' : ''}${x.pub ? dis : ' disabled'}><b title="${esc(x.n)}">${esc(x.n)}</b><small>${x.end ? '이용 기간 끝 · 참가는 됨' : x.exp ? `${Math.ceil((x.exp - Date.now()) / 86400e3)}일 남음` : '기간 없음'}${x.memo ? ' · ' + esc(x.memo) : ''}</small>${x.pub ? '' : '<span class="tag gold">기록 공개 동의 전</span>'}</label>`).join('');
-  return `<details class="tn-paste tn-mimp"${TPMEM.open ? ' open' : ''}><summary>회원 불러오기 <small>${R.L.length}명 · 아직 참가자 아님</small></summary>`
-    + `<p class="tn-help">입장 코드를 써서 이 서버 회원이 된 사람 중 아직 이 대회 참가자가 아닌 사람입니다 · 나올 사람만 골라 넣습니다${R.gone ? ` · 이용 기간이 끝난 ${R.gone}명은 뺐습니다` : ''}</p>`
-    + (R.L.length ? `<div class="tn-mlist">${rows}</div><div class="row"><button class="btn sm" data-ta="pmemall"${ok ? dis : ' disabled'}>${all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`}</button> <button class="btn sm gold" data-ta="pmem"${TPMEM.sel.size ? dis : ' disabled'}>고른 ${TPMEM.sel.size}명 참가자로</button></div>` : '<p class="tn-help">새로 넣을 회원이 없습니다</p>')
-    + '</details>';
+  return `<div class="tn-mimp"><h4>회원에서 고르기<small>입장 코드로 들어온 회원 중 아직 참가자가 아닌 ${R.L.length}명${R.gone ? ` · 이용 기간 끝 ${R.gone}명 뺌` : ''}</small></h4>`
+    + (R.L.length ? `<div class="row tn-mbar"><button class="btn sm" data-ta="pmemall"${ok ? dis : ' disabled'}>${all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`}</button><button class="btn sm gold" data-ta="pmem"${TPMEM.sel.size ? dis : ' disabled'}>고른 ${TPMEM.sel.size}명 참가자로</button></div><div class="tn-mlist">${rows}</div>` : '<p class="tn-help">새로 넣을 회원이 없습니다</p>')
+    + '</div>';
 }
 function tnMemPaint(box) {
   const cs = [...box.querySelectorAll('[data-pmem]')].filter(c => !c.disabled || TPMEM.sel.has(c.dataset.pmem)), ok = cs.length, all = ok && TPMEM.sel.size === ok;
@@ -2460,7 +2436,7 @@ function tnMemPaint(box) {
   const a = box.querySelector('[data-ta="pmemall"]'); if (a) a.textContent = all ? '모두 풀기' : `동의한 ${ok}명 모두 고르기`;
 }
 // 📋 v0.1.353 신청 명단 붙여넣기 — 줄마다 「이름#태그」(없으면 이름만) · 번호·기호 떼고 · 포지션 낱말(탑·정글·미드·원딜·서폿 등) = 나온 순서대로 주·부
-let TPASTE = { txt: '', msg: '', open: null };   // 🫧 2026-12-15 null = 참가자가 없을 때만 펼침(사장님: 빈 공간·비율 — 붙여넣기 칸이 표를 아래로 밀어냄)   // 🪪 2026-12-11 처음엔 펼쳐 둠(접수 = 붙여넣기가 기본)
+let TPASTE = { txt: '', msg: '' };   // 🫧 2026-12-15 null = 참가자가 없을 때만 펼침(사장님: 빈 공간·비율 — 붙여넣기 칸이 표를 아래로 밀어냄)   // 🪪 2026-12-11 처음엔 펼쳐 둠(접수 = 붙여넣기가 기본)
 const TN_POSW = [[/탑|top/i, 'TOP'], [/정글|jg|jungle|jug/i, 'JUNGLE'], [/미드|mid/i, 'MIDDLE'], [/원딜|바텀|봇|adc|bot/i, 'BOTTOM'], [/서폿|서포터|서포트|sup/i, 'UTILITY']];
 // 🧾 2026-12-12 신청 글 티어 낱말 → 최고 티어(본인 신고 · hs) · 여러 개면 가장 높은 것(「현재 골드1 최고 다이아4」) · 한 글자(다2·플4·D2)는 숫자가 붙을 때만
 const TN_TIERW = [['CHALLENGER', '챌린저|챌|challenger'], ['GRANDMASTER', '그랜드마스터|그마|grandmaster|gm'], ['MASTER', '마스터|master'], ['DIAMOND', '다이아몬드|다이아|diamond|dia'], ['EMERALD', '에메랄드|에메|emerald|eme'], ['PLATINUM', '플래티넘|플레티넘|플래|플레|platinum|plat'], ['GOLD', '골드|gold'], ['SILVER', '실버|silver'], ['BRONZE', '브론즈|bronze'], ['IRON', '아이언|iron']];
@@ -2743,7 +2719,7 @@ function tnPtAct(b, t, a, k, teams) {
   if (lock && /^(padd|pxadd|plink|pdel|pteams|pgame|pdef|pcap|pfill|pmem|pmemall)$/.test(a)) return toast('점수가 확정돼 있습니다 · 「확정 풀기」를 누른 뒤 고쳐 주세요', true);
   if (a === 'padd') { const acc = (S.accounts || {})[k] || {}, ap = tnAccPos(k); TPQ = '';
     return tnDo(async () => { await tnRatings(true); const ar = tnAppRank(k), up = { [`pts/${k}/n`]: acc.name || '?', [`pts/${k}/xn`]: acc.name || '?' };   /* xn = 이름(n은 랭크 판 수로 덮임) */ if (PC.game === 'sr') { if (ap.p1) up[`pts/${k}/p1`] = ap.p1; if (ap.p2) up[`pts/${k}/p2`] = ap.p2; } if (ar) Object.assign(up, tnRankUp(k, ar)); await api('PATCH', tnP(TSEL), up); }, `${acc.name || '?'}님을 참가자로 더했습니다`); }
-  if (a === 'pmemall') { const box = b.closest('details'), cs = [...box.querySelectorAll('[data-pmem]:not(:disabled)')], all = cs.length && cs.every(c => c.checked);
+  if (a === 'pmemall') { const box = b.closest('.tn-mimp'), cs = [...box.querySelectorAll('[data-pmem]:not(:disabled)')], all = cs.length && cs.every(c => c.checked);
     for (const c of cs) { c.checked = !all; if (all) TPMEM.sel.delete(c.dataset.pmem); else TPMEM.sel.add(c.dataset.pmem); } tnMemPaint(box); return; }
   if (a === 'pmem') { const ks = [...TPMEM.sel].filter(x => !PP[x] && PKEY.test(x) && (((S.accounts || {})[x] || {}).pub > 0)); if (!ks.length) return;
     return tnDo(async () => { await tnRatings(true); const up = {};
@@ -2751,7 +2727,7 @@ function tnPtAct(b, t, a, k, teams) {
         up[`pts/${k2}/n`] = nm; up[`pts/${k2}/xn`] = nm; if (PC.game === 'sr') { if (ap.p1) up[`pts/${k2}/p1`] = ap.p1; if (ap.p2) up[`pts/${k2}/p2`] = ap.p2; } if (ar) Object.assign(up, tnRankUp(k2, ar)); }
       await api('PATCH', tnP(TSEL), up); TPMEM.sel.clear();
       await logIt({ act: 'tpts', target: TSEL, name: t.name, reason: `회원 불러오기 ${ks.length}명` }); }, `회원 ${ks.length}명을 참가자로 더했습니다`); }
-  if (a === 'ppaste') { const txt = ($('tn-paste') || {}).value || ''; TPASTE.txt = txt; TPASTE.open = true;
+  if (a === 'ppaste') { const txt = ($('tn-paste') || {}).value || ''; TPASTE.txt = txt;
     const P = tnPasteParse(txt), EV = tnEvs(t) || {}; if (!P.lines) return toast('붙여 넣은 줄이 없습니다', true);
     return tnDo(async () => { await tnRatings(true); const up = {}; let n = 0;
       for (const x of P.found) { if (PP[x.k]) continue; n++; const acc = (S.accounts || {})[x.k] || {}, ar = tnAppRank(x.k), ap = tnAccPos(x.k); up[`pts/${x.k}/n`] = acc.name || '?'; up[`pts/${x.k}/xn`] = acc.name || '?';
@@ -2761,7 +2737,7 @@ function tnPtAct(b, t, a, k, teams) {
       if (n || nx) await api('PATCH', tnP(TSEL), up);
       const already = P.found.length - n + ax;
       TPASTE.msg = `${P.lines}줄 · 새로 더함 <b>${n + nx}명</b>${nx ? `(앱 계정 ${n} · 라이엇 아이디 ${nx})` : ''}${already ? ` · 이미 참가자 ${already}명` : ''}${P.nopub.length ? ` · 앱 기록 공개 동의 전이라 라이엇 아이디로 넣음 ${P.nopub.map(esc).join(', ')}` : ''}${P.miss.length ? ` · <b>#태그가 없어 못 넣음</b> ${P.miss.map(esc).join(', ')}` : ''}${P.dup.length ? ` · <b>같은 이름이 여럿</b>(#태그를 붙여 주세요) ${P.dup.map(esc).join(', ')}` : ''}${nx ? ' · 「라이엇 정보 받기」로 티어·최근 판을 채웁니다' : ''}`;
-      if (!P.miss.length && !P.dup.length) { TPASTE.txt = ''; TPASTE.open = false; } }, null); }
+      if (!P.miss.length && !P.dup.length) { TPASTE.txt = ''; } }, null); }
   if (a === 'pxadd') { const rid = TPQ.trim(), r0 = tnRidSplit(rid); if (!r0) return toast('「이름#태그」로 적어 주세요', true);
     if (tnRidFind(t, rid)) return toast('이미 참가자입니다', true);
     const app = tnAppByRid(rid); if (app && ((S.accounts || {})[app.key] || {}).pub > 0) return tnPtAct(b, t, 'padd', app.key, teams);

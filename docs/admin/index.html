@@ -234,28 +234,20 @@ textarea{width:100%;min-height:62px;resize:vertical}
 .tn-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
 .tn-help{margin:8px 0 0;font-size:12.5px;color:var(--ink-3)}
 /* 📖 2026-12-07 참가자·점수 설명 카드 · 쉬운 계산 설명(사장님: 설명이 없어 이해하기 힘듦 · 계산법이 어려움) */
-.tn-intro h3{margin:0 0 8px;font-size:16px;color:var(--ink)}
-.tn-intro p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink-2)}.tn-intro p b{color:var(--ink)}
-.tn-intro .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.tn-intro .two>div{border:1px solid var(--rule);border-left:2px solid var(--gold);padding:10px 14px;font-size:13px;line-height:1.6;color:var(--ink-2)}
-.tn-intro .two>div.skip{border-left-color:var(--ok)}
-.tn-intro .two b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:3px}
-.tn-intro ol{margin:12px 0 0;padding-left:20px;font-size:13px;line-height:1.85;color:var(--ink-2)}.tn-intro ol b{color:var(--ink)}
-.tn-easy .lead{margin:10px 0 12px;font-size:14px;line-height:1.7;color:var(--ink-2)}.tn-easy .lead b{color:var(--ink)}
-.tn-easy ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.tn-easy li{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--rule)}
-.tn-easy li>i{font-style:normal;font:700 15px/26px var(--f-num,inherit);text-align:center;color:var(--gold);border:1px solid var(--gold);height:26px}
-.tn-easy li b{font-size:14px;color:var(--ink)}
-.tn-easy li p{margin:2px 0 0;font-size:13px;line-height:1.65;color:var(--ink-2)}
-.tn-easy li .ex{display:inline-block;margin-top:6px;padding:3px 9px;font-size:12.5px;color:var(--ink-2);background:rgba(244,241,234,.08);border:1px dashed rgba(244,241,234,.35)}.tn-easy li .ex b{color:var(--gold);font-size:13px}
-.tn-easy .team{margin:10px 0 0;font-size:13px;line-height:1.7;color:var(--ink-2)}.tn-easy .team b{color:var(--ink)}
 .tn-cset{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
 .tn-cset>summary{cursor:pointer;font-size:13.5px;font-weight:700;color:var(--gold)}.tn-cset>summary small{font-weight:500;color:var(--ink-3);margin-left:6px}
 .tn-cset[open]>summary{margin-bottom:10px}
-@media(max-width:760px){.tn-intro .two{grid-template-columns:1fr}}
 /* 🎲 v0.1.353 운영 내전 판 짜기 · 📋 신청 명단 붙여넣기 */
 .tn-paste{margin-top:10px} .tn-paste summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--gold)} .tn-paste textarea{width:100%;margin-top:8px;resize:vertical;font:inherit;font-size:13px} .tn-paste .row{margin-top:6px}
-.tn-mimp summary small{font-weight:400;color:var(--ink-3);margin-left:4px} .tn-mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 12px;max-height:320px;overflow:auto;margin:8px 0 2px} .tn-mrow{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:var(--r-sm);cursor:pointer;font-size:13px} .tn-mrow:hover{background:rgba(244,241,234,.05)} .tn-mrow b{flex:0 1 auto;min-width:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tn-mrow small{flex:1 1 0;min-width:0;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tn-mrow .tag{flex:none} .tn-mrow.off{opacity:.55;cursor:default}
+.tn-mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 12px;max-height:340px;overflow:auto;margin:0} .tn-mrow{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:var(--r-sm);cursor:pointer;font-size:13px} .tn-mrow:hover{background:rgba(244,241,234,.05)} .tn-mrow b{flex:0 1 auto;min-width:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tn-mrow small{flex:1 1 0;min-width:0;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tn-mrow .tag{flex:none} .tn-mrow.off{opacity:.55;cursor:default}
+/* ➕ 2026-12-18 참가자 더하기 = 접지 않은 한 칸(왼쪽 회원에서 고르기 · 오른쪽 붙여넣기 + 한 명) */
+.tn-addg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"p o";gap:12px 16px;margin-top:12px;align-items:start}.tn-addg.m{grid-template-areas:"m p" "m o"}.tn-addg>.tn-mimp{grid-area:m}.tn-addg>.tn-addp{grid-area:p}.tn-addg>.tn-add1{grid-area:o}
+.tn-addg h4{margin:0 0 8px;font-size:13.5px;color:var(--ink);font-weight:700}.tn-addg h4 small{margin-left:8px;font-weight:400;font-size:12px;color:var(--ink-3)}
+.tn-mimp,.tn-addp,.tn-add1{min-width:0;border:1px solid var(--rule);border-radius:var(--r-sm);padding:12px 14px}.tn-add1 .tn-padd{margin:0}
+.tn-addp textarea{width:100%;resize:vertical;font:inherit;font-size:13px}.tn-addp .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}.tn-addp .row .tn-help{margin:0}
+.tn-mbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.tn-mrow:has(input:checked){background:rgba(95,227,166,.09)}.tn-mrow input{flex:none;margin:0}
+.tn-add1 .tn-padd input.in{flex:1 1 200px;width:auto;min-width:0}.tn-pfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}.tn-capl{display:inline-flex;align-items:center;gap:8px;font-size:13px}.tn-capl .u{display:inline-flex;align-items:center;gap:4px}.tn-capl .in{width:72px}.tn-pfoot+.tn-cset{margin-top:10px;border-top:0;padding-top:0}
+@media(max-width:900px){.tn-addg,.tn-addg.m{grid-template-columns:minmax(0,1fr);grid-template-areas:"m" "p" "o"}.tn-addg:not(.m){grid-template-areas:"p" "o"}}
 .ih-set .ih-h,.ih-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px} .ih-h b{font-size:15px}
 .ih-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center} .ih-row label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2)} .ih-row select{padding:5px 6px} .ih-ck{cursor:pointer}
 .ih-pool{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
@@ -316,7 +308,6 @@ textarea{width:100%;min-height:62px;resize:vertical}
 /* 🏆 2026-12-02 앱 랭크 출처 */
 .tn-pt td.nm{min-width:92px} .tn-pt td.nm small{white-space:nowrap} .tn-pt td.nm small.src{display:block;font-size:10.5px;color:var(--ink-3)} .tn-pt td.nm small.src.app{color:var(--ok)} .tn-pt td.nm small.src.no{color:#e7a35a}
 /* ⚖️ 2026-12-02 대회 점수 · 자동 배치 */
-.tn-pcfg{display:flex;flex-direction:column;gap:10px}
 .tn-pc-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tn-pc-h b{font-size:15px}
 .tn-pc-h .sp{flex:1}
@@ -1003,9 +994,6 @@ section.wz .tn-bar{margin-bottom:10px} section.wz .tn-hd{padding:12px 18px 10px}
 .op-row .pill{justify-self:end;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .op-over .tn-foot{margin-top:14px}
 /* 2026-12-08 참가자 표 = 찾기·거르기 줄 · 머리줄 고정 · 줄 높이 줄임 · 설명 접기 */
-details.tn-intro > summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none} details.tn-intro > summary::-webkit-details-marker{display:none}
-details.tn-intro > summary h3{margin:0;flex:1} details.tn-intro > summary small{flex:none;font-size:12.5px;font-weight:700;color:var(--gold)}
-details.tn-intro[open] > summary{margin-bottom:8px} details.tn-intro:not([open]){padding-top:12px;padding-bottom:12px} details.tn-intro:not([open]) > summary h3{font-size:14px;color:var(--ink-2)}
 .tn-pfb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 8px;padding-top:10px;border-top:1px solid var(--rule)}
 .tn-pfb input.in{width:200px;height:30px;padding:0 10px;font-size:13px;margin-right:4px}
 .tn-pfb button{height:30px;padding:0 11px;font-size:12.5px;font-weight:700;color:var(--ink-2);background:var(--bg-2);border:1px solid var(--rule);cursor:pointer;white-space:nowrap}
@@ -1516,6 +1504,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612190400"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612190500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190600"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
