@@ -1579,10 +1579,10 @@ function renderTourDetail() {
     else h += (wz ? `<div class="sec card tn-go"><div><b>${IH ? '판이 짜였습니다' : '대진이 만들어졌습니다'}</b> · ${nM}경기 · ${esc(tnFmtTx(t, true))}<small>맞으면 바로 시작 전 확인으로 넘어가 시작합니다</small></div><button class="btn gold" data-tv="start">시작 전 확인 →</button></div>` : '') + `<div class="sec card"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '경기'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'MATCHES'}</span><span class="sp">경기를 누르면 오른쪽에 판 기록 · 승자 정하기 · 경기 방</span></div><div class="tn-view"><div>${left}</div>${tnMatchDetail(t, R)}</div>`
       + `<div class="tn-foot">${IH ? '<button class="btn sm red" data-ta="ihdel">마지막 판 지우기</button>' : '<button class="btn sm red" data-ta="mclr">대진 지우고 다시 짜기</button>'}<span>${resN ? '⚠️ 기록된 결과 ' + resN + '판도 대회에서 빠집니다(경기 기록 자체는 남음)' : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다</span></div></div>`;
   }
-  if (wz) h = h.slice(0, hw) + `<div class="wz-work${view === 'teams' ? ' fit' : ''}">` + h.slice(hw) + '</div>' + tnWzBar(t, view === 'pd' || view === 'cs' ? 'teams' : view, WZ, { teams, hasM, nPts, IH });
+  if (wz) h = h.slice(0, hw) + `<div class="wz-work${view === 'teams' ? ' fit' : view === 'pts' ? ' pfit' : ''}">` + h.slice(hw) + '</div>' + tnWzBar(t, view === 'pd' || view === 'cs' ? 'teams' : view, WZ, { teams, hasM, nPts, IH });
   { const pk = $('tn-pick'), home = document.querySelector('.tn-pick'); if (pk && home && box.contains(pk)) home.appendChild(pk); }   // 다시 그리기 전에 「대회 목록」 버튼을 제자리로(지워지지 않게)
   // 🧾 2026-12-18 사장님: 「라이엇 정보 받기 = 한 명 받을 때마다 위로 스크롤이 바뀜」 = 단계 화면(.wz-work)·표·회원 목록이 새로 만들어져 스크롤 0 → 같은 대회·같은 화면이면 스크롤 그대로
-  const SCR = ['.wz-work', '.op-side', '.tn-ptw', '.tn-mlist', '.tn-pool'], keyV = TSEL + '|' + view, keep = box.dataset.v === keyV;
+  const SCR = ['.wz-work', '.op-side', '.tn-ptw', '.tn-mlist', '.tn-pool', '.tn-pside'], keyV = TSEL + '|' + view, keep = box.dataset.v === keyV;
   const scr = keep ? SCR.map(q => { const e = box.querySelector(q); return e ? [e.scrollTop, e.scrollLeft] : null; }) : [];
   box.innerHTML = h; box.dataset.v = keyV;
   { const slot = box.querySelector('.tn-pk-slot'), pk = $('tn-pick'); if (slot && pk) slot.appendChild(pk); }
@@ -2334,10 +2334,13 @@ function tnPtsHtml(t, PC, EV) {
         + `<div class="f"><em>조정</em><input class="in adj" type="number" step="0.5" min="-30" max="30" value="${p.adj ? esc(p.adj) : ''}" placeholder="±" data-pf="adj" data-k="${K}"${dis}></div><div class="f wide"><em>사유</em><input class="in" maxlength="40" placeholder="사유" value="${esc(p.why || '')}" data-pf="why" data-k="${K}"${dis}></div>`
         + `<div class="f tx"><em>랭크 출처</em><span>${sTx || '<span class="mute">—</span>'}${qx ? `<small class="src qx">${qx}</small>` : ''}</span></div>`
         + `${lock ? '<span class="mute">점수 확정 중 = 고칠 수 없음 · 「확정 풀기」 뒤에</span>' : ''}</div></td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">참가자를 더하면 여기에서 준비 상태·티어·포지션·대회 점수를 봅니다</div>';
-  return add + `<div class="sec card"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span>${lock ? `<span class="tag gold">점수 확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span>${rows.length ? (() => { const rn = rqList(t, false).length, lab = rn ? `라이엇 정보 받기 ${rn}명` : '라이엇 정보 받기'; return `<button class="btn sm${rn ? ' gold' : ''}" id="tn-rqb" data-lab="${lab}" data-ta="priot" title="라이엇 공식 정보로 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·챔피언)을 받습니다 · 한 사람에 약 30초 · 이미 받은 사람(6시간 안)은 건너뜀">${RQ.run ? '멈추기' : lab}</button><button class="btn sm" data-ta="priotall"${RQ.run ? ' disabled' : ''} title="받은 사람도 처음부터 다시">모두 다시</button>`; })() : ''}${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}${rows.length ? `<button class="btn sm${lock ? '' : ' gold'}" data-ta="plock" title="확정하면 실수로 바뀌지 않게 잠김 · 대회를 시작하면 저절로 확정">${lock ? '확정 풀기' : '점수 확정'}</button>` : ''}</div><div class="tn-rq" id="tn-rq" hidden></div>`
-    + (LINK.length ? `<div class="tn-link"><span>앱에 들어와 기록 공개에 동의한 참가자 <b>${LINK.length}명</b> · ${LINK.slice(0, 5).map(x => esc(x.n)).join(', ')}${LINK.length > 5 ? ' …' : ''}</span><button class="btn sm gold" data-ta="plink" title="점수는 그대로 · 대회 칸 번호만 앱 계정으로(점수를 잠근 뒤·대회 중에도 됨)">앱 계정과 잇기</button></div>` : '')
-    + rdyBar
-    + `<details class="tn-qh"><summary>표 보는 법</summary><p class="tn-help"><b>준비 상태</b> = 앱(앱을 깔고 롤 로그인한 계정) · 입장 코드(초대장으로 들어온 회원 · 커뮤니티 서버만) · 동의(기록 공개 · 대회 경기 방에 필요) · 접속(지금 앱 · 경기 방) — 칸에 마우스를 올리면 설명 · 티어·포지션·조정은 줄 끝 「고치기」 · 티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 크림 · 부 민트 · 경험 흐림 · 안 해 봄 빨강)</p></details>${supply}${fbar}${table}${cfgRow}</div>`;
+  const mainH = `<div class="sec card tn-pmain"><div class="tn-pc-h"><b>참가자</b><span class="mute">${rows.length}명 · 점수 있음 ${known}명${S.allDays ? '' : ' · 기록 불러오는 중'}${RK ? '' : ' · 앱 랭크 불러오는 중'}</span>${lock ? `<span class="tag gold">점수 확정 ${esc(fmt(t.pcfg.lock))}</span>` : ''}<span class="sp"></span>${rows.length ? (() => { const rn = rqList(t, false).length, lab = rn ? `라이엇 정보 받기 ${rn}명` : '라이엇 정보 받기'; return `<button class="btn sm${rn ? ' gold' : ''}" id="tn-rqb" data-lab="${lab}" data-ta="priot" title="라이엇 공식 정보로 이번 시즌 랭크·레벨·최근 랭크 20판(포지션·챔피언)을 받습니다 · 한 사람에 약 30초 · 이미 받은 사람(6시간 안)은 건너뜀">${RQ.run ? '멈추기' : lab}</button><button class="btn sm" data-ta="priotall"${RQ.run ? ' disabled' : ''} title="받은 사람도 처음부터 다시">모두 다시</button>`; })() : ''}${rows.length ? `<button class="btn sm${fillN ? ' gold' : ''}" data-ta="pfill"${dis} title="앱이 올린 공식 랭크(현재·최고)를 새로 받아 티어를 채웁니다 · 운영진이 직접 고친 사람은 빼고">앱 랭크로 채우기${fillN ? ' ' + fillN + '명' : ''}</button>` : ''}${rows.length ? `<button class="btn sm${lock ? '' : ' gold'}" data-ta="plock" title="확정하면 실수로 바뀌지 않게 잠김 · 대회를 시작하면 저절로 확정">${lock ? '확정 풀기' : '점수 확정'}</button>` : ''}</div><div class="tn-rq" id="tn-rq" hidden></div>`
+    + (LINK.length ? `<div class="tn-link"><span>앱에 들어와 기록 공개에 동의한 참가자 <b>${LINK.length}명</b> · ${LINK.slice(0, 5).map(x => esc(x.n)).join(', ')}${LINK.length > 5 ? ' …' : ''}</span><button class="btn sm gold" data-ta="plink" title="점수는 그대로 · 대회 칸 번호만 앱 계정으로(점수를 잠근 뒤·대회 중에도 됨)">앱 계정과 잇기</button></div>` : '');
+  const helpH = `<details class="tn-qh"><summary>표 보는 법</summary><p class="tn-help"><b>준비 상태</b> = 앱(앱을 깔고 롤 로그인한 계정) · 입장 코드(초대장으로 들어온 회원 · 커뮤니티 서버만) · 동의(기록 공개 · 대회 경기 방에 필요) · 접속(지금 앱 · 경기 방) — 칸에 마우스를 올리면 설명 · 티어·포지션·조정은 줄 끝 「고치기」 · 티어 = 앱을 쓰는 사람은 앱이 올린 공식 랭크(현재 · 이번·지난 시즌 최고) · 앱이 없는 사람은 「라이엇 정보 받기」로 현재 티어 · 최고 티어는 라이엇이 주지 않아 <b>신청 글에 적힌 티어</b>(「최고 다이아2」 등)를 읽어 조금만 반영하고 앱으로 확인되면 바뀜 · 직접 고치면 「직접 입력」으로 남고 자동으로 안 바뀝니다 · <b>묶음</b> = 점수 순으로 팀 수만큼씩 끊은 실력 묶음(팀마다 묶음 하나씩이면 고르게) · 점수 칸 아래 = <b>포지션별 점수</b>(주 크림 · 부 민트 · 경험 흐림 · 안 해 봄 빨강)</p></details>`;
+  // 🧾 2026-12-18 사장님: 「세로로 너무 김 · 좌우를 더 활용 · 참가자 정보가 많음 · 폰도 고려」 = 넓은 화면(1500px+) = 왼쪽(더하기·최종 인원·포지션 수급·상한) | 오른쪽(참가자 표 · 준비 중이면 표만 안에서 스크롤)
+  //   좁은 화면 = 한 줄씩(더하기 → 최종 인원·수급 → 참가자 표 → 상한) · .tn-pside = display:contents + order
+  return `<div class="tn-plo"><aside class="tn-pside">${add}<div class="sec card tn-psc top">${rdyBar}${supply}${helpH}</div><div class="sec card tn-psc bot">${cfgRow}</div></aside>`
+    + mainH + `${fbar}${table}</div></div>`;
 }
 // 🧮 2026-12-08 점수 확정 PATCH 조각 = 잠금 시각 + 사람마다 그때 기록 보정(evf · 확정 뒤엔 이 값 · 풀면 지움)
 function tnLockUp(t, on) {
@@ -2579,14 +2582,50 @@ function tnLinkUp(t, L) {
 //   이미 받은 사람(6시간 안)은 건너뜀 = 멈췄다 다시 눌러도 이어서 · 「모두 다시」 = 전부
 let RQ = { run: false, stage: 1, n1: 0, fail2: 0, gen: 0, done: 0, tot: 0, fail: 0, nf: 0, cur: '', wait: 0, win: [], posts: [], msg: '' };
 const RQ_WIN = 121000, RQ_MAX = 95, RQ_FRESH = 6 * 3600e3, RQ_NF_RETRY = 3600e3;   // 못 찾음 = 1시간 뒤 다시
-function rqPaint() {
-  const el = $('tn-rq'); if (!el) return;
-  if (RQ.run) { const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0;
-    el.innerHTML = `<span class="rq-st">${RQ.stage === 2 ? '2단계 · 최근 랭크 20판 <small>(티어는 다 받음 · 팀 짜기 해도 됩니다)</small>' : '1단계 · 티어·레벨'}</span><span class="rq-bar"><i style="width:${RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0}%"></i></span><b>${RQ.done}/${RQ.tot}</b>${w ? `<small>요청 한도 · ${w}초 뒤 저절로 이어서</small>` : RQ.cur ? `<small>${esc(RQ.cur)}</small>` : ''}`; el.hidden = false; }
-  else if (RQ.msg) { el.innerHTML = `<small>${RQ.msg}</small>`; el.hidden = false; }
-  else el.hidden = true;
-  const b = $('tn-rqb'); if (b) b.textContent = RQ.run ? '멈추기' : b.dataset.lab || '라이엇 정보 받기';
+// 🧾 2026-12-18 사장님: 「진행 표시가 작아 받는 중인지 모름 · 이 화면을 나가도 진행은 되는데 안 보임」 → 참가자 칸 맨 위 큰 진행 칸 + 다른 탭·다른 대회에 있으면 화면 아래 떠 있는 칸(#rq-dock · 보러 가기·멈추기)
+//   남은 시간 = 라이엇 2분 95번 · 중계 1분 9번 기준 어림(1단계 중엔 2단계도 같은 수로 셈)
+function rqEta() {
+  if (!RQ.run || !RQ.tot) return 0; const rem = Math.max(0, RQ.tot - RQ.done), more = RQ.stage === 1 ? RQ.tot : 0;
+  const calls = rem * (RQ.stage === 2 ? 21 : 3) + more * 21, posts = rem + more;
+  return Math.ceil(Math.max(calls / RQ_MAX * RQ_WIN, posts / RQ_PM * RQ_PM_WIN, posts * 1800) / 1000);
 }
+function rqBody(dock) {
+  const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0, eta = rqEta(), pct = RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0;
+  const st = RQ.stage === 2 ? '2단계 · 최근 랭크 20판 <small>티어는 다 받음 · 팀 짜기 해도 됩니다</small>' : '1단계 · 티어·레벨';
+  return `<div class="rq-h"><i class="rq-dot"></i><b>라이엇 정보 받는 중</b>${dock ? `<span class="rq-tn">${esc(RQ.tname || '')}</span>` : ''}<span class="rq-st">${st}</span><span class="sp"></span>`
+    + `${eta ? `<span class="rq-eta">남은 시간 약 ${eta >= 90 ? Math.round(eta / 60) + '분' : eta + '초'}</span>` : ''}${dock ? '<button class="btn sm" data-rqgo>보러 가기</button>' : ''}<button class="btn sm" data-rqstop>멈추기</button></div>`
+    + `<div class="rq-bar"><i style="width:${pct}%"></i></div>`
+    + `<div class="rq-sub"><b>${RQ.done}/${RQ.tot}명</b>${w ? `<span class="rq-w">요청 한도 · ${w}초 뒤 저절로 이어서</span>` : RQ.cur ? `<span>${esc(RQ.cur)}</span>` : ''}<span class="sp"></span><small>다른 탭·다른 대회로 가도 계속 받음 · 이 페이지를 닫으면 멈춤</small></div>`;
+}
+// 다른 화면에 떠 있을 때 기본 = 작은 한 줄(사장님: 「저쪽에 있으면 화면을 가림」) · 누르면 펼침(RQ.big)
+function rqMini() {
+  const w = RQ.wait ? Math.max(0, Math.ceil((RQ.wait - Date.now()) / 1000)) : 0, eta = rqEta(), pct = RQ.tot ? Math.round(RQ.done / RQ.tot * 100) : 0;
+  return `<button type="button" class="rq-mn" data-rqbig title="펼치기"><i class="rq-dot"></i><b>라이엇 정보 받는 중</b><span>${RQ.done}/${RQ.tot}명</span>`
+    + `${w ? `<span class="rq-w">${w}초 뒤 이어서</span>` : eta ? `<span class="rq-eta">약 ${eta >= 90 ? Math.round(eta / 60) + '분' : eta + '초'}</span>` : ''}<span class="rq-up">펼치기</span></button>`
+    + `<div class="rq-bar"><i style="width:${pct}%"></i></div>`;
+}
+function rqGo() { const b = document.querySelector('nav.tabs [data-t="tour"]'); if (b) b.click(); if (RQ.tid && S.tn && S.tn[RQ.tid]) { TSEL = RQ.tid; TVIEW = 'pts'; TMSEL = null; renderTour(); } }
+function rqPaint() {
+  const el = RQ.tid === TSEL ? $('tn-rq') : null, other = $('tn-rq');
+  if (other && other !== el) other.hidden = true;
+  const hook = box => { const s1 = box.querySelector('[data-rqstop]'); if (s1) s1.onclick = () => { if (RQ.run) rqRun(null); }; const g = box.querySelector('[data-rqgo]'); if (g) g.onclick = rqGo; const x = box.querySelector('[data-rqx]'); if (x) x.onclick = () => { RQ.dock = false; rqPaint(); }; const bg = box.querySelector('[data-rqbig]'); if (bg) bg.onclick = () => { RQ.big = true; rqPaint(); }; const sm = box.querySelector('[data-rqsm]'); if (sm) sm.onclick = () => { RQ.big = false; rqPaint(); }; };
+  if (el) {
+    if (RQ.run) { el.innerHTML = rqBody(false); el.className = 'tn-rq run'; el.hidden = false; hook(el); }
+    else if (RQ.msg) { el.innerHTML = `<small>${RQ.msg}</small>`; el.className = 'tn-rq'; el.hidden = false; }
+    else el.hidden = true;
+  }
+  let dk = $('rq-dock'); const vis = !!(el && el.offsetParent);
+  const showDock = !vis && (RQ.run || (RQ.dock && !!RQ.msg));
+  if (showDock && !dk) { dk = document.createElement('div'); dk.id = 'rq-dock'; document.body.appendChild(dk); }
+  if (dk) { dk.hidden = !showDock; const big = !RQ.run || RQ.big; dk.className = big ? '' : 'mini'; if (showDock) { dk.innerHTML = RQ.run ? (big ? rqBody(true).replace('<button class="btn sm" data-rqstop>', '<button class="btn sm" data-rqsm>작게</button><button class="btn sm" data-rqstop>') : rqMini()) : `<div class="rq-h"><b>라이엇 정보 받기 끝</b><span class="rq-tn">${esc(RQ.tname || '')}</span><span class="sp"></span><button class="btn sm" data-rqgo>보러 가기</button><button class="btn sm" data-rqx>닫기</button></div><div class="rq-sub"><small>${RQ.msg}</small></div>`; hook(dk); } }
+  // 떠 있는 칸이 아래 내용을 가리지 않게 = 그 높이만큼 아래 여백(body.rq-dk · --rqh)
+  const on = !!(dk && !dk.hidden), wb = document.querySelector('.wz-bar'); document.body.classList.toggle('rq-dk', on); document.body.classList.toggle('rq-wz', !!(on && wb && wb.offsetParent)); if (on) document.body.style.setProperty('--rqh', (dk.offsetHeight + 16) + 'px');
+  if (vis) RQ.dock = false;
+  const b = $('tn-rqb'); if (b) { const mine = !RQ.run || RQ.tid === TSEL; b.textContent = RQ.run ? (mine ? '멈추기' : '다른 대회 받는 중') : b.dataset.lab || '라이엇 정보 받기'; b.disabled = !mine; }
+}
+window.addEventListener('beforeunload', e => { if (RQ.run) { e.preventDefault(); e.returnValue = ''; } });   // 받는 중에 닫으면 멈춤 → 한 번 묻기
+// 탭·대회를 옮기면 바로 아래 칸(진행 중 표시)을 다시 맞춤(다음 한 명을 기다리지 않게)
+document.addEventListener('click', () => { if (RQ.run || RQ.dock) setTimeout(rqPaint, 60); });
 async function rqSleep(ms, gen) { const end = Date.now() + ms; RQ.wait = end; while (Date.now() < end) { if (gen !== RQ.gen) throw new Error('stop'); rqPaint(); await new Promise(f => setTimeout(f, Math.min(1000, Math.max(50, end - Date.now())))); } RQ.wait = 0; rqPaint(); }
 // 🧾 2026-12-18 사장님: 「라이엇 정보 받기 = 일부 실패」 = 중계가 한 사람(운영자) 요청을 1분 10번까지만 받음(UP_LIMIT · 429 too many) → 10명 티어 뒤 최근 판 요청이 막혀 9명 실패로 셌음
 //   → 보드가 1분 9번까지만 보냄(RQ_PM) + 그래도 막히면(다른 창·다른 운영진) 기다렸다 이어서
@@ -2637,19 +2676,19 @@ async function rqRun(t, all, only) {   // only = [참가자 번호] = 그 사람
   // 2026-12-11 사장님: 두 단계 = ① 전원 티어·레벨(한 사람 3번 · 80명 약 5분) → 바로 팀 짜기 가능 ② 그 뒤 최근 랭크 20판(한 사람 21번 · 뒤에서 이어 받음)
   if (RQ.run && only) return toast('라이엇 정보를 받는 중입니다 · 끝난 뒤 눌러 주세요', true);
   if (RQ.run) { RQ.gen++; RQ.run = false; RQ.wait = 0; RQ.msg = `멈췄습니다 · ${RQ.stage === 2 ? `티어는 다 받음 · 최근 판 ${RQ.done}/${RQ.tot}명` : `티어 ${RQ.done}/${RQ.tot}명`} · 다시 누르면 이어서`; rqPaint(); return; }
-  const tid = TSEL, list = only ? only.filter(k => (t.pts || {})[k] && tnRidOf(k, t.pts[k])) : rqList(t, all); if (only) all = true;
+  const tid = TSEL, comm0 = COMM, alive = () => COMM === comm0 && !!(S.tn && S.tn[tid]), list = only ? only.filter(k => (t.pts || {})[k] && tnRidOf(k, t.pts[k])) : rqList(t, all); if (only) all = true;
   if (!list.length) { RQ.msg = '새로 받을 사람이 없습니다 · 6시간 안에 받은 사람은 건너뜀(「모두 다시」로 전부)'; rqPaint(); return; }
   const gen = ++RQ.gen, now0 = Date.now(), PP0 = t.pts || {};
   const need1 = list.filter(k => { const p = PP0[k] || {}, ri = p.ri, rid = tnRidOf(k, p); return all || !ri || ri.nf || !ri.ap || tnRidNorm(ri.rid) !== tnRidNorm(rid) || now0 - (Number(ri.at) || 0) > RQ_FRESH; });
   const got = new Set();   // 이번에 계정을 새로 받은 사람 = 판도 새로
-  Object.assign(RQ, { run: true, stage: 1, done: 0, tot: need1.length, fail: 0, nf: 0, fail2: 0, msg: '', cur: '', wait: 0 }); rqPaint();
+  Object.assign(RQ, { run: true, stage: 1, done: 0, tot: need1.length, fail: 0, nf: 0, fail2: 0, msg: '', cur: '', wait: 0, tid, tname: t.name || '', dock: false }); rqPaint();
   let stopMsg = '', hard = false;
-  const save = async up => { if (gen !== RQ.gen || TSEL !== tid) return false; await api('PATCH', tnP(tid), up); tnLocalPatch(S.tn[tid], up); return true; };
-  const redraw = () => { const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#tn-detail') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) renderTourDetail(); };
+  const save = async up => { if (gen !== RQ.gen || !alive()) return false; await api('PATCH', tnP(tid), up); tnLocalPatch(S.tn[tid], up); return true; };
+  const redraw = () => { if (TSEL !== tid) return; const ae = document.activeElement; if (!(ae && ae.closest && ae.closest('#tn-detail') && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) renderTourDetail(); };
   try {
     // ① 티어·레벨
     for (const k of need1) {
-      if (gen !== RQ.gen || TSEL !== tid) break;
+      if (gen !== RQ.gen || !alive()) break;
       const t2 = S.tn[tid], p = t2 && (t2.pts || {})[k]; if (!p) { RQ.done++; continue; }
       const rid = tnRidOf(k, p), rs = tnRidSplit(rid); RQ.cur = rid; rqPaint();
       const up = {};
@@ -2671,12 +2710,12 @@ async function rqRun(t, all, only) {   // only = [참가자 번호] = 그 사람
       RQ.done++; rqPaint(); redraw();
     }
     // ② 최근 랭크 20판
-    if (!hard && gen === RQ.gen && TSEL === tid) {
+    if (!hard && gen === RQ.gen && alive()) {
       const P2 = (S.tn[tid] || {}).pts || {}, now = Date.now();
       const need2 = list.filter(k => { const p = P2[k] || {}, ri = p.ri; if (!ri || ri.nf || !ri.ap) return false; return all || got.has(k) || !p.rg || now - (Number(p.rg.at) || 0) > RQ_FRESH; });
       const n1 = RQ.done; Object.assign(RQ, { stage: 2, done: 0, tot: need2.length, n1 }); rqPaint(); redraw();
       for (const k of need2) {
-        if (gen !== RQ.gen || TSEL !== tid) break;
+        if (gen !== RQ.gen || !alive()) break;
         const p = ((S.tn[tid] || {}).pts || {})[k]; if (!p || !p.ri || !p.ri.ap) { RQ.done++; continue; }
         RQ.cur = tnRidOf(k, p); rqPaint();
         const g = await rqCall({ op: 'games', ap: p.ri.ap }, 21, gen);
@@ -2690,7 +2729,7 @@ async function rqRun(t, all, only) {   // only = [참가자 번호] = 그 사람
   } catch (e) { if (e.message !== 'stop') stopMsg = esc(e.message); }
   if (gen !== RQ.gen) return;
   const n1 = RQ.stage === 2 ? RQ.n1 : RQ.done;
-  RQ.run = false; RQ.cur = ''; RQ.wait = 0;
+  RQ.run = false; RQ.cur = ''; RQ.wait = 0; RQ.dock = true;   // 다른 화면에 있었으면 끝 결과를 아래 칸으로
   RQ.msg = (stopMsg ? `<b class="bad">${stopMsg}</b> · ` : '') + (only && only.length === 1 ? `${esc(tnPN(only[0], ((S.tn[tid] || {}).pts || {})[only[0]]))} · ` : '') + `티어 ${n1}명${RQ.stage === 2 ? ` · 최근 판 ${RQ.done}/${RQ.tot}명` : ''} 받음${RQ.nf ? ` · <b>못 찾음 ${RQ.nf}명</b>(아이디를 고쳐 주세요)` : ''}${RQ.fail + RQ.fail2 ? ` · <b class="bad">못 받음 ${RQ.fail + RQ.fail2}명</b>(다시 누르면 못 받은 사람만 이어서)` : ''}`;
   rqPaint(); await loadTour();
 }
@@ -2817,6 +2856,7 @@ function tnPtAct(b, t, a, k, teams) {
     const app = tnAppByRid(rid); if (app && ((S.accounts || {})[app.key] || {}).pub > 0) return tnPtAct(b, t, 'padd', app.key, teams);
     const r = tnXUp(rid, null, null, PC.game === 'sr'); TPQ = '';
     return tnDo(async () => { await api('PATCH', tnP(TSEL), r.up); tnResSet('한 명 더하기', { add: [{ k: r.k, n: r0.n + '#' + r0.t }] }); }, `${r0.n}#${r0.t}님을 라이엇 아이디로 더했습니다 · 「라이엇 정보 받기」로 티어를 채웁니다`); }
+  if ((a === 'priot' || a === 'priot1' || a === 'priotall') && RQ.run && RQ.tid !== TSEL) return toast(`「${RQ.tname || '다른 대회'}」 라이엇 정보를 받는 중입니다 · 화면 아래 칸에서 멈추거나 끝난 뒤 눌러 주세요`, true);
   if (a === 'priot') return rqRun(t, false);
   if (a === 'priot1') return k ? rqRun(t, true, [k]) : undefined;   // 🔁 그 사람만 다시 받기(점수 잠금과 상관없음 = 라이엇 정보만)
   if (a === 'priotall') { if (RQ.run) return; if (!confirm('참가자 전원의 라이엇 정보를 처음부터 다시 받을까요? (한 사람에 약 30초 · 80명이면 약 40분)')) return; return rqRun(t, true); }

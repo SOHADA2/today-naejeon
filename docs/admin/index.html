@@ -1371,6 +1371,61 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 /* 회원에서 고르기 줄 = 이름 + 준비 상태 칸 */
 .tn-mrow{flex-wrap:wrap} .tn-mrow b{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tn-mrow .pst{flex:1 0 100%;padding-left:21px}
 #ppl td .pst,#pn .pst{flex-wrap:wrap}
+/* 🧾 2026-12-18 라이엇 정보 받는 중 = 참가자 칸 맨 위 큰 칸(.tn-rq.run) + 다른 탭·다른 대회면 화면 아래 떠 있는 칸(#rq-dock) · 무한 움직임 없음 */
+.tn-rq.run{display:block;margin:10px 0 6px;padding:12px 14px;border:1px solid rgba(95,227,166,.45);border-radius:var(--r-sm);background:rgba(95,227,166,.07)}
+.tn-rq.run .rq-h,#rq-dock .rq-h{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.rq-h > b{font-size:15px;color:var(--ink)} .rq-h .sp,.rq-sub .sp{flex:1}
+.rq-h .rq-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px rgba(95,227,166,.18)}
+.tn-rq.run .rq-st,#rq-dock .rq-st{font-size:12.5px;color:var(--ink-2)} .rq-st small{color:var(--ink-3);margin-left:4px}
+.rq-h .rq-eta{font-size:12.5px;font-weight:700;color:var(--ok)} .rq-h .rq-tn{font-size:12.5px;font-weight:700;color:var(--ghi)}
+.tn-rq.run .rq-bar,#rq-dock .rq-bar{width:auto;height:8px;margin:10px 0 8px;background:var(--bg-2);border:1px solid var(--rule);border-radius:var(--r-pill);overflow:hidden}
+.tn-rq.run .rq-bar i,#rq-dock .rq-bar i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.rq-sub{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)} .rq-sub > b{font:700 15px/1 var(--en);color:var(--ink)} .rq-sub .rq-w{color:var(--warn);font-weight:700} .rq-sub small{color:var(--ink-3)}
+#rq-dock{position:fixed;right:20px;bottom:20px;z-index:60;width:min(660px,calc(100vw - 24px));padding:12px 14px;background:#10161c;border:1px solid rgba(95,227,166,.55);border-radius:var(--r-sm);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+#rq-dock[hidden]{display:none} #rq-dock small b.bad{color:#ff8a7a}
+body.rq-wz #rq-dock{bottom:112px}
+#rq-dock.mini{width:auto;max-width:calc(100vw - 24px);padding:8px 12px 9px}
+#rq-dock .rq-mn{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;text-align:left}
+#rq-dock .rq-mn > span{font-size:13px} #rq-dock .rq-mn .rq-up{margin-left:6px;font-size:12px;opacity:.7;text-decoration:underline}
+#rq-dock.mini .rq-bar{height:4px;margin:7px 0 0}
+#rq-dock .rq-mn .rq-dot{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px rgba(95,227,166,.18)} #rq-dock .rq-mn .rq-eta{color:var(--ok);font-weight:700} #rq-dock .rq-mn .rq-w{color:var(--warn);font-weight:700}
+body.rq-dk .wrap{padding-bottom:var(--rqh,80px)} body.rq-dk section.wz .wz-work{padding-bottom:var(--rqh,80px)}
+@media(max-width:700px){#rq-dock{right:12px;left:12px;width:auto;bottom:12px} #rq-dock.mini{left:auto} body.rq-wz #rq-dock{bottom:150px} .rq-sub small{flex-basis:100%}}
+/* 🧾 2026-12-18 참가 접수 배치(사장님: 「세로로 너무 김 · 좌우를 더 활용 · 폰·다른 환경도」)
+   1560px+ = 왼쪽 .tn-pside(더하기·최종 인원·포지션 수급·상한) | 오른쪽 .tn-pmain(참가자 표) · 준비 중(단계 화면 .wz-work.pfit) = 두 칸이 각자 스크롤 · 표 머리줄 고정
+   1100~1559px = 위 한 줄(더하기 | 최종 인원·수급) → 참가자 표 → 상한 (표 칸이 넓어 두 칸이면 옆으로 잘림)
+   좁은 화면 = 한 줄씩(더하기 → 최종 인원 → 참가자 표 → 상한) */
+.tn-plo{display:flex;flex-direction:column;gap:0} .tn-pside{display:contents}
+.tn-pside > .tn-addc{order:1} .tn-pside > .tn-psc.top{order:2} .tn-plo > .tn-pmain{order:3} .tn-pside > .tn-psc.bot{order:4}
+.tn-psc.top:not(:has(> *)){display:none}
+.tn-psc .tn-pfb.tn-rdy{margin-top:0} .tn-psc .tn-pfoot{margin-top:0;padding-top:0;border-top:0}
+@media (min-width:1100px) and (max-width:1559px){
+  .tn-plo{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);column-gap:16px;align-items:stretch}
+  .tn-pside > .tn-addc{grid-column:1} .tn-pside > .tn-psc.top{grid-column:2}
+  .tn-plo:not(:has(.tn-psc.top > *)) > .tn-pside > .tn-addc{grid-column:1 / -1}
+  .tn-plo > .tn-pmain,.tn-pside > .tn-psc.bot{grid-column:1 / -1}
+  .tn-pside > .tn-addc .tn-mlist{max-height:220px}
+}
+@media (min-width:1560px){
+  .tn-plo{display:grid;grid-template-columns:minmax(320px,340px) minmax(0,1fr);gap:16px;align-items:start}
+  .tn-pside{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .tn-pside > .sec{margin:0}
+  .tn-plo > .tn-pmain{margin:0;min-width:0}
+  .tn-pside .tn-addg,.tn-pside .tn-addg.m{grid-template-columns:minmax(0,1fr);grid-template-areas:"m" "p" "o"} .tn-pside .tn-addg:not(.m){grid-template-areas:"p" "o"}
+  .tn-pside .tn-mlist{grid-template-columns:minmax(0,1fr);max-height:300px}
+  .tn-pside .tn-pres .ln{grid-template-columns:minmax(0,1fr)} .tn-pside .tn-pres .ln .tl{grid-column:1}
+  .tn-pside .tn-pfoot{flex-wrap:wrap}
+}
+@media (min-width:1760px){ .tn-plo{grid-template-columns:minmax(380px,420px) minmax(0,1fr)} }
+@media (min-width:1560px) and (min-height:620px){
+  section.wz .wz-work.pfit{overflow:hidden;padding-right:0}
+  section.wz .wz-work.pfit > .tn-plo{height:100%;align-items:stretch}
+  section.wz .wz-work.pfit .tn-pside{min-height:0;overflow:auto;padding-right:4px;scrollbar-width:thin}
+  section.wz .wz-work.pfit .tn-pside > *{flex:none}
+  section.wz .wz-work.pfit .tn-pmain{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  section.wz .wz-work.pfit .tn-pmain > *{flex:none}
+  section.wz .wz-work.pfit .tn-pmain > .tn-ptw,section.wz .wz-work.pfit .tn-pmain .tn-ptw{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+}
 </style>
 </head>
 <body>
@@ -1562,6 +1617,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612190400"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612190800"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190900"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
