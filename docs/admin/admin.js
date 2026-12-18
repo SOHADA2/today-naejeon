@@ -726,7 +726,7 @@ function navSave() { try { const b = document.querySelector('nav.tabs button[dat
 let _navDone = false;
 function navRestore() {
   if (_navDone) return; _navDone = true;
-  try { const q = new URLSearchParams(location.hash.slice(1)), t = q.get('t'); if (q.get('tn')) { TSEL = q.get('tn'); TVIEW = q.get('v') || null; } if (t) { const b = document.querySelector(`nav.tabs button[data-t="${CSS.escape(t)}"]`); if (b && !b.classList.contains('hide')) b.click(); } } catch (_) {}
+  try { const q = new URLSearchParams(location.hash.slice(1)), t = q.get('t'); if (q.get('tn')) { TSEL = q.get('tn'); TVIEW = q.get('v') || null; TSEL_R = TSEL; } if (t) { const b = document.querySelector(`nav.tabs button[data-t="${CSS.escape(t)}"]`); if (b && !b.classList.contains('hide')) b.click(); } } catch (_) {}
 }
 { const _rtd = renderTourDetail; renderTourDetail = function () { _rtd.apply(this, arguments); lvDots(); navSave(); }; }
 $('tabs').addEventListener('click', () => setTimeout(navSave));
@@ -903,7 +903,7 @@ const openReports = () => Object.entries(S.reports || {}).map(([id, r]) => ({ id
 // ── 🏆 대회(v0.1.291) — `${CT}/tourneys/{대회}` = {name, fmt se|rr, bo, boF, st draft|live|done, at, by, teams{팀: {name, tag, seed, mem{puuid: {n, r cap|sub|''}}}}, matches{…}, res{경기: {게임: {w, day, at}}}}
 //   계산(대진 만들기·점수·진출·순위) = tourney.js(앱과 같은 파일 · window.tnTourney) · res는 방장 앱이 판을 기록할 때 씀(규칙이 경기 기록과 대조) · 운영자는 승자 정하기(기권·부전승)·결과 지우기
 const TNC = window.tnTourney;
-let TSEL = null;
+let TSEL = null, TSEL_R = null;   // TSEL_R = 주소(#tn=)에서 되살린 대회 · 🧾 2026-12-18 끝난 대회면 안 띄움
 const TN_BAN = /(msi|worlds|월즈|롤드컵|first\s*stand|퍼스트\s*스탠드|\blcs\b|cblol|\blec\b|\blck\b|\blpl\b|\blcp\b|riot|라이엇|league\s*of\s*legends|리그\s*오브\s*레전드|lol\s*esports|공식|official)/i;
 const TN_ST = { draft: '준비 중', live: '진행 중', done: '끝남' }, TN_FMT = { se: '싱글 토너먼트', rr: '풀리그', ih: '운영 내전' }, TN_ROLE = { cap: '팀장', '': '선수', sub: '후보' };
 const tnP = (id, rest) => `${CT}/tourneys${id ? '/' + id : ''}${rest ? '/' + rest : ''}`;
@@ -913,16 +913,17 @@ async function loadTour() { try { S.tn = (await get(tnP())) || {}; } catch (e) {
   try { renderTour(); } catch (e) { console.error('대회 화면', e); const d = $('tn-detail'); if (d) d.innerHTML = `<div class="sec card"><div class="empty">대회 화면을 그리지 못했습니다 · 새로고침해 주세요<br><small class="mute">${esc(String(e && e.message || e).slice(0, 160))}</small></div></div>`; } }   // 🩹 조용히 빈 화면이 되지 않게
 let _tnDcWarn = '';   // 🩹 2026-12-08 디스코드 채널 정리가 덜 됐으면 끝난 알림 뒤에 붙여 알려 줌(예전엔 조용히 넘어감)
 async function tnDo(fn, okMsg) { _tnDcWarn = ''; try { await fn(); if (_tnDcWarn) toast((okMsg ? okMsg + ' · ' : '') + _tnDcWarn, true, 9000); else if (okMsg) toast(okMsg); } catch (e) { toast(tnErr(e), true); } _tnDcWarn = ''; await loadTour(); }
-let TVIEW = null, TMSEL = null, TNEW = false, TSET = false;   // TSET = 「대회 설정」 칸 열림   // v0.1.292 화면 = 'teams' | 'matches'(안 고르면 대진이 있으면 대진) · 고른 경기 · 새 대회 칸 열림
+let TVIEW = null, TMSEL = null, TNEW = false, TSET = false;   // TSET = 「이 대회 설정」 칸 열림   // v0.1.292 화면 = 'teams' | 'matches'(안 고르면 대진이 있으면 대진) · 고른 경기 · 새 대회 칸 열림
 function renderTour() {
   const L = Object.entries(S.tn || {}).filter(([, t]) => t && t.name).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   // 🗂️ 2026-12-18 사장님: 「목록을 펼치면 끝난 대회까지 쭉 나옴」 → 진행 중·준비 중 먼저 · 끝난·숨긴 대회는 「끝난 대회 n개」 아래로 접음
   const LA = L.filter(([, t]) => t.st !== 'done' && !t.hid), LD = L.filter(([, t]) => t.st === 'done' || t.hid);
+  if (TSEL_R && S.tn && S.tn[TSEL_R]) { const x = S.tn[TSEL_R]; if (TSEL === TSEL_R && (x.st === 'done' || x.hid)) { TSEL = null; TVIEW = null; } TSEL_R = null; }   // 🧾 2026-12-18 사장님: 끝낸 대회를 보던 주소로 다시 들어오면 그 대회가 떠 있음 → 끝난·숨긴 대회는 되살리지 않음(목록에서 고르면 열림)
   if (TSEL && !(S.tn || {})[TSEL]) TSEL = null; if (!TSEL && LA.length) TSEL = LA[0][0];   // 🧾 2026-12-18 사장님: 다 끝남인데 들어오면 끝난 대회가 떠 있고 새 대회 만들라고 안 뜸 → 진행 중·준비 중이 없으면 안 고름 = 만들기 칸(끝난 대회는 「대회 목록」에서)
   const tnbH = ([id, t]) => `<button class="tnb${id === TSEL ? ' on' : ''}" data-tsel="${esc(id)}"><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</button>`;
   // 🧭 2026-12-04 대회 고르기 = 「대회 목록 ▾」 메뉴 하나(사장님: 버튼이 너무 많고 정신 사나움)
   $('tn-list').innerHTML = L.length ? (LA.length ? LA.map(tnbH).join('') : '<span class="mute tn-none">진행 중·준비 중인 대회가 없습니다</span>')
-    + (LD.length ? `<button class="tnb fold" data-tdone>${TNDONE ? '▴' : '▾'} 끝난 대회 ${LD.length}개</button>` + (TNDONE ? LD.map(tnbH).join('') + `<button class="tnb dclean" data-tclean title="끝난 대회를 골라 한꺼번에 지웁니다(백업 파일을 먼저 내려받음)">끝난 대회 정리 · 여러 개 지우기</button>` : '') : '')
+    + (LD.length ? `<button class="tnb fold" data-tdone>${TNDONE ? '▴' : '▾'} 끝난 대회 ${LD.length}개</button>` + (TNDONE ? LD.map(tnbH).join('') + `<button class="tnb dclean" data-tclean title="끝난 대회를 골라 한꺼번에 지웁니다">끝난 대회 정리 · 여러 개 지우기</button>` : '') : '')
     : '<span class="mute">아직 대회가 없습니다</span>';
   $('tn-list').insertAdjacentHTML('beforeend', '<button class="tnb new" data-tnew>＋ 새 대회 만들기</button>');   // 🧭 2026-12-04 위 한 줄(대회 목록·새 대회)을 없앰(사장님: 칸만 차지) → 목록 안으로
   { const fb = $('tn-list').querySelector('[data-tdone]'); if (fb) fb.onclick = e => { e.stopPropagation(); TNDONE = !TNDONE; renderTour(); }; }
@@ -991,20 +992,19 @@ async function tnDelOne(id, t) {   // 대회 칸 + 남은 이 대회 경기 방 
   if (!(await tnDcFree(id, t))) throw new Error(`「${t.name}」 디스코드 경기 채널을 정리하지 못해 지우지 않았습니다 · 대회 설정 「${t.dc && t.dc.ext ? '아레나 사용 끝내기' : '아레나 닫기'}」를 먼저 눌러 주세요`);
   let rl = {}; try { rl = (await api('GET', `${CT}/roomList`)) || {}; } catch (_) {}
   for (const rid0 of Object.keys(rl).filter(x => rl[x] && String(rl[x].tm || '').startsWith(id + '|'))) { await api('DELETE', `${CT}/roomList/${rid0}`); await api('DELETE', `${CT}/rooms/${rid0}`); }
-  await api('DELETE', tnP(id)); await logIt({ act: 'tdel', target: id, name: t.name, reason: tnResN(t) ? `결과 ${tnResN(t)}판 · 백업 내려받음` : '' });
+  await api('DELETE', tnP(id)); await logIt({ act: 'tdel', target: id, name: t.name, reason: tnResN(t) ? `결과 ${tnResN(t)}판` : '' });
 }
 let TNDONE = false;   // 대회 목록 「끝난 대회」 펼침
-async function tnCleanDone() {   // 🧹 끝난 대회 여러 개 한꺼번에 지우기(번호로 고름 · 백업 먼저)
+async function tnCleanDone() {   // 🧹 끝난 대회 여러 개 한꺼번에 지우기(번호로 고름) · 🧾 2026-12-18 사장님: 「대회 백업 창이 왜 자꾸 뜨냐」 → 자동 백업 내려받기 뺌(필요하면 대회마다 「백업 받기」)
   const LD = Object.entries(S.tn || {}).filter(([, t]) => t && t.name && (t.st === 'done' || t.hid) && t.st !== 'live').sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
   if (!LD.length) return toast('끝난 대회가 없습니다');
   const ln = LD.map(([, t], i) => `${i + 1}. ${t.name}${tnResN(t) ? ` · 결과 ${tnResN(t)}판` : ''}${tnDcBusy(t) ? ' · 디스코드 경기 채널도 정리' : ''}`).join('\n');
-  const ans = (prompt(`지울 끝난 대회 번호를 적어 주세요(쉼표로 · 「모두」 = 전부)\n\n${ln}\n\n지우기 전에 백업 파일(JSON)을 내려받습니다 · 판 기록 자체는 남습니다`, '') || '').trim(); if (!ans) return;
+  const ans = (prompt(`지울 끝난 대회 번호를 적어 주세요(쉼표로 · 「모두」 = 전부)\n\n${ln}\n\n판 기록 자체는 남습니다`, '') || '').trim(); if (!ans) return;
   const pick = /^(모두|전부|all)$/i.test(ans) ? LD : [...new Set(ans.split(/[\s,·]+/).map(Number).filter(n => n >= 1 && n <= LD.length))].map(n => LD[n - 1]);
   const ok = pick; if (!ok.length) return toast('고른 대회가 없습니다', true);
   if ((prompt(`이 ${ok.length}개 대회를 지웁니다. 되돌릴 수 없습니다.\n${ok.map(([, t]) => '· ' + t.name).join('\n')}${ok.some(([, t]) => tnDcBusy(t)) ? '\n(디스코드 아레나를 쓴 대회 = 이 대회 경기 채널만 정리 · 아레나는 그대로)' : ''}\n\n지우려면 「지우기」라고 적어 주세요.`) || '').trim() !== '지우기') return;
-  tnBackupDl(ok);
   const fail = [];
-  await tnDo(async () => { for (const [id, t] of ok) { try { await tnDelOne(id, t); } catch (e) { fail.push(t.name); } } if (ok.some(([id]) => id === TSEL && !fail.includes(S.tn[id] && S.tn[id].name))) { TSEL = null; TVIEW = null; TMSEL = null; } }, `끝난 대회 ${ok.length - fail.length}개를 지웠습니다 · 백업 파일은 내려받은 폴더에 있습니다`);
+  await tnDo(async () => { for (const [id, t] of ok) { try { await tnDelOne(id, t); } catch (e) { fail.push(t.name); } } if (ok.some(([id]) => id === TSEL && !fail.includes(S.tn[id] && S.tn[id].name))) { TSEL = null; TVIEW = null; TMSEL = null; } }, `끝난 대회 ${ok.length - fail.length}개를 지웠습니다`);
   if (fail.length) toast(`못 지운 대회 ${fail.length}개(디스코드 경기 채널 정리 실패): ${fail.join(', ')} · 그 대회 설정에서 아레나를 먼저 정리해 주세요`, true);
 }
 async function tnDup(t) {   // 🔁 같은 참가자·팀·설정으로 새 준비 중 대회
@@ -1255,7 +1255,7 @@ function tnChkHtml(t, CK) {
       : CK.tot ? `<p class="ck-msg"><b>${CK.miss.length}명</b>이 아직 접속하지 않았습니다 · 롤과 ${APPN()}를 켜면 여기에 바로 초록으로 바뀝니다</p><div class="ck-miss">${Object.entries(by).map(([g, L]) => `<span><em>${esc(g)}</em>${L.map(esc).join(', ')}</span>`).join('')}</div>`
         : '<p class="ck-msg">등록된 선수가 없습니다 · 「준비」에서 팀에 선수를 넣어 주세요</p>')
     + `</div><div class="ck-acts">${CK.miss.length ? '<button class="btn" data-ta="ckcopy" title="디스코드·카톡에 붙여 넣을 미접속 명단">미접속 명단 복사</button>' : ''}`
-    + (dc ? (hall ? '<span class="tag ok">디스코드 아레나 열림</span>' : '<button class="btn" data-ta="dchall" data-v="1" title="선수들이 모일 아레나를 정합니다(서버 아레나 · 바꾸려면 「대회 설정」)">디스코드 아레나 열기</button>') : '')
+    + (dc ? (hall ? '<span class="tag ok">디스코드 아레나 열림</span>' : '<button class="btn" data-ta="dchall" data-v="1" title="선수들이 모일 아레나를 정합니다(서버 아레나 · 바꾸려면 「이 대회 설정」)">디스코드 아레나 열기</button>') : '')
     + `<button class="btn gold" data-tv="matches">경기 진행으로 →</button></div></div>`
     + `<div class="ck-leg"><span class="rin"><i></i>경기 방 안</span><span class="ron"><i></i>접속(앱 켬)</span><span class="roff"><i></i>미접속</span><small>접속은 들어오고 나가는 즉시 바뀝니다 · 이름을 누르면 사람 카드</small></div>`
     + `<div class="ck-grid">${CK.G.map(g => `<div class="ck-team${g.tot && g.on >= g.tot ? ' ok' : ''}" style="--h:${g.hue}"><div class="ck-th"><b>${esc(g.name)}</b><span class="cnt">${g.on}<i>/${g.tot}</i></span></div>${g.mem.length ? g.mem.map(row).join('') : '<div class="empty">선수 없음</div>'}</div>`).join('')}</div>`;
@@ -1439,14 +1439,14 @@ function renderTourDetail() {
   const boTx = IH ? `${R ? R.rounds : 0}판까지 짬 · 판 수는 판마다` : TNC.BO_KO(t.bo || 1) + (t.fmt === 'se' && t.boF && t.boF !== t.bo ? ` · 결승 ${TNC.BO_KO(t.boF)}` : '');
   if (R && (!TMSEL || !R.matches[TMSEL])) { const L = Object.values(R.matches).filter(m => m.how !== 'bye' && m.state !== 'void'); TMSEL = (L.find(m => m.state === 'live') || L.find(m => m.state === 'ready') || L[L.length - 1] || {}).id || null; }
   // ① 머리 = 이름·상태·할 일 버튼 + 단계(누르면 그 화면)
-  // 🧭 2026-12-04 머리 = 이름·상태·한 줄 정보 + 「대회 설정」 하나(사장님: 버튼이 너무 많아 정신 사나움 → 운영진이 쉽게)
+  // 🧭 2026-12-04 머리 = 이름·상태·한 줄 정보 + 「이 대회 설정」 하나(사장님: 버튼이 너무 많아 정신 사나움 → 운영진이 쉽게)
   //   할 일 버튼(대회 시작·경기 방 열기·대회 끝내기)은 아래 「다음 할 일」 한 칸에만 · 나머지(게임·피어리스·이름·상태 되돌리기·지우기)는 설정 칸 안
   const gameTx = t.pcfg && t.pcfg.game === 'aram' ? '아수라장' : '협곡 · 토너먼트 교차 선택', flTx = t.fearless === 'hard' ? '피어리스 하드' : t.fearless === 'soft' ? '피어리스 소프트' : '';
   const doneRooms = t.st === 'live' && hasM && Object.keys(S.tmr).some(id => { const m2 = R && R.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
   const setRow = (lab, body, help) => `<div class="tn-sr"><span class="lb">${lab}</span><div class="bd">${body}</div>${help ? `<small>${help}</small>` : ''}</div>`;
   let h = `<div class="sec card tn-hd"><div class="tn-hd-t"><span class="en">TOURNAMENT</span><h2><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</h2>`
     + `<div class="meta"><span>${TN_FMT[t.fmt]}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${tmPriv(t) ? '<span>경기 방 비공개</span>' : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
-    + `<div class="tn-hd-r"><span class="tn-pk-slot"></span><button class="btn tn-setb${TSET ? ' on' : ''}" data-ta="tset">대회 설정 ${TSET ? '▴' : '▾'}</button></div>`
+    + `<div class="tn-hd-r"><span class="tn-pk-slot"></span><button class="btn tn-setb${TSET ? ' on' : ''}" data-ta="tset" title="이 대회에만 적용 · 다른 대회·새 대회는 그대로">이 대회 설정 ${TSET ? '▴' : '▾'}</button></div>`
     + `<div class="tn-set${TSET ? '' : ' hide'}">`
     + setRow('게임', `<select class="tn-fl" data-tgame><option value="sr"${!(t.pcfg && t.pcfg.game === 'aram') ? ' selected' : ''}>협곡 · 토너먼트 교차 선택</option><option value="aram"${t.pcfg && t.pcfg.game === 'aram' ? ' selected' : ''}>아수라장</option></select>`, '경기 방의 롤 로비 게임 · 바꾸면 열린 경기 방에도 맞춤')
     + setRow('피어리스', `<select class="tn-fl" data-tfl><option value=""${!t.fearless ? ' selected' : ''}>끔</option><option value="soft"${t.fearless === 'soft' ? ' selected' : ''}>소프트 · 우리 팀이 쓴 챔피언</option><option value="hard"${t.fearless === 'hard' ? ' selected' : ''}>하드 · 두 팀이 쓴 챔피언</option></select>`, '3·5판 경기에서 앞 판에 쓴 챔피언 · 앱이 챔피언 선택 때 알려 주고 위반은 기록(롤 자체는 못 막음)')
@@ -1464,7 +1464,7 @@ function renderTourDetail() {
       : t.st === 'done' ? setRow('진행', `<button class="btn sm" data-ta="st" data-v="live">다시 진행 중으로</button>`) : '')
     + setRow('복제', `<button class="btn sm" data-ta="tdup">같은 참가자·팀으로 새 대회</button>`, '참가자·팀·설정을 그대로 옮긴 「준비 중」 대회를 만듭니다 · 대진·결과는 비어 있음 · 테스트를 다시 하거나 같은 명단으로 한 번 더 할 때')   // 🔁 2026-12-18 오늘 테스트 = 매번 새로 만들고 회원 불러오기·자동 배치를 다시 함
     + (t.st === 'done' ? setRow('숨기기', t.hid ? `<span class="tag">숨김</span><button class="btn sm" data-ta="hide" data-v="0">다시 보이기</button>` : `<button class="btn sm" data-ta="hide" data-v="1">숨기기</button>`, '앱·대회 페이지에서 안 보임 · 대회 기록(팀·대진·결과)은 지우지 않고 남깁니다') : '')
-    + (tnCanDel(t) ? setRow('지우기', `<button class="btn sm red" data-ta="del">대회 지우기</button>`, tnResN(t) ? `결과 ${tnResN(t)}판이 있는 대회입니다 · 지우기 전에 백업 파일을 내려받고 대회 이름을 적어야 지워집니다 · 앱 「대회」 탭·대회 페이지에서 사라짐(판 기록 자체는 남음) · 남기고 싶으면 「숨기기」` : '되돌릴 수 없습니다 · 지우기 전에 백업 파일을 내려받습니다')   // 🗄️ 2026-12-18 끝난 대회도 지울 수 있게(예전 12-14 = 숨기기만)
+    + (tnCanDel(t) ? setRow('지우기', `<button class="btn sm red" data-ta="del">대회 지우기</button><button class="btn sm" data-ta="bak">백업 받기</button>`, tnResN(t) ? `결과 ${tnResN(t)}판이 있는 대회입니다 · 대회 이름을 적어야 지워집니다 · 앱 「대회」 탭·대회 페이지에서 사라짐(판 기록 자체는 남음) · 남겨 두려면 먼저 「백업 받기」(JSON 파일) 또는 「숨기기」` : '되돌릴 수 없습니다 · 남겨 두려면 먼저 「백업 받기」(JSON 파일)')   // 🗄️ 2026-12-18 끝난 대회도 지울 수 있게(예전 12-14 = 숨기기만)
       : setRow('지우기', '<span class="mute">진행 중</span>', '진행 중인 대회는 지울 수 없습니다 · 위 「진행」에서 끝낸 뒤 지우거나 숨길 수 있습니다'))
     + `</div>`
     + `<div class="tn-steps"><button class="tn-step${view === 'pts' ? ' on' : ''}${nPts ? ' ok' : ''}" data-tv="pts"><i>1</i><span class="sx"><b>참가 접수</b><small>${nPts ? nPts + '명' + (t.pcfg && t.pcfg.lock ? ' · 확정' : '') : '선택'}</small></span></button>`
@@ -1502,10 +1502,10 @@ function renderTourDetail() {
           return ck(!no, '라인', no ? `${no}팀이 다섯 라인을 다 안 정함 · 안 정한 사람은 롤 로비에서 직접 고릅니다` : '모든 팀 다섯 라인 정함 · 앱이 롤 로비 라인을 맞춰 줌', no ? 'teams' : ''); })())
       + ck(hasM, IH ? '판' : '대진', hasM ? (IH ? `${R.rounds}판째까지 짬` : `${nM}경기 · ${TN_FMT[t.fmt]}`) : '아직 안 짬', IH ? 'ih' : 'matches')
       + ck(true, '게임', gameTx) + ck(true, '판 수', boTx) + ck(true, '피어리스', flTx || '끔')
-      + (tnDcCfg() ? ck(true, '디스코드', t.dc && t.dc.hall ? `아레나 열림 · 경기 방을 열면 팀 채널이 생깁니다` : '아레나 안 엶(선택 · 위 「대회 설정」에서 열기 · 열면 선수들이 모여 이야기할 수 있음)') : '')
+      + (tnDcCfg() ? ck(true, '디스코드', t.dc && t.dc.hall ? `아레나 열림 · 경기 방을 열면 팀 채널이 생깁니다` : '아레나 안 엶(선택 · 위 「이 대회 설정」에서 열기 · 열면 선수들이 모여 이야기할 수 있음)') : '')
       + tnPrepRows(t, CK, ck)
       + (hasM ? `<label class="lv-auto mini wz-auto"><input type="checkbox" id="tn-stopen"${stOpenOn() ? ' checked' : ''}><span class="sw"></span><b>시작하면 경기 방 바로 열기</b><small>대회 시작과 함께 두 팀이 정해진 경기 방을 열고 「자동 진행」을 켭니다 · 선수 앱이 알아서 들어오고 다 모이면 진영 고르기 → 롤 로비 → 게임 시작</small></label>` : '')
-      + `<p class="tn-help" style="margin-top:12px">시작하면 앱 「대회」 탭과 대회 페이지에 보이고 경기 방을 열 수 있습니다 · 게임·피어리스는 위 「대회 설정」에서 바꿉니다 · 시작한 뒤에도 「대회 설정」에서 준비 중으로 되돌릴 수 있습니다</p></div>`
+      + `<p class="tn-help" style="margin-top:12px">시작하면 앱 「대회」 탭과 대회 페이지에 보이고 경기 방을 열 수 있습니다 · 게임·피어리스는 위 「이 대회 설정」에서 바꿉니다 · 시작한 뒤에도 「이 대회 설정」에서 준비 중으로 되돌릴 수 있습니다</p></div>`
       + tnPrepGrid(t, CK);
   } else if (view === 'ih' && IH) {   // 🎲 운영 내전 판 짜기
     h += tnIhHtml(t, PC, EV, R);
@@ -2776,9 +2776,9 @@ function tnAct(b) {
     return tnDo(async () => { if (on) await api('PUT', tnP(TSEL, 'hid'), Date.now()); else await api('DELETE', tnP(TSEL, 'hid')); await logIt({ act: 'thide', target: TSEL, name: t.name, reason: on ? '숨김' : '다시 보임' }); }, on ? '숨겼습니다 · 앱·대회 페이지에서 안 보이고 기록은 남습니다' : '다시 보이게 했습니다'); }
   if (a === 'del') { if (!tnCanDel(t)) return toast('진행 중인 대회는 지울 수 없습니다 · 먼저 「대회 끝내기」', true);
     const quick = b.classList.contains('wz-x') && t.st === 'draft' && !tnResN(t);   // 🧭 준비 중 「만들기 취소」 = 확인 한 번
-    if (quick ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : (prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(판 기록 자체는 남음).\n누르면 먼저 백업 파일(JSON)을 내려받습니다.\n\n지우려면 대회 이름을 그대로 적어 주세요.`) || '').trim() !== t.name) return;
-    if (!quick) tnBackupDl([[TSEL, t]]);
-    return tnDo(async () => { await tnDelOne(TSEL, t); TSEL = null; TVIEW = null; TMSEL = null; TSET = false; }, quick ? '대회를 지웠습니다' : '대회를 지웠습니다 · 백업 파일은 내려받은 폴더에 있습니다'); }
+    if (quick ? !confirm(`만들던 「${t.name}」 대회를 취소할까요?\n등록한 팀·참가자도 같이 지워집니다.`) : (prompt(`「${t.name}」 대회를 지웁니다. 되돌릴 수 없습니다(판 기록 자체는 남음).\n\n지우려면 대회 이름을 그대로 적어 주세요.`) || '').trim() !== t.name) return;
+    return tnDo(async () => { await tnDelOne(TSEL, t); TSEL = null; TVIEW = null; TMSEL = null; TSET = false; }, '대회를 지웠습니다'); }
+  if (a === 'bak') { tnBackupDl([[TSEL, t]]); return toast('백업 파일(JSON)을 내려받았습니다'); }   // 🧾 2026-12-18 백업 = 누를 때만
   if (a === 'tdup') return tnDup(t);
   if (a === 'tadd') { const name = $('tn-tname').value.trim().slice(0, 12), tag = $('tn-ttag').value.trim().toUpperCase().slice(0, 4); if (!name) return toast('팀 이름을 적어 주세요', true);
     if (teams.some(x => x.name === name)) return toast('같은 이름의 팀이 있습니다', true);
