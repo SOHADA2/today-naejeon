@@ -715,7 +715,8 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .tn-hd .meta span+span::before{content:'·';margin:0 7px;color:var(--ink-3)}
 .tn-hd .meta .ch{color:var(--ghi);font-weight:700}
 .tn-setb.on{background:var(--gsoft);border-color:var(--gold)}
-.tn-set{grid-column:1/-1;display:grid;grid-template-columns:1fr;margin-top:12px;border-top:1px solid var(--rule)}
+.tn-set{grid-column:1/-1;display:block;margin-top:12px;border-top:1px solid var(--rule);padding-bottom:4px}
+.tn-set .tn-fh:first-child{margin-top:14px}.tn-fb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:36px}.tn-mg{display:flex;flex-wrap:wrap;gap:8px}.tn-set .tn-f .tn-fl{width:100%;max-width:none;min-width:0}.tn-set .tn-help{margin-top:8px}
 .tn-sr{display:grid;grid-template-columns:86px minmax(0,auto) minmax(0,1fr);gap:4px 14px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--hair)}
 .tn-sr .lb{font-size:12.5px;font-weight:700;color:var(--ink-3)}
 .tn-sr .bd{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -1506,6 +1507,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612182300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612182330"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
