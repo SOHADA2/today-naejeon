@@ -701,7 +701,6 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .tn-newc .tn-form{margin:0;padding:0;border:0}
 .tn-fpk{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--rule)}.tn-fpk b{display:block;font-size:14px;color:#E9E5DB}.tn-fpk small{display:block;margin-top:3px;font-size:12.5px;color:var(--ink-3)}
 .tn-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tn-kind{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--rule);cursor:pointer;position:relative}.tn-kind input{position:absolute;opacity:0;pointer-events:none}.tn-kind:has(input:checked){border-color:#F4F1EA;background:rgba(244,241,234,.04)}.tn-kind .kh{display:flex;align-items:baseline;gap:8px}.tn-kind .kh b{font-size:15px;color:#E9E5DB}.tn-kind .kh em{font-style:normal;font-size:12px;color:var(--ink-3)}.tn-kind .kf{font-size:12.5px;color:#E9E5DB}.tn-kind small{font-size:12px;line-height:1.5;color:var(--ink-3)}
-.tn-plan{border:1px solid var(--rule-2);background:var(--bg-2);padding:10px 14px;margin:10px 0;display:flex;flex-direction:column;gap:4px;font-size:13px}.tn-plan .pl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.tn-plan .pl b{font-size:15px;color:#E9E5DB}.tn-plan .pl .sp{flex:1}.tn-plan small{font-size:12px;line-height:1.5;color:var(--ink-3)}.tn-plan small.w{color:#e7a35a}
 @media (max-width:520px){.tn-kinds{grid-template-columns:1fr}}
 .tn-fh{margin:14px 0 8px;font-size:13px;font-weight:700;color:#E9E5DB}.tn-fh small{margin-left:8px;font-weight:400;color:var(--ink-3)}
 .tn-fg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 10px}
@@ -1465,8 +1464,8 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
           <div class="row"><input id="tn-name" class="in" maxlength="30" placeholder="대회 이름 (예: 가을 멸망전)" style="flex:1;min-width:180px"></div>
           <div class="tn-fh">큐컵 규모 <small>참가 접수 → 팀장 투표 → 팀장 드래프트 → 본선</small></div>
           <div class="tn-kinds">
-            <label class="tn-kind"><input type="radio" name="tn-size" value="40" checked><span class="kh"><b>소규모 대회</b><em>최대 40명 · 8팀</em></span><small>8강부터 · 8팀이 안 되면 상위 시드 부전승</small></label>
-            <label class="tn-kind"><input type="radio" name="tn-size" value="80"><span class="kh"><b>대규모 대회</b><em>최대 80명 · 16팀</em></span><small>16강부터 · 9~15팀이면 상위 시드 부전승</small></label>
+            <label class="tn-kind"><input type="radio" name="tn-size" value="40" checked><span class="kh"><b>소규모 대회</b><em>40명 · 8팀</em></span><small>팀마다 5명 · 8강부터 본선</small></label>
+            <label class="tn-kind"><input type="radio" name="tn-size" value="80"><span class="kh"><b>대규모 대회</b><em>80명 · 16팀</em></span><small>팀마다 5명 · 16강부터 본선</small></label>
           </div>
           <div class="tn-fh">본선 <small>선수에게 미리 알릴 것</small></div>
           <div class="tn-fg">
@@ -1511,6 +1510,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612141800"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612190200"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190300"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>
