@@ -1629,7 +1629,7 @@ function tnCsHtml(t, PC, EV) {
   const emb = tm => `<span class="tn-emb pd-emb" style="--h:${tnHue(t, tm.id)}">${esc(String(tm.tag || tm.name || '?').slice(0, tm.tag ? 3 : 1))}</span>`;
   const info = (k, pos) => { const p = PP[k]; if (!p) return '<span class="mute">참가자 명단에 없음 · 티어 안 보임</span>'; const cur = csTierTx(p.t, p.d), hi = csTierTx(p.ht, p.hd);
     return [cur ? '현재 ' + esc(cur) : '티어 없음', hi && hi !== cur ? '최고 ' + esc(hi) : '', sr ? [pos || p.p1, p.p2].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).map(x => TNC.POS_KO[x] || x).join(' · ') : ''].filter(Boolean).join(' · '); };
-  const head = `<div class="sec card pd-hd"><div><span class="en">CAPTAIN VOTE</span><h2>팀장 출사표</h2><p class="tn-help">팀장마다 각오 한 줄을 받고, 팀장이 아닌 참가자가 앱 「대회」 탭에서 <b>우승할 것 같은 팀장</b> 한 명을 고릅니다 · 표가 적은 팀장부터 선수를 먼저 지명합니다(동점 = 대회 점수 낮은 팀장 먼저) · 방송 도우미 「팀장 출사표」 화면(OBS)에 나옵니다</p></div><button class="btn sm" data-tv="teams">← 팀 구성</button><button class="btn sm" data-tv="pd">팀장 지명 →</button></div>`;
+  const head = `<div class="sec card pd-hd"><div><span class="en">CAPTAIN VOTE</span><h2>팀장 출사표</h2><p class="tn-help">팀장마다 각오 한 줄을 받고, 팀장이 아닌 참가자가 앱 「대회」 탭에서 <b>우승할 것 같은 팀장</b> 한 명을 고릅니다 · 표가 적은 팀장부터 선수를 먼저 지명합니다(동점 = 마감 뒤 「동률 추첨」 · 추첨 전이면 대회 점수 낮은 팀장 먼저) · 방송 도우미 「팀장 출사표」 화면(OBS)에 나옵니다</p></div><button class="btn sm" data-tv="teams">← 팀 구성</button><button class="btn sm" data-tv="pd">팀장 지명 →</button></div>`;
   const voters = Object.keys(PP).filter(k => !capT.some(tm => (pdCap(tm) || {}).k === k)).length;
   if (!cs) {   // ── 준비 = 각오 받기
     const warn = [];
@@ -1657,6 +1657,8 @@ function tnCsHtml(t, PC, EV) {
     + '<button class="btn sm red" data-cs="reset">출사표 지우기</button>';
   return head + `<div class="sec card cs-now ${st}"><div class="cs-st"><span class="en">${st === 'rev' ? 'REVEALED' : st === 'shut' ? 'CLOSED' : 'LIVE'}</span><b>${stTx}</b><small>투표 ${C.voted} / ${C.voters}명${C.voters ? ` · ${Math.round(C.voted / C.voters * 100)}%` : ''}${st === 'rev' ? '' : ' · 표 수는 운영진만 봅니다(앱·방송은 공개 전까지 숨김)'}</small></div><div class="pd-ctl">${ctl}</div></div>`
     + (off ? `<ul class="pd-warn"><li>출사표를 연 뒤 팀장이 바뀌었습니다 · 「팀장 다시 맞추기」를 누르면 지금 팀장으로 맞춥니다(빠진 팀에 넣은 표는 안 셈) <button class="btn sm" data-cs="sync">팀장 다시 맞추기</button></li></ul>` : '')
+    + (st !== 'open' && C.ties.length ? (() => { const nm = id => esc(((t.teams || {})[id] || {}).name || '?'), g = C.ties.map(x => `<b>${x.map(nm).join(C.lotDone ? ' → ' : ' · ')}</b> <small>(표 ${C.caps.find(c => c.tm === x[0]).votes}개)</small>`).join(' / ');
+        return `<ul class="pd-warn cs-lot"><li>${C.lotDone ? `동률 추첨 결과 = ${g} · 앞 팀부터 지명` : `표가 같은 팀이 있습니다 = ${g} · 추첨 전이라 지금은 대회 점수 낮은 팀장 먼저`} ${t.pd && t.pd.on ? '<small>(지명이 시작돼 추첨을 바꾸지 않습니다)</small>' : `<button class="btn sm${C.lotDone ? '' : ' gold'}" data-cs="lot">${C.lotDone ? '다시 추첨' : '동률 추첨'}</button>${C.lotDone ? '<button class="btn sm" data-cs="unlot">추첨 지우기</button>' : ''}`}</li></ul>`; })() : '')
     + `<div class="sec card"><p class="tn-sub">${st === 'rev' ? '지명 순서 = 표가 적은 팀장부터' : '지금 표대로면 지명 순서'} <small>각오는 고치면 바로 앱·방송에 반영</small></p>${rows}</div>`
     + `<div class="sec card"><p class="tn-sub">아직 안 고른 참가자 <small>${notYet.length}명</small></p><div class="cs-yet">${notYet.length ? notYet.slice(0, 80).map(n => `<span>${pdNm(n)}</span>`).join('') + (notYet.length > 80 ? '<span>…</span>' : '') : '<span class="mute">모두 골랐습니다</span>'}</div></div>`;
 }
@@ -1670,13 +1672,22 @@ async function csAct(t, a) {
   }
   if (!cs || !cs.on) return;
   if (a === 'shut') return tnDo(async () => { await api('PATCH', tnP(TSEL, 'cs'), { st: 'shut', end: now }); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: '투표 마감' }); }, '투표를 마감했습니다 · 「결과 공개」를 누르면 앱·방송에 순위가 나옵니다');
-  if (a === 'reopen') return tnDo(() => api('PATCH', tnP(TSEL, 'cs'), { st: 'open', end: null }), '투표를 다시 열었습니다');
+  if (a === 'reopen') return tnDo(() => api('PATCH', tnP(TSEL, 'cs'), { st: 'open', end: null, lot: null }), cs.lot ? '투표를 다시 열었습니다 · 동률 추첨은 지웠습니다(마감 뒤 다시)' : '투표를 다시 열었습니다');
+  if (a === 'lot' || a === 'unlot') {   // 🎲 2026-12-18 동률 추첨 = 같은 표 팀끼리만 섞어 순번(cs.lot) · 개막 방송에서 누르면 출사표 결과·지명 순서에 바로
+    if (cs.st === 'open') return toast('투표를 마감한 뒤 추첨합니다', true); if (t.pd && t.pd.on) return toast('이미 지명이 시작됐습니다 · 순서는 지명 기록을 지워야 바뀝니다', true);
+    const C = TNC.csState(t, csTie(t, TNC.ptCfg(t), tnEvs(t) || {})); if (!C || !C.ties.length) return toast('표가 같은 팀이 없습니다', true);
+    if (a === 'unlot') return tnDo(async () => { await api('PUT', tnP(TSEL, 'cs/lot'), null); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: '동률 추첨 지움' }); }, '동률 추첨을 지웠습니다');
+    const lot = {}, nm = id => ((t.teams || {})[id] || {}).name || '?';
+    for (const g of C.ties) { const o = g.slice(); for (let j = o.length - 1; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [o[j], o[r]] = [o[r], o[j]]; } o.forEach((id, i) => { lot[id] = i + 1; }); }
+    const tx = C.ties.map(g => g.slice().sort((a, b) => lot[a] - lot[b]).map(nm).join(' → ')).join(' / ');
+    return tnDo(async () => { await api('PUT', tnP(TSEL, 'cs/lot'), lot); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: `동률 추첨 · ${tx}`.slice(0, 200) }); }, `동률 추첨 = ${tx}`);
+  }
   if (a === 'rev') return tnDo(async () => { await api('PATCH', tnP(TSEL, 'cs'), { st: 'rev', rv: now }); const C = TNC.csState(Object.assign({}, t, { cs: Object.assign({}, cs, { st: 'rev' }) }), csTie(t, TNC.ptCfg(t), tnEvs(t) || {}));
     await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: `결과 공개 · ${C ? C.ord.map(id => ((t.teams || {})[id] || {}).name || '?').join(' → ') : ''}`.slice(0, 200) }); }, '결과를 공개했습니다 · 표가 적은 팀장부터 지명');
   if (a === 'unrev') return tnDo(() => api('PATCH', tnP(TSEL, 'cs'), { st: 'shut', rv: null }), '공개를 되돌렸습니다(투표 마감 상태)');
   if (a === 'topd') { const c = csOrd(t, pdTeamsOf(t)); if (!c) return toast('지금 팀장 있는 팀과 출사표 팀이 다릅니다 · 「팀장 다시 맞추기」 뒤 다시 공개해 주세요', true); if (t.pd && t.pd.on) return toast('이미 지명이 시작됐습니다 · 순서는 지명 기록을 지워야 바뀝니다', true);
     PDS.ord = c; TVIEW = 'pd'; renderTourDetail(); return toast('지명 순서를 출사표 순서로 넣었습니다 · 확인하고 「지명 시작」'); }
-  if (a === 'sync') { const N = csCapsNow(t); return tnDo(async () => { await api('PATCH', tnP(TSEL, 'cs'), N); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: `팀장 다시 맞춤 · ${Object.keys(N.tms).length}명` }); }, '지금 팀장으로 맞췄습니다'); }
+  if (a === 'sync') { const N = csCapsNow(t); return tnDo(async () => { await api('PATCH', tnP(TSEL, 'cs'), Object.assign({ lot: null }, N)); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: `팀장 다시 맞춤 · ${Object.keys(N.tms).length}명` }); }, '지금 팀장으로 맞췄습니다'); }
   if (a === 'reset') { if (!confirm(`출사표를 지울까요?\n각오와 표 ${Object.keys(cs.v || {}).length}개가 모두 지워집니다`)) return;
     return tnDo(async () => { await api('PUT', tnP(TSEL, 'cs'), null); await logIt({ act: 'tcs', target: TSEL, name: t.name, reason: '출사표 지움' }); }, '출사표를 지웠습니다'); }
 }
@@ -1684,7 +1695,7 @@ function csTick() {   // 3초마다 표가 바뀌었으면 다시 받음(각오 
   const t = TSEL && S.tn && S.tn[TSEL];
   if (TVIEW !== 'cs' || !t || !$('tn-detail')) { clearInterval(_csTimer); _csTimer = null; return; }
   if (document.hidden || !t.cs || !t.cs.on || busyIn('section[data-p="tour"]')) return;
-  const _ts = TSEL; api('GET', tnP(TSEL, 'cs')).then(f => { if (_ts !== TSEL || TVIEW !== 'cs') return; const sig = x => JSON.stringify([x && x.st, x && x.v, x && x.msg, x && x.caps]);
+  const _ts = TSEL; api('GET', tnP(TSEL, 'cs')).then(f => { if (_ts !== TSEL || TVIEW !== 'cs') return; const sig = x => JSON.stringify([x && x.st, x && x.v, x && x.msg, x && x.caps, x && x.lot]);
     if (sig(f) !== sig(t.cs) && !busyIn('section[data-p="tour"]')) loadTour(); }).catch(() => {});
 }
 function tnCsInit(box, t) {
@@ -1698,7 +1709,7 @@ function tnCsInit(box, t) {
 // 🎯 2026-12-10 팀장 선수 지명(사장님: 「실제 대회 진행할 때 드래프트 진행하는 화면 · OBS」 → 팀장 선수 지명 · 운영진이 이 화면에서 입력 → 방송 도우미가 OBS에 실시간)
 //   대회 칸 pd(tourney.js pdState 머리 주석) · 지명 = PATCH 한 번(pd/picks/{n} + pd/at + teams/{팀}/mem/{계정}) · 되돌리기 = 마지막 줄과 그 팀원을 같이 지움
 //   차례 시간은 보여 주기만(넘겨도 자동으로 안 뽑음 · 운영진이 팀장 말을 듣고 누름) · 다른 운영진이 같은 대회를 보고 있으면 3초마다 맞춤
-let PDS = { ord: null, snake: true, rounds: 4, sec: 60, sel: null, q: '', pf: '', oc: false },_pdTimer = null, _pdSig = '', _pdBusy = false;
+let PDS = { ord: null, snake: true, rounds: 4, sec: 60, auto: true, sel: null, q: '', pf: '', oc: false },_pdTimer = null, _pdSig = '', _pdBusy = false;
 const pdTeamsOf = t => tnTeams(t).filter(tm => Object.values(tm.mem || {}).some(m => m && m.r === 'cap'));
 const pdCap = tm => { const e = Object.entries(tm.mem || {}).find(([, m]) => m && m.r === 'cap'); return e ? Object.assign({ k: e[0] }, e[1]) : null; };
 const pdNm = n => esc(String(n || '?').replace(/#[^#]*$/, '') || n || '?');
@@ -1716,6 +1727,27 @@ function pdPool(t, PC, EV) {   // 아직 팀에 없는 참가자(대회 점수 �
   const PP = t.pts || {}, inTeam = {}; for (const tm of tnTeams(t)) for (const k of Object.keys(tm.mem || {})) inTeam[k] = 1;
   return Object.entries(PP).filter(([k, p]) => p && !inTeam[k] && PKEY.test(k)).map(([k, p]) => ({ k, p, v: TNC.playerPts(p, PC.game === 'sr' ? p.p1 : null, PC, EV[k]), n: tnPN(k, p), pub: tnIsX(k) || ((S.accounts || {})[k] || {}).pub > 0 }))
     .sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || String(a.n).localeCompare(String(b.n)));
+}
+// 💰 2026-12-18 점수 상한 = 지명을 실제로 막음(제1회 큐컵 확정안 · 사장님 「진행해줘」)
+//   이번 선수를 넣고 이 팀의 남은 차례를 남은 선수 중 가장 낮은 점수로 채워도 상한 안이어야 함(뒤에서 못 채우는 일 막기)
+//   점수 모르는 선수 = 막지 않음 · 상한 없음(0) = 늘 됨 · 아무도 안 맞으면 막지 않음(pdFitAny)
+function pdFit(t, ST, pool, PC, EV) {
+  const cap = Number(PC.cap) || 0, cur = ST.cur; if (!cap || !cur || ST.done) return () => true;
+  const tm = Object.assign({ id: cur.tm }, (t.teams || {})[cur.tm] || {}), sum = TNC.teamPts(tm, t, EV).sum || 0;
+  const rem = ST.seq.filter((q, i) => i > ST.n && q.tm === cur.tm).length, vs = pool.map(x => x.v == null ? 0 : Number(x.v)).sort((a, b) => a - b);
+  return x => { if (!x || x.v == null) return true; let low = 0, c = 0, skip = true;
+    for (const v of vs) { if (c >= rem) break; if (skip && v === Number(x.v)) { skip = false; continue; } low += v; c++; }
+    return sum + Number(x.v) + low <= cap; };
+}
+const pdCanPub = x => x && (tnIsX(x.k) || ((S.accounts || {})[x.k] || {}).pub > 0);
+const pdFitAny = (pool, fit) => pool.some(x => pdCanPub(x) && fit(x));
+// ⏱️ 2026-12-18 차례 시간이 지나면 자동 지명 = 남은 선수 중 상한 안 · 이 팀 빈 라인(협곡) · 대회 점수가 가장 높은 사람(같으면 이름순 = 보드 여러 개가 같은 사람을 고름)
+function pdAutoPick(t, ST, PC, EV) {
+  const pool = pdPool(t, PC, EV).filter(pdCanPub); if (!pool.length || !ST.cur) return null;
+  const fit = pdFit(t, ST, pool, PC, EV), ok = pool.filter(fit), tm = Object.assign({ id: ST.cur.tm }, (t.teams || {})[ST.cur.tm] || {});
+  if (!ok.length) return pool.slice().sort((a, b) => (a.v == null ? 1e9 : a.v) - (b.v == null ? 1e9 : b.v) || String(a.n).localeCompare(String(b.n)))[0];   // 아무도 안 맞으면 점수 가장 낮은 사람
+  const lane = PC.game === 'sr' ? ok.filter(x => TNC.pdLane(tm, x.p, t.pts)) : [];
+  return (lane.length ? lane : ok)[0];   // pdPool = 점수 높은 순 → 이름순
 }
 function pdDefOrd(t, PC, EV) {   // 기본 순서 = 팀장 대회 점수 낮은 팀부터(약한 팀장이 먼저 고름 · 점수 모르면 뒤)
   const PP = t.pts || {};
@@ -1745,9 +1777,10 @@ function tnPdHtml(t, PC, EV) {
     return head + `<div class="sec card pd-set"><div class="pd-two"><div><p class="tn-sub">지명 순서 <small>1라운드 · ${csO ? '기본 = 팀장 출사표 표가 적은 팀부터' : '기본 = 팀장 대회 점수가 낮은 팀부터'}</small></p>${rows || '<div class="empty">팀장이 있는 팀이 없습니다</div>'}<div class="row" style="margin-top:10px"><button class="btn sm" data-pdo="shuf">무작위로 섞기</button><button class="btn sm" data-pdo="def">점수 낮은 팀장부터</button>${csO ? '<button class="btn sm" data-pdo="cs">출사표 순서(표 적은 팀부터)</button>' : ''}</div></div>`
       + `<div><p class="tn-sub">방식</p><div class="pd-opt"><label>순서<span class="tn-seg"><button class="${PDS.snake ? 'on' : ''}" data-pdo="snake" data-v="1">ㄹ자</button><button class="${PDS.snake ? '' : 'on'}" data-pdo="snake" data-v="0">매번 같은 순서</button></span></label>`
       + `<label>라운드<select class="in" id="pd-rounds">${opt(R, [1, 2, 3, 4, 5, 6].map(n => [n, `${n}라운드 · 팀마다 ${n}명`]))}</select></label>`
-      + `<label>차례 시간<select class="in" id="pd-sec">${opt(PDS.sec, [[0, '없음'], [30, '30초'], [45, '45초'], [60, '60초'], [90, '90초'], [120, '2분']])}</select></label></div>`
+      + `<label>차례 시간<select class="in" id="pd-sec">${opt(PDS.sec, [[0, '없음'], [30, '30초'], [45, '45초'], [60, '60초'], [90, '90초'], [120, '2분']])}</select></label>`
+      + (PDS.sec ? `<label>시간이 지나면<span class="tn-seg"><button class="${PDS.auto ? 'on' : ''}" data-pdo="auto" data-v="1">자동 지명</button><button class="${PDS.auto ? '' : 'on'}" data-pdo="auto" data-v="0">기다림</button></span></label>` : '') + '</div>'
       + `<p class="tn-sub" style="margin-top:14px">앞 차례 미리 보기</p><div class="pd-seq">${prev}${seq.length > capT.length * 2 ? '<span>…</span>' : ''}</div>`
-      + `<p class="tn-help">ㄹ자 = 2라운드는 거꾸로(마지막 팀이 연달아 두 번) · 차례 시간은 화면에 보여 주기만 합니다(넘겨도 자동으로 뽑지 않음)</p></div></div>`
+      + `<p class="tn-help">ㄹ자 = 2라운드는 거꾸로(마지막 팀이 연달아 두 번) · 자동 지명 = 시간이 지나면 남은 선수 중 점수 상한 안 · 빈 라인 · 대회 점수가 가장 높은 선수를 그 팀에 넣습니다${Number(PC.cap) ? ` · 점수 상한 ${Number(PC.cap)}점 = 남은 차례를 가장 낮은 점수로 채워도 넘지 않는 선수만 지명할 수 있습니다` : ''}</p></div></div>`
       + (warn.length ? `<ul class="pd-warn">${warn.map(w => `<li>${w}</li>`).join('')}</ul>` : '')
       + `<div class="pd-go"><span>${capT.length}팀 · ${R}라운드 · 지명 ${need}번</span><button class="btn gold" data-pd="start"${capT.length < 2 || !nPts ? ' disabled' : ''}>지명 시작</button></div></div>`;
   }
@@ -1756,7 +1789,7 @@ function tnPdHtml(t, PC, EV) {
   if (PDS.sel && !pool.find(x => x.k === PDS.sel)) PDS.sel = null;
   const capPts = Number(PC.cap) || 0, curSum = curTm ? TNC.teamPts(curTm, t, EV).sum : 0;
   const hint = x => { if (!curTm || !sr) return ''; const L = TNC.pdLane(curTm, x.p, PP); return L ? '' : 'pos'; };
-  const over = x => capPts && curTm && x.v != null && curSum + x.v > capPts;
+  const fit = pdFit(t, ST, pool, PC, EV), fitAny = pdFitAny(pool, fit), over = x => capPts && curTm && fitAny && !fit(x);
   const nx = ST.seq.slice(ST.n + 1, ST.n + 6).map(s => `<i style="--h:${tnHue(t, s.tm)}" title="${esc((byId[s.tm] || {}).name || '')} · ${s.rd}라운드">${esc(String((byId[s.tm] || {}).tag || (byId[s.tm] || {}).name || '?').slice(0, 2))}</i>`).join('');
   const last = ST.picks[ST.n - 1];
   const status = ST.done ? (ST.n < ST.total ? `지명을 끝냈습니다 · ${ST.n}/${ST.total}` : '지명이 모두 끝났습니다') : `${cur.rd}라운드 · ${cur.no}번째 지명 / ${ST.total}`;
@@ -1764,7 +1797,7 @@ function tnPdHtml(t, PC, EV) {
     + (ST.done ? `<div class="pd-cur"><span class="en">${ST.n < ST.total ? 'ENDED' : 'COMPLETE'}</span><b>${status}</b><small>지명된 선수는 이미 팀에 들어가 있습니다 · 라인·후보 정리는 「팀 구성」에서</small></div>`
       : `<div class="pd-cur" style="--h:${tnHue(t, cur.tm)}"><span class="en">ON THE CLOCK · ROUND ${cur.rd}</span><div class="pd-ct">${emb(curTm)}<b>${esc(curTm.name || '?')}</b><small>팀장 ${pdNm((pdCap(curTm) || {}).n)} · ${status}</small></div></div><div class="pd-tm"><span class="en">TIME</span><b id="pd-left">${pdLeftTx(pd)}</b></div>`)
     + `<div class="pd-nx"><span class="en">NEXT</span><div class="pd-seq">${nx || '<span>—</span>'}</div>${last ? `<small>방금 · ${esc((byId[last.tm] || {}).name || '')} ← <b>${pdNm(last.n)}</b></small>` : ''}</div>`
-    + `<div class="pd-ctl">${ST.done ? (ST.n < ST.total ? '<button class="btn sm" data-pd="reopen">다시 이어 하기</button>' : '') : `<button class="btn sm" data-pd="${ST.paused ? 'resume' : 'pause'}">${ST.paused ? '▶ 다시' : 'Ⅱ 멈춤'}</button>`}${ST.n ? '<button class="btn sm" data-pd="undo">↶ 마지막 지명 되돌리기</button>' : ''}${ST.done ? '' : '<button class="btn sm" data-pd="end">지명 끝내기</button>'}<button class="btn sm red" data-pd="reset">지명 기록 지우기</button></div></div>`;
+    + `<div class="pd-ctl">${ST.done ? (ST.n < ST.total ? '<button class="btn sm" data-pd="reopen">다시 이어 하기</button>' : '') : `<button class="btn sm" data-pd="${ST.paused ? 'resume' : 'pause'}">${ST.paused ? '▶ 다시' : 'Ⅱ 멈춤'}</button>${Number(pd.sec) ? `<button class="btn sm${pd.auto ? ' on' : ''}" data-pd="auto" title="차례 시간이 지나면 상한 안 · 빈 라인 · 점수가 가장 높은 선수를 자동으로 넣습니다">자동 지명 ${pd.auto ? '켬' : '끔'}</button>` : ''}`}${ST.n ? '<button class="btn sm" data-pd="undo">↶ 마지막 지명 되돌리기</button>' : ''}${ST.done ? '' : '<button class="btn sm" data-pd="end">지명 끝내기</button>'}<button class="btn sm red" data-pd="reset">지명 기록 지우기</button></div></div>`;
   const pf = PDS.pf, posChip = (v, l) => `<button class="${pf === v ? 'on' : ''}" data-pdf="${v}">${l}</button>`;
   const tierTx = p => p.t ? (TNC.TIER_KO[p.t] || p.t) + (p.d && !['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(p.t) ? ' ' + ['I', 'II', 'III', 'IV'][Number(p.d) - 1] : '') : '티어 없음';
   const poolH = `<div class="pd-pool"><div class="ph"><b>남은 선수 <em>${pool.length}</em></b><input id="pd-q" class="in" placeholder="이름 찾기" value="${esc(PDS.q)}" autocomplete="off"></div>`
@@ -1772,7 +1805,7 @@ function tnPdHtml(t, PC, EV) {
     + (window.TT ? (() => { const nOc = pool.filter(x => ttCan(x.k)).length, nNo = pool.filter(x => !ttOf(x.k)).length;
         return `<div class="pd-oc"><button class="pd-ocb${PDS.oc ? ' on' : ''}" data-pdoc title="메인·서브 오더 태그를 단 선수만">${window.TT.icon('oc')}오더 가능만 <em>${nOc}</em></button>${nNo ? `<small title="케미태그 테스트를 아직 안 한 선수 · 초대장·앱 설정에서 할 수 있습니다">케미태그 없음 ${nNo}명</small>` : ''}</div>`; })() : '')
     + `<div class="pd-list" id="pd-list">${pool.map(x => { const h = hint(x), o = over(x);
-        return `<button class="pd-p${PDS.sel === x.k ? ' sel' : ''}${h || o || !x.pub ? ' dim' : ''}" data-pk2="${esc(x.k)}" data-pos="${esc([x.p.p1, x.p.p2].filter(Boolean).join(' '))}" data-oc="${ttCan(x.k) ? 1 : ''}" data-q="${esc(String(x.n).toLowerCase().replace(/\s/g, ''))}" title="${!x.pub ? '아직 「내전 기록 공개」에 동의하지 않아 팀에 넣을 수 없습니다' : h ? '이 팀은 이 선수의 주·부 포지션이 이미 찼습니다(넣을 수는 있음 · 라인은 팀 구성에서)' : o ? `이 팀 점수 상한(${capPts})을 넘습니다` : ''}"><b>${ttMini(x.k)}${pdNm(x.n)}</b><span class="tr">${esc(tierTx(x.p))}</span>${sr ? `<span class="ps">${x.p.p1 ? TNC.POS_KO[x.p.p1] : '—'}${x.p.p2 ? ' · ' + TNC.POS_KO[x.p.p2] : ''}</span>` : ''}<em>${x.v == null ? '?' : x.v}</em></button>`; }).join('') || '<div class="empty">남은 참가자가 없습니다</div>'}</div>`
+        return `<button class="pd-p${PDS.sel === x.k ? ' sel' : ''}${h || o || !x.pub ? ' dim' : ''}" data-pk2="${esc(x.k)}" data-pos="${esc([x.p.p1, x.p.p2].filter(Boolean).join(' '))}" data-oc="${ttCan(x.k) ? 1 : ''}" data-q="${esc(String(x.n).toLowerCase().replace(/\s/g, ''))}" title="${!x.pub ? '아직 「내전 기록 공개」에 동의하지 않아 팀에 넣을 수 없습니다' : h ? '이 팀은 이 선수의 주·부 포지션이 이미 찼습니다(넣을 수는 있음 · 라인은 팀 구성에서)' : o ? `이 선수를 넣으면 남은 차례를 가장 낮은 점수로 채워도 점수 상한(${capPts})을 넘습니다 · 지명할 수 없음` : ''}"><b>${ttMini(x.k)}${pdNm(x.n)}</b><span class="tr">${esc(tierTx(x.p))}</span>${sr ? `<span class="ps">${x.p.p1 ? TNC.POS_KO[x.p.p1] : '—'}${x.p.p2 ? ' · ' + TNC.POS_KO[x.p.p2] : ''}</span>` : ''}<em>${x.v == null ? '?' : x.v}</em></button>`; }).join('') || '<div class="empty">남은 참가자가 없습니다</div>'}</div>`
     + (ST.done || !PDS.sel || !window.TT ? '' : (() => { const x = pool.find(y => y.k === PDS.sel), c = x && ttCard(x.k, x.n); return `<div class="pd-tt${c ? '' : ' none'}">${c || '케미태그 테스트를 아직 안 한 선수입니다'}</div>`; })())
     + (ST.done ? '' : `<div class="pd-pick">${PDS.sel ? (() => { const x = pool.find(y => y.k === PDS.sel), L = sr && curTm ? TNC.pdLane(curTm, x.p, PP) : null; return `<span><b>${pdNm(x.n)}</b> → ${esc(curTm.name || '')}${L ? ` · ${TNC.POS_KO[L]}` : ''}</span><button class="btn gold" data-pd="pick">지명 확정 <small>Enter</small></button>`; })() : '<span class="mute">선수를 누른 뒤 「지명 확정」(또는 Enter)</span>'}</div>`) + '</div>';
   const R = Math.max(1, Math.min(6, Math.floor(Number(pd.rounds) || 4)));
@@ -1795,15 +1828,16 @@ async function pdAct(t, a) {
     const ord = (PDS.ord || pdDefOrd(t, PC, EV)).filter(id => capT.find(x => x.id === id)), R = Math.max(1, Math.min(6, PDS.rounds)), sec = Math.max(0, Math.min(600, Number(PDS.sec) || 0));
     if (t.pd && t.pd.on) return toast('이미 지명 중입니다', true);
     PDS.sel = null;
-    return tnDo(async () => { await api('PUT', tnP(TSEL, 'pd'), { on: now, ord, snake: !!PDS.snake, rounds: R, sec, at: now, by: ME.name }); await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `지명 시작 · ${ord.length}팀 · ${R}라운드${PDS.snake ? ' · ㄹ자' : ''}` }); }, '지명을 시작했습니다 · 방송 도우미 「선수 지명」에서 띄울 수 있습니다');
+    return tnDo(async () => { await api('PUT', tnP(TSEL, 'pd'), Object.assign({ on: now, ord, snake: !!PDS.snake, rounds: R, sec, at: now, by: ME.name }, sec && PDS.auto ? { auto: 1 } : {})); await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `지명 시작 · ${ord.length}팀 · ${R}라운드${PDS.snake ? ' · ㄹ자' : ''}${sec ? ` · ${sec}초${PDS.auto ? ' · 자동 지명' : ''}` : ''}` }); }, '지명을 시작했습니다 · 방송 도우미 「선수 지명」에서 띄울 수 있습니다');
   }
   const pd = t.pd; if (!pd || !pd.on) return;
   const ST = TNC.pdState(pd);
   if (a === 'pick') {
     const k = PDS.sel; if (!k || ST.done || !ST.cur) return;
     const p = (t.pts || {})[k] || {}, acc = (S.accounts || {})[k] || {}, n = tnPN(k, p);
-    if (!(acc.pub > 0)) return toast(`${n}님은 아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의한 뒤 넣을 수 있습니다`, true);
+    if (!tnIsX(k) && !(acc.pub > 0)) return toast(`${n}님은 아직 「내전 기록 공개」에 동의하지 않았습니다 · 앱에서 동의한 뒤 넣을 수 있습니다`, true);
     if (tnTeams(t).some(tm => tm.mem && tm.mem[k])) return toast(`${n}님은 이미 팀에 있습니다`, true);
+    { const pool = pdPool(t, PC, EV), fit = pdFit(t, ST, pool, PC, EV), x = pool.find(y => y.k === k); if (x && pdFitAny(pool, fit) && !fit(x)) return toast(`${n}님을 넣으면 남은 차례를 가장 낮은 점수로 채워도 점수 상한(${Number(PC.cap)}점)을 넘습니다 · 다른 선수를 골라 주세요`, true); }
     const tmId = ST.cur.tm, tm = Object.assign({ id: tmId }, (t.teams || {})[tmId] || {}), pos = TNC.ptCfg(t).game === 'sr' ? TNC.pdLane(tm, p, t.pts) : null;
     _pdBusy = true;
     return tnDo(async () => {
@@ -1816,6 +1850,7 @@ async function pdAct(t, a) {
       await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `${ST.n + 1}번 · ${tm.name || '?'} ← ${n}`.slice(0, 200) });
     }, `${tm.name || '?'} ← ${n}${pos ? ' · ' + TNC.POS_KO[pos] : ''}`).finally(() => { _pdBusy = false; });
   }
+  if (a === 'auto') return tnDo(async () => { await api('PATCH', tnP(TSEL, 'pd'), { auto: pd.auto ? null : 1 }); await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `자동 지명 ${pd.auto ? '끔' : '켬'}` }); }, pd.auto ? '자동 지명을 껐습니다 · 시간이 지나도 기다립니다' : '자동 지명을 켰습니다');
   if (a === 'pause') return tnDo(() => api('PATCH', tnP(TSEL, 'pd'), { ps: now }), '지명 시간을 멈췄습니다');
   if (a === 'resume') return tnDo(() => api('PATCH', tnP(TSEL, 'pd'), { ps: null, at: (Number(pd.at) || now) + Math.max(0, now - (Number(pd.ps) || now)) }), '지명 시간을 다시 셉니다');
   if (a === 'undo') {
@@ -1837,10 +1872,27 @@ async function pdAct(t, a) {
       await api('PATCH', tnP(TSEL), up); PDS.sel = null; await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `지명 기록 지움 · ${ST.n}명 팀에서 뺌` }); }, '지명 기록을 지웠습니다');
   }
 }
+let _pdAutoN = -1;
+async function pdAutoRun(t) {   // 보드 여러 개가 열려 있어도 = 다시 읽어 같은 차례일 때만 · 고르는 사람이 같아(정해진 규칙) 두 번 써도 같은 값
+  const pd = t.pd, ST = pd ? TNC.pdState(pd) : null; if (!ST || ST.done || ST.paused || !ST.cur || ST.left !== 0 || !pd.auto || _pdBusy || _pdAutoN === ST.n) return;
+  _pdBusy = true; const now = Date.now(), PC = TNC.ptCfg(t), EV = tnEvs(t) || {};
+  try {
+    const f = await pdGetFresh(), F = f ? TNC.pdState(f) : null; if (!F || F.done || F.paused || F.n !== ST.n || F.left !== 0 || !f.auto) return;
+    _pdAutoN = ST.n;
+    const x = pdAutoPick(t, ST, PC, EV); if (!x) { toast('자동 지명할 선수가 없습니다 · 남은 선수가 없거나 모두 「내전 기록 공개」 전입니다', true); return; }
+    const tmId = ST.cur.tm, tm = Object.assign({ id: tmId }, (t.teams || {})[tmId] || {}), pos = PC.game === 'sr' ? TNC.pdLane(tm, x.p, t.pts) : null, n = tnPN(x.k, x.p);
+    const up = { [`pd/picks/${ST.n}`]: Object.assign({ k: x.k, tm: tmId, n, at: now, auto: 1 }, pos ? { pos } : {}), 'pd/at': now, [`teams/${tmId}/mem/${x.k}`]: Object.assign({ n, r: '' }, pos ? { pos } : {}) };
+    if (ST.n + 1 >= ST.total) up['pd/end'] = now;
+    await api('PATCH', tnP(TSEL), up); if (PDS.sel === x.k) PDS.sel = null;
+    await logIt({ act: 'tpd', target: TSEL, name: t.name, reason: `${ST.n + 1}번 · ${tm.name || '?'} ← ${n} · 시간 지나 자동 지명`.slice(0, 200) });
+    toast(`시간이 지나 자동 지명 · ${tm.name || '?'} ← ${n}${pos ? ' · ' + TNC.POS_KO[pos] : ''}`);
+  } catch (e) { toast(tnErr(e), true); } finally { _pdBusy = false; }
+  await loadTour();
+}
 function pdTick() {   // 1초마다 남은 시간 · 3초마다 다른 운영진이 바꾼 것 맞추기
   const el = $('pd-left'), t = TSEL && S.tn && S.tn[TSEL];
   if (TVIEW !== 'pd' || !t || !$('tn-detail')) { clearInterval(_pdTimer); _pdTimer = null; return; }
-  if (el && t.pd) { el.textContent = pdLeftTx(t.pd); const ST = TNC.pdState(t.pd); el.classList.toggle('over', ST.left === 0 && !ST.paused); }
+  if (el && t.pd) { el.textContent = pdLeftTx(t.pd); const ST = TNC.pdState(t.pd); el.classList.toggle('over', ST.left === 0 && !ST.paused); if (ST.left === 0 && !ST.paused && !ST.done && t.pd.auto) return void pdAutoRun(t); }
   if (document.hidden || _pdBusy || !t.pd || !t.pd.on) return;
   const s = Math.floor(Date.now() / 1000); if (s % 3) return;
   const _ts = TSEL;
@@ -1858,6 +1910,7 @@ function tnPdInit(box, t) {
     else if (a === 'def') { PDS.ord = pdDefOrd(t, PC, EV); return re(); }
     else if (a === 'cs') { const c = csOrd(t, pdTeamsOf(t)); if (c) PDS.ord = c; return re(); }
     else if (a === 'snake') PDS.snake = b.dataset.v === '1';
+    else if (a === 'auto') { PDS.auto = b.dataset.v === '1'; return re(); }
     PDS.ord = o; re(); });
   { const s = $('pd-rounds'); if (s) s.onchange = () => { PDS.rounds = Number(s.value) || 4; re(); }; }
   { const s = $('pd-sec'); if (s) s.onchange = () => { PDS.sec = Number(s.value) || 0; re(); }; }

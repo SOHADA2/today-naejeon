@@ -320,10 +320,16 @@
     for (const [k, id] of Object.entries(cs.v || {})) { if (capSet.has(k) || !pts[k] || !(id in cnt)) continue; cnt[id]++; voted++; }
     const voters = Object.keys(pts).filter(k => !capSet.has(k)).length;
     const tv = id => { const k = capOf[id], v = k && tie ? tie(k, id) : null; return v == null || !isFinite(v) ? 1e9 : Number(v); };
-    const ord = tms.slice().sort((a, b) => cnt[a] - cnt[b] || tv(a) - tv(b) || (a < b ? -1 : a > b ? 1 : 0));
+    // 🎲 2026-12-18 동률 = 추첨(제1회 큐컵 확정안) · cs.lot = { 팀: 순번 } = 운영 보드 「동률 추첨」 · 같은 표 두 팀이 둘 다 순번이 있을 때만 · 없으면 예전처럼 대회 점수 낮은 팀장 먼저
+    const lot = cs.lot && typeof cs.lot === 'object' ? cs.lot : {}, lv = id => lot[id] != null && isFinite(Number(lot[id])) ? Number(lot[id]) : null;
+    const lt = (a, b) => { const x = lv(a), y = lv(b); return x != null && y != null ? x - y : 0; };
+    const ord = tms.slice().sort((a, b) => cnt[a] - cnt[b] || lt(a, b) || tv(a) - tv(b) || (a < b ? -1 : a > b ? 1 : 0));
+    const grp = {}; for (const id of tms) (grp[cnt[id]] = grp[cnt[id]] || []).push(id);
+    const ties = Object.values(grp).filter(g => g.length > 1).map(g => g.slice().sort((a, b) => ord.indexOf(a) - ord.indexOf(b)));
+    const lotDone = ties.length > 0 && ties.every(g => g.every(id => lv(id) != null));
     const caps = tms.map(id => { const k = capOf[id] || null, m = k && teams[id].mem ? teams[id].mem[k] : null;
       return { tm: id, k, n: (m && m.n) || (k && pts[k] && pts[k].n) || null, msg: String((cs.msg || {})[id] || ''), votes: cnt[id], rank: ord.indexOf(id) + 1 }; });
-    return { st: cs.st === 'rev' ? 'rev' : cs.st === 'shut' ? 'shut' : 'open', on: Number(cs.on) || 0, end: Number(cs.end) || 0, rv: Number(cs.rv) || 0, caps, ord, voted, voters };
+    return { st: cs.st === 'rev' ? 'rev' : cs.st === 'shut' ? 'shut' : 'open', on: Number(cs.on) || 0, end: Number(cs.end) || 0, rv: Number(cs.rv) || 0, caps, ord, voted, voters, ties, lotDone };
   }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
