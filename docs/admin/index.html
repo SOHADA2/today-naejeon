@@ -708,6 +708,11 @@ td,th,.num,.kpi .v,.tn-bk .t em,.tn-row em{font-variant-numeric:tabular-nums}
 .tn-f:has(select:disabled) span{opacity:.45}
 .tn-fbtn{margin-top:12px;align-items:center}.tn-fbtn .tn-help{flex:1;min-width:200px;margin:0}
 @media (max-width:760px){.tn-fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 🏷️ 2026-12-18 만들기 칸 방식 = 「8강 토너먼트 · 7경기 (대진표 · 이긴 팀만 다음 경기)」가 잘리지 않게 넓게 · 좁으면 한 줄 다 */
+#tn-fgn{grid-template-columns:minmax(0,2.2fr) repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){#tn-fgn{grid-template-columns:repeat(3,minmax(0,1fr))}#tn-fgn .wide{grid-column:1/-1}}
+@media (max-width:760px){#tn-fgn{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){#tn-fgn{grid-template-columns:1fr}}
 @media (max-width:520px){.tn-fg{grid-template-columns:1fr}.tn-fbtn .tn-help{flex-basis:100%}.tn-fbtn .btn.gold{flex:1}}
 .tn-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:start;padding:18px 20px 16px}
 .tn-hd-t{min-width:0}
@@ -1469,8 +1474,8 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
             <label class="tn-kind"><input type="radio" name="tn-size" value="80"><span class="kh"><b>대규모 대회</b><em>80명 · 16팀</em></span><small>팀마다 5명 · 16강부터 본선</small></label>
           </div>
           <div class="tn-fh">본선 <small>선수에게 미리 알릴 것</small></div>
-          <div class="tn-fg">
-            <label class="tn-f"><span>방식</span><select id="tn-fmt"><option value="se">싱글 토너먼트(지면 탈락)</option><option value="rr">풀리그(모두 한 번씩)</option><option value="ih" hidden>운영 내전</option></select></label>
+          <div class="tn-fg" id="tn-fgn">
+            <label class="tn-f wide"><span>방식</span><select id="tn-fmt"><option value="se">8강 토너먼트 · 7경기 (대진표 · 이긴 팀만 다음 경기)</option><option value="rr">8팀 리그 · 28경기 (순위표 · 전 팀이 서로 한 판씩)</option><option value="ih" hidden>운영 내전</option></select></label>
             <label class="tn-f"><span>판 수</span><select id="tn-bo"><option value="1">단판</option><option value="3" selected>3판 2선승</option><option value="5">5판 3선승</option></select></label>
             <label class="tn-f"><span>결승</span><select id="tn-bof"><option value="0">다른 경기와 같게</option><option value="3">3판 2선승</option><option value="5">5판 3선승</option></select></label>
             <label class="tn-f"><span>피어리스</span><select id="tn-fl"><option value="">끔</option><option value="soft">소프트 · 우리 팀이 쓴 챔피언</option><option value="hard">하드 · 두 팀이 쓴 챔피언</option></select></label>
@@ -1511,6 +1516,6 @@ details.tn-paste>summary{color:var(--ink-2)} details.tn-paste>summary:hover{colo
 <script src="../servers.js?v=202612021400"></script>
 <script src="tourney.js?v=202612190400"></script>
 <script src="../teamtype.js?v=202612171900"></script>
-<script type="module" src="admin.js?v=202612190400"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
+<script type="module" src="admin.js?v=202612190500"></script>   <!-- 🧭 ?v= = 고칠 때마다 바꿔서 브라우저가 옛 스크립트를 섞어 쓰지 않게(GitHub Pages 10분 캐시) -->
 </body>
 </html>

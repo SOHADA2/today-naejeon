@@ -944,8 +944,13 @@ document.body.appendChild($('tn-list'));
 $('tn-pick').onclick = e => { e.stopPropagation(); const L = $('tn-list'); L.classList.toggle('hide'); if (!L.classList.contains('hide')) { const r = $('tn-pick').getBoundingClientRect(); L.style.position = 'fixed'; L.style.top = Math.round(r.bottom + 4) + 'px'; L.style.left = Math.round(Math.max(8, Math.min(r.right - L.offsetWidth, innerWidth - L.offsetWidth - 8))) + 'px'; } };
 window.addEventListener('scroll', () => $('tn-list').classList.add('hide'), { passive: true });
 document.addEventListener('click', e => { if (!e.target.closest('#tn-pick') && !e.target.closest('#tn-list')) $('tn-list').classList.add('hide'); });
+// 🏷️ 2026-12-18 본선 방식 이름 = 경기 수로(사장님: 「싱글 토너먼트·풀리그가 헷갈림」 → 「C로 · 괄호 안에 A」) · n = 팀 수 · short = 경기 수 빼고
+const tnFmtNm = (f, n, short) => { n = Math.max(2, Number(n) || 8); if (f === 'ih') return '운영 내전'; if (f === 'rr') return `${n}팀 리그${short ? '' : ` · ${n * (n - 1) / 2}경기`}`;
+  const p = 2 ** Math.ceil(Math.log2(n)); return `${p === 2 ? '결승' : p + '강'} 토너먼트${short ? '' : ` · ${n - 1}경기`}`; };
+const TN_FMT_SUB = { se: '대진표 · 이긴 팀만 다음 경기', rr: '순위표 · 전 팀이 서로 한 판씩' };
 function tnFormSync() {   // 🧾 2026-12-18 만들 때 경기 규칙(사장님: 피어리스 같은 설정을 처음 단계에서) · 안 쓰는 칸은 흐리게
   const f = $('tn-fmt').value, ih = f === 'ih', bo = Number($('tn-bo').value) || 1, bf = Number($('tn-bof').value) || 0;
+  { const n = (document.querySelector('input[name="tn-size"]:checked') || {}).value === '80' ? 16 : 8; for (const o of $('tn-fmt').options) if (TN_FMT_SUB[o.value]) o.textContent = `${tnFmtNm(o.value, n)} (${TN_FMT_SUB[o.value]})`; }
   $('tn-bof').disabled = f !== 'se'; $('tn-bo').disabled = ih;
   const many = !ih && (bo > 1 || (f === 'se' && bf > 1)); $('tn-fl').disabled = !many; if (!many) $('tn-fl').value = '';
   $('tn-fhelp').textContent = ih ? '운영 내전 = 판마다 운영진이 팀을 짜고 한 판씩 · 판 수·피어리스는 쓰지 않습니다'
@@ -954,6 +959,7 @@ function tnFormSync() {   // 🧾 2026-12-18 만들 때 경기 규칙(사장님:
     : '게임·자동 게임 시작·관전 지연은 기본값(협곡 토너먼트 교차 선택 · 3분 · 실시간) · 만든 뒤 「이 대회 설정」에서 바꿀 수 있습니다';
 }
 for (const k of ['tn-fmt', 'tn-bo', 'tn-bof', 'tn-fl']) $(k).onchange = tnFormSync;
+document.querySelectorAll('input[name="tn-size"]').forEach(r => r.addEventListener('change', tnFormSync));
 tnFormSync();   // 🎲 운영 내전 = 판 수는 판마다 정함
 $('tn-go').onclick = () => {
   const name = $('tn-name').value.trim().slice(0, 30); if (!name) return toast('대회 이름을 적어 주세요', true);
@@ -971,6 +977,7 @@ const TN_HOW = { auto: '운영진이 짜기', pd: '팀장 지명', cs: '출사�
 // 🧾 2026-12-18 대회 종류 = 팀 짜는 방법·순서가 고정 · 새 종류는 여기에(사장님: 필요하면 새로 만듦)
 const TN_KIND = { qcup: { n: '큐컵', how: 'cs' }, small: { n: '큐컵', how: 'auto' } };   // small = 12-18 잠깐 있던 「소규모 대회」 종류(= 큐컵 40명으로 보임)
 const TN_SIZE = { 40: { n: '소규모', tm: 8 }, 80: { n: '대규모', tm: 16 } };
+const tnFmtTx = (t, short) => tnFmtNm(t.fmt, tnTeams(t).length || (TN_SIZE[tnSize(t)] || {}).tm || 8, short);   // 🏷️ 머리 줄 = 「8강 토너먼트 · 7경기」(팀이 있으면 그 수)
 const tnSize = t => t && t.kind ? (TN_SIZE[t.size] ? Number(t.size) : t.kind === 'small' ? 40 : 0) : 0;
 const tnKindTx = t => TN_KIND[t && t.kind] ? TN_KIND[t.kind].n + (tnSize(t) ? ` · ${TN_SIZE[tnSize(t)].n} ${tnSize(t)}명` : '') : '';
 const tnHow = t => TN_HOW[t && t.how] ? t.how : '';
@@ -1452,13 +1459,13 @@ function renderTourDetail() {
   const doneRooms = t.st === 'live' && hasM && Object.keys(S.tmr).some(id => { const m2 = R && R.matches[id.slice(('tm_' + TSEL + '_').length)]; return m2 && m2.state === 'done'; });
   const setRow = (lab, body, help) => `<div class="tn-sr"><span class="lb">${lab}</span><div class="bd">${body}</div>${help ? `<small>${help}</small>` : ''}</div>`;
   let h = `<div class="sec card tn-hd"><div class="tn-hd-t"><span class="en">TOURNAMENT</span><h2><b>${esc(t.name)}</b><span class="st-chip ${t.st === 'live' ? 'live' : t.st === 'draft' ? 'prep' : 'done'}">${TN_ST[t.st] || esc(t.st)}</span>${t.hid ? '<span class="st-chip done" title="앱·대회 페이지에서 안 보임 · 기록은 남음">숨김</span>' : ''}</h2>`
-    + `<div class="meta">${TN_KIND[t.kind] ? `<span>${esc(tnKindTx(t))}</span>` : ''}<span>${TN_FMT[t.fmt]}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${tmPriv(t) ? '<span>경기 방 비공개</span>' : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
+    + `<div class="meta">${TN_KIND[t.kind] ? `<span>${esc(tnKindTx(t))}</span>` : ''}<span>${esc(tnFmtTx(t))}</span><span>${boTx}</span><span>${gameTx}</span>${flTx ? `<span>${flTx}</span>` : ''}${tmPriv(t) ? '<span>경기 방 비공개</span>' : ''}${R && R.champ ? `<span class="ch">우승 ${esc(R.champ.name)}</span>` : ''}</div></div>`
     + `<div class="tn-hd-r"><span class="tn-pk-slot"></span><button class="btn tn-setb${TSET ? ' on' : ''}" data-ta="tset" title="이 대회에만 적용 · 다른 대회·새 대회는 그대로">이 대회 설정 ${TSET ? '▴' : '▾'}</button></div>`
     + `<div class="tn-set${TSET ? '' : ' hide'}">`
     // 🧾 2026-12-18 사장님: 「대회 설정은 대회 만들 때 녹여내기로 하지 않았나 · 중복 많음 · 디스코드는 미리 정해 두는 것」 → 만들기 칸과 같은 「경기 규칙」 칸 + 「관리」 버튼 한 줄 · 디스코드 줄 뺌(경기 방을 열 때 서버 기본 아레나 자동 = tnDcOpen)
     + (() => { const sf = (lab, body) => `<div class="tn-f"><span>${lab}</span>${body}</div>`, flOk = !!t.fearless || (!IH && ((Number(t.bo) || 1) > 1 || (t.fmt === 'se' && (Number(t.boF) || 0) > 1)));
         const av = t.asec === 0 || t.asec === '0' ? 0 : Number(t.asec) >= 10 ? Math.round(Number(t.asec)) : 180, ao = [[0, '끔 · 방장이 직접'], [60, '1분'], [120, '2분'], [180, '3분 (기본)'], [300, '5분'], [600, '10분']]; if (!ao.some(o => o[0] === av)) ao.push([av, av + '초']);
-        return `<div class="tn-fh">경기 규칙 <small>이 대회에만 적용 · 바꾸면 바로 저장 · 방식·판 수는 만들 때 정함(${esc(TN_FMT[t.fmt] || '')} · ${boTx})</small></div><div class="tn-fg">`
+        return `<div class="tn-fh">경기 규칙 <small>이 대회에만 적용 · 바꾸면 바로 저장 · 방식·판 수는 만들 때 정함(${esc(tnFmtTx(t, true))} · ${boTx})</small></div><div class="tn-fg">`
           + sf('게임', `<select class="tn-fl" data-tgame><option value="sr"${!(t.pcfg && t.pcfg.game === 'aram') ? ' selected' : ''}>협곡 · 토너먼트 교차 선택</option><option value="aram"${t.pcfg && t.pcfg.game === 'aram' ? ' selected' : ''}>아수라장</option></select>`)
           + sf('피어리스', `<select class="tn-fl" data-tfl${flOk ? '' : ' disabled title="3·5판 경기에서만 씀"'}><option value=""${!t.fearless ? ' selected' : ''}>끔</option><option value="soft"${t.fearless === 'soft' ? ' selected' : ''}>소프트 · 우리 팀이 쓴 챔피언</option><option value="hard"${t.fearless === 'hard' ? ' selected' : ''}>하드 · 두 팀이 쓴 챔피언</option></select>`)
           + sf('자동 게임 시작', `<select class="tn-fl" data-tasec>${ao.map(([k, l]) => `<option value="${k}"${k === av ? ' selected' : ''}>${l}</option>`).join('')}</select>`)
@@ -1508,7 +1515,7 @@ function renderTourDetail() {
       + (IH ? '' : ck(teams.length >= 2 && ready === teams.length, '팀', `${teams.length}팀 · 준비 완료 ${ready}팀${ready < teams.length ? ` · ${teams.length - ready}팀은 5명이 안 됨` : ''}`, 'teams'))
       + (IH || TNC.ptCfg(t).game !== 'sr' ? '' : (() => { const no = teams.filter(x => { const m = tnLaneMap(x, t.pts); return Object.keys(m.L).length < TNC.MAIN_MAX || m.rest.length; }).length;   // 🧭 라인 칸
           return ck(!no, '라인', no ? `${no}팀이 다섯 라인을 다 안 정함 · 안 정한 사람은 롤 로비에서 직접 고릅니다` : '모든 팀 다섯 라인 정함 · 앱이 롤 로비 라인을 맞춰 줌', no ? 'teams' : ''); })())
-      + ck(hasM, IH ? '판' : '대진', hasM ? (IH ? `${R.rounds}판째까지 짬` : `${nM}경기 · ${TN_FMT[t.fmt]}`) : '아직 안 짬', IH ? 'ih' : 'matches')
+      + ck(hasM, IH ? '판' : '대진', hasM ? (IH ? `${R.rounds}판째까지 짬` : `${nM}경기 · ${tnFmtTx(t, true)}`) : '아직 안 짬', IH ? 'ih' : 'matches')
       + ck(true, '게임', gameTx) + ck(true, '판 수', boTx) + ck(true, '피어리스', flTx || '끔')
       + (tnDcCfg() ? ck(true, '디스코드', t.dc && t.dc.hall ? `아레나 열림 · 경기 방을 열면 팀 채널이 생깁니다` : '경기 방을 열면 서버 아레나를 자동으로 씁니다') : '')
       + tnPrepRows(t, CK, ck)
@@ -1569,7 +1576,7 @@ function renderTourDetail() {
         + R.byRound.map(rd => `<p class="tn-sub" style="margin-top:14px">${esc(rd.name)}</p><div class="tn-rows">${rd.matches.map(m => { const c = x => m.win ? (m.win === x.id ? 'win' : 'lose') : ''; return `<div class="tn-row${TMSEL === m.id ? ' sel' : ''}" data-bm="${esc(m.id)}"><b class="${c(m.ta)}">${esc(m.ta.name)}</b><em>${m.games.length || m.state === 'done' ? m.sa + ' : ' + m.sb : 'vs'}</em><b class="${c(m.tb)}">${esc(m.tb.name)}</b></div>`; }).join('')}</div>`).join('')
       : tnBracket(t, R, false);
     if (t.st === 'live') h += tnOpsHtml(t, R, resN);   // 🏟️ 2026-12-06 운영 화면(경기 카드 | 고른 경기 조작 · 아래 대진표)
-    else h += (wz ? `<div class="sec card tn-go"><div><b>${IH ? '판이 짜였습니다' : '대진이 만들어졌습니다'}</b> · ${nM}경기 · ${TN_FMT[t.fmt]}<small>맞으면 바로 시작 전 확인으로 넘어가 시작합니다</small></div><button class="btn gold" data-tv="start">시작 전 확인 →</button></div>` : '') + `<div class="sec card"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '경기'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'MATCHES'}</span><span class="sp">경기를 누르면 오른쪽에 판 기록 · 승자 정하기 · 경기 방</span></div><div class="tn-view"><div>${left}</div>${tnMatchDetail(t, R)}</div>`
+    else h += (wz ? `<div class="sec card tn-go"><div><b>${IH ? '판이 짜였습니다' : '대진이 만들어졌습니다'}</b> · ${nM}경기 · ${esc(tnFmtTx(t, true))}<small>맞으면 바로 시작 전 확인으로 넘어가 시작합니다</small></div><button class="btn gold" data-tv="start">시작 전 확인 →</button></div>` : '') + `<div class="sec card"><div class="sec-h"><h2>${t.fmt === 'se' ? '대진표' : '경기'}</h2><span class="en">${t.fmt === 'se' ? 'BRACKET' : 'MATCHES'}</span><span class="sp">경기를 누르면 오른쪽에 판 기록 · 승자 정하기 · 경기 방</span></div><div class="tn-view"><div>${left}</div>${tnMatchDetail(t, R)}</div>`
       + `<div class="tn-foot">${IH ? '<button class="btn sm red" data-ta="ihdel">마지막 판 지우기</button>' : '<button class="btn sm red" data-ta="mclr">대진 지우고 다시 짜기</button>'}<span>${resN ? '⚠️ 기록된 결과 ' + resN + '판도 대회에서 빠집니다(경기 기록 자체는 남음)' : '아직 기록된 판이 없습니다'} · 결과는 방장 앱이 자동으로 넣습니다</span></div></div>`;
   }
   if (wz) h = h.slice(0, hw) + `<div class="wz-work${view === 'teams' ? ' fit' : ''}">` + h.slice(hw) + '</div>' + tnWzBar(t, view === 'pd' || view === 'cs' ? 'teams' : view, WZ, { teams, hasM, nPts, IH });
