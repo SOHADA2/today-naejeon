@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>서버 초대장 · 투데이 매치</title>
+<meta name="description" content="투데이 매치 서버에 초대되었습니다. 링크를 열어 바로 들어가세요.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="투데이 매치 · 서버 초대장">
+<meta property="og:description" content="초대받은 서버로 바로 들어가세요 · 롤 내전 앱 투데이 매치">
+<meta property="og:image" content="https://sohada2.github.io/today-naejeon/img/og/invite.png">
+<meta name="theme-color" content="#0a0e12">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="teamtype.css?v=202612171900">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+/* 🎟️ v0.1.307 서버 초대장 — 운영 보드가 만든 입장 코드 링크(join.html?c=코드 · /j/코드) · 그 서버 로고·이름·이용 기간 · 「투데이 매치 열기」(today-naejeon://join?c=코드) · 설치
+   🎟️ 2026-12-03 다시 그림(사장님: 롤 리그·대회 느낌 + 우리 프로그램 느낌 · 톤앤매너 = 앱 shared.css · 큐 민트 안 씀 · 쓸데없는 영어·장식 빼기 · 챔피언이 뒤로 사선으로 지나가도 됨)
+   = 앱 색(남색 바탕 · 금색 가는 선 · 금색 주 버튼 · 크림 글자) · 비스듬히 자른 모서리 · 「투데이 매치」 글자 로고(img/brand-title.png = assets/title/title-ink.png 그림)
+   · 배경 = 챔피언 로딩 그림(Data Dragon) 세 줄이 사선으로 천천히 지나감(transform만 · 줄인 움직임 설정이면 멈춤)
+   · 입장권 = 본권(로고·제목) | 절취선·양옆 구멍 | 떼는 칸(입장 코드·기간) · 좁으면(≤640px) 위아래 · 처음 한 번만 움직임 */
+:root {
+  --bg-0:#060b10; --bg-1:#0b131a; --bg-2:#111b24; --bg-3:#18242f;
+  --line:rgba(200,170,110,0.16); --line-2:rgba(200,170,110,0.34); --gold-line:rgba(200,170,110,0.42);
+  --ink:#F0E6D2; --ink-soft:#C9BC9C; --dim:#8D897C;
+  --gold:#C8AA6E; --gold-hi:#F0D79A; --gold-btn2:#A8822E;
+  --sans:'Pretendard Variable','Pretendard','Malgun Gothic',system-ui,sans-serif;
+  --num:'Barlow Condensed','Pretendard Variable',sans-serif;
+  --cut:polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  --cut-sm:polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --stub:236px; --stubh:170px; --hole:13px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+html { -webkit-text-size-adjust:100%; }
+body { position:relative; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg-0); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.6; letter-spacing:-0.012em; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+a { color:var(--gold-hi); }
+
+/* 배경 = 챔피언 줄이 사선으로 지나감 */
+.parade { position:fixed; z-index:0; left:-30vw; right:-30vw; top:50%; display:flex; flex-direction:column; gap:16px; transform:translateY(-50%) rotate(-11deg); pointer-events:none; opacity:0; animation:fade 1.4s 0.1s ease-out forwards; }
+.pr { display:flex; gap:12px; width:max-content; will-change:transform; animation:slide 120s linear infinite; }
+.pr:nth-child(2) { animation-duration:150s; animation-direction:reverse; margin-left:-90px; }
+.pr:nth-child(3) { animation-duration:135s; margin-left:-40px; }
+.pr img { display:block; width:132px; height:240px; object-fit:cover; clip-path:polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); filter:brightness(0.5) saturate(0.8) contrast(1.05); background:var(--bg-2); }
+.shade { position:fixed; z-index:1; inset:0; pointer-events:none; background:
+  radial-gradient(ellipse 62% 58% at 50% 46%, rgba(6,11,16,0.86) 0%, rgba(6,11,16,0.62) 55%, rgba(6,11,16,0.9) 100%),
+  linear-gradient(180deg, rgba(6,11,16,0.75), transparent 22%, transparent 78%, rgba(6,11,16,0.92)); }
+.shade::after { content:''; position:absolute; inset:0; background:radial-gradient(50% 35% at 50% 30%, rgba(200,170,110,0.12), transparent 70%); }
+
+main { position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center; padding:40px 16px 28px; }
+.wrap { width:100%; max-width:760px; }
+
+/* 입장권 */
+.tk { position:relative; display:flex; min-height:248px; background:linear-gradient(160deg, rgba(16,27,37,0.97), rgba(7,13,19,0.98)); clip-path:var(--cut); box-shadow:0 0 0 1px rgba(0,0,0,0.4); animation:tk-in 0.7s cubic-bezier(.2,.8,.2,1) both; }
+.tk::before { content:''; position:absolute; inset:0; border:1px solid var(--gold-line); pointer-events:none; }
+.tk::after { content:''; position:absolute; left:0; right:0; top:0; height:2px; background:linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold-hi) 50%, var(--gold) 80%, transparent); opacity:0.7; pointer-events:none; }
+.tk-c1, .tk-c2 { position:absolute; z-index:2; width:16px; height:16px; pointer-events:none; background:linear-gradient(to bottom right, transparent calc(50% - 1px), var(--gold-line) calc(50% - 1px), var(--gold-line) calc(50% + 1px), transparent calc(50% + 1px)); }
+.tk-c1 { left:0; top:0; } .tk-c2 { right:0; bottom:0; }
+.tk-on .tk { -webkit-mask:radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
+  mask:radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 0, #0000 96%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--hole) at calc(100% - var(--stub)) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat; }
+.tk-main { position:relative; flex:1; min-width:0; display:flex; flex-direction:column; padding:24px 30px 28px 32px; overflow:hidden; }
+.tk-main .who { flex:1; }
+.tk-sheen { position:absolute; inset:0; pointer-events:none; opacity:0; background:linear-gradient(105deg, transparent 34%, rgba(240,215,154,0.10) 46%, rgba(240,215,154,0.20) 50%, rgba(240,215,154,0.10) 54%, transparent 66%); background-size:300% 100%; background-position:100% 0; }
+.tk-on .tk-sheen { animation:sheen 1.5s 0.6s ease-in-out both; }
+.brand { display:flex; align-items:center; gap:12px; }
+.brand img { display:block; height:17px; width:auto; opacity:0.92; }
+.brand i { flex:1; height:1px; background:linear-gradient(90deg, var(--line-2), transparent); }
+.brand span { font-size:12px; font-weight:700; color:var(--gold); letter-spacing:0.04em; }
+.who { display:flex; align-items:center; gap:22px; margin-top:20px; }
+.logo { position:relative; flex:none; width:100px; height:100px; }
+.logo::before { content:''; position:absolute; inset:-16px; border-radius:50%; background:radial-gradient(circle, rgba(200,170,110,0.28), transparent 66%); }
+.logo::after { content:''; position:absolute; inset:-4px; border-radius:50%; border:1px solid var(--gold-line); }
+.logo img, .logo .mono { position:relative; width:100%; height:100%; border-radius:50%; display:block; }
+.logo .mono { display:flex; align-items:center; justify-content:center; background:var(--bg-1); font:800 44px/1 var(--sans); color:var(--gold); }
+.tk-txt { min-width:0; }
+h1 { font-size:clamp(23px, 4vw, 30px); font-weight:800; letter-spacing:-0.035em; line-height:1.25; word-break:keep-all; }
+h1 b { color:var(--gold-hi); }
+.sub { margin-top:6px; font-size:14px; color:var(--ink-soft); word-break:keep-all; }
+.tour { display:flex; align-items:center; gap:10px; margin-top:18px; padding:9px 12px; text-decoration:none; color:var(--ink); background:linear-gradient(90deg, rgba(200,170,110,0.14), rgba(200,170,110,0.03)); border-left:2px solid var(--gold); }
+.tour b { font-size:13.5px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.tour .lv { flex:none; padding:2px 7px; font:700 11px/1.3 var(--num); letter-spacing:0.08em; color:#fff; background:#E84057; }
+.tour small { flex:none; margin-left:auto; font-size:12px; color:var(--gold-hi); }
+
+/* 떼는 칸 */
+.tk-stub { display:none; position:relative; flex:none; width:var(--stub); flex-direction:column; align-items:center; justify-content:center; padding:22px 16px; text-align:center; border-left:1px dashed var(--line-2); background:linear-gradient(180deg, rgba(200,170,110,0.09), rgba(200,170,110,0.02)); overflow:hidden; }
+.tk-on .tk-stub { display:flex; }   /* ⚠️ 떼는 칸 자체에 움직임을 걸면 구멍(mask)과 겹쳐 그려지지 않음(헤드리스 실측) → 글자만 움직임 */
+.tk-stub .k { font-size:12px; font-weight:700; color:var(--dim); }
+.code { margin-top:4px; font:700 36px/1 var(--num); letter-spacing:0.06em; color:var(--gold-hi); white-space:nowrap; }
+.code span { display:inline-block; }
+.tk-on .code span { animation:stamp 0.32s calc(0.55s + var(--i) * 0.05s) cubic-bezier(.3,1.6,.5,1) both; }
+.copy { margin-top:10px; padding:5px 14px; font:inherit; font-size:12px; font-weight:700; color:var(--gold-hi); background:rgba(200,170,110,0.06); border:1px solid var(--gold-line); cursor:pointer; clip-path:var(--cut-sm); }
+.copy:hover { background:rgba(200,170,110,0.14); }
+.per { margin-top:16px; padding-top:12px; width:100%; border-top:1px solid var(--line); font-size:12px; color:var(--dim); line-height:1.4; }
+.per .v { display:block; margin-top:2px; font-size:15px; font-weight:800; color:var(--ink); }
+.per .v small { display:block; font-size:11px; font-weight:500; color:var(--dim); word-break:keep-all; }
+
+/* 아래 */
+#ok { margin-top:18px; }
+.btns { display:flex; gap:10px; }
+.btn { display:block; flex:1; padding:15px 14px; font:inherit; font-size:16px; font-weight:800; text-decoration:none; text-align:center; cursor:pointer; border:0; clip-path:var(--cut-sm); }
+.btn-go { flex:1.5; color:#1a1206; background:linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-btn2) 100%); }
+.btn-go:hover { filter:brightness(1.07); }
+.btn-dl { position:relative; color:var(--gold-hi); background:rgba(11,19,26,0.85); border:1px solid var(--gold-line); }
+.btn-dl:hover { background:rgba(200,170,110,0.12); }
+.hint { margin-top:10px; text-align:center; font-size:13px; color:var(--ink-soft); min-height:1.6em; word-break:keep-all; text-shadow:0 1px 6px rgba(0,0,0,0.8); }
+.hint.ok { color:var(--gold-hi); }
+.steps { margin-top:14px; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.steps div { padding:10px 12px; font-size:13px; color:var(--ink-soft); line-height:1.45; word-break:keep-all; background:rgba(11,19,26,0.78); border-top:1px solid var(--line-2); }
+.steps b { display:block; font:700 18px/1 var(--num); color:var(--gold); margin-bottom:5px; }
+.help { margin-top:18px; }
+.help-h { margin-bottom:6px; font-size:13px; font-weight:800; color:var(--gold); }
+.help details { background:rgba(11,19,26,0.82); border-top:1px solid var(--line); }
+.help details + details { margin-top:4px; }
+.help summary { cursor:pointer; list-style:none; padding:11px 14px 11px 34px; position:relative; font-size:13.5px; font-weight:700; color:var(--ink); word-break:keep-all; }
+.help summary::-webkit-details-marker { display:none; }
+.help summary::before { content:''; position:absolute; left:15px; top:17px; width:7px; height:7px; border-right:1.5px solid var(--gold); border-bottom:1.5px solid var(--gold); transform:rotate(-45deg); transition:transform 0.15s; }
+.help details[open] summary::before { transform:rotate(45deg); top:15px; }
+.help summary:hover { color:var(--gold-hi); }
+.help ol { margin:0 16px 0 52px; padding-bottom:4px; font-size:13px; color:var(--ink-soft); line-height:1.6; }
+.help li { margin-bottom:3px; word-break:keep-all; }
+.help li b { color:var(--ink); }
+.help p { margin:4px 16px 12px 34px; font-size:12px; color:var(--dim); word-break:keep-all; }
+.help details:not([open]) ol + p { display:none; }
+.pc-only { margin-bottom:12px; padding:16px 14px; display:flex; flex-direction:column; gap:8px; text-align:center; border:1px solid var(--gold-line); background:rgba(11,19,26,0.9); clip-path:var(--cut-sm); }
+.pc-only b { font-size:17px; }
+.pc-only span { font-size:13px; color:var(--ink-soft); line-height:1.55; word-break:keep-all; }
+.pc-only .btn { margin-top:4px; flex:none; }
+.state { max-width:460px; margin:18px auto 0; padding:14px; text-align:center; border:1px solid var(--line-2); background:rgba(11,19,26,0.9); clip-path:var(--cut-sm); font-size:14px; color:var(--ink-soft); word-break:keep-all; }
+.state b { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
+.state.bad { border-color:rgba(232,64,87,0.5); }
+.foot { position:relative; z-index:2; padding:16px 16px 24px; text-align:center; font-size:11.5px; color:var(--dim); }
+.foot a { color:var(--ink-soft); margin:0 6px; }
+.foot p { max-width:560px; margin:8px auto 0; line-height:1.5; }
+[hidden] { display:none !important; }
+
+/* 🎨 2026-12-13 큐 서버 초대장 = 큐 로고 톤(사장님: 「초대장이 톤앤매너에 안 맞음」) — join.js가 서버 = queue면 body.q
+   먹 #121417 · 크림 #F4F1EA · 민트 #5FE3A6는 로고에만 · 장식 뺌(빛 번짐·그라데이션·흐려지는 선·챔피언 줄·반짝임) · 1px 선 · 모서리 살짝 둥글게 · 입장권(구멍·절취선)은 그대로 = 번호표 */
+body.q { --bg-0:#121417; --bg-1:#181B1F; --bg-2:#1E2227; --ink:#F4F1EA; --ink-soft:#C9C6BF; --dim:#8E8B85; --line:rgba(244,241,234,0.10); --line-2:rgba(244,241,234,0.20); --gold-line:rgba(244,241,234,0.20); --gold:#F4F1EA; --gold-hi:#F4F1EA; }
+body.q .parade, body.q .shade, body.q .tk-sheen, body.q .tk-c1, body.q .tk-c2, body.q .tk::after, body.q .logo::before { display:none; }
+body.q a { color:var(--ink); }
+body.q .tk { background:#1A1D21; clip-path:none; border-radius:12px; box-shadow:none; animation:tk-q 0.45s ease-out both; }
+body.q .tk::before { z-index:3; border-radius:12px; border-color:rgba(244,241,234,0.14); }
+body.q .brand img { height:26px; opacity:1; }
+body.q .brand i { background:rgba(244,241,234,0.12); }
+body.q .brand span { color:var(--dim); letter-spacing:0; }
+body.q .logo::after { inset:-5px; border-color:rgba(244,241,234,0.14); }
+body.q .logo img { background:#121417; }   /* ⭕ 2026-12-14 그림(queue-c.svg)이 원 중심에 맞춰져 있어 여백 손보정 없앰 */
+body.q h1 b { color:var(--ink); }
+body.q .tour { background:#1E2227; border-left:2px solid var(--ink); border-radius:0 8px 8px 0; }
+body.q .tk-stub { background:#16191C; border-left:1px dashed rgba(244,241,234,0.22); }
+body.q .tk-stub .k { color:var(--dim); }
+body.q .code { color:var(--ink); }
+body.q .copy { color:var(--ink); background:transparent; border-color:rgba(244,241,234,0.24); clip-path:none; border-radius:6px; }
+body.q .copy:hover { background:rgba(244,241,234,0.06); }
+body.q .per { border-top-color:rgba(244,241,234,0.10); }
+body.q .btn { clip-path:none; border-radius:8px; }
+body.q .btn-go { color:#121417; background:#F4F1EA; }
+body.q .btn-go:hover { filter:none; background:#fff; }
+body.q .btn-dl { color:var(--ink); background:transparent; border:1px solid rgba(244,241,234,0.26); }
+body.q .btn-dl:hover { background:rgba(244,241,234,0.06); }
+body.q .hint { text-shadow:none; }
+/* 🧸 2026-12-13 큐 캐릭터 = 오류 화면(사라진·사용된 초대장·못 불러옴)에만 · 한 번 살짝 올라옴 */
+body.q .state .qch { display:block; width:auto; height:120px; margin:4px auto 12px; animation:qchUp .5s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes qchUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) { body.q .state .qch { animation:none; } }
+body.q .steps div, body.q .help details, body.q .pc-only, body.q .state { background:#181B1F; border:1px solid rgba(244,241,234,0.08); border-radius:8px; clip-path:none; }
+body.q .help details + details { margin-top:6px; }
+body.q .steps b { color:var(--dim); }
+body.q .help-h { color:var(--ink-soft); }
+body.q .help summary::before { border-color:var(--ink-soft); }
+body.q .help summary:hover { color:#fff; }
+body.q .foot a { color:var(--ink-soft); }
+@keyframes tk-q { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media (max-width:640px) { body.q .tk-stub { border-left:0; border-top:1px dashed rgba(244,241,234,0.22); } }
+@media (prefers-reduced-motion:reduce) { body.q .tk { animation:none !important; } }
+
+/* 🎬 2026-12-13 큐 초대장 움직임(사장님: 「애니메이션·멋진 효과」 → 「다 넣어서 시안」) — join.js qFx · 전부 한 번만 · 움직임 줄이기 설정이면 없음
+   ① 처음 열 때(이 탭에서 한 번 · ?intro=1이면 다시) = 큐 로고 모션 캐릭터판 영상(img/server/queue-intro.mp4 · 대회 페이지 입장 화면과 같은 영상) → 마지막 평면 Q가 입장권 로고 칸으로 날아 들어감 · 누르기·Esc·「건너뛰기」
+   ② 번호표 뽑기 = 입장권이 위 투입구에서 내려옴(transform + clip-path) → 입장 코드가 한 글자씩 찍힘 → 민트 꼬리(로고 칼날 꼬리 모양)가 절취선을 한 번 지나감
+   ③ PC(마우스)만 = 입장권이 마우스 쪽으로 살짝 기울고 그쪽이 아주 조금 밝음(휴대폰·움직임 줄이기 = 없음) */
+body.pre main, body.pre .parade, body.pre .foot { visibility:hidden; }
+body.q.qfx .tk, body.q.qfx #ok, body.q.qfx #state { visibility:hidden; }
+.qslot, .qcomet, .qlight { display:none; }
+body.q .wrap { position:relative; }
+body.q .qslot { display:block; position:absolute; z-index:4; left:-14px; right:-14px; top:-4px; height:7px; border-radius:4px; background:#08090B; box-shadow:inset 0 -1px 0 rgba(244,241,234,0.30); transform:scaleX(0); opacity:0; pointer-events:none; }
+body.q.qgo .qslot { animation:qslot 1.5s ease-out both; }
+body.q.qgo .tk { visibility:visible; animation:qout 0.62s 0.22s cubic-bezier(.22,.8,.3,1) both; }
+body.q.qgo #ok, body.q.qgo #state { visibility:visible; animation:tk-q 0.45s 1.2s ease-out both; }
+body.q.qdone .tk { animation:none; transition:transform 0.35s cubic-bezier(.2,.7,.3,1); transform:perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+body.q.qfly .logo img { opacity:0; }
+body.q .logo.qland img { animation:qland 0.42s cubic-bezier(.3,1.6,.5,1) both; }
+body.q.tk-on .code span { animation:none; }
+body.q.qgo.tk-on .code span { animation:qstamp 0.3s calc(var(--qd, 0.95s) + var(--i) * 0.06s) cubic-bezier(.3,1.55,.5,1) both; }
+body.q .qcomet { display:block; position:absolute; z-index:3; left:calc(100% - var(--stub) - 5px); top:-120px; width:10px; height:112px; pointer-events:none; opacity:0; }
+body.q.qgo .qcomet { animation:qcomet 0.75s calc(var(--qd, 0.95s) + 0.62s) cubic-bezier(.45,0,.25,1) both; }
+body.q .qlight { display:block; position:absolute; z-index:3; inset:0; pointer-events:none; opacity:0; transition:opacity 0.4s; background:radial-gradient(circle 300px at var(--mx, 50%) var(--my, 50%), rgba(244,241,234,0.06), transparent 70%); }
+body.q.qdone .tk.hov .qlight { opacity:1; }
+@keyframes qslot { 0% { opacity:1; transform:scaleX(0); } 14% { transform:scaleX(1); } 70% { opacity:1; transform:scaleX(1); } 100% { opacity:0; transform:scaleX(1); } }
+@keyframes qout { from { transform:translateY(-100%); clip-path:inset(100% 0 0 0 round 12px); } to { transform:none; clip-path:inset(0 0 0 0 round 12px); } }
+@keyframes qstamp { from { opacity:0; transform:translateY(-7px) scale(1.35); } 60% { opacity:1; } to { opacity:1; transform:none; } }
+@keyframes qland { from { transform:scale(0.86); } to { transform:none; } }
+@keyframes qcomet { 0% { opacity:1; top:-120px; } 100% { opacity:1; top:calc(100% + 8px); } }
+@keyframes qcometH { 0% { opacity:1; left:-120px; } 100% { opacity:1; left:calc(100% + 70px); } }
+#qi { position:fixed; inset:0; z-index:50; background:#121417; overflow:hidden; cursor:pointer; transition:background-color 0.5s ease; }
+#qi.out { background-color:rgba(18,20,23,0); pointer-events:none; }
+#qi .qi-st { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+#qi video { position:absolute; inset:0; width:100%; height:100%; display:block;
+  -webkit-mask-image:linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-composite:intersect; }
+#qi video.gone { visibility:hidden; }
+#qi .qi-ic { position:absolute; left:432.4px; top:14.2px; width:1044.2px; height:1044.2px; visibility:hidden; }
+#qi .qi-skip { position:absolute; right:max(18px, env(safe-area-inset-right)); bottom:max(18px, env(safe-area-inset-bottom)); padding:9px 12px; font:600 12.5px/1 var(--sans); color:rgba(244,241,234,0.5); background:none; border:1px solid rgba(244,241,234,0.16); border-radius:6px; cursor:pointer; opacity:0; animation:fade 0.4s 0.9s ease forwards; }
+#qi .qi-skip:hover, #qi .qi-skip:focus-visible { color:#F4F1EA; border-color:rgba(244,241,234,0.45); outline:none; }
+#qi.out .qi-skip { display:none; }
+.qfly-ic { position:fixed; z-index:60; left:0; top:0; transform-origin:0 0; pointer-events:none; }
+@media (max-width:640px) {
+  body.q .qcomet { left:-120px; top:calc(100% - var(--stubh) - 56px); rotate:-90deg; }
+  body.q.qgo .qcomet { animation-name:qcometH; }
+}
+@media (prefers-reduced-motion:reduce) { body.q.qgo .tk, body.q.qgo #ok, body.q.qgo #state, body.q.qgo .qslot, body.q.qgo.tk-on .code span, body.q.qgo .qcomet { animation:none !important; } body.q .qslot, body.q .qcomet { display:none; } }
+
+/* 🧩 2026-12-13 팀 플레이 유형 카드(시안 · 지금은 ?demo=queue에서만 · 실제 초대장은 서버 규칙 허락 뒤) — 설문 화면 = teamtype.js·teamtype.css */
+.ttc { display:flex; align-items:center; gap:14px; padding:14px 16px; background:rgba(11,19,26,0.88); border:1px solid var(--gold-line); clip-path:var(--cut-sm); }
+.ttc-t { flex:1; min-width:0; }
+.ttc-pic { flex:none; width:84px; height:84px; margin:-10px -4px -10px -8px; animation:ttc-hop .6s .1s cubic-bezier(.3,1.5,.5,1) both; }
+@keyframes ttc-hop { from { opacity:0; transform:translateY(10px) scale(.8); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) { .ttc-pic { animation:none; } }
+.ttc-t b { display:block; font-size:15.5px; font-weight:800; color:var(--ink); word-break:keep-all; }
+.ttc-t span { display:block; margin-top:2px; font-size:12.5px; color:var(--ink-soft); line-height:1.45; word-break:keep-all; }
+.ttc-t .ttc-cd { display:inline-block; margin-right:8px; font:700 19px/1 var(--num); letter-spacing:0.06em; color:var(--gold-hi); vertical-align:-1px; }
+.ttc-chips { margin-top:8px; display:flex; flex-wrap:wrap; gap:5px; }
+.ttc-t .ttc-chips .tt-chip { display:inline-flex; margin:0; font-size:12.5px; color:var(--ink); line-height:1.3; }
+.ttc { margin:0 0 12px; }
+.ttc .btn { flex:none; padding:11px 18px; font-size:14.5px; }
+.ttc-t small { display:inline-block; margin-bottom:3px; font:700 12px/1 var(--num); letter-spacing:0.08em; color:var(--gold); }
+.ttc.need { border-color:var(--gold); }
+.ttc.need .btn { color:#1a1206; background:linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-btn2) 100%); border:0; }
+.tt-lockd .btns .btn, .tt-lockd #link { opacity:0.32; filter:grayscale(1); }
+.tt-lockd .btns .btn:hover, .tt-lockd #link:hover { filter:grayscale(1); }
+body.q .ttc.need { border-color:rgba(244,241,234,0.5); }
+body.q .ttc.need .btn { color:#121417; background:#F4F1EA; }
+body.q .ttc-t small { color:var(--dim); }
+body.q .ttc { background:#181B1F; border-color:rgba(244,241,234,0.12); border-radius:8px; clip-path:none; }
+body.q .ttc-t .ttc-cd { color:var(--ink); }
+@media (max-width:640px) { .ttc { flex-direction:column; align-items:stretch; text-align:left; } .ttc .btn { width:100%; } .ttc-pic { margin:-6px auto -8px; } }
+
+@keyframes fade { to { opacity:1; } }
+@keyframes slide { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+@keyframes tk-in { from { opacity:0; transform:perspective(900px) rotateX(32deg) translateY(24px) scale(0.96); } to { opacity:1; transform:none; } }
+@keyframes stamp { from { opacity:0; transform:translateY(-8px) scale(1.5); filter:blur(3px); } to { opacity:1; transform:none; filter:none; } }
+@keyframes sheen { 0% { opacity:1; background-position:100% 0; } 85% { opacity:1; } 100% { opacity:0; background-position:0 0; } }
+
+@media (max-width:640px) {
+  .pr img { width:96px; height:175px; }
+  .tk { flex-direction:column; }
+  .tk-on .tk { -webkit-mask:radial-gradient(circle var(--hole) at 0 calc(100% - var(--stubh)), #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% calc(100% - var(--stubh)), #0000 96%, #000) right / 51% 100% no-repeat;
+    mask:radial-gradient(circle var(--hole) at 0 calc(100% - var(--stubh)), #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% calc(100% - var(--stubh)), #0000 96%, #000) right / 51% 100% no-repeat; }
+  .tk-main { padding:20px 20px 24px; }
+  .who { flex-direction:column; text-align:center; gap:16px; }
+  .logo { width:92px; height:92px; }
+  .tk-stub { width:auto; height:var(--stubh); border-left:0; border-top:1px dashed var(--line-2); padding:14px 16px; }
+  .tk-on .tk-stub { display:grid; grid-template-columns:auto auto; justify-content:center; align-content:center; align-items:center; column-gap:12px; }
+  .tk-stub .k, .per { grid-column:1 / -1; }
+  .copy { margin-top:4px; }
+  .per { margin-top:10px; padding-top:8px; }
+  .btns { flex-direction:column; }
+  .steps { grid-template-columns:1fr; gap:6px; }
+}
+@media (prefers-reduced-motion:reduce) { .pr, .tk, .tk-on .tk-sheen, .tk-on .code span { animation:none !important; } .parade { animation:none; opacity:1; } }
+</style>
+</head>
+<body class="pre">
+<div class="parade" id="parade" aria-hidden="true"></div>
+<div class="shade"></div>
+<main>
+  <div class="wrap">
+    <i class="qslot" aria-hidden="true"></i>
+    <div class="tk" id="card">
+      <i class="qlight" aria-hidden="true"></i>
+      <svg class="qcomet" viewBox="0 0 10 112" aria-hidden="true"><path d="M5,0 L8.6,88 Q8.6,90 6.6,90 L3.4,90 Q1.4,90 1.4,88Z" fill="#5FE3A6"/><rect x="1.4" y="95" width="7.2" height="17" rx="2.2" fill="#5FE3A6"/></svg>
+      <i class="tk-c1"></i><i class="tk-c2"></i>
+      <div class="tk-main">
+        <i class="tk-sheen"></i>
+        <div class="brand"><img src="img/brand-title.png" alt="투데이 매치"><i></i><span>내전 초대장</span></div>
+        <div class="who">
+          <div class="logo" id="logo"><span class="mono">?</span></div>
+          <div class="tk-txt">
+            <h1 id="title">초대장을 확인하는 중입니다</h1>
+            <p class="sub" id="sub">리그 오브 레전드 내전 앱 · 투데이 매치</p>
+          </div>
+        </div>
+        <a class="tour" id="tour" hidden href="#"><span class="lv">LIVE</span><b id="tour-n">대회</b><small>대진표 보기 →</small></a>
+      </div>
+      <div class="tk-stub">
+        <div class="k">입장 코드</div>
+        <div class="code" id="code"></div>
+        <button class="copy" id="copy" type="button">복사</button>
+        <div class="per">이용 기간<span class="v" id="period"></span></div>
+      </div>
+    </div>
+    <div id="ok" hidden>
+      <div class="ttc" id="ttc" hidden>   <!-- 🧩 팀 플레이 유형(시안 · 마쳐야 아래 버튼이 열림) -->
+        <img class="ttc-pic" id="ttc-pic" alt="" hidden>
+        <div class="ttc-t" id="ttc-t"></div>
+        <button class="btn btn-dl" id="ttc-go" type="button">테스트 시작</button>
+      </div>
+      <div class="pc-only" id="pc-only" hidden><b id="pc-t">PC에서 열어 주세요</b><span id="pc-d">투데이 매치는 Windows PC에서 롤과 함께 쓰는 앱입니다 · 이 링크를 PC의 카톡·디스코드에서 열거나, 복사해서 PC로 보내 주세요</span><button class="btn btn-go" id="link" type="button">초대장 링크 복사</button></div>   <!-- 📱 휴대폰·Windows가 아닌 PC -->
+      <div class="btns" id="btns">
+        <a class="btn btn-go" id="open" href="#">투데이 매치 열기</a>
+        <a class="btn btn-dl js-dl" id="dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">설치하기</a>
+      </div>
+      <p class="hint" id="hint">앱이 열리면 이 서버로 들어가고, 롤에 로그인하면 내 계정에 묶입니다</p>
+      <div class="steps">
+        <div><b>01</b>투데이 매치를 설치합니다</div>
+        <div><b>02</b>「투데이 매치 열기」를 누릅니다</div>
+        <div><b>03</b>롤에 로그인하면 바로 참가합니다</div>
+      </div>
+      <div class="help" id="help">   <!-- 🎟️ 2026-12-03 설치가 막힐 때(사장님: 서버 소개 대신 다운로드 때 생길 수 있는 일 상세 안내) -->
+        <div class="help-h">설치가 막힐 때</div>
+        <details>
+          <summary>받기가 시작되지 않거나 「일반적으로 다운로드되지 않습니다」가 뜰 때</summary>
+          <ol>
+            <li>브라우저 오른쪽 위 <b>다운로드 목록</b>을 엽니다</li>
+            <li>파일 옆 <b>「…」</b> → <b>「유지」</b>를 누릅니다(Edge)</li>
+            <li>그래도 없으면 <a class="js-dl" href="https://github.com/SOHADA2/today-naejeon/releases/latest">여기를 눌러 다시 받습니다</a></li>
+          </ol>
+        </details>
+        <details>
+          <summary>파란 「Windows의 PC 보호」 창이 뜰 때</summary>
+          <ol>
+            <li>창 가운데 <b>「추가 정보」</b>를 누릅니다</li>
+            <li>아래에 생긴 <b>「실행」</b>을 누릅니다</li>
+          </ol>
+          <p>개인이 만든 앱이라 서명이 없어 뜨는 창입니다.</p>
+        </details>
+        <details>
+          <summary>「스마트 앱 컨트롤이 … 차단했습니다」가 뜨고 「실행」 버튼이 없을 때</summary>
+          <ol>
+            <li><a href="windowsdefender://smartapp/">스마트 앱 컨트롤 설정 열기</a>를 누르고, 「Windows 보안을 여시겠습니까?」가 뜨면 <b>「열기」</b></li>
+            <li><b>「끄기」</b>를 고르고, 변경을 묻는 창에서 <b>「예」</b></li>
+            <li>받아 둔 설치 파일을 다시 실행합니다</li>
+          </ol>
+          <p>Windows 11에서 이 기능이 켜져 있으면 서명이 없는 앱은 설치·실행이 모두 막혀서, 끄지 않으면 쓸 수 없습니다.</p>
+        </details>
+        <details>
+          <summary>「투데이 매치 열기」를 눌러도 아무 일이 없을 때</summary>
+          <ol>
+            <li>브라우저가 「열기」를 물으면 <b>「열기」</b>를 누릅니다</li>
+            <li>앱이 아직 없으면 「설치하기」로 설치한 뒤 이 링크를 다시 엽니다</li>
+            <li>그래도 안 되면 앱을 켜고 방 목록 위 칸에 위 입장 코드를 직접 넣습니다</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+    <div class="state" id="state" hidden></div>
+  </div>
+</main>
+<footer class="foot">
+  <a href="./">투데이 매치 홈페이지</a>·<a href="terms.html">이용 약관</a>·<a href="privacy.html">개인정보 처리방침</a>
+  <p>Today Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+</footer>
+<script src="servers.js?v=202612142100"></script>
+<script src="teamtype.js?v=202612171900"></script>
+<script src="join.js?v=202612142100"></script>
+</body>
+</html>
