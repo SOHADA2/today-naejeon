@@ -50,6 +50,14 @@ jobs:
           node-version: 20
       - run: npm ci
         if: steps.ver.outputs.skip != 'true'
+      # 🔒 2026-12-20 앱 전체 난독화(사장님 ③: 모르는 사람이 받아도 코드를 알아보기 어렵게) — electron-builder가 담기 전에 앱 .js를 그 자리에서 뒤섞음(이 체크아웃은 빌드용이라 버려짐)
+      #   도구는 전역 설치(앱 의존성·package-lock는 안 건드림 = npm ci가 쓰이므로) · 대상 = package.json build.files 의 .js 전부
+      - name: 앱 코드 난독화
+        if: steps.ver.outputs.skip != 'true'
+        shell: bash
+        run: |
+          npm i -g javascript-obfuscator@4.2.2
+          node build/obfuscate.cjs .
       # 🧪 v0.1.329 = 초안(draft)으로 올림 → 깨끗한 윈도우에서 설치·실행 시험 → 통과해야 공개(초안은 자동 업데이트에 안 잡힘)
       - name: Build & publish draft (electron-builder → GitHub Releases 초안)
         if: steps.ver.outputs.skip != 'true'
