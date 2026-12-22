@@ -331,7 +331,19 @@
       return { tm: id, k, n: (m && m.n) || (k && pts[k] && pts[k].n) || null, msg: String((cs.msg || {})[id] || ''), votes: cnt[id], rank: ord.indexOf(id) + 1 }; });
     return { st: cs.st === 'rev' ? 'rev' : cs.st === 'shut' ? 'shut' : 'open', on: Number(cs.on) || 0, end: Number(cs.end) || 0, rv: Number(cs.rv) || 0, caps, ord, voted, voters, ties, lotDone };
   }
+  // 👁️ 2026-12-22 해설·관전 자리(사장님: 사용자 설정 게임은 친구여도 게임 중에 관전이 안 됨 → 롤 로비 관전 자리에 같이 들어가 있어야 함 · 운영 보드에서 등록 → 앱이 방에 자동으로)
+  //   대회 칸 cast = { 계정: { n: 이름, at } } · air = 방송할 경기(없으면 앞 경기부터) → 해설이 지금 들어갈 경기 = air가 안 끝났으면 그 경기 · 아니면 안 끝난 앞 경기
+  //   모든 앱(해설 앱·방장 앱)·운영 보드가 같은 답을 내도록 대회 자료로만 계산
+  const CAST_MAX = 4;   // 롤 로비 관전 자리 수
+  function castMid(t, R) {
+    if (!t || t.st !== 'live' || !t.cast || typeof t.cast !== 'object' || !Object.keys(t.cast).length) return null;
+    try { R = R || resolve(t); } catch (_) { return null; }
+    const M = (R && R.matches) || {}, ok = m => !!(m && m.a && m.b && m.state !== 'done');
+    if (t.air && ok(M[t.air])) return String(t.air);
+    const L = Object.values(M).filter(ok).sort((a, b) => a.r - b.r || (a.no || 0) - (b.no || 0) || (a.id < b.id ? -1 : 1));
+    return L.length ? L[0].id : null;
+  }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
-  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX,
+  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
     POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState };
 });
