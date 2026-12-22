@@ -43,6 +43,17 @@
     }
     return M;
   }
+  // ⚖️ 2026-12-22 세트 몰수 = 운영 보드가 res/{경기}/ff_… 로 적은 판(하지 않은 판 · day '' → 기록·피어리스에는 안 들어감)
+  const isFF = gid => /^ff_/.test(String(gid));
+  // 🏟️ 2026-12-22 진영 선택권 = 앞 세트에서 진 팀('a'|'b') · 실제로 한 판이 아직 없으면(1세트 · 몰수만 있음) null = 줄다리기
+  //   last = 방금 끝나 대진표에 아직 안 올라온 판 {gid, w}(방장 앱) · 몰수 판은 건너뜀(몰수한 팀이 선택권까지 받지 않게)
+  function sideLoser(m, last) {
+    if (!m || !m.a || !m.b) return null;
+    const L = (m.games || []).filter(g => !isFF(g.gid) && (g.w === m.a || g.w === m.b));
+    let g = L[L.length - 1] || null;
+    if (last && last.gid && (last.w === m.a || last.w === m.b) && !L.some(q => q.gid === last.gid)) g = last;
+    return g ? (g.w === m.a ? 'b' : 'a') : null;
+  }
   // 계산 — 경기마다 두 팀·점수·승자·상태 · 라운드 묶음 · (풀리그) 순위 · 우승
   function resolve(T) {
     const teams = (T && T.teams) || {}, MS = (T && T.matches) || {}, RES = (T && T.res) || {}, out = {}, fmt = T && (T.fmt === 'rr' || T.fmt === 'ih') ? T.fmt : 'se';
@@ -52,7 +63,8 @@
     for (const id of ids) {   // 라운드 순서라 앞 경기가 먼저 계산돼 있음
       const m = MS[id], fix = Math.max(0, Math.floor(Number(m.fix) || 0)), bo = fix || Number(m.bo) || 1, nd = fix || need(bo);
       const a = m.a || (m.fa && out[m.fa] && out[m.fa].win) || null, b = m.b || (m.fb && out[m.fb] && out[m.fb].win) || null;
-      const games = Object.entries(RES[id] || {}).filter(([, g]) => g && g.w).map(([gid, g]) => ({ gid, w: g.w, day: g.day || null, at: g.at || 0, n: g.n || 0 })).sort((x, y) => x.at - y.at);
+      const vd = (m.void && typeof m.void === 'object') ? m.void : {};   // ⚖️ 2026-12-22 운영진이 뺀 판(재경기) = 세지 않음
+      const games = Object.entries(RES[id] || {}).filter(([gid, g]) => g && g.w && !vd[gid]).map(([gid, g]) => ({ gid, w: g.w, day: g.day || null, at: g.at || 0, n: g.n || 0, ff: isFF(gid) })).sort((x, y) => x.at - y.at);
       const sa = games.filter(g => g.w === a).length, sb = games.filter(g => g.w === b).length;
       // 부전승 = 한쪽 자리가 비었고 앞 경기도 없음(1라운드 bye) · 또는 앞 경기가 「둘 다 없음」으로 끝난 경우
       const emptyA = !a && (!m.fa || (out[m.fa] && out[m.fa].state === 'void')), emptyB = !b && (!m.fb || (out[m.fb] && out[m.fb].state === 'void'));
@@ -63,7 +75,7 @@
       else if (a && emptyB) { win = a; state = 'done'; how = 'bye'; }
       else if (b && emptyA) { win = b; state = 'done'; how = 'bye'; }
       else if (emptyA && emptyB) state = 'void';
-      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds), no: m.i + 1 };
+      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, vd: Object.keys(vd), win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds), no: m.i + 1 };
     }
     const byRound = [];
     for (let r = 1; r <= rounds; r++) byRound.push({ r, name: roundName(fmt, r, rounds), matches: ids.filter(k => MS[k].r === r).map(k => out[k]) });
@@ -344,6 +356,6 @@
     return L.length ? L[0].id : null;
   }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
-  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
+  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, isFF, sideLoser, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
     POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState };
 });

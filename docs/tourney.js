@@ -348,6 +348,7 @@
     return `<div><div class="lu-h" data-team="${esc(id)}">${em(id)}<b>${esc(tm.name)}</b></div>${NAME_MODE === 'team' ? '' : `<ul>${mem.map(x => `<li>${esc(pname(x.n))}${x.r === 'cap' ? ' <i>C</i>' : ''}</li>`).join('')}</ul>`}</div>`;
   }
   function gameCard(m, g, n) {
+    if (g.ff) return `<div class="gcard"><div class="g-h"><b>GAME ${n}</b><span class="gw" style="--h:${hueOf(g.w)}">${esc((S.T.teams[g.w] || {}).name || '?')} 승리</span></div><p class="none">상대 팀 몰수로 끝난 세트입니다</p></div>`;   // ⚖️ 2026-12-22
     const sd = sides(m, g), r = sd && sd.rec, wt = S.T.teams[g.w] || {};
     const hd = `<div class="g-h"><b>GAME ${n}</b><span class="gw" style="--h:${hueOf(g.w)}">${esc(wt.name || '?')} 승리</span><span class="sp"></span><span>${r && r.gameTime ? '게임 시간 ' + mmss(r.gameTime) + ' · ' : ''}${esc(fmtT(g.at))}</span></div>`;
     if (!sd) return `<div class="gcard">${hd}<p class="none">${DEMO ? '' : '이 판의 상세 기록을 불러오는 중이거나 없습니다'}</p></div>`;
