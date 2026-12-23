@@ -21,6 +21,7 @@
   const S = { name: '', db: null, tok: null, list: {}, sel: Q.get('t') || null, view: 'home', team: null, match: null, round: null, mr: 'all', listAt: 0, at: 0, timer: null, T: null, R: null, recs: {}, champ: null, prevSc: {}, logos: {}, doneSeen: {}, advQ: {}, brSeen: new Set(), adv: null, brRv: false, hf: 'all', hs: 'best', rs: 'kda' };
   const fmtT = ms => { if (!ms) return ''; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const ago = ms => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? '방금' : s < 3600 ? `${Math.floor(s / 60)}분 전` : s < 86400 ? `${Math.floor(s / 3600)}시간 전` : fmtT(ms); };
+  const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };   // 🔐 2026-12-23 경기 기록은 선수 앱이 씀 → 숫자 칸은 꼭 숫자로(글자·HTML이면 0)
   const mmss = sec => sec ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : '';
   const pname = n => String(n || '?').split('#')[0].trim().slice(0, 16) || '?';
   const wide = () => matchMedia('(min-width:900px)').matches;
@@ -97,7 +98,7 @@
     const r = recOf(g.gid); if (!r || !r.stats) return null;
     const P = (Array.isArray(r.stats) ? r.stats : Object.values(r.stats)).filter(Boolean);
     const winT = g.w, loseT = winT === m.a ? m.b : m.a, mvp = r.mvp ? String(r.mvp).toLowerCase() : null;
-    const one = p => ({ n: NAME_MODE === 'team' || p.anon ? chName(p.championId, p.championName) : pname(p.summonerName), c: p.championId, cn: chName(p.championId, p.championName), k: p.kills || 0, d: p.deaths || 0, a: p.assists || 0, dmg: p.damage || 0, tk: p.taken || 0, mvp: !!(mvp && pname(p.summonerName).toLowerCase() === pname(mvp).toLowerCase()) });
+    const one = p => ({ n: NAME_MODE === 'team' || p.anon ? chName(p.championId, p.championName) : pname(p.summonerName), c: num(p.championId), cn: chName(p.championId, p.championName), k: num(p.kills), d: num(p.deaths), a: num(p.assists), dmg: num(p.damage), tk: num(p.taken), mvp: !!(mvp && pname(p.summonerName).toLowerCase() === pname(mvp).toLowerCase()) });
     const w = P.filter(p => p.isWin).map(one), l = P.filter(p => !p.isWin).map(one);
     return { [winT]: w, [loseT]: l, rec: r };
   }
