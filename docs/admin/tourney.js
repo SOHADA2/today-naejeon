@@ -14,7 +14,7 @@
   const need = bo => Math.ceil((Number(bo) || 1) / 2);
   const BO_KO = bo => { bo = Number(bo) || 1; return bo <= 1 ? '단판' : `${bo}판 ${need(bo)}선승`; };
   const MODE_KO = m => m && m.fix ? `고정 ${m.fix}판` : BO_KO(m && m.bo);   // 🎲 운영 내전 판 수 방식
-  const roundName = (fmt, r, rounds) => { if (fmt === 'ih') return r + '판째'; if (fmt === 'rr') return r + '라운드'; const left = rounds - r; return left === 0 ? '결승' : left === 1 ? '4강' : left === 2 ? '8강' : left === 3 ? '16강' : Math.pow(2, left + 1) + '강'; };
+  const roundName = (fmt, r, rounds, sc) => { if (fmt === 'ih') return r + (sc ? '회차' : '판째'); if (fmt === 'rr') return r + '라운드'; const left = rounds - r; return left === 0 ? '결승' : left === 1 ? '4강' : left === 2 ? '8강' : left === 3 ? '16강' : Math.pow(2, left + 1) + '강'; };
   // 시드 자리(1 vs 꼴찌 · 2 vs 그다음…) — 크기 n(2의 거듭제곱)의 표준 대진 순서
   function seedOrder(n) { let o = [1]; while (o.length < n) { const m = o.length * 2 + 1, x = []; for (const s of o) x.push(s, m - s); o = x; } return o; }
   // 싱글 토너먼트 — ids = 시드 순서(1번 시드부터) · 팀 수가 2의 거듭제곱이 아니면 높은 시드가 부전승(1라운드 경기에 bye)
@@ -59,7 +59,8 @@
     const teams = (T && T.teams) || {}, MS = (T && T.matches) || {}, RES = (T && T.res) || {}, out = {}, fmt = T && (T.fmt === 'rr' || T.fmt === 'ih') ? T.fmt : 'se';
     const ids = Object.keys(MS).sort((x, y) => (MS[x].r - MS[y].r) || (MS[x].i - MS[y].i));
     const rounds = ids.reduce((mx, k) => Math.max(mx, MS[k].r || 1), 0);
-    const tm = id => (id && teams[id]) ? { id, name: teams[id].name || '?', tag: teams[id].tag || '' } : null;
+    const scrim = fmt === 'ih' && T.scrim ? String(T.scrim) : null;   // 🥊 2026-12-24 스크림 = 드래프트로 정해진 팀끼리 연습(경기마다 그 경기 명단 사본 · src = 큐컵의 팀 번호)
+    const tm = id => (id && teams[id]) ? Object.assign({ id, name: teams[id].name || '?', tag: teams[id].tag || '' }, teams[id].src ? { src: String(teams[id].src) } : {}) : null;
     for (const id of ids) {   // 라운드 순서라 앞 경기가 먼저 계산돼 있음
       const m = MS[id], fix = Math.max(0, Math.floor(Number(m.fix) || 0)), bo = fix || Number(m.bo) || 1, nd = fix || need(bo);
       const a = m.a || (m.fa && out[m.fa] && out[m.fa].win) || null, b = m.b || (m.fb && out[m.fb] && out[m.fb].win) || null;
@@ -75,10 +76,11 @@
       else if (a && emptyB) { win = a; state = 'done'; how = 'bye'; }
       else if (b && emptyA) { win = b; state = 'done'; how = 'bye'; }
       else if (emptyA && emptyB) state = 'void';
-      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, vd: Object.keys(vd), win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds), no: m.i + 1 };
+      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, vd: Object.keys(vd), win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds, scrim), no: m.i + 1 };
+      if (Number(m.when) > 0) out[id].when = Number(m.when);
     }
     const byRound = [];
-    for (let r = 1; r <= rounds; r++) byRound.push({ r, name: roundName(fmt, r, rounds), matches: ids.filter(k => MS[k].r === r).map(k => out[k]) });
+    for (let r = 1; r <= rounds; r++) byRound.push({ r, name: roundName(fmt, r, rounds, scrim), matches: ids.filter(k => MS[k].r === r).map(k => out[k]) });
     let standings = null, champ = null;
     const real = ids.map(k => out[k]).filter(m => m.how !== 'bye' && m.state !== 'void');
     const allDone = real.length > 0 && real.every(m => m.state === 'done');
@@ -99,7 +101,15 @@
       standings.forEach((p, i) => { p.rank = i + 1; delete p.beat; });
       if (allDone && standings.length) champ = standings[0].id;
     } else if (fmt === 'se') { const f = ids.length ? out[ids[ids.length - 1]] : null; if (f && f.state === 'done') champ = f.win; }
-    return { fmt, rounds, byRound, matches: out, standings, champ: champ ? tm(champ) : null, allDone };
+    let teamRec = null;   // 🥊 스크림 = 팀별 전적(판 단위 · 큐컵 팀 번호로 묶음) · 순서 = 이름(순위 아님)
+    if (scrim) {
+      const P = {}, row = t => t && t.src ? (P[t.src] || (P[t.src] = { id: t.src, name: t.name, tag: t.tag, m: 0, done: 0, g: 0, w: 0, l: 0, met: {} })) : null;
+      for (const m of real) { const A = row(m.ta), B = row(m.tb); if (!A || !B) continue; A.name = m.ta.name; B.name = m.tb.name;
+        A.m++; B.m++; A.met[B.id] = (A.met[B.id] || 0) + 1; B.met[A.id] = (B.met[A.id] || 0) + 1; if (m.state === 'done') { A.done++; B.done++; }
+        A.g += m.sa + m.sb; B.g += m.sa + m.sb; A.w += m.sa; A.l += m.sb; B.w += m.sb; B.l += m.sa; }
+      teamRec = Object.values(P).sort((x, y) => String(x.name).localeCompare(String(y.name), 'ko'));
+    }
+    return { scrim, teamRec, fmt, rounds, byRound, matches: out, standings, champ: champ ? tm(champ) : null, allDone };
   }
   // 팀 인원 검사 — 선수 5명(팀장 포함) + 후보 2명까지
   const MAIN_MAX = 5, SUB_MAX = 2;

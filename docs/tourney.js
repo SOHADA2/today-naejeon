@@ -3,7 +3,7 @@
 //   경기 안(판마다 챔피언·K/D/A·MVP·팟지) = 대회 결과 칸 res/{경기}/{게임} = {w, day} → 그 서버 today/c/{서버}/days/{day}/matches/{게임}(경기 기록 · 처음 한 번만 받아 둠)
 //   ⚠️ 실시간 연결(SSE) 쓰지 말 것 — 서버 동시 접속 100에 셈(구경꾼이 선수 자리를 뺏음) · 짧은 REST는 안 셈 → 진행 중이면 30초마다 st·res·matches만 · 탭이 숨으면 멈춤
 //   챔피언 그림 = Data Dragon(라이엇 허용 자료 · 2026-12-02 원문 확인) · 팟지 영상 = 중계 GET /clip/{id}?auth=(기본 서버 익명 표식) · 대회 경기 영상은 앱 v0.1.331+가 tclips- 릴리스에 올림(1년) · 그 전 영상은 3일
-//   🧪 ?demo=8 | 16 | rr | ih(운영 내전) = 서버 없이 가짜 대회(디자인 확인용 · 이름 전부 가짜)
+//   🧪 ?demo=8 | 16 | rr | ih(운영 내전) | sc(스크림) = 서버 없이 가짜 대회(디자인 확인용 · 이름 전부 가짜)
 //   🔒 NAME_MODE = 선수 이름 공개 방식(사장님 결정 대기) — 'name' 롤 이름(#태그 없이) · 'team' 팀 이름만(선수 칸 = 챔피언 이름)
 (() => {
   const NAME_MODE = 'name';
@@ -128,7 +128,7 @@
   const fmtN = n => Math.round(n || 0).toLocaleString('ko-KR');
   const BO = bo => TT.BO_KO(bo);
   const stLabel = m => m.how === 'bye' ? '부전승' : m.how === 'admin' ? '운영자 판정' : { wait: '앞 경기 대기', ready: '대기', live: '진행 중', done: '끝', void: '-' }[m.state] || '';
-  const mTitle = m => { const r = S.R.byRound.find(x => x.r === m.r); return r && r.matches.length > 1 ? `${m.rn} ${m.no}경기` : m.rn; };
+  const mTitle = m => { if (S.R.scrim) return '스크림'; const r = S.R.byRound.find(x => x.r === m.r); return r && r.matches.length > 1 ? `${m.rn} ${m.no}경기` : m.rn; };
   const lastAt = m => m.games.length ? m.games[m.games.length - 1].at : 0;
   const allM = () => S.R.byRound.flatMap(r => r.matches);
   const real = () => allM().filter(m => m.how !== 'bye' && m.state !== 'void');
@@ -136,6 +136,7 @@
   function nextOf(m) { if (S.T.fmt !== 'se') return ''; const nx = Object.entries(S.T.matches || {}).find(([, x]) => x.fa === m.id || x.fb === m.id); return nx && S.R.matches[nx[0]] ? mTitle(S.R.matches[nx[0]]) : ''; }
   function teamRec() {
     const rec = {}; for (const id of Object.keys(S.T.teams || {})) rec[id] = { w: 0, l: 0, out: null };
+    if (S.R.scrim) { for (const p of S.R.teamRec || []) for (const [id, x] of Object.entries(S.T.teams || {})) if (x && x.src === p.id) rec[id] = { w: p.w, l: p.l, out: null }; return rec; }   // 🥊 스크림 = 같은 팀의 판 승패를 모두 합침
     for (const m of allM()) { if (m.state !== 'done' || m.how === 'bye' || !m.win || !rec[m.win] || !rec[m.lose]) continue; rec[m.win].w++; rec[m.lose].l++; if (S.T.fmt === 'se') rec[m.lose].out = m.rn; }
     return rec;
   }
@@ -154,7 +155,7 @@
     if (m.how === 'admin') sc = `<span class="s">${small('판정')}</span>`;
     else if (m.ta && m.tb && (m.games.length || m.state === 'done')) sc = `<span class="s"><span class="${c(m.a)}">${m.sa}</span><i>:</i><span class="${c(m.b)}">${m.sb}</span>${m.state === 'live' ? '<span class="lvt">LIVE</span>' : ''}</span>`;
     else sc = `<span class="s">${small(m.state === 'ready' ? 'vs' : '대기')}</span>`;
-    const w = m.state === 'done' || m.state === 'live' ? fmtT(lastAt(m)) : whenOf(m) ? fmtT(whenOf(m)) : (m.mode || BO(m.bo));
+    const w = m.state === 'done' || m.state === 'live' ? fmtT(lastAt(m)) : whenOf(m) ? fmtT(whenOf(m)) : (S.R.scrim ? '시간 미정' : m.mode || BO(m.bo));
     return `<div class="mr" data-match="${esc(m.id)}"><div class="w"><b>${esc(title || mTitle(m))}</b>${esc(w)}</div>${side(m.a, m.ta, 'a')}${sc}${side(m.b, m.tb, 'b')}</div>`;
   }
   const head = (k, h, sub) => `<div class="vh"><div><div class="k">${k}</div><h1>${h}</h1></div><span class="sp"></span><span class="sub">${esc(sub || '')}</span></div>`;
@@ -180,14 +181,14 @@
   function vHome() {
     const T = S.T, R = S.R, lv = T.st === 'live', ms = real();
     const done = ms.filter(m => m.state === 'done').length;
-    const fmt = T.fmt === 'ih' ? '운영 내전' : T.fmt === 'rr' ? '풀리그' : '싱글 토너먼트';
-    const bo = T.fmt === 'ih' ? `${R.rounds}판째까지 · 판마다 팀을 새로 짬` : T.fmt === 'rr' ? BO(T.bo) : (T.boF && T.boF !== T.bo ? `${BO(T.bo)} · 결승 ${BO(T.boF)}` : BO(T.bo));
+    const fmt = R.scrim ? '스크림' : T.fmt === 'ih' ? '운영 내전' : T.fmt === 'rr' ? '풀리그' : '싱글 토너먼트';
+    const bo = R.scrim ? '본선 전 연습 경기' : T.fmt === 'ih' ? `${R.rounds}판째까지 · 판마다 팀을 새로 짬` : T.fmt === 'rr' ? BO(T.bo) : (T.boF && T.boF !== T.bo ? `${BO(T.bo)} · 결승 ${BO(T.boF)}` : BO(T.bo));
     const steps = R.byRound.map(r => { const rr = r.matches.filter(m => m.how !== 'bye' && m.state !== 'void'), d = rr.filter(m => m.state === 'done').length; return { name: r.name, d, n: rr.length || 1, open: d < rr.length }; });
     const cur = steps.findIndex(s => s.open);
     let champ = '';
     if (R.champ) { const mem = Object.values((T.teams[R.champ.id] || {}).mem || {}).filter(x => x && x.r !== 'sub'), sig = signature(R.champ.id); champ = `<div class="champ" data-team="${esc(R.champ.id)}">${sig ? `<img class="champ-bg" src="${esc(chSplash(sig))}" alt="">` : ''}${em(R.champ.id)}<div><small>CHAMPION</small><b>${esc(R.champ.name)}</b>${NAME_MODE === 'team' ? '' : `<span>${mem.map(x => esc(pname(x.n))).join(' · ')}</span>`}</div></div>`; }
     const hero = `<div class="hero"><div class="k">${lv ? 'NOW PLAYING' : 'FINISHED'}</div><h2>${esc(T.name)}</h2>`
-      + `<div class="meta"><span><b>${fmt}</b></span><span>${T.fmt === 'ih' ? (R.standings || []).length + '명' : Object.keys(T.teams || {}).length + '팀'}</span><span>${esc(bo)}</span><span>경기 <b class="num">${done}</b> / ${ms.length}</span></div>`
+      + `<div class="meta"><span><b>${fmt}</b></span><span>${R.scrim ? R.teamRec.length + '팀' : T.fmt === 'ih' ? (R.standings || []).length + '명' : Object.keys(T.teams || {}).length + '팀'}</span><span>${esc(bo)}</span><span>경기 <b class="num">${done}</b> / ${ms.length}</span></div>`
       + `<span class="badge ${lv ? 'live' : 'done'}">${lv ? 'LIVE' : '종료'}</span>`
       + (T.fmt !== 'se' ? '' : `<div class="steps">${steps.map((s, i) => `<div class="${i === cur ? 'cur' : ''}"><i><b style="width:${Math.round(s.d / s.n * 100)}%"></b></i><span>${esc(s.name)} ${s.d}/${s.n}</span></div>`).join('')}</div>`)
       + champ + `</div>`;
@@ -200,7 +201,8 @@
     const ups = ms.filter(m => m.state !== 'done' && m.state !== 'live' && whenOf(m)).sort((x, y) => whenOf(x) - whenOf(y)).slice(0, 5);
     const upC = ups.length ? `<div class="card"><div class="ch"><span class="k">SCHEDULE</span><b>경기 일정</b><span class="sp"></span><button class="more" data-go="matches">전체 ›</button></div><div class="ups">${ups.map(m => `<div class="up" data-match="${esc(m.id)}"><div class="ut"><b>${esc(fmtT(whenOf(m)))}</b><em class="cd" data-at="${whenOf(m)}">${esc(cdTx(whenOf(m)))}</em></div><div class="un"><small>${esc(mTitle(m))} · ${esc((m.mode || BO(m.bo)))}</small><span>${m.ta ? esc(m.ta.name) : `<i>${esc(feeder(m, 'a'))}</i>`} <em>vs</em> ${m.tb ? esc(m.tb.name) : `<i>${esc(feeder(m, 'b'))}</i>`}</span></div></div>`).join('')}</div></div>` : '';
     let side2 = '';
-    if (T.fmt === 'ih') side2 = NAME_MODE === 'team' ? '' : `<div class="card"><div class="ch"><span class="k">STANDINGS</span><b>개인 순위</b><span class="sp"></span><button class="more" data-go="bracket">전체 ›</button></div>${ihTable((R.standings || []).slice(0, 8))}</div>`;
+    if (R.scrim) side2 = `<div class="card"><div class="ch"><span class="k">TEAMS</span><b>팀별 연습</b></div>${scTable(R.teamRec)}</div>`;
+    else if (T.fmt === 'ih') side2 = NAME_MODE === 'team' ? '' : `<div class="card"><div class="ch"><span class="k">STANDINGS</span><b>개인 순위</b><span class="sp"></span><button class="more" data-go="bracket">전체 ›</button></div>${ihTable((R.standings || []).slice(0, 8))}</div>`;
     else if (T.fmt === 'rr') side2 = `<div class="card"><div class="ch"><span class="k">STANDINGS</span><b>순위</b><span class="sp"></span><button class="more" data-go="bracket">전체 ›</button></div>${stdTable((R.standings || []).slice(0, 5))}</div>`;
     else if (lv) {
       const rec = teamRec(), alive = Object.keys(T.teams || {}).filter(id => !rec[id].out).sort((a, b) => (Number(T.teams[a].seed) || 99) - (Number(T.teams[b].seed) || 99));
@@ -329,6 +331,8 @@
   }
   // 🎲 v0.1.353 운영 내전 개인 순위(이름 = #태그 없이)
   const ihTable = st => `<table class="std"><thead><tr><th>#</th><th>선수</th><th>판</th><th>승</th><th>패</th><th>승률</th></tr></thead><tbody>${st.map(p => `<tr class="${p.rank === 1 ? 'first' : ''}"><td><span class="rk">${p.rank}</span></td><td class="tm"><div><span>${esc(pname(p.name))}</span></div></td><td class="num">${p.g}</td><td class="num">${p.w}</td><td class="num">${p.l}</td><td class="num">${p.g ? Math.round(p.w / p.g * 100) + '%' : '-'}</td></tr>`).join('') || '<tr><td colspan="6" class="mute">아직 끝난 판이 없습니다</td></tr>'}</tbody></table>`;
+  const navNm = (k, n) => k === 'bracket' && S.R && S.R.scrim ? '팀별 연습' : n;
+  const scTable = L => `<table class="std sct"><thead><tr><th>팀</th><th>끝난 경기</th><th>판 승패</th></tr></thead><tbody>${L.map(p => `<tr><td class="tm"><div><span>${esc(p.name)}</span></div></td><td class="num">${p.done} / ${p.m}</td><td class="num">${p.w} - ${p.l}</td></tr>`).join('') || '<tr><td colspan="3" class="mute">아직 잡힌 스크림이 없습니다</td></tr>'}</tbody></table>`;   // 🥊 순위 아님
   const stdTable = st => `<table class="std"><thead><tr><th>#</th><th>팀</th><th>승</th><th>패</th><th>판 득실</th></tr></thead><tbody>${st.map(p => `<tr class="${p.rank === 1 ? 'first' : ''}" data-team="${esc(p.id)}"><td><span class="rk">${p.rank}</span></td><td class="tm"><div>${em(p.id)}<span>${esc(p.name)}</span></div></td><td class="num">${p.w}</td><td class="num">${p.l}</td><td class="num gd">${p.gw}-${p.gl}</td></tr>`).join('')}</tbody></table>`;
 
   // ── 화면: 경기 상세 ──
@@ -394,8 +398,11 @@
   const EN_R = { '결승': 'GRAND FINAL', '4강': 'SEMIFINALS', '8강': 'QUARTERFINALS', '16강': 'ROUND OF 16', '32강': 'ROUND OF 32', '64강': 'ROUND OF 64' };
   const enRound = r => EN_R[r.name] || (/(\d+)/.test(r.name) ? 'ROUND ' + RegExp.$1 : 'ROUND');
   const rHead = (r, bo) => `<h3><i class="en">${enRound(r)}</i><b>${esc(r.name)}<small>${esc(bo)}</small></b></h3>`;
+  const scDays = () => { const G = []; for (const m of real().sort((x, y) => (whenOf(x) || 9e15) - (whenOf(y) || 9e15))) { const w = whenOf(m), d = w ? new Date(w) : null, name = d ? `${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})` : '시간 미정', g = G[G.length - 1]; if (g && g.name === name) g.ms.push(m); else G.push({ name, ms: [m] }); } return G; };   // 🥊 스크림 = 날짜별
   function vBracket() {
     const T = S.T, R = S.R, nT = Object.keys(T.teams || {}).length;
+    if (R.scrim) return head('SCRIM', '팀별 연습 · 경기', `본선 전 연습 경기 · ${R.teamRec.length}팀 · 순위가 아닙니다`)
+      + `<div class="card">${scTable(R.teamRec)}</div><div class="rr-rounds">${scDays().map(g => `<div><h3>${esc(g.name)}</h3>${g.ms.map(card).join('')}</div>`).join('')}</div>`;
     if (T.fmt === 'ih') return head('STANDINGS', '개인 순위 · 판', `운영 내전 · ${R.rounds}판째까지 · 판마다 팀을 새로 짬 · 승 → 승률 순`)
       + (NAME_MODE === 'team' ? '' : `<div class="card">${ihTable(R.standings || [])}</div>`) + `<div class="rr-rounds">${R.byRound.slice().reverse().map(r => `<div><h3>${esc(r.name)}</h3>${r.matches.map(card).join('')}</div>`).join('')}</div>`;
     if (T.fmt === 'rr') return head('STANDINGS', '순위 · 라운드', `풀리그 · ${nT}팀 · 시리즈 승 → 판 득실 순`)
@@ -433,24 +440,27 @@
   // ── 화면: 경기 목록 ──
   function vMatches() {
     const R = S.R, ms = real(), lvN = ms.filter(m => m.state === 'live').length, pots = potgList();
-    const chips = [['all', '전체', ms.length]].concat(lvN ? [['live', '진행 중', lvN]] : []).concat(pots.length ? [['potg', '팟지', pots.length]] : []).concat(R.byRound.map(r => ['r' + r.r, r.name, r.matches.filter(m => m.how !== 'bye' && m.state !== 'void').length]).filter(c => c[2]));
+    const chips = [['all', '전체', ms.length]].concat(lvN ? [['live', '진행 중', lvN]] : []).concat(pots.length ? [['potg', '팟지', pots.length]] : []).concat((R.scrim ? [] : R.byRound).map(r => ['r' + r.r, r.name, r.matches.filter(m => m.how !== 'bye' && m.state !== 'void').length]).filter(c => c[2]));
     if (!chips.some(c => c[0] === S.mr)) S.mr = 'all';
     const top = head('MATCHES', '경기 일정 · 결과', `끝난 경기 ${ms.filter(m => m.state === 'done').length} / ${ms.length} · 경기를 누르면 상세`)
       + `<div class="chips">${chips.map(c => `<button data-mr="${c[0]}" class="${c[0] === S.mr ? 'on' : ''}">${esc(c[1])}<em>${c[2]}</em></button>`).join('')}</div>`;
     if (S.mr === 'potg') return top + `<div class="pgrid">${pots.map(x => potgCard(x, true)).join('')}</div>` + mlegal();
     let groups;
     if (S.mr === 'live') groups = [{ name: '진행 중', ms: ms.filter(m => m.state === 'live'), full: true }];
+    else if (R.scrim) groups = scDays();
     else groups = R.byRound.filter(r => S.mr === 'all' || S.mr === 'r' + r.r).map(r => ({ name: r.name, sub: BO(r.matches[0] ? r.matches[0].bo : S.T.bo), ms: r.matches.filter(m => m.how !== 'bye' && m.state !== 'void') })).filter(g => g.ms.length);
-    if (S.mr === 'all') groups.reverse();   // 최근 라운드 먼저
-    return top + `<div class="mgrid">${groups.map(g => `<div class="card"><div class="ch"><span class="k">${g.full ? 'LIVE NOW' : enRound(g)}</span><b>${esc(g.name)}</b><span class="sp"></span>${g.sub ? `<span class="more">${esc(g.sub)}</span>` : ''}</div><div class="ml">${g.ms.map(m => row(m, g.full ? mTitle(m) : (g.ms.length > 1 ? m.no + '경기' : m.rn))).join('')}</div></div>`).join('')}</div>` + mlegal();
+    if (S.mr === 'all' && !R.scrim) groups.reverse();   // 최근 라운드 먼저
+    return top + `<div class="mgrid">${groups.map(g => `<div class="card"><div class="ch"><span class="k">${g.full ? 'LIVE NOW' : R.scrim ? 'SCRIM' : enRound(g)}</span><b>${esc(g.name)}</b><span class="sp"></span>${g.sub ? `<span class="more">${esc(g.sub)}</span>` : ''}</div><div class="ml">${g.ms.map(m => row(m, R.scrim ? BO(m.bo) : g.full ? mTitle(m) : (g.ms.length > 1 ? m.no + '경기' : m.rn))).join('')}</div></div>`).join('')}</div>` + mlegal();
   }
 
   // ── 화면: 팀(넓은 화면 = 목록 + 상세 · 좁은 화면 = 목록 → 누르면 상세가 화면 전체) ──
   function vTeams() {
     const T = S.T, rec = teamRec();
-    const ids = Object.keys(T.teams || {}).sort((a, b) => (Number(T.teams[a].seed) || 99) - (Number(T.teams[b].seed) || 99));
+    const ids0 = Object.keys(T.teams || {}).sort((a, b) => (Number(T.teams[a].seed) || 99) - (Number(T.teams[b].seed) || 99)), seen = new Set();
+    const ids = S.R.scrim ? ids0.filter(id => { const q = T.teams[id].src; if (!q || seen.has(q)) return false; seen.add(q); return true; }) : ids0;   // 🥊 스크림 = 경기마다 명단 사본이 있어 같은 팀은 하나만
+    if (S.R.scrim && S.team && T.teams[S.team] && !ids.includes(S.team)) S.team = ids.find(id => T.teams[id].src === T.teams[S.team].src) || S.team;
     if (wide() && (!S.team || !T.teams[S.team])) S.team = (S.R.champ && S.R.champ.id) || ids[0];
-    const list = ids.map(id => { const [c, t] = teamStatus(id, rec[id]); return `<button class="ti${id === S.team ? ' on' : ''}${c === 'out' ? ' out' : ''}" data-team="${esc(id)}" style="--h:${hueOf(id)}">${em(id)}<div><b>${esc(T.teams[id].name)}</b><small class="${c}">${esc(t || '시드 ' + (T.teams[id].seed || '-'))}</small></div><span class="rec">${rec[id].w}-${rec[id].l}</span></button>`; }).join('');
+    const list = ids.map(id => { const [c, t] = teamStatus(id, rec[id]); return `<button class="ti${id === S.team ? ' on' : ''}${c === 'out' ? ' out' : ''}" data-team="${esc(id)}" style="--h:${hueOf(id)}">${em(id)}<div><b>${esc(T.teams[id].name)}</b><small class="${c}">${esc(t || (S.R.scrim ? '' : '시드 ' + (T.teams[id].seed || '-')))}</small></div><span class="rec">${rec[id].w}-${rec[id].l}</span></button>`; }).join('');
     const det = S.team && T.teams[S.team] ? teamDetail(S.team, rec) : '';
     return head('TEAMS', '참가 팀', `${ids.length}팀`) + `<div class="tm"><div class="tl">${list}</div><div class="tdw${det && !wide() ? ' open' : ''}">${det}</div></div>` + mlegal();
   }
@@ -459,9 +469,9 @@
   const PF_ACE = 2, PF_STYLE = 3;
   function teamProfile(id) {
     const o = { g: 0, gw: 0, k: 0, d: 0, dmg: 0, time: 0, tg: 0, P: {} };
-    for (const m of allM()) { if (m.a !== id && m.b !== id) continue; for (const g of m.games) { const sd = sides(m, g); if (!sd || !sd[id]) continue;
-      o.g++; if (g.w === id) o.gw++; if (sd.rec.gameTime) { o.time += sd.rec.gameTime; o.tg++; }
-      for (const p of sd[id]) { o.k += p.k; o.d += p.d; o.dmg += p.dmg; const q = o.P[p.n.toLowerCase()] = o.P[p.n.toLowerCase()] || { n: p.n, g: 0, k: 0, d: 0, a: 0, dmg: 0, mvp: 0, ch: {} }; q.g++; q.k += p.k; q.d += p.d; q.a += p.a; q.dmg += p.dmg; if (p.mvp) q.mvp++; q.ch[p.c] = (q.ch[p.c] || 0) + 1; } } }
+    for (const m of allM()) { const my = S.R.scrim ? [m.a, m.b].find(q => S.T.teams[q] && S.T.teams[q].src === S.T.teams[id].src) : m.a === id || m.b === id ? id : null; if (!my) continue; for (const g of m.games) { const sd = sides(m, g); if (!sd || !sd[my]) continue;
+      o.g++; if (g.w === my) o.gw++; if (sd.rec.gameTime) { o.time += sd.rec.gameTime; o.tg++; }
+      for (const p of sd[my]) { o.k += p.k; o.d += p.d; o.dmg += p.dmg; const q = o.P[p.n.toLowerCase()] = o.P[p.n.toLowerCase()] || { n: p.n, g: 0, k: 0, d: 0, a: 0, dmg: 0, mvp: 0, ch: {} }; q.g++; q.k += p.k; q.d += p.d; q.a += p.a; q.dmg += p.dmg; if (p.mvp) q.mvp++; q.ch[p.c] = (q.ch[p.c] || 0) + 1; } } }
     return o;
   }
   function teamStyle(o) {   // 성향 꼬리표 [이름, 설명] — 대회 전체 평균(판당 한 팀 킬 · 경기 시간)과 견줌
@@ -492,21 +502,21 @@
     return { tags: '', body: `<div class="td-pf"><div class="pf-row">${stats}${ace}</div>${tags}${next ? `<p class="td-next">${next}</p>` : ''}</div>` };
   }
   function teamDetail(id, rec) {
-    const T = S.T, tm = T.teams[id], r = rec[id], [c, st] = teamStatus(id, r), ORD = { cap: 0, '': 1, sub: 2 };
+    const T = S.T, tm = T.teams[id], same = q => q === id || !!(S.R.scrim && T.teams[q] && tm.src && T.teams[q].src === tm.src), r = rec[id], [c, st] = teamStatus(id, r), ORD = { cap: 0, '': 1, sub: 2 };
     const mem = Object.values(tm.mem || {}).filter(Boolean).sort((a, b) => (ORD[a.r || ''] - ORD[b.r || '']) || String(a.n).localeCompare(String(b.n), 'ko'));
     // 선수별 이 대회 챔피언(많이 고른 순 3개) — 경기 기록에서
     const pc = {};
-    for (const m of allM()) { if (m.a !== id && m.b !== id) continue; for (const g of m.games) { const sd = sides(m, g); for (const p of (sd && sd[id]) || []) { const k = p.n.toLowerCase(), o = pc[k] = pc[k] || {}; o[p.c] = (o[p.c] || 0) + 1; } } }
+    for (const m of allM()) { const my = same(m.a) ? m.a : same(m.b) ? m.b : null; if (!my) continue; for (const g of m.games) { const sd = sides(m, g); for (const p of (sd && sd[my]) || []) { const k = p.n.toLowerCase(), o = pc[k] = pc[k] || {}; o[p.c] = (o[p.c] || 0) + 1; } } }
     const champsOf = n => Object.entries(pc[pname(n).toLowerCase()] || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([cid]) => cimg(cid, 'sm')).join('');
     const sig = signature(id), pf = teamIntro(id);
-    const path = allM().filter(m => (m.a === id || m.b === id) && m.how !== 'bye').map(m => {
-      const mine = m.a === id, opp = mine ? m.b : m.a, otm = mine ? m.tb : m.ta, me = mine ? m.sa : m.sb, ot = mine ? m.sb : m.sa;
-      const wl = m.state === 'done' ? (m.win === id ? ['w', 'W'] : ['l', 'L']) : m.state === 'live' ? ['lv', 'LIVE'] : ['', '–'];
+    const path = allM().filter(m => (same(m.a) || same(m.b)) && m.how !== 'bye').map(m => {
+      const mine = same(m.a), opp = mine ? m.b : m.a, otm = mine ? m.tb : m.ta, me = mine ? m.sa : m.sb, ot = mine ? m.sb : m.sa;
+      const wl = m.state === 'done' ? (same(m.win) ? ['w', 'W'] : ['l', 'L']) : m.state === 'live' ? ['lv', 'LIVE'] : ['', '–'];
       const sc = m.how === 'admin' ? small('판정') : (m.games.length || m.state === 'done') ? `${me}:${ot}` : small((m.mode || BO(m.bo)));
-      return `<div class="pr" data-match="${esc(m.id)}"><span class="r">${esc(mTitle(m))}</span><span class="wl ${wl[0]}">${wl[1]}</span><span class="o">${em(opp)}<span>${otm ? esc(otm.name) : esc(feeder(m, mine ? 'b' : 'a'))}</span></span><span class="s">${sc}</span></div>`;
+      return `<div class="pr" data-match="${esc(m.id)}"><span class="r">${esc(S.R.scrim ? (whenOf(m) ? fmtT(whenOf(m)).split(' ')[0] : '미정') : mTitle(m))}</span><span class="wl ${wl[0]}">${wl[1]}</span><span class="o">${em(opp)}<span>${otm ? esc(otm.name) : esc(feeder(m, mine ? 'b' : 'a'))}</span></span><span class="s">${sc}</span></div>`;
     }).join('');
     const bye = allM().some(m => (m.a === id || m.b === id) && m.how === 'bye');
-    return `<button class="back" data-back="1">${svg('back')}팀 목록</button><div class="card td" style="--h:${hueOf(id)}">${sig ? `<img class="td-bg" src="${esc(chSplash(sig))}" alt="">` : ''}<div class="td-wm" aria-hidden="true">${esc(tm.tag || tm.name)}</div><div class="td-h">${em(id)}<div><small>SEED ${esc(tm.seed || '-')}${tm.tag ? ' · ' + esc(tm.tag) : ''}</small><h2>${esc(tm.name)}</h2><div class="st">${c === 'c' ? '<b>우승</b> · ' : st ? esc(st) + ' · ' : ''}<span class="num">${r.w}</span>승 <span class="num">${r.l}</span>패${sig ? ` · 대표 챔피언 ${esc(chName(sig))}` : ''}</div>${pf.tags}</div></div>${pf.body}`
+    return `<button class="back" data-back="1">${svg('back')}팀 목록</button><div class="card td" style="--h:${hueOf(id)}">${sig ? `<img class="td-bg" src="${esc(chSplash(sig))}" alt="">` : ''}<div class="td-wm" aria-hidden="true">${esc(tm.tag || tm.name)}</div><div class="td-h">${em(id)}<div><small>${S.R.scrim ? 'SCRIM' : 'SEED ' + esc(tm.seed || '-')}${tm.tag ? ' · ' + esc(tm.tag) : ''}</small><h2>${esc(tm.name)}</h2><div class="st">${c === 'c' ? '<b>우승</b> · ' : st ? esc(st) + ' · ' : ''}<span class="num">${r.w}</span>승 <span class="num">${r.l}</span>패${sig ? ` · 대표 챔피언 ${esc(chName(sig))}` : ''}</div>${pf.tags}</div></div>${pf.body}`
       + `<div class="td-g">${NAME_MODE === 'team' ? '' : `<div><h3>ROSTER · 선수</h3><ul class="roster">${mem.map(x => `<li class="${x.r === 'sub' ? 'sub' : ''}"><span>${esc(pname(x.n))}</span><span class="pc">${champsOf(x.n)}</span>${x.r === 'cap' ? '<i class="cap">CAPTAIN</i>' : x.r === 'sub' ? '<i>SUB</i>' : ''}</li>`).join('') || '<li><span style="color:var(--ink-3)">등록된 선수 없음</span></li>'}</ul></div>`}`
       + `<div${NAME_MODE === 'team' ? ' style="grid-column:1/-1"' : ''}><h3>MATCHES · 경기</h3><div class="path">${bye ? `<div class="pr"><span class="r">${esc(S.R.byRound[0].name)}</span><span class="wl w">W</span><span class="o"><span style="color:var(--ink-3)">부전승</span></span><span></span></div>` : ''}${path || '<p class="none">경기 없음</p>'}</div></div></div></div>`;
   }
@@ -525,9 +535,9 @@
     $('tname2').textContent = T ? T.name : '대회';
     $('tbadge2').innerHTML = T ? `<span class="badge ${T.st === 'live' ? 'live' : 'done'}">${T.st === 'live' ? 'LIVE' : '종료'}</span>` : '';
     const lvN = T ? real().filter(m => m.state === 'live').length : 0;
-    const cnt = { matches: lvN ? `<em class="lv">${lvN} LIVE</em>` : '', teams: T ? `<em>${Object.keys(T.teams || {}).length}</em>` : '' };
-    $('nav').innerHTML = `<small>MENU</small>` + VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${n}${cnt[k] || ''}</button>`).join('');
-    $('tabbar').innerHTML = VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${n}${k === 'matches' && lvN ? '<i></i>' : ''}</button>`).join('');
+    const cnt = { matches: lvN ? `<em class="lv">${lvN} LIVE</em>` : '', teams: T ? `<em>${S.R && S.R.scrim ? S.R.teamRec.length : Object.keys(T.teams || {}).length}</em>` : '' };
+    $('nav').innerHTML = `<small>MENU</small>` + VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${navNm(k, n)}${cnt[k] || ''}</button>`).join('');
+    $('tabbar').innerHTML = VIEWS.map(([k, n]) => `<button data-go="${k}" class="${navOn === k ? 'on' : ''}">${svg(k)}${navNm(k, n)}${k === 'matches' && lvN ? '<i></i>' : ''}</button>`).join('');
     lqNav('nav'); lqNav('tabbar');
   }
   // 🫧 2026-12-16 큐컵 톤 = 고른 메뉴 뒤 판(.lq-nav)이 물방울처럼 옮겨 감(운영 보드 lqSync와 같은 말투) · 메뉴를 다시 그려도 전 자리에서 출발 · 움직임 줄이기면 CSS가 끔
@@ -690,10 +700,15 @@
             five.forEach(([k, n], j) => { mem[k] = { n, r: j ? '' : 'cap' }; }); teams[id] = { name: pname(five[0][1]) + ' 팀', seed: i * 2 + (sd === 'a' ? 1 : 2), mem }; ids.push(id); fav[id] = [CH[(r * 7 + i * 3) % CH.length], CH[(r * 7 + i * 3 + 1) % CH.length], CH[(r * 7 + i * 3 + 2) % CH.length], CH[(r * 7 + i * 3 + 3) % CH.length], CH[(r * 7 + i * 3 + 4) % CH.length]]; }
           ihM[`r${r}m${i}`] = Object.assign({ r, i, a: `r${r}m${i}a`, b: `r${r}m${i}b` }, r === 2 ? { fix: 2 } : { bo: 1 }); } }
     }
-    const now = Date.now(), fmt = kind === 'rr' ? 'rr' : kind === 'ih' ? 'ih' : 'se';
+    if (kind === 'sc') {   // 🥊 예시 스크림 = 네 팀 · 경기마다 명단 사본(src = 원래 팀)
+      const base = ids.slice(0, 4).map(id => [id, teams[id]]), day = new Date(); for (const k of Object.keys(teams)) delete teams[k]; ids.length = 0; ihM = {}; day.setHours(20, 0, 0, 0);
+      [[0, 1, -1, 0], [2, 3, -1, 2], [0, 2, 1, 0], [1, 3, 1, 2], [0, 3, null, 0]].forEach(([x, y, d, h], i) => { const id = `r1m${i}`; [['a', x], ['b', y]].forEach(([sd, q]) => { teams[id + sd] = Object.assign({}, base[q][1], { src: base[q][0], hue: [10, 48, 188, 280][q] }); ids.push(id + sd); fav[id + sd] = fav[base[q][0]]; }); ihM[id] = Object.assign({ r: 1, i, a: id + 'a', b: id + 'b', bo: i === 4 ? 1 : 3 }, d == null ? {} : { when: +day + d * 864e5 + h * 3600e3 }); });
+    }
+    const now = Date.now(), fmt = kind === 'rr' ? 'rr' : kind === 'ih' || kind === 'sc' ? 'ih' : 'se';
     const T = { fearless: kind === '8' ? 'hard' : null, name: kind === 'rr' ? '큐 겨울 리그' : kind === '16' ? '큐 멸망전 시즌 1' : '가을 멸망전', fmt, bo: kind === 'rr' ? 1 : (kind === '16' ? 1 : 3), boF: kind === 'rr' ? undefined : (kind === '16' ? 3 : 5), st: 'live', at: now, teams };
     T.matches = fmt === 'ih' ? ihM : fmt === 'rr' ? TT.makeRR(ids, T.bo) : TT.makeSE(ids, T.bo, T.boF);
     if (fmt === 'ih') { T.name = '큐 금요 내전'; T.bo = 1; delete T.boF; }
+    if (kind === 'sc') { T.name = '제1회 큐컵 스크림'; T.scrim = 'demo'; }
     T.res = {}; let k = 0, t0 = now - 3 * 3600e3;
     const LBL = [['트리플킬', ['체력 18%']], ['더블킬', ['에이스']], ['쿼드라킬', ['딜량 1위']], ['펜타킬', ['체력 9%', '에이스']], ['더블킬', ['바론 한타']]];
     const mkRec = (mid, w, l, gid) => {
@@ -710,7 +725,8 @@
       S.recs[gid] = { r: { draft, series: { a: bl, b: rd }, stats, winner: mm.a === w ? 'teamA' : 'teamB', gameTime: ri(1080, 1860), mvp: top.summonerName, potg: { name: star.summonerName, championId: star.championId, label: L[0], tags: L[1], hero: ri(0, 2) ? { name: hp.summonerName, championId: hp.championId, label: HK[0], tags: HK[1] } : null } }, at: now };
     };
     const play = (mid, wins) => { T.res[mid] = {}; wins.forEach(w => { const gid = 'g' + (k++); T.res[mid][gid] = { w, at: t0 += 600e3, day: '2026-12-01', n: 1 }; }); };
-    if (fmt === 'ih') { play('r1m0', ['r1m0a']); play('r1m1', ['r1m1b']); play('r2m0', ['r2m0a', 'r2m0b']); play('r2m1', ['r2m1b']); }
+    if (kind === 'sc') { play('r1m0', ['r1m0a', 'r1m0b', 'r1m0a']); play('r1m1', ['r1m1b', 'r1m1b']); }
+    else if (fmt === 'ih') { play('r1m0', ['r1m0a']); play('r1m1', ['r1m1b']); play('r2m0', ['r2m0a', 'r2m0b']); play('r2m1', ['r2m1b']); }
     else if (fmt === 'rr') {
       const order = Object.keys(T.matches).sort((a, b) => T.matches[a].r - T.matches[b].r || T.matches[a].i - T.matches[b].i);
       order.slice(0, 10).forEach((mid, i) => { const m = T.matches[mid]; play(mid, [(i % 3 === 0) ? m.b : m.a]); });
@@ -730,9 +746,9 @@
     }
     const R0 = TT.resolve(T);   // 판마다 기록(진 팀 = 그 경기 상대)
     for (const m of Object.values(R0.matches)) for (const g of m.games) mkRec(m.id, g.w, g.w === m.a ? m.b : m.a, g.gid);
-    { const nx = Object.values(TT.resolve(T).matches).filter(m => m.state !== 'done' && m.state !== 'live' && m.how !== 'bye'); nx.forEach((m, i) => { T.matches[m.id].when = now + (i + 1) * 75 * 60e3 + 20 * 60e3; }); }
+    if (kind !== 'sc') { const nx = Object.values(TT.resolve(T).matches).filter(m => m.state !== 'done' && m.state !== 'live' && m.how !== 'bye'); nx.forEach((m, i) => { T.matches[m.id].when = now + (i + 1) * 75 * 60e3 + 20 * 60e3; }); }
     const D = { demo1: T };
-    if (kind !== 'rr' && kind !== 'ih') {
+    if (kind !== 'rr' && kind !== 'ih' && kind !== 'sc') {
       const P = Object.assign(JSON.parse(JSON.stringify(T)), { name: '여름 멸망전', st: 'done', at: now - 90 * 86400e3 }); P.matches = TT.makeSE(ids.slice(0, 4), 1, 3); P.res = {};
       TT.resolve(P).byRound[0].matches.forEach(m => { P.res[m.id] = { a: { w: m.a, at: now - 90 * 86400e3 } }; });
       const f = TT.resolve(P).byRound[1].matches[0]; P.res[f.id] = { x: { w: f.a, at: now - 89 * 86400e3 }, y: { w: f.b, at: now - 89 * 86400e3 + 1 }, z: { w: f.a, at: now - 89 * 86400e3 + 2 } };
