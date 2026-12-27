@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>큐컵 대회 자료 주소 안내</title>
+<title>큐 사이트 자료 주소 안내</title>
 <style>
 :root { --bg:#0b0d10; --panel:#12161a; --ink:#e9eef1; --dim:#9aa6ad; --rule:#232a30; --ac:#2ee6c8; }
 * { box-sizing:border-box; }
@@ -24,8 +24,8 @@ td:first-child { min-width:176px; }
 </head>
 <body>
 <main>
-<h1>큐컵 대회 자료 주소 안내</h1>
-<p>아래 주소를 읽으면 큐컵의 팀, 대진, 점수, 일정, 경기 기록이 JSON으로 나옵니다. 화면 디자인은 큐 사이트에서 자유롭게 만드시면 됩니다.</p>
+<h1>큐 사이트 자료 주소 안내</h1>
+<p>아래 주소를 읽으면 큐컵의 팀, 대진, 점수, 일정, 경기 기록과 평소 내전의 월별 순위, 개인 전적이 JSON으로 나옵니다. 화면 디자인은 큐 사이트에서 자유롭게 만드시면 됩니다.</p>
 <p class="dim">읽기 전용이며 열쇠나 가입이 필요 없습니다. 브라우저에서 바로 읽을 수 있습니다(CORS 허용).</p>
 
 <h2>먼저 해 보기</h2>
@@ -33,6 +33,7 @@ td:first-child { min-width:176px; }
 <ul>
 <li><a href="/api/queue/tournaments/sample">예시 대회 열기</a></li>
 <li><a href="/api/queue/tournaments/sample/matches/r1m0">예시 경기 기록 열기</a></li>
+<li><a href="/api/queue/ranking/sample">예시 내전 순위 열기</a></li>
 </ul>
 <pre><code>const API = 'https://todaynaejeon.pages.dev/api/queue';
 
@@ -41,7 +42,7 @@ for (const round of cup.rounds)
   for (const m of round.matches)
     console.log(round.name, m.a?.name, m.scoreA, ':', m.scoreB, m.b?.name);</code></pre>
 
-<h2>주소 세 가지</h2>
+<h2>대회 주소</h2>
 <div class="tb"><table>
 <tr><th>주소</th><th>내용</th></tr>
 <tr><td><code>/tournaments</code></td><td>대회 목록. 새로 만든 대회부터이며, 최근 12개 가운데 공개된 것만 나옵니다.</td></tr>
@@ -80,13 +81,39 @@ for (const round of cup.rounds)
 <li>챔피언 그림은 <code>championId</code>로 라이엇 Data Dragon에서 찾을 수 있습니다.</li>
 </ul>
 
+<h2>내전 순위와 개인 전적</h2>
+<p>평소 내전의 월별 자료입니다. 기록 공개(투데이 매치 앱과 큐 사이트)에 동의한 사람만 나오며, 대회 경기는 들어 있지 않습니다.</p>
+<div class="tb"><table>
+<tr><th>주소</th><th>내용</th></tr>
+<tr><td><code>/ranking</code></td><td>이번 달 순위</td></tr>
+<tr><td><code>/ranking/2026-11</code></td><td>그달 순위. 고를 수 있는 달은 <code>months</code>에 있습니다.</td></tr>
+<tr><td><code>/players/{id}</code></td><td>한 사람의 이번 달 전적. <code>id</code>는 순위 자료에 있습니다. 뒤에 <code>/2026-11</code>처럼 달을 붙일 수 있습니다.</td></tr>
+<tr><td><code>/ranking/sample</code></td><td>화면을 만들 때 쓰는 가짜 순위. 개인 전적은 <code>/players/sample/{id}</code></td></tr>
+</table></div>
+<p>앞에 <code>https://todaynaejeon.pages.dev/api/queue</code>를 붙입니다.</p>
+<div class="tb"><table>
+<tr><th>이름</th><th>뜻</th></tr>
+<tr><td><code>rift</code>, <code>mayhem</code></td><td>협곡 내전, 아수라장 내전. 순위에서는 목록이고, 개인 전적에서는 한 사람의 합계(그달에 안 했으면 <code>null</code>)</td></tr>
+<tr><td><code>rank</code></td><td>이긴 판, 승률, MVP 횟수 차례로 매긴 순서. 동의한 사람끼리의 순서입니다.</td></tr>
+<tr><td><code>games</code>, <code>wins</code>, <code>losses</code>, <code>winRate</code></td><td>판 수, 승, 패, 승률(%)</td></tr>
+<tr><td><code>kills</code>, <code>deaths</code>, <code>assists</code>, <code>damage</code></td><td>한 판 평균</td></tr>
+<tr><td><code>kda</code>, <code>mvp</code></td><td>KDA, MVP로 뽑힌 횟수</td></tr>
+<tr><td><code>champions[]</code></td><td>많이 고른 챔피언. 순위에는 3개, 개인 전적에는 10개까지</td></tr>
+<tr><td><code>recent[]</code></td><td>개인 전적에만 있습니다. 최근 20판의 챔피언, 승패, KDA, 피해량. 이때 숫자는 그 판의 값입니다.</td></tr>
+</table></div>
+<ul>
+<li>동의한 사람이 없거나 그달에 내전이 없으면 목록이 비어 있습니다. 「아직 공개된 기록이 없습니다」처럼 보여 주세요.</li>
+<li>동의를 철회한 사람의 주소는 404가 됩니다.</li>
+</ul>
+
 <h2>새로고침 간격</h2>
-<p>진행 중인 대회는 20초, 목록은 1분, 끝난 대회는 5분마다 새 내용으로 바뀝니다. 진행 중인 화면은 30초 간격으로 읽으면 충분합니다.</p>
+<p>진행 중인 대회는 20초, 목록은 1분, 끝난 대회와 내전 순위·개인 전적은 5분마다 새 내용으로 바뀝니다. 진행 중인 화면은 30초 간격으로 읽으면 충분합니다.</p>
 <p>없는 대회나 비공개 대회는 404, 잠시 읽을 수 없을 때는 503이 나옵니다. 503이면 마지막으로 받은 내용을 그대로 두고 잠시 뒤 다시 읽어 주세요.</p>
 
 <h2>지켜 주세요</h2>
 <ul>
-<li>선수 이름과 기록은 대회 화면을 보여 주는 데만 써 주세요. 따로 모아 두거나 다른 곳에 넘기지 말아 주세요.</li>
+<li>선수 이름과 기록은 큐 사이트의 대회·내전 화면을 보여 주는 데만 써 주세요. 따로 모아 두거나 다른 곳에 넘기지 말아 주세요.</li>
+<li>내전 순위와 개인 전적은 큐 서버에 저장하지 말고 그때그때 읽어 주세요. 철회한 사람의 기록이 바로 사라져야 합니다.</li>
 <li>대회가 지워지거나 비공개로 바뀌면 큐 사이트에서도 보이지 않게 해 주세요. 주소를 그때그때 읽으면 저절로 맞춰집니다.</li>
 <li>대회 화면에 이 문구를 넣어 주세요: 「큐컵은 커뮤니티가 여는 대회이며 Riot Games의 공식 대회가 아닙니다.」</li>
 </ul>
