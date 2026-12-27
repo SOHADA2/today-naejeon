@@ -81,7 +81,7 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
       <li>내전 기록 서비스: 경기 결과 기록, 투표, 순위, 내전 등급, 프로필, 대회 대진</li>
       <li>팀 구성 지원: 팀 밸런스 계산, 대회 팀 구성 및 대회 점수 산정, 대회 팀장의 선수 지명 정보(케미태그), 협곡 내전 챔피언 선택 중 상대 팀 정보 안내</li>
       <li>하이라이트 서비스: 하이라이트 장면 선정, 영상 생성 및 공유</li>
-      <li>디스코드 연동(선택): 음성 채널 이동, 디스코드 서버 안내, 디스코드 상태 표시</li>
+      <li>디스코드 연동(선택): 음성 채널 이동, 디스코드 서버 안내, 디스코드 상태 표시, 방장이 올리는 구인 글</li>
       <li>서비스 운영 및 이용 질서 유지: 동시 접속 인원 관리, 신고 처리, 이용 제한, 부정 이용 방지</li>
       <li>클랜(선택 · 2026-12-21부터): 클랜 만들기·초대, 클랜전 판정과 클랜 점수·순위</li>
       <li>활동 기록(2026-12-14부터): 출석 표시, 서버 관리자의 회원 활동 확인, 시즌 기록 보관(명예의 전당 등 지난 시즌 기록)</li>
@@ -132,7 +132,7 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
           <tr><td>Google LLC (Firebase)</td><td>서비스 데이터베이스 운영 및 데이터 보관, 회원 로그인 처리</td></tr>
           <tr><td>Cloudflare, Inc.</td><td>하이라이트 영상 전달, 라이엇 게임즈 계정 확인, 디스코드 음성 채널 이동 요청 전달, 초대장·서버 소개 페이지 제공</td></tr>
           <tr><td>GitHub, Inc.</td><td>하이라이트 영상 보관(3일 · 대회 경기 영상 1년), 프로그램 설치 파일 및 홈페이지 배포</td></tr>
-          <tr><td>Discord Inc.</td><td>디스코드 연동을 켠 회원의 음성 채널 이동</td></tr>
+          <tr><td>Discord Inc.</td><td>디스코드 연동을 켠 회원의 음성 채널 이동, 방장이 직접 올린 구인 글(방 이름·인원·방장의 디스코드 계정 표시) 게시</td></tr>
         </tbody>
       </table>
     </div>
@@ -146,7 +146,7 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
           <tr><td>Google LLC<br><a href="https://policies.google.com/privacy" rel="noopener">개인정보 문의</a></td><td>싱가포르(데이터베이스), 미국(로그인)</td><td>제2조 ①의 서버 저장 항목 전부</td><td>데이터 보관 및 로그인 · 제2조의 보유 기간</td></tr>
           <tr><td>Cloudflare, Inc.<br><a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">개인정보 문의</a></td><td>미국 등 Cloudflare 데이터센터 소재 국가</td><td>하이라이트 영상, 라이엇 게임즈 로그인 증표, 디스코드 사용자 번호, 접속 IP 주소</td><td>전달 및 확인 · 처리 후 저장하지 않음</td></tr>
           <tr><td>GitHub, Inc.<br><a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">개인정보 문의</a></td><td>미국</td><td>하이라이트 영상</td><td>영상 보관 · 3일(대회 경기 영상 1년)</td></tr>
-          <tr><td>Discord Inc.<br><a href="https://discord.com/privacy" rel="noopener">개인정보 문의</a></td><td>미국</td><td>디스코드 사용자 번호</td><td>음성 채널 이동 · 이동 요청 처리 시까지</td></tr>
+          <tr><td>Discord Inc.<br><a href="https://discord.com/privacy" rel="noopener">개인정보 문의</a></td><td>미국</td><td>디스코드 사용자 번호, 구인 글의 방 이름과 인원</td><td>음성 채널 이동 · 이동 요청 처리 시까지<br>구인 글 게시 · 방장이 글을 내리거나 방이 닫힐 때까지(남은 글은 하루 안에 정리)</td></tr>
         </tbody>
       </table>
     </div>
@@ -228,6 +228,7 @@ td { word-break:keep-all; overflow-wrap:anywhere; }
     <details class="hist">
       <summary>이전 변경 내역</summary>
       <ul>
+        <li>2026-12-27 (v0.1.561) — 방장이 직접 올리는 디스코드 구인 글(방 이름·인원·방장의 디스코드 계정 표시) 추가(처리 목적 · 위탁 · 국외 이전)</li>
         <li>2026-12-27 (v0.1.559) — 기록 공개 동의의 공개 범위에 큐 커뮤니티 사이트 추가(제7조 · 바뀐 내용에 동의한 회원만)</li>
         <li>2026-12-27 (v0.1.559) — 내전 진행 기록(1분마다 골드·레벨·위치, 킬·건물·오브젝트) 추가</li>
         <li>2026-12-27 — 대회 정보를 큐 커뮤니티 사이트 등에서도 볼 수 있도록 대회 자료 주소 추가(제7조 · 공개되는 정보는 대회 페이지에 공개되는 범위와 같음)</li>
