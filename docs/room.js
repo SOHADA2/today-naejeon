@@ -2,7 +2,7 @@
 //   앱 열기 = today-naejeon://room?id=방 → 앱 main.js roomFromLink(롤 로그인 전이면 앱이 기억했다가 들어감 · 비밀번호·동의도 앱이 물어봄)
 //   ⚠️ n = 방에 있는 사람(관전 포함) → 정원이 찼어도 막지 않음(앱이 관전으로 넣음) · 저절로 열기만 안 함
 (() => {
-  const VER = 2, $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), G = { sr: ['협곡 내전', 10], mayhem: ['아수라장 내전', 10], n2400: ['아수라장', 5], n450: ['칼바람 나락', 5], n440: ['자유 랭크', 5] };
+  const VER = 3, $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), G = { sr: ['협곡 내전', 10], mayhem: ['아수라장 내전', 10], n2400: ['아수라장', 5], n450: ['칼바람 나락', 5], n440: ['자유 랭크', 5] };
   const id = ((/\/r\/([\w-]{1,40})\/?$/.exec(location.pathname) || [])[1] || Q.get('id') || '').replace(/[^\w-]/g, ''), k = G[Q.get('g')] ? Q.get('g') : 'mayhem', [game, cap] = G[k], pc = !window.TN_DEV.mobile && window.TN_DEV.win;
   const t0 = Date.now(), LOOK = 10 * 60e3; let shown = '', auto = false, over = false, said = 0;
   const pic = n => { const u = `img/rc/${k}-${n}.jpg?v=${VER}`; if (shown === u) return; shown = u; $('pic').hidden = false; $('pic').src = u; $('bg').style.backgroundImage = `url("${u}")`; };
