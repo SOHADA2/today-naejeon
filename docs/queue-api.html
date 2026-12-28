@@ -34,6 +34,7 @@ td:first-child { min-width:176px; }
 <li>대회 방식별 예시: <a href="/api/queue/tournaments/sample">토너먼트</a> · <a href="/api/queue/tournaments/sample-league">풀리그</a> · <a href="/api/queue/tournaments/sample-inhouse">운영 내전</a> · <a href="/api/queue/tournaments/sample-scrim">스크림</a></li>
 <li><a href="/api/queue/tournaments/sample/matches/r1m0">예시 경기 기록 열기</a></li>
 <li><a href="/api/queue/ranking/sample">예시 내전 순위 열기</a></li>
+<li><a href="/api/queue/champions/sample">예시 협곡 챔피언 통계 열기</a></li>
 </ul>
 <pre><code>const API = 'https://todaynaejeon.pages.dev/api/queue';
 
@@ -129,8 +130,34 @@ for (const round of cup.rounds)
 <li>동의를 철회한 사람의 주소는 404가 됩니다.</li>
 </ul>
 
+<h2>협곡 라인별 챔피언 통계</h2>
+<p>협곡 5 대 5 경기의 라인별 픽률·승률과 밴률입니다. 평소 내전과 공개된 대회 경기를 합친 숫자이며, 누가 골랐는지는 들어 있지 않습니다.</p>
+<div class="tb"><table>
+<tr><th>주소</th><th>내용</th></tr>
+<tr><td><code>/champions</code></td><td>오늘까지 최근 30일</td></tr>
+<tr><td><code>/champions/2026-12</code></td><td>그달 통계. 고를 수 있는 달은 <code>months</code>에 있습니다.</td></tr>
+<tr><td><code>/champions/sample</code></td><td>화면을 만들 때 쓰는 가짜 통계(60판)</td></tr>
+</table></div>
+<div class="tb"><table>
+<tr><th>이름</th><th>뜻</th></tr>
+<tr><td><code>matches</code>, <code>enough</code></td><td>모인 판 수, 통계를 보여 줄 만큼 모였는지. <code>minMatches</code>(10판)보다 적으면 <code>enough</code>가 <code>false</code>이고 목록이 비어 있습니다.</td></tr>
+<tr><td><code>lanes</code></td><td><code>top</code>, <code>jungle</code>, <code>mid</code>, <code>bottom</code>, <code>support</code>. 라인마다 픽률이 높은 차례로 20개까지</td></tr>
+<tr><td><code>games</code>, <code>wins</code>, <code>losses</code>, <code>winRate</code></td><td>그 라인에서 고른 판 수, 승, 패, 승률(%)</td></tr>
+<tr><td><code>pickRate</code></td><td>전체 판 가운데 그 챔피언이 그 라인에 나온 비율(%)</td></tr>
+<tr><td><code>pickRateDiff</code></td><td>「떠오르는 픽」에 쓰는 값. 최근 15일 픽률에서 그 앞 15일 픽률을 뺀 차이(%포인트). 어느 한쪽이 10판보다 적거나 월별 통계이면 <code>null</code></td></tr>
+<tr><td><code>banRate</code>, <code>bans[]</code></td><td>밴된 판의 비율(%), 많이 밴된 챔피언 20개까지. 밴 기록이 있는 판(<code>banMatches</code>)만 세며 10판보다 적으면 <code>null</code>과 빈 목록. 밴은 라인을 알 수 없어 챔피언 전체 값입니다.</td></tr>
+<tr><td><code>partial</code></td><td><code>true</code>이면 아직 덜 모은 숫자입니다. 1분 뒤에 다시 읽으면 채워집니다.</td></tr>
+</table></div>
+<ul>
+<li>판이 적을 때는 한두 판으로 승률이 크게 바뀝니다. 승률 옆에 판 수를 같이 보여 주세요.</li>
+<li><code>enough</code>가 <code>false</code>이면 「통계를 모으는 중입니다」처럼 보여 주세요.</li>
+</ul>
+
+<h2>앱 다운로드 주소</h2>
+<p><code>https://todaynaejeon.pages.dev/dl</code>을 버튼에 바로 연결하면 됩니다. 누르면 늘 최신 설치 파일이 내려받아지며, 버전이 바뀌어도 주소는 그대로입니다. 윈도우용입니다.</p>
+
 <h2>새로고침 간격</h2>
-<p>진행 중인 대회는 20초, 목록은 1분, 끝난 대회와 내전 순위·개인 전적은 5분마다 새 내용으로 바뀝니다. 진행 중인 화면은 30초 간격으로 읽으면 충분합니다.</p>
+<p>진행 중인 대회는 20초, 목록은 1분, 끝난 대회와 내전 순위·개인 전적은 5분, 챔피언 통계는 10분마다 새 내용으로 바뀝니다. 진행 중인 화면은 30초 간격으로 읽으면 충분합니다.</p>
 <p>없는 대회나 비공개 대회는 404, 잠시 읽을 수 없을 때는 503이 나옵니다. 503이면 마지막으로 받은 내용을 그대로 두고 잠시 뒤 다시 읽어 주세요.</p>
 
 <h2>지켜 주세요</h2>
