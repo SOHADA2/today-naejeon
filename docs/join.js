@@ -116,7 +116,7 @@
   }
   function demo() {   // 🎬 시연 = 서버 읽기 없이 큐 초대장(7일) 그대로 그림
     look('queue', '큐'); qTone(); document.body.classList.remove('pre');
-    document.title = '큐 서버 초대장(시연) · 투데이 매치'; $('title').innerHTML = '<b>큐</b> 서버에 초대되었습니다';
+    document.title = '큐 서버 초대장(시연) · 큐매치'; $('title').innerHTML = '<b>큐</b> 서버에 초대되었습니다';
     $('period').innerHTML = `${dLabel(7)}<small>롤에 로그인해 코드가 계정에 묶인 때부터</small>`;
     $('code').innerHTML = [...fmt(code)].map((ch, i) => `<span style="--i:${i}">${esc(ch)}</span>`).join('');
     $('ok').hidden = false; document.body.classList.add('tk-on');
@@ -188,7 +188,7 @@
       const db = window.tnCdb(info);
       const tok = db ? await anon(db.key) : btok;
       pass = await get(db ? db.url : BASE.db, tok, `today/c/${id}/passes/${code}`);
-      document.title = `${name} 서버 초대장 · 투데이 매치`;
+      document.title = `${name} 서버 초대장 · 큐매치`;
       $('title').innerHTML = `<b>${esc(name)}</b> 서버에 초대되었습니다`;
       if (!pass || typeof pass.d !== 'number' || pass.u) $('title').innerHTML = `<b>${esc(name)}</b> 서버 초대장`;
       if (!pass || typeof pass.d !== 'number') { state('사라진 초대장입니다', '운영진이 이 입장 코드를 지웠습니다. 새 초대장을 받아 주세요.', true, 'wonder'); return; }
@@ -198,8 +198,8 @@
       $('ok').hidden = false; document.body.classList.add('tk-on');   // 🎟️ 떼는 칸·구멍·움직임
       if (MOBILE || !WIN) {   // 📱 휴대폰·태블릿 = 앱을 못 엶 → PC에서 열라는 안내 + 링크 복사 · 맥 등 = Windows 전용
         $('btns').hidden = true; $('pc-only').hidden = false; $('help').hidden = true;   // 설치 안내 = PC에서만
-        $('hint').textContent = 'PC에서 이 링크를 열고 「투데이 매치 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
-        if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '투데이 매치는 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
+        $('hint').textContent = 'PC에서 이 링크를 열고 「큐매치 열기」를 누르면 됩니다 · 입장 코드는 PC 앱에 직접 넣어도 됩니다';
+        if (!MOBILE) { $('pc-t').textContent = 'Windows PC에서 열어 주세요'; $('pc-d').textContent = '큐매치는 Windows용 앱입니다 · 롤을 하는 Windows PC에서 이 링크를 열어 주세요'; }
       }
       { const url = db ? db.url : BASE.db, P = `today/c/${id}/passes/${code}/sv`;   // 🧩 팀 플레이 유형 = 이 코드에 붙임(마쳐야 다음으로)
         ttCard({ init: pass.sv, key: 'tn-tt-' + code, async save(v) {
@@ -231,7 +231,7 @@
     e.preventDefault(); copy();
     let left = false; const onBlur = () => { left = true; }; window.addEventListener('blur', onBlur, { once: true });
     location.href = `today-naejeon://join?c=${code}`;
-    const h = $('hint'); h.className = 'hint ok'; h.textContent = '투데이 매치를 여는 중입니다 · 브라우저가 물으면 「열기」를 눌러 주세요';
+    const h = $('hint'); h.className = 'hint ok'; h.textContent = '큐매치를 여는 중입니다 · 브라우저가 물으면 「열기」를 눌러 주세요';
     setTimeout(() => { if (!left && document.hasFocus()) { h.className = 'hint'; h.textContent = '앱이 열리지 않으면 아직 설치되지 않은 것입니다 · 「설치하기」로 설치한 뒤 다시 눌러 주세요 (코드는 복사해 두었습니다)'; } }, 2200);
   };
   window.tnDlLinks([$('dl'), ...document.querySelectorAll('.help .js-dl')]);   // 최신 설치 파일

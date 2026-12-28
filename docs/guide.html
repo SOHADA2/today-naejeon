@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>큐매치 사용 안내</title>
+<meta name="description" content="큐매치를 내려받아 설치하고, 방을 만들고, 팀을 나누고, 기록을 보는 방법을 순서대로 안내합니다.">
+<meta property="og:title" content="큐매치 사용 안내">
+<meta property="og:description" content="다운로드부터 첫 내전, 기록 보기까지 순서대로 안내합니다.">
+<meta name="theme-color" content="#0a0e12">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root { --bg:#0a0e12; --bg-2:#10171d; --rule:#222c35; --ink:#ece6da; --ink-2:#b4aea1; --gold:#d6b36a; --t1:#4aa8ff; --t2:#ff5a6e;
+  --sans:'Pretendard Variable','Pretendard','Malgun Gothic',system-ui,sans-serif; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html { background:var(--bg); -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
+body { background:var(--bg); color:var(--ink); font:16px/1.7 var(--sans); letter-spacing:-.012em; word-break:keep-all; overflow-wrap:break-word; }
+img { display:block; width:100%; height:auto; }
+a { color:var(--gold); text-underline-offset:3px; }
+b { font-weight:700; color:#fff8ea; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.wrap { max-width:1040px; margin:0 auto; padding:0 clamp(20px,5vw,48px); }
+
+.cover { padding:clamp(48px,9vw,104px) 0 clamp(36px,5vw,60px); }
+.cover .logo { width:52px; }
+.cover h1 { font-size:clamp(38px,7vw,68px); line-height:1.12; letter-spacing:-.045em; font-weight:800; margin:22px 0 16px; }
+.cover p { font-size:clamp(17px,2vw,20px); line-height:1.65; color:var(--ink-2); max-width:34em; }
+.need { margin-top:36px; display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--gold); }
+.need div { padding:16px 20px 16px 0; border-bottom:1px solid var(--rule); }
+.need b { display:block; font-size:17px; }
+.need span { color:var(--ink-2); font-size:14.5px; line-height:1.55; display:block; }
+.toc { margin-top:36px; display:grid; grid-template-columns:repeat(2,1fr); column-gap:40px; list-style:none; }
+.toc a { display:flex; gap:14px; padding:9px 0; border-bottom:1px solid var(--rule); color:var(--ink); text-decoration:none; }
+.toc a:hover { color:var(--gold); }
+.toc i { font-style:normal; font-weight:700; color:var(--gold); width:1.6em; font-feature-settings:'tnum'; }
+
+section { padding:clamp(44px,6vw,76px) 0 0; }
+h2 { font-size:clamp(25px,3.6vw,36px); line-height:1.25; letter-spacing:-.035em; font-weight:800; display:flex; gap:.55em; }
+h2 i { font-style:normal; color:var(--gold); font-feature-settings:'tnum'; }
+.lead { color:var(--ink-2); font-size:17px; margin:10px 0 26px; max-width:44em; }
+h3 { font-size:19px; line-height:1.4; letter-spacing:-.02em; font-weight:700; margin:0 0 10px; }
+.row { display:grid; grid-template-columns:minmax(0,300px) minmax(0,1fr); gap:clamp(24px,4vw,44px); align-items:start; margin-bottom:36px; }
+.row.half { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.row.wide { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+.row:last-child { margin-bottom:0; }
+.tx > * + h3 { margin-top:26px; }
+p + p { margin-top:10px; }
+ol.st { list-style:none; counter-reset:s; }
+ol.st > li { counter-increment:s; position:relative; padding:0 0 14px 38px; }
+ol.st > li::before { content:counter(s); position:absolute; left:0; top:2px; width:24px; height:24px; font-size:14px; line-height:24px; text-align:center; font-weight:800; background:var(--gold); color:#14100a; }
+ul.li { list-style:none; }
+ul.li > li { position:relative; padding:0 0 9px 16px; }
+ul.li > li::before { content:''; position:absolute; left:0; top:.78em; width:6px; height:2px; background:var(--gold); }
+.sub { color:var(--ink-2); font-size:15px; }
+figure { position:relative; }
+.sh { position:relative; border:1px solid var(--rule); }
+.rg { position:absolute; border:2px solid var(--gold); box-shadow:0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.35); }
+.rg::before { content:attr(data-n); position:absolute; left:-24px; top:-2px; width:24px; height:24px; font-size:14px; line-height:24px; text-align:center; font-weight:800; background:var(--gold); color:#14100a; }
+/* 번호가 붙는 쪽 = 왼쪽(기본)·오른쪽 r·위 t·아래 b · no = 번호 없음 */
+.rg.r::before { left:auto; right:-24px; } .rg.t::before { left:-2px; top:-24px; } .rg.b::before { left:-2px; top:100%; } .rg.no::before { display:none; }
+figcaption { color:var(--ink-2); font-size:14px; line-height:1.55; margin-top:9px; }
+.note { background:var(--bg-2); padding:16px 20px; margin-top:20px; }
+.note b { color:var(--gold); }
+.dl { display:inline-block; background:var(--gold); color:#14100a; font-weight:800; font-size:18px; padding:13px 24px; text-decoration:none; margin:4px 0 6px; }
+.scr { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:15.5px; line-height:1.6; }
+th { text-align:left; font-weight:600; color:var(--ink-2); font-size:14px; padding:0 16px 8px 0; border-bottom:2px solid var(--gold); }
+td { padding:12px 16px 12px 0; border-bottom:1px solid var(--rule); vertical-align:top; }
+td:first-child { white-space:nowrap; font-weight:700; color:#fff8ea; }
+kbd { font:600 14px var(--sans); border:1px solid #3b4752; border-bottom-width:2px; padding:1px 8px; background:#161e25; white-space:nowrap; }
+/* 앱 두 창이 롤 옆에 붙는 모습 */
+.dock { display:grid; grid-template-columns:1fr 2.3fr 1fr; align-items:stretch; border:1px solid var(--rule); background:#05080b; }
+.dock .mid { display:grid; place-content:center; text-align:center; color:var(--ink-2); background:#121a21; font-size:15px; line-height:1.5; padding:10px; }
+.dock .mid b { display:block; font-size:18px; }
+/* 설치 때 보이는 창(예시 그림) */
+.win { border:1px solid #3a4650; color:#fff; font-size:14px; line-height:1.6; }
+.ss { background:#0a5fb4; padding:20px 22px; }
+.ss strong { display:block; font-size:21px; font-weight:400; margin-bottom:8px; }
+.ss u { display:inline-block; margin:8px 0 18px; }
+.ss .bt { display:flex; justify-content:flex-end; gap:8px; }
+.ss .bt span { padding:6px 20px; border:2px solid #fff; }
+.mk { position:relative; outline:2px solid var(--gold); outline-offset:3px; }
+.mk::before { content:attr(data-n); position:absolute; left:-15px; top:-15px; width:22px; height:22px; font-size:13px; line-height:22px; text-align:center; font-weight:800; background:var(--gold); color:#14100a; }
+.sac { background:#22262a; padding:18px 22px; }
+.sac strong { display:block; font-size:16px; margin-bottom:6px; }
+.sac .bt { text-align:right; margin-top:14px; } .sac .bt span { display:inline-block; padding:5px 28px; background:#3a4045; }
+.qa > div { padding:15px 0; border-bottom:1px solid var(--rule); }
+.qa h3 { font-size:17px; margin-bottom:4px; }
+.qa p { color:var(--ink-2); font-size:15.5px; }
+footer { margin-top:64px; padding:24px 0 56px; border-top:1px solid var(--rule); color:var(--ink-2); font-size:13.5px; line-height:1.65; }
+footer p + p { margin-top:8px; }
+@media (max-width:760px) {
+  .row, .row.half, .row.wide, .need, .toc { grid-template-columns:minmax(0,1fr); }
+  .row > figure { max-width:400px; }
+  .row.wide > figure, .row.half > figure { max-width:none; }
+  .dock { grid-template-columns:1fr 1fr; } .dock .mid { grid-column:1/-1; grid-row:1; padding:22px 10px; }
+  td, td:first-child { white-space:normal; }
+  td:first-child { min-width:5.2em; }
+}
+@media print {
+  @page { size:210mm 297mm; margin:0; }
+  html, body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body { font-size:12.6px; line-height:1.62; }
+  .wrap { max-width:none; padding:0 15mm; }
+  .cover { padding:26mm 0 0; min-height:296mm; }
+  .cover h1 { font-size:54px; } .cover p { font-size:16px; } .cover .need { grid-template-columns:repeat(3,1fr); } .need b { font-size:14px; } .need span { font-size:12px; }
+  .toc { grid-template-columns:repeat(2,1fr); }
+  section { padding:14mm 0 12mm; box-decoration-break:clone; -webkit-box-decoration-break:clone; break-before:page; }
+  section.join { break-before:auto; padding-top:4mm; }
+  h2 { font-size:26px; } .lead { font-size:13.6px; margin:6px 0 18px; } h3 { font-size:15px; margin-bottom:7px; }
+  .row { grid-template-columns:64mm minmax(0,1fr); gap:9mm; margin-bottom:22px; }
+  .row.half { grid-template-columns:repeat(2,minmax(0,1fr)); } .row.wide { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+  .row, figure, .note, .qa > div, tr, ol.st > li, ul.li > li, h3 { break-inside:avoid; } h2, .lead, h3 { break-after:avoid; }
+  .sub, .qa p, table { font-size:12.2px; } th, figcaption { font-size:11.2px; } td { padding:8px 12px 8px 0; }
+  ol.st > li { padding:0 0 10px 31px; } ol.st > li::before, .rg::before { width:20px; height:20px; line-height:20px; font-size:12px; } .rg::before { left:-20px; } .rg.r::before { right:-20px; } .rg.t::before { top:-20px; }
+  ul.li > li { padding-bottom:6px; } .note { padding:11px 15px; margin-top:14px; } .qa > div { padding:10px 0; } .qa h3 { font-size:13.6px; }
+  .win { font-size:11.5px; } .ss strong { font-size:16px; } .sac strong { font-size:13px; } kbd { font-size:11.5px; } .dl { font-size:15px; padding:9px 18px; }
+  .dock { grid-template-columns:1fr 1.15fr 1fr; } .dock .mid { grid-column:auto; grid-row:auto; font-size:12px; } .dock .mid b { font-size:14px; }
+  footer { margin-top:18px; padding:14px 0 0; font-size:10.5px; }
+}
+</style>
+</head>
+<body>
+<header class="cover"><div class="wrap">
+  <img class="logo" src="img/mark.png" alt="">
+  <h1>큐매치<br>사용 안내</h1>
+  <p>리그 오브 레전드 내전을 방 만들기부터 결과 기록까지 한곳에서 진행하는 프로그램입니다. 처음 쓰는 분이 내려받아 첫 판을 마칠 때까지 순서대로 따라 할 수 있게 적었습니다.</p>
+  <div class="need">
+    <div><b>Windows 10 · 11</b><span>Mac에서는 쓸 수 없습니다</span></div>
+    <div><b>리그 오브 레전드</b><span>롤에 로그인한 계정으로 들어갑니다. 따로 가입하지 않습니다</span></div>
+    <div><b>PC용 디스코드</b><span>음성방 자동 이동에 필요합니다. 없어도 내전은 할 수 있습니다</span></div>
+  </div>
+  <ol class="toc">
+    <li><a href="#s1"><i>1</i>다운로드</a></li><li><a href="#s2"><i>2</i>설치</a></li>
+    <li><a href="#s3"><i>3</i>처음 켜기</a></li><li><a href="#s4"><i>4</i>방에 들어가기 · 만들기</a></li>
+    <li><a href="#s5"><i>5</i>사람 모으기와 디스코드</a></li><li><a href="#s6"><i>6</i>팀 나누기</a></li>
+    <li><a href="#s7"><i>7</i>게임 시작</a></li><li><a href="#s8"><i>8</i>게임이 끝나면</a></li>
+    <li><a href="#s9"><i>9</i>기록과 랭킹</a></li><li><a href="#s10"><i>10</i>일반 게임 같이 하기</a></li>
+    <li><a href="#s11"><i>11</i>편한 조작과 설정</a></li><li><a href="#s12"><i>12</i>자주 묻는 것</a></li>
+  </ol>
+</div></header>
+
+<main class="wrap">
+<section id="s1">
+  <h2><i>1</i>다운로드</h2>
+  <p class="lead">무료입니다. 아래 주소를 열면 설치 파일을 바로 받습니다.</p>
+  <a class="dl" href="https://todaynaejeon.pages.dev/dl">todaynaejeon.pages.dev/dl</a>
+  <ol class="st" style="margin-top:20px">
+    <li>주소를 열면 <b>today-naejeon-setup</b>으로 시작하는 파일이 내려받아집니다. 큐매치의 설치 파일이 맞습니다.</li>
+    <li>브라우저 오른쪽 위의 다운로드 목록에서 받은 파일을 누릅니다.</li>
+    <li>엣지에서 「일반적으로 다운로드되지 않습니다」가 뜨면 파일 옆 <b>「…」 → 「유지」</b>를 누릅니다.</li>
+  </ol>
+</section>
+
+<section id="s2" class="join">
+  <h2><i>2</i>설치</h2>
+  <p class="lead">파일을 열면 Windows가 먼저 한 번 막습니다. 개인이 만든 무료 프로그램이라 서명이 없어서 나오는 안내입니다. 어떤 창이 떴는지 보고 따라 하세요.</p>
+  <div class="row half">
+    <figure>
+      <div class="win ss"><strong>Windows의 PC 보호</strong>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다.<br><u class="mk" data-n="1">추가 정보</u><div class="bt"><span class="mk" data-n="2">실행</span><span>실행 안 함</span></div></div>
+      <figcaption>파란 창 예시</figcaption>
+    </figure>
+    <div class="tx">
+      <h3>파란 창이 떴다면</h3>
+      <ol class="st"><li>글 아래의 <b>「추가 정보」</b>를 누릅니다.</li><li>새로 나타난 <b>「실행」</b>을 누릅니다. 이 버튼은 「추가 정보」를 눌러야 보입니다.</li></ol>
+    </div>
+  </div>
+  <div class="row half">
+    <figure>
+      <div class="win sac"><strong>스마트 앱 컨트롤이 안전하지 않을 수 있는 앱을 차단했습니다</strong>today-naejeon-setup.exe<div class="bt"><span>확인</span></div></div>
+      <figcaption>「확인」만 있는 창 예시 (Windows 11)</figcaption>
+    </figure>
+    <div class="tx">
+      <h3>「확인」만 있는 창이 떴다면</h3>
+      <p>스마트 앱 컨트롤이 켜진 PC입니다. 이 기능을 끄지 않으면 큐매치를 설치하거나 실행할 수 없습니다.</p>
+      <ol class="st" style="margin-top:12px"><li>Windows 설정 → 개인 정보 및 보안 → Windows 보안 → 앱 및 브라우저 컨트롤 → <b>스마트 앱 컨트롤 설정</b>을 엽니다.</li><li><b>「끄기」</b>를 고르고, 물어보면 「예」를 누릅니다.</li><li>받아 둔 설치 파일을 다시 엽니다.</li></ol>
+      <p class="sub">바이러스 검사는 그대로 켜져 있습니다. 끄기 전에 알아 두세요. 최신 Windows 11(24H2·25H2의 2026년 4월 업데이트 이후)은 나중에 같은 화면에서 다시 켤 수 있지만, 그보다 오래된 Windows는 다시 설치해야 켤 수 있습니다.</p>
+    </div>
+  </div>
+  <h3>설치 화면</h3>
+  <p>「큐매치 설치」 창이 열리면 <b>「다음」</b>으로 넘기고, 끝나면 <b>「지금 큐매치 실행」</b>을 켠 채로 마칩니다. 설치 폴더는 바꾸지 않아도 됩니다.</p>
+</section>
+
+<section id="s3">
+  <h2><i>3</i>처음 켜기</h2>
+  <p class="lead">약관에 동의하고 롤에 로그인하면 준비가 끝납니다.</p>
+  <div class="row half">
+    <figure><div class="sh"><img src="img/guide/welcome.webp" width="880" height="620" loading="lazy" alt="환영 창"></div><figcaption>처음 켰을 때 나오는 환영 창</figcaption></figure>
+    <figure><div class="sh"><img src="img/guide/terms.webp" width="880" height="620" loading="lazy" alt="이용 약관"></div><figcaption>이용 약관. 만 14세 이상만 쓸 수 있습니다</figcaption></figure>
+  </div>
+  <ol class="st">
+    <li>환영 창에서 <b>「다음 · 이용 약관」</b>을 누르고, 약관을 읽은 뒤 동의에 체크하고 <b>「동의하고 시작하기」</b>를 누릅니다.</li>
+    <li>롤 클라이언트를 켜고 로그인합니다. 큐매치가 그 계정을 알아보고 저절로 들어갑니다. 비밀번호는 받지 않습니다.</li>
+    <li>롤 클라이언트 양옆에 큐매치 창이 하나씩 붙습니다. 처음이라면 버튼을 하나씩 눌러 보는 <b>사용법</b>이 한 번 나옵니다.</li>
+  </ol>
+  <figure style="margin-top:14px"><div class="dock"><div class="sh"><img src="img/guide/roomsfull.webp" width="804" height="1392" loading="lazy" alt="왼쪽 창"></div><div class="mid"><b>롤 클라이언트</b>가운데는 평소 쓰던<br>롤 화면 그대로입니다</div><div class="sh"><img src="img/guide/homefull.webp" width="800" height="1392" loading="lazy" alt="오른쪽 창"></div></div>
+  <figcaption>왼쪽 창에서 방에 들어가 내전을 진행하고, 오른쪽 창에서 기록과 랭킹을 봅니다</figcaption></figure>
+</section>
+
+<section id="s4">
+  <h2><i>4</i>방에 들어가기 · 만들기</h2>
+  <p class="lead">방은 왼쪽 창의 「방 목록」에 있습니다. 방을 만든 사람이 방장입니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/rooms.webp" width="804" height="580" loading="lazy" alt="방 목록"><span class="rg r" data-n="2" style="left:73.88%;top:36.9%;width:19.65%;height:8.97%"></span><span class="rg r" data-n="1" style="left:75.87%;top:58.28%;width:17.66%;height:10.69%"></span></div></figure>
+    <div class="tx"><h3>친구 방에 들어가기</h3>
+      <ol class="st"><li>가려는 방의 <b>「들어가기」</b>를 누릅니다. 「비공개」가 붙은 방은 비밀번호를 물어봅니다.</li><li>방을 새로 열려면 <b>「+ 방 만들기」</b>를 누릅니다.</li></ol>
+      <p>들어가면 바로 자리에 앉습니다. 이번 판을 쉬려면 내 자리의 <b>「관전」</b>을 누릅니다.</p></div>
+  </div>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/make.webp" width="804" height="836" loading="lazy" alt="방 만들기 칸"><span class="rg" data-n="1" style="left:3.48%;top:38.28%;width:93.03%;height:27.27%"></span><span class="rg" data-n="2" style="left:5.97%;top:66.51%;width:88.06%;height:9.09%"></span><span class="rg" data-n="3" style="left:5.97%;top:76.56%;width:88.06%;height:9.09%"></span><span class="rg r" data-n="4" style="left:19.9%;top:86.36%;width:74.13%;height:10.05%"></span></div></figure>
+    <div class="tx"><h3>방 만들기</h3>
+      <ol class="st"><li>어떤 게임을 할지 고릅니다. 1팀과 2팀으로 나눠 싸우려면 <b>내전</b>, 한 팀으로 큐를 돌리려면 <b>일반</b>입니다.</li><li>방 이름을 적습니다. 비워 두면 「내 이름의 방」이 됩니다.</li><li>아는 사람끼리만 하려면 <b>비공개</b>로 두고 비밀번호를 정합니다.</li><li><b>「만들고 들어가기」</b>를 누릅니다.</li></ol>
+      <p class="sub">한 방에서는 고른 게임만 합니다. 다른 게임을 하려면 방을 새로 만드세요.</p></div>
+  </div>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/pub.webp" width="724" height="780" loading="lazy" alt="내전 기록 공개 동의 창"><span class="rg no" data-n="" style="left:50.83%;top:80%;width:41.99%;height:10.26%"></span></div></figure>
+    <div class="tx"><h3>처음 한 번, 기록 공개 동의</h3>
+      <p>내전은 서로의 기록이 보이는 게임이라, 처음 방에 들어갈 때 <b>「내전 기록 공개」</b>에 동의해야 합니다. 라이엇 규칙에 따라 본인이 동의한 기록만 다른 사람에게 보입니다.</p>
+      <p>동의하지 않아도 방 목록과 증강 가이드는 볼 수 있습니다. 동의한 뒤에도 ⚙ 설정 → 계정에서 언제든 철회할 수 있습니다.</p></div>
+  </div>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/pos.webp" width="804" height="472" loading="lazy" alt="포지션 고르기 창"></div></figure>
+    <div class="tx"><h3>협곡 내전이라면, 내 포지션</h3>
+      <p>방 안의 「내 포지션을 골라 주세요」에서 주 포지션과 부 포지션을 고릅니다. 5 대 5로 팀이 정해지면 고른 포지션에 맞춰 라인을 나누고, 롤 로비의 라인까지 맞춰 줍니다.</p></div>
+  </div>
+</section>
+
+<section id="s5">
+  <h2><i>5</i>사람 모으기와 디스코드</h2>
+  <p class="lead">방장이 「구인」을 누르면 디스코드에 모집 글이 올라가고, 글의 버튼을 누른 사람은 그 방으로 바로 들어옵니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/rec.webp" width="804" height="960" loading="lazy" alt="대기실과 구인 버튼"><span class="rg t" data-n="1" style="left:3.48%;top:18.54%;width:26.62%;height:5.62%"></span><span class="rg t" data-n="2" style="left:31.59%;top:18.54%;width:18.66%;height:5.62%"></span></div></figure>
+    <div class="tx"><h3>음성방에 모이기</h3>
+      <ol class="st"><li>파란 디스코드 버튼에 지금 할 일이 적혀 있습니다. 방장은 <b>「음성방 만들기」</b>, 나머지는 <b>「소강당 2 가기」</b>처럼 갈 곳이 나옵니다. 들어가면 버튼이 사라집니다.</li><li>방장은 <b>「구인」</b>을 눌러 모집 글을 올립니다. 이미 올렸으면 「구인 중」으로 바뀌고, 다시 누르면 글을 내립니다.</li></ol>
+      <h3>팀이 정해지면</h3>
+      <p>음성방에 있던 사람은 1팀과 2팀 음성방으로 저절로 나뉘고, 게임이 끝나면 다시 모입니다.</p>
+      <div class="note"><b>PC용 디스코드 앱</b>이 켜져 있어야 합니다. 웹 브라우저로 연 디스코드는 알아보지 못합니다. 디스코드 서버에 아직 없는 사람에게는 「서버 들어가기」 버튼이 먼저 보입니다.</div></div>
+  </div>
+  <div class="row half">
+    <figure><div class="sh"><img src="img/rc/sr-6.jpg" alt="디스코드 구인 글 그림. 협곡 내전, 4명 더 구합니다, 6/10"></div><figcaption>디스코드에 올라가는 모집 글 그림. 사람이 들어오면 숫자가 바뀝니다</figcaption></figure>
+    <div class="tx"><h3>모집 글은 저절로 정리됩니다</h3>
+      <ul class="li"><li>다 모이면 「모집 완료」로 바뀌고, 자리가 나면 다시 열립니다.</li><li>게임이 시작되거나 방이 닫히면 끝난 글로 바뀝니다.</li><li>글을 올리려면 방장이 그 디스코드 서버에 들어와 있어야 합니다.</li></ul></div>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><i>6</i>팀 나누기</h2>
+  <p class="lead">여기는 방장이 하는 일입니다. 방장이 아니라면 자리에 앉아 기다리면 됩니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/sr.webp" width="804" height="1392" loading="lazy" alt="방식 고르기 칸"><span class="rg b" data-n="1" style="left:3.48%;top:91.67%;width:18.91%;height:6.61%"></span><span class="rg" data-n="2" style="left:3.48%;top:68.39%;width:93.03%;height:22.13%"></span><span class="rg b" data-n="3" style="left:25.37%;top:91.67%;width:56.72%;height:6.61%"></span></div></figure>
+    <div class="tx"><h3>방식 고르기 → 롤 로비 만들기</h3>
+      <ol class="st"><li>맨 아래 왼쪽 버튼을 누르면 방식 칸이 열립니다.</li><li>협곡이면 <b>밴픽</b>이나 <b>블라인드</b>를 고르고, 팀 짜는 방식을 고릅니다. 드래프트와 경매는 이름 아래 「팀장」을 눌러 팀장 두 명을 정합니다.</li><li><b>「롤 로비 만들기」</b>를 누릅니다. 방 사람 모두에게 롤 초대가 가고, 큐매치가 저절로 수락합니다.</li></ol>
+      <h3>다 모이면 시작</h3>
+      <figure style="max-width:300px"><div class="sh"><img src="img/guide/go.webp" width="804" height="288" loading="lazy" alt="팀 짜기 버튼"><span class="rg no" data-n="" style="left:27.11%;top:59.72%;width:69.65%;height:31.94%"></span></div></figure>
+      <p style="margin-top:10px">같은 버튼이 <b>「팀 짜기」</b>로 바뀝니다. 드래프트는 「드래프트 시작」, 경매는 「경매 시작」입니다. 열 명이면 5 대 5로 나눕니다.</p></div>
+  </div>
+  <div class="scr"><table>
+    <tr><th>방식</th><th>어떻게 나누나</th><th>이럴 때</th></tr>
+    <tr><td>랜덤</td><td>버튼 한 번으로 무작위로 나눕니다.</td><td>빨리 한 판 할 때</td></tr>
+    <tr><td>드래프트</td><td>동전 던지기로 먼저 고를 팀을 정하고, 팀장 둘이 번갈아 한 명씩 데려갑니다. 30초가 지나면 무작위로 뽑힙니다.</td><td>팀장이 직접 팀을 꾸리고 싶을 때</td></tr>
+    <tr><td>경매</td><td>팀장 둘이 1,000포인트씩 갖고 한 명씩 입찰합니다. 더 높이 부른 팀이 데려갑니다.</td><td>4명 이상 모여 긴장감 있게 할 때</td></tr>
+    <tr><td>직접</td><td>방장이 한 명씩 1팀과 2팀에 넣습니다.</td><td>이미 팀이 정해져 있을 때</td></tr>
+  </table></div>
+  <p class="sub" style="margin-top:10px">「밸런스」는 준비 중이라 지금은 고를 수 없습니다.</p>
+</section>
+
+<section id="s61">
+  <div class="row wide">
+    <figure><div class="sh"><img src="img/guide/auction.webp" width="1500" height="843" loading="lazy" alt="팀장 경매 화면"></div><figcaption>경매 화면. 화면 가운데에 크게 열립니다</figcaption></figure>
+    <div class="tx"><h3>경매 자세히</h3>
+      <ul class="li"><li>무작위 순서로 한 명씩 나옵니다. 그 사람이 많이 하는 챔피언이 함께 보입니다.</li><li>한 번에 5포인트부터 올릴 수 있습니다. 「입찰」 옆 칸에 직접 적어도 됩니다.</li><li>시간은 한 명에 15초이고, 입찰할 때마다 5초 늘어납니다. 「빠르게」를 고르면 10초에 3초씩입니다.</li><li>아무도 부르지 않으면 맨 뒤로 갑니다. 두 번째에도 없으면 빈자리가 있는 팀에 0포인트로 들어갑니다.</li><li>창을 닫아도 왼쪽 창에서 이어서 입찰할 수 있습니다.</li></ul></div>
+  </div>
+  <div class="row wide">
+    <figure><div class="sh"><img src="img/guide/coin.webp" width="800" height="800" loading="lazy" alt="동전 던지기"></div><figcaption>번개 면이면 1팀, 불꽃 면이면 2팀이 먼저 고릅니다</figcaption></figure>
+    <div class="tx"><h3>드래프트 자세히</h3>
+      <ul class="li"><li>시작하면 동전을 던져 먼저 고를 팀을 정합니다.</li><li>자기 차례인 팀장이 남은 사람을 눌러 데려갑니다.</li><li>자리가 비어 있는 팀장이 있으면 방장이 대신 고릅니다.</li></ul></div>
+  </div>
+</section>
+
+<section id="s7">
+  <h2><i>7</i>게임 시작</h2>
+  <p class="lead">팀이 정해지면 왼쪽 창이 두 팀 화면으로 바뀝니다. 할 일은 거의 없습니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/team.webp" width="804" height="1392" loading="lazy" alt="두 팀 화면"><span class="rg" data-n="1" style="left:27.86%;top:28.16%;width:44.28%;height:3.16%"></span><span class="rg" data-n="2" style="left:1.99%;top:84.2%;width:96.02%;height:8.05%"></span></div></figure>
+    <div class="tx">
+      <ol class="st"><li>내 팀과 롤 로비에서 앉을 쪽이 나옵니다. 롤 로비 자리는 큐매치가 이 팀대로 저절로 옮깁니다.</li><li>맨 아래에서 몇 명이 롤 로비에 들어왔는지, 누구를 기다리는지 볼 수 있습니다.</li></ol>
+      <h3>방장</h3><p>열 명이 다 모이면 롤 클라이언트에서 평소처럼 <b>「게임 시작」</b>을 누릅니다. 팀을 다시 짜고 싶으면 오른쪽 아래 <b>「팀 취소」</b>를 누릅니다.</p>
+      <h3>모두</h3><p>챔피언을 고르고 게임을 하면 됩니다. 챔피언 선택 중에는 이 화면에 확정한 챔피언이 하나씩 채워집니다. 게임 결과는 저절로 기록되니 화면을 찍어 둘 필요가 없습니다.</p>
+      <div class="note"><b>롤 초대가 안 왔다면</b> 롤 클라이언트에 로그인되어 있는지 먼저 확인하고, 방장에게 말해 주세요. 방장 창에는 롤 로비에 없는 사람과 <b>「다시 초대」</b> 버튼이 보입니다.</div></div>
+  </div>
+</section>
+
+<section id="s8">
+  <h2><i>8</i>게임이 끝나면</h2>
+  <p class="lead">결과 기록, 투표, 하이라이트가 차례로 이어집니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/vote.webp" width="804" height="1120" loading="lazy" alt="MVP와 매너왕 투표"><span class="rg" data-n="1" style="left:3.48%;top:22.14%;width:93.03%;height:32.14%"></span><span class="rg" data-n="2" style="left:3.48%;top:59.29%;width:93.03%;height:21.79%"></span></div></figure>
+    <div class="tx"><h3>MVP와 매너왕 투표</h3>
+      <ol class="st"><li><b>MVP</b>는 상대 팀에서 제일 잘한 사람을 고릅니다.</li><li><b>매너왕</b>은 우리 팀에서 고릅니다.</li></ol>
+      <p>두 사람을 고르고 아래 버튼을 누르면 끝입니다.</p>
+      <h3>결과가 안 떴다면</h3><p>방장이 오른쪽 창 「홈」에서 이긴 팀을 눌러 직접 기록합니다.</p></div>
+  </div>
+  <div class="row wide">
+    <figure><div class="sh"><img src="img/guide/potg.webp" width="1280" height="720" loading="lazy" alt="명장면 투표"></div><figcaption>보고 싶은 장면을 고르면, 표가 가장 많은 장면을 보여 줍니다</figcaption></figure>
+    <div class="tx"><h3>팟지: 그 판의 최고 장면</h3>
+      <p>방장 PC가 리플레이로 그 판의 최고 장면을 찍어 모두에게 보여 줍니다. 방 사람은 기다리는 동안 보고 싶은 장면에 투표합니다.</p>
+      <p>방장은 장면을 찍는 동안 새 게임을 잡지 말고 잠깐 기다려 주세요. 방장이 그 판에 직접 뛰어야 만들어지고, 관전만 했다면 나오지 않습니다.</p></div>
+  </div>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/result.webp" width="800" height="940" loading="lazy" alt="이긴 팀과 한 판 더 버튼"><span class="rg" data-n="1" style="left:3.25%;top:55.96%;width:92%;height:30.21%"></span><span class="rg r" data-n="2" style="left:49.75%;top:87.02%;width:42%;height:8.51%"></span></div></figure>
+    <div class="tx"><h3>한 판 더</h3>
+      <ol class="st"><li>오른쪽 창 「홈」에 이긴 팀과 MVP·SVP·매너왕이 나옵니다.</li><li>방장이 <b>「같은 팀으로 한 판 더」</b>를 누르면 팀 그대로 이어 갑니다. 새로 나누려면 「대기실로」를 누릅니다.</li></ol></div>
+  </div>
+</section>
+
+<section id="s9">
+  <h2><i>9</i>기록과 랭킹</h2>
+  <p class="lead">오른쪽 창 위쪽 탭에서 봅니다. 큐매치로 한 내전만 쌓이고, 롤 공식 랭크와는 관계없습니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/record.webp" width="800" height="1120" loading="lazy" alt="기록 탭"><span class="rg r" data-n="1" style="left:65.5%;top:81.96%;width:27.25%;height:4.64%"></span></div></figure>
+    <div class="tx"><h3>기록</h3><p>그날 순위와 판마다의 팀, 결과가 있습니다. 하루는 새벽 6시에 넘어갑니다. 날짜 양옆 화살표로 지난 날을 봅니다.</p>
+      <ol class="st" style="margin-top:12px"><li><b>「팟지」</b>로 그 판 하이라이트를 다시 보고, <b>「영상 저장」</b>으로 내 PC에 받습니다. 영상은 3일 뒤 지워지니 남기고 싶으면 그 전에 저장하세요.</li></ol></div>
+  </div>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/rank.webp" width="800" height="1392" loading="lazy" alt="랭킹 탭"></div></figure>
+    <div class="tx"><h3>랭킹</h3><p>협곡, 아수라장, 대회를 따로 봅니다. 「오늘」은 그날 성적, 「시즌」은 내전 점수 순서입니다. 아수라장은 한 판 최고 딜량 순위도 있습니다.</p>
+      <h3>내전 점수와 문양</h3><p>내전을 다섯 판 하면 점수가 나오고, 점수가 오르면 이름 옆 문양이 바뀝니다. 협곡과 아수라장 점수는 따로 셉니다.</p>
+      <h3>프로필</h3><p>「프로필」 탭에서 내 전적과 자주 하는 챔피언, 잘 맞는 팀원을 봅니다. 다른 사람 것은 대기실에서 그 사람을 <b>오른쪽 클릭 → 「프로필 정보 보기」</b>로 엽니다.</p>
+      <h3>증강</h3><p>아수라장 챔피언 선택 때 그 챔피언에 어울리는 증강을 「증강」 탭에 보여 줍니다.</p></div>
+  </div>
+</section>
+
+<section id="s10">
+  <h2><i>10</i>일반 게임 같이 하기</h2>
+  <p class="lead">열 명이 안 모여도 괜찮습니다. 다섯 명까지 한 팀으로 아수라장, 칼바람 나락, 자유 랭크를 돌릴 수 있습니다.</p>
+  <div class="row">
+    <figure><div class="sh"><img src="img/guide/nq.webp" width="804" height="1392" loading="lazy" alt="일반 게임 방"><span class="rg b" data-n="1" style="left:21.89%;top:91.67%;width:75.12%;height:6.61%"></span></div></figure>
+    <div class="tx">
+      <ol class="st"><li>방을 만들 때 <b>일반</b>에서 게임을 고르고, 사람이 모이면 <b>「파티 만들고 초대」</b>를 누릅니다. 다 들어오면 버튼이 「큐 시작」으로 바뀝니다.</li></ol>
+      <p>같은 팀에 큐매치를 켠 사람이 두 명 이상이면 이 판도 기록되고 하이라이트가 만들어집니다. 내전 점수에는 들어가지 않습니다.</p></div>
+  </div>
+</section>
+
+<section id="s11">
+  <h2><i>11</i>편한 조작과 설정</h2>
+  <p class="lead">몰라도 내전은 할 수 있지만, 알면 편합니다.</p>
+  <div class="scr"><table>
+    <tr><th>하고 싶은 것</th><th>방법</th></tr>
+    <tr><td>창 숨기기 · 다시 보기</td><td><kbd>Shift</kbd> + <kbd>F7</kbd></td></tr>
+    <tr><td>창 접어 두기</td><td>창 위쪽의 <b>›</b>를 누르면 롤 옆에 손잡이만 남습니다. 손잡이를 누르면 다시 펼쳐집니다.</td></tr>
+    <tr><td>핑 찍기</td><td><kbd>Alt</kbd>를 누른 채 마우스 왼쪽 버튼으로 끕니다. 준비 완료, 가자, 잠깐만 같은 핑이 방 사람의 같은 자리에 보입니다. 게임 안에서는 쓰지 않습니다.</td></tr>
+    <tr><td>대기실에서 말하기</td><td>아래 「한마디」 칸에 적고 <kbd>Enter</kbd>를 누릅니다. 손 모양 버튼을 누르면 이모티콘이 나옵니다.</td></tr>
+    <tr><td>방장 넘기기</td><td>방 위쪽 왕관 버튼, 또는 그 사람을 오른쪽 클릭 → 「방장 넘겨주기」. 방장이 나가면 남은 사람이 저절로 이어받습니다.</td></tr>
+    <tr><td>지금 누가 있는지 보기</td><td>롤 클라이언트를 최소화하면 방 목록과 접속한 사람을 한 창에서 볼 수 있습니다.</td></tr>
+    <tr><td>사용법 다시 보기</td><td>⚙ 설정 → 일반 → 「사용법 다시 보기」</td></tr>
+  </table></div>
+  <div class="row half" style="margin-top:26px">
+    <div class="tx"><h3>⚙ 설정에서 바꿀 수 있는 것</h3>
+      <ul class="li"><li><b>일반</b> 효과음 크기, 롤 옆에 붙이기, 오른쪽 창 보이기, 윈도우 시작할 때 켜기, 욕설 가리기, 롤 화면 핑</li><li><b>디스코드</b> 연결 상태, 내 상태 보이기</li><li><b>계정</b> 기록 공개, 내 포지션, 문의하기</li></ul></div>
+    <div class="tx"><h3>업데이트</h3>
+      <p>켤 때 새 버전이 있으면 저절로 설치하고 다시 켜집니다. 쓰는 중에 새 버전이 나오면 창 위쪽에 작은 <b>「업데이트」</b> 버튼이 생깁니다. 게임 중에는 설치하지 않습니다.</p>
+      <h3>완전히 끄기</h3><p>⚙ 설정 → 일반 맨 아래 <b>「완전히 종료」</b>를 누릅니다. ✕로 숨겨 두기만 하면 작업 표시줄 오른쪽 아이콘으로 남아 있습니다.</p></div>
+  </div>
+</section>
+
+<section id="s12">
+  <h2><i>12</i>자주 묻는 것</h2>
+  <div class="qa">
+    <div><h3>다 같이 설치해야 하나요?</h3><p>네. 내전에 뛸 사람은 각자 큐매치를 켜고 롤에 로그인해야 자리에 앉을 수 있습니다.</p></div>
+    <div><h3>롤 계정 비밀번호를 가져가나요?</h3><p>아니요. 켜져 있는 롤 클라이언트에서 이름과 경기 결과 같은 정보만 읽습니다. 비밀번호는 볼 수도 없고 저장하지도 않습니다.</p></div>
+    <div><h3>롤을 켰는데 창이 안 보여요.</h3><p><kbd>Shift</kbd> + <kbd>F7</kbd>을 눌러 보세요. 그래도 없으면 작업 표시줄 오른쪽의 큐매치 아이콘을 누르거나 바탕화면 아이콘으로 다시 켭니다.</p></div>
+    <div><h3>「자리가 꽉 찼습니다」가 떠요.</h3><p>동시에 접속할 수 있는 인원이 정해져 있습니다. 켜 둔 채 기다리면 자리가 나는 대로 저절로 들어갑니다.</p></div>
+    <div><h3>팟지를 찍고 나서 롤 화면이 창 모드로 바뀌었어요.</h3><p>장면을 찍는 동안 방장 PC의 롤 화면 모드를 잠깐 바꿉니다. 끝나면 저절로 돌려놓고, 그사이 꺼졌다면 다음에 큐매치를 켤 때 돌려놓습니다.</p></div>
+    <div><h3>컴퓨터를 켤 때마다 켜져요.</h3><p>⚙ 설정 → 일반에서 「윈도우 시작할 때 켜기」를 끄면 됩니다.</p></div>
+    <div><h3>내 기록을 지우고 싶어요.</h3><p>⚙ 설정 → 계정 → 「문의하기」에서 「개인정보」를 골라 롤 이름과 태그를 적어 보내 주세요. 확인한 뒤 지웁니다.</p></div>
+    <div><h3>지우려면 어떻게 하나요?</h3><p>Windows 설정 → 앱 → 설치된 앱에서 「큐매치」를 찾아 제거합니다. 기록은 서버에 남아 있어, 다시 설치하고 같은 롤 계정으로 로그인하면 이어집니다.</p></div>
+    <div><h3>안 되는 것이 있어요.</h3><p>⚙ 설정 → 계정 → 「문의하기」로 알려 주세요. 「앱 기록도 같이 보내기」를 켜면 원인을 찾기 쉽습니다. 답변도 같은 곳에서 봅니다.</p></div>
+  </div>
+  <footer>
+    <p>화면 속 이름은 모두 예시입니다. 홈페이지 <a href="https://todaynaejeon.pages.dev">todaynaejeon.pages.dev</a></p>
+    <p>큐매치는 Riot Games의 보증을 받지 않았으며 Riot Games 또는 Riot Games 자산의 제작·관리에 공식적으로 관여하는 누구의 견해나 의견도 반영하지 않습니다. Riot Games 및 모든 관련 자산은 Riot Games, Inc.의 상표 또는 등록 상표입니다.</p>
+    <p>Queue Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+  </footer>
+</section>
+</main>
+</body>
+</html>

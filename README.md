@@ -1,4 +1,4 @@
-# 투데이 내전 (Today In-House)
+# 큐매치 (Queue Match)
 
 롤 클라이언트 옆에서 친구·커뮤니티 내전을 진행하는 Windows 프로그램입니다.
 
@@ -9,4 +9,4 @@
 
 Copyright (c) 2026 SOHADA2. All rights reserved. 자세한 내용은 [LICENSE](LICENSE)를 보세요.
 
-Today In-House isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+Queue Match isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

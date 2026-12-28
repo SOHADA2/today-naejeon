@@ -561,7 +561,7 @@
     shell();
     const v = $('view');
     if (!S.T) { v.innerHTML = (QB ? qEmpty() : `<div class="state"><b>아직 공개된 대회가 없습니다</b>운영진이 대회를 시작하면 여기에 대진표가 나옵니다.</div>`) + mlegal(); return; }
-    document.title = `${S.T.name} · ${S.name || '투데이 매치'}`;
+    document.title = `${S.T.name} · ${S.name || '큐매치'}`;
     const keep = anim ? 0 : v.scrollTop;
     { // 🏆 2026-12-12 크게 보기 창 톤 — 새로 끝난 경기(30초 갱신 때) = 진출 연출 한 번 · 대진표는 그 대회를 처음 볼 때만 전부 펼침
       const dn = new Set(real().filter(m => m.state === 'done').map(m => m.id)), pv = S.doneSeen[S.sel];
