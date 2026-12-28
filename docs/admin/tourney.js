@@ -366,6 +366,70 @@
     return L.length ? L[0].id : null;
   }
   function rosterCount(team) { const mem = Object.values((team && team.mem) || {}); const sub = mem.filter(x => x && x.r === 'sub').length; return { main: mem.length - sub, sub, cap: mem.filter(x => x && x.r === 'cap').length }; }
+  // 🎪 매치데이 대진 = 적힌 순서대로 이웃끼리(1팀 vs 2팀 · 3팀 vs 4팀 …) → makeSE에 넣을 순서로 바꿈(부전승은 앞 팀부터 · 점수로 시드를 안 정함)
+  function dayOrder(ids, fmt) { const n = ids.length; if (fmt === 'rr' || n < 3) return ids.slice(); let z = 1; while (z < n) z *= 2; const out = []; let i = 0; for (const s of seedOrder(z)) if (s <= n) out[s - 1] = ids[i++]; return out; }
+  // 🎪 2026-12-29 큐 매치데이(이벤트) = 운영진이 짠 팀 목록을 그대로 붙여넣기 → 팀(순수 함수 · 서버 없음)
+  //   app = 앱 회원 [{ key, name, tag, pub }] · 돌려줌 = { teams: [{ name, ppl: [{ st, k, rid, name, tag, pos, cap, sub, raw }] }], five } · five = 팀 표시가 없어 5명씩 끊음
+  //   st = ok 앱 회원 · nopub 기록 공개 동의 전 · noapp 앱에 없음(이름#태그로 넣음) · miss 태그가 없어 누구인지 모름 · same 같은 이름이 여럿 · twice 두 번 적힘 → miss·same·twice는 안 넣음
+  //   읽는 모양 = 「1팀」 줄 아래 한 줄에 한 명 · 「1팀: a#1, b#2…」 · 「1팀 a#1」을 줄마다 · 표(윗줄이 팀 이름 / 첫 칸이 팀 이름) · 빈 줄로 나눔 · 아무 표시가 없으면 5명씩
+  const DAY_POS = { TOP: '탑 top', JUNGLE: '정글 정 jg jgl jug jungle', MIDDLE: '미드 mid middle', BOTTOM: '원딜 바텀 봇 adc ad bot bottom', UTILITY: '서폿 서포터 서포트 sup spt support' }, DAY_W = {};
+  for (const [p, s] of Object.entries(DAY_POS)) for (const w of s.split(' ')) DAY_W[w] = p;
+  const DAY_CAP = /^(팀장|주장|캡틴|캡|c|cap|captain)$/i, DAY_SUB = /^(후보|서브|예비|대기|sub)$/i, DAY_TAG = '[0-9A-Za-z가-힣]{2,5}';
+  function dayParse(txt, app) {
+    const norm = x => String(x || '').toLowerCase().replace(/\s/g, ''), core = s => String(s || '').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), full = {}, byN = {};
+    for (const a of app || []) { full[norm(a.name + '#' + a.tag)] = a; (byN[norm(a.name)] = byN[norm(a.name)] || []).push(a); }
+    const pos = w => { const c = core(w).toLowerCase(); return Object.prototype.hasOwnProperty.call(DAY_W, c) ? DAY_W[c] : null; }, tags = s => (s.match(new RegExp('#\\s*' + DAY_TAG, 'g')) || []).length;
+    const head = s => { if (s.includes('#')) return null; const c = core(s).replace(/\s+/g, ' '); if (!c || /^(팀장|팀원|팀명|주장)$/.test(c)) return null;
+      const n = /^(?:팀명|팀 이름|팀이름)\s*[:：]?\s*(.+)$/.exec(c); if (n) return n[1]; return /^(제?\s?\d{1,2}\s?(팀|조)|(team|팀|조)\s?[\p{L}\p{N}]{1,3}|[a-z]\s?(팀|조)?|.{1,14}\s?(팀|조|team))$/iu.test(c) ? c : null; };
+    const T = [], seen = new Set(); let cur = null, five = false;
+    const team = n => { if (n) { const x = T.find(t => t.name && norm(t.name) === norm(n)); if (x) return (cur = x); } cur = { name: n ? n.slice(0, 12) : '', ppl: [] }; T.push(cur); return cur; };
+    // 한 사람 글(이름#태그 앞뒤로 라인·팀장·후보·티어가 붙어 있어도)
+    function who(raw) {
+      const s = raw.replace(/^\s*(?:\d{1,2}\s*[.)]|[①-⑳])\s*/, '').trim(); if (!core(s)) return null; const o = { raw: s.slice(0, 40), pos: null, cap: /👑|⭐/.test(s), sub: false }, bit = w => { const c = core(w); if (!c) return true; const p = pos(w); if (p) { if (!o.pos) o.pos = p; return true; } if (DAY_CAP.test(c)) { o.cap = true; return true; } if (DAY_SUB.test(c)) { o.sub = true; return true; } return false; };
+      const m = new RegExp('^(.*?)\\s*#\\s*(' + DAY_TAG + ')(?![0-9A-Za-z가-힣])(.*)$').exec(s) || new RegExp('^(.*?)\\s*#\\s*(' + DAY_TAG + ')(.*)$').exec(s);
+      const chop = x => x.split(/[\s/|,:：()[\]{}<>]+/).filter(Boolean);
+      if (m) {
+        chop(m[3]).forEach(bit); const seg = m[1].split(/[/|,:：()[\]{}<>]+/), last = (seg.pop() || '').trim(); seg.forEach(x => chop(x).forEach(bit));
+        let W = last.split(/\s+/).filter(Boolean); while (W.length > 1 && bit(W[0])) W.shift(); W[0] = (W[0] || '').replace(/^[-*•·▶>☆★👑⭐✅]+/u, ''); W = W.filter(Boolean); if (!W.length) return Object.assign(o, { st: 'miss' });
+        let hit = null; for (let i = 0; i < W.length && !hit; i++) hit = full[norm(W.slice(i).join('') + '#' + m[2])] || null;
+        const nm = W.join(' ').slice(0, 24); if (!hit) return Object.assign(o, { st: 'noapp', name: nm, tag: m[2], rid: nm + '#' + m[2] });
+        return Object.assign(o, { st: hit.pub ? 'ok' : 'nopub', k: hit.key, name: hit.name, tag: hit.tag, rid: hit.name + '#' + hit.tag });
+      }
+      const W = chop(s).filter(w => !bit(w)).map((w, i) => i ? w : w.replace(/^[-*•·▶>☆★👑⭐✅]+/u, '')).filter(Boolean); if (!W.length) return null;
+      for (let n = W.length; n >= 1; n--) for (let i = 0; i + n <= W.length; i++) { const L = byN[norm(W.slice(i, i + n).join(''))]; if (!L) continue; if (L.length > 1) return Object.assign(o, { st: 'same', name: L[0].name }); const a = L[0]; return Object.assign(o, { st: a.pub ? 'ok' : 'nopub', k: a.key, name: a.name, tag: a.tag, rid: a.name + '#' + a.tag }); }
+      return Object.assign(o, { st: 'miss', name: W.join(' ').slice(0, 24) });
+    }
+    const add = (raw, to, p) => { const x = who(raw); if (!x) return; if (!x.pos && p) x.pos = p; const id = x.rid ? norm(x.rid) : null; if (id) { if (seen.has(id)) x.st = 'twice'; else seen.add(id); } (to || cur || team('')).ppl.push(x); };
+    // 한 칸에 여러 명(「a#1 b#2 c#3」 · 「탑 a#1 정글 b#2」 · 「a#1 / b#2」)
+    const cut = s => { if (tags(s) < 2) return [s]; const bySlash = s.split(/\s*[/+·]\s*/); if (bySlash.length > 1 && bySlash.every(x => tags(x) === 1)) return bySlash;
+      const lead = !!pos(s.trim().split(/\s+/)[0]), W = s.trim().split(/\s+/), out = []; let b = [], done = false;
+      for (const w of W) { const c = core(w), mark = !!pos(w) || DAY_CAP.test(c) || DAY_SUB.test(c); if (done && (lead || !mark)) { out.push(b.join(' ')); b = []; done = false; } b.push(w); if (new RegExp('#' + DAY_TAG).test(w) || (/^[0-9A-Za-z가-힣]{2,5}$/.test(w) && /#$/.test(b[b.length - 2] || ''))) done = true; } if (b.length) out.push(b.join(' ')); return out; };
+    const cells = s => s.split(/\s*[\t|;,，]\s*/).map(x => x.trim());
+    const lines = String(txt || '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\*\*|__|~~|`/g, '').split(/\r?\n/).map(x => x.replace(/^\s*>\s?/, '').replace(/^\s*\|(.*)\|\s*$/, '$1').replace(/ +$/, '')); let col = null, gap = false, pc = null;
+    lines.forEach((ln, li) => {
+      if (!ln.trim()) { gap = true; col = null; return; } if (/^[\s\-=_*|:]+$/.test(ln)) return;
+      const C = cells(ln), H = C.map(head), named = C.filter(Boolean), wasGap = gap; gap = false;
+      if (!ln.includes('#') && C.length > 1 && C.some(pos) && named.every(x => pos(x) || /^(팀|조|팀명|팀 ?이름|이름|번호|no\.?)$/i.test(x))) { pc = C.map(pos); return; }   // 표 윗줄 = 「팀 · 탑 · 정글 …」
+      if (!ln.includes('#') && C.length > 1) { const hs = H.map((h, i) => h && !pos(C[i]) ? i : -1).filter(i => i >= 0); if (hs.length > 1 && hs.length >= named.length - 1) { col = hs.map(i => ({ i, t: team(H[i]) })); return; } }   // 표 = 윗줄이 팀 이름
+      if (col && C.length > 1) { const p = pos(C[0]); for (const x of col) if (C[x.i]) add(C[x.i], x.t, p); return; } col = null;
+      if (!ln.includes('#') && /(^|\s)vs\.?(\s|$)/i.test(ln)) return;   // 「1팀 vs 2팀」 = 대진 줄
+      if (pc && C.length > 1 && C[0]) { const t = team(head(C[0]) || core(C[0])); C.forEach((x, i) => { if (i && x) add(x, t, pc[i]); }); return; }
+      let rest = ln.trim(); const one = named.length === 1 ? head(ln) : null; if (one && !(byN[norm(core(ln))])) { team(one); return; }
+      const a = /^([^:：#]{1,20}?)\s*[:：]\s*(.+)$/.exec(rest), b = /^(제?\s?\d{1,2}\s?(?:팀|조)|[A-Za-z]\s?(?:팀|조)|(?:team|팀)\s?[A-Za-z0-9]{1,2})(?:\s*[-–—)\]】]\s*|\s+|\t)(.+)$/i.exec(rest.replace(/^[^\p{L}\p{N}]+/u, ''));
+      if (a && !pos(a[1]) && !DAY_CAP.test(core(a[1])) && !DAY_SUB.test(core(a[1])) && !/^팀원$/.test(core(a[1])) && (head(a[1]) || tags(a[2]) > 1 || cells(a[2]).length > 2)) { team(head(a[1]) || core(a[1])); rest = a[2]; }
+      else if (b) { team(core(b[1])); rest = b[2]; } else if (C.length > 1 && H[0] && !pos(C[0])) { team(H[0]); rest = C.slice(1).join('\t'); }
+      else {
+        const nx = lines.slice(li + 1).find(x => x.trim()) || '', w = !ln.includes('#') && named.length === 1 ? who(ln) : null;
+        if (w && w.st === 'miss' && !w.pos && !w.cap && !w.sub && tags(nx) && (!cur || wasGap || cur.ppl.length >= MAIN_MAX || !cur.ppl.length) && !(cur && cur.name && !cur.ppl.length)) { team(core(ln)); return; }   // 마음대로 지은 팀 이름
+        if (wasGap && cur && cur.ppl.length && (!cur.name || cur.ppl.length >= MAIN_MAX)) team('');
+      }
+      const Q = cells(rest).filter(Boolean); if (Q.length > 1 && Q.length <= 3 && tags(rest) === 1) add(Q.join(' / ').replace(/^(.*?) \/ ([^/]*#.*)$/, '$1/$2')); else for (const c of Q) for (const x of cut(c)) add(x);
+    });
+    let L = T.filter(t => t.ppl.length); if (L.length === 1 && !L[0].name && L[0].ppl.length > MAIN_MAX) { const all = L[0].ppl; L = []; five = true; for (let i = 0; i < all.length; i += MAIN_MAX) L.push({ name: '', ppl: all.slice(i, i + MAIN_MAX) }); }
+    const used = new Set(L.map(t => t.name).filter(Boolean)); let n = 0; for (const t of L) { n++; if (!t.name) { let x = n; while (used.has(x + '팀')) x++; t.name = x + '팀'; used.add(t.name); } }
+    for (const t of L) { const G = t.ppl.filter(x => ['ok', 'nopub', 'noapp'].includes(x.st)); G.filter(x => !x.sub).slice(MAIN_MAX).forEach(x => { x.sub = true; }); const c = G.find(x => x.cap && !x.sub) || G.find(x => !x.sub && x.st === 'ok') || G.find(x => !x.sub); for (const x of t.ppl) x.cap = x === c; }
+    return { teams: L, five };
+  }
   return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, isFF, sideLoser, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
-    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState };
+    POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState, dayParse, dayOrder };
 });
