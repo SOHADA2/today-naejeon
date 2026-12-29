@@ -378,7 +378,8 @@
   const DAY_CAP = /^(팀장|주장|캡틴|캡|c|cap|captain)$/i, DAY_SUB = /^(후보|서브|예비|대기|sub)$/i, DAY_TAG = '[0-9A-Za-z가-힣\ue000]{2,5}';
   // 🏷️ 2026-12-29 태그 안 띄어쓰기(「루 투#루 투 (E)」 · 사장님: 체킹이 안 됨) — 태그 속 빈칸을 \ue000으로 바꿔 한 낱말로 만들고 tagBack으로 되돌림
   //   앱 회원의 태그와 맞으면 그대로 · 아니면 # 뒤 첫 낱말이 한 글자일 때만(태그는 3글자부터 = 한 글자면 뒤 낱말까지가 태그) · 「#KR1 정글」「#KR1 E」는 안 붙임
-  const DAY_ROOM = /^(?:내전\s?|경기\s?)?(?:대기실|대기방|대강당|음성방)\s?\d{0,2}\s?[ox]?$/i, DAY_WAIT = /^(?:대기자|대기\s?인원|대기\s?명단|예비자|예비\s?명단|예비\s?인원)(?![\p{L}\p{N}])/u;
+  const DAY_TTL = /(?:팀\s?(?:구성|명단|편성|목록)|팀\s?편성표|참가자\s?명단)$/;   // 맨 위 제목 줄(「12월 29일 내전 팀 구성」)
+  const DAY_ROOM = /^(?:내전\s?|경기\s?)?(?:대기실|대기방|대강당|음성방)\s?\d{0,2}\s?[ox]?$/i, DAY_WAIT = /^(?:(?:남은|추가|현재)\s?)?(?:대기자|대기\s?인원|대기\s?명단|예비자|예비\s?명단|예비\s?인원)(?![\p{L}\p{N}])/u;
   const tagBack = s => String(s || '').replace(/\ue000/g, ' ');
   function tagJoin(line, app) {
     const nz = x => String(x || '').toLowerCase().replace(/\s/g, ''), sp = (app || []).filter(a => /\S\s+\S/.test(String(a.tag || '')));
@@ -423,7 +424,7 @@
     const lines = String(txt || '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\*\*|__|~~|`/g, '').split(/\r?\n/).map(x => x.replace(/^\s*>\s?/, '').replace(/^\s*\|(.*)\|\s*$/, '$1').replace(/ +$/, '')).map(x => tagJoin(x, app)); let col = null, gap = false, pc = null;
     lines.forEach((ln, li) => {
       if (!ln.trim()) { gap = true; col = null; return; } if (/^[\s\-=_*|:]+$/.test(ln)) return;
-      if (!ln.includes('#') && !byN[norm(core(ln))]) { if (DAY_ROOM.test(core(ln))) { gap = true; col = null; return; } if (DAY_WAIT.test(core(ln))) { cur = wait; gap = false; col = null; pc = null; return; } }
+      if (!ln.includes('#') && !byN[norm(core(ln))]) { if (DAY_ROOM.test(core(ln)) || DAY_TTL.test(core(ln))) { gap = true; col = null; return; } if (DAY_WAIT.test(core(ln))) { cur = wait; gap = false; col = null; pc = null; return; } }
       const C = cells(ln), H = C.map(head), named = C.filter(Boolean), wasGap = gap; gap = false;
       if (!ln.includes('#') && C.length > 1 && C.some(pos) && named.every(x => pos(x) || /^(팀|조|팀명|팀 ?이름|이름|번호|no\.?)$/i.test(x))) { pc = C.map(pos); return; }   // 표 윗줄 = 「팀 · 탑 · 정글 …」
       if (!ln.includes('#') && C.length > 1) { const hs = H.map((h, i) => h && !pos(C[i]) ? i : -1).filter(i => i >= 0); if (hs.length > 1 && hs.length >= named.length - 1) { col = hs.map(i => ({ i, t: team(H[i]) })); return; } }   // 표 = 윗줄이 팀 이름
