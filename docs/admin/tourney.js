@@ -63,7 +63,7 @@
     const tm = id => (id && teams[id]) ? Object.assign({ id, name: teams[id].name || '?', tag: teams[id].tag || '' }, teams[id].src ? { src: String(teams[id].src) } : {}) : null;
     for (const id of ids) {   // 라운드 순서라 앞 경기가 먼저 계산돼 있음
       const m = MS[id], fix = Math.max(0, Math.floor(Number(m.fix) || 0)), bo = fix || Number(m.bo) || 1, nd = fix || need(bo);
-      const a = m.a || (m.fa && out[m.fa] && out[m.fa].win) || null, b = m.b || (m.fb && out[m.fb] && out[m.fb].win) || null;
+      const wl = m.lo ? 'lose' : 'win', a = m.a || (m.fa && out[m.fa] && out[m.fa][wl]) || null, b = m.b || (m.fb && out[m.fb] && out[m.fb][wl]) || null;   // lo = 진 팀끼리(20인 토너먼트 3·4위전)
       const vd = (m.void && typeof m.void === 'object') ? m.void : {};   // ⚖️ 2026-12-22 운영진이 뺀 판(재경기) = 세지 않음
       const games = Object.entries(RES[id] || {}).filter(([gid, g]) => g && g.w && !vd[gid]).map(([gid, g]) => ({ gid, w: g.w, day: g.day || null, at: g.at || 0, n: g.n || 0, ff: isFF(gid) })).sort((x, y) => x.at - y.at);
       const sa = games.filter(g => g.w === a).length, sb = games.filter(g => g.w === b).length;
@@ -76,7 +76,8 @@
       else if (a && emptyB) { win = a; state = 'done'; how = 'bye'; }
       else if (b && emptyA) { win = b; state = 'done'; how = 'bye'; }
       else if (emptyA && emptyB) state = 'void';
-      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, vd: Object.keys(vd), win, lose: win ? (win === a ? b : a) : null, state, how, rn: roundName(fmt, m.r, rounds, scrim), no: m.i + 1 };
+      out[id] = { id, r: m.r, i: m.i, bo, fix: fix || null, mode: MODE_KO(m), need: nd, a, b, ta: tm(a), tb: tm(b), sa, sb, games, vd: Object.keys(vd), win, lose: win ? (win === a ? b : a) : null, state, how, rn: m.lo ? '3·4위전' : roundName(fmt, m.r, rounds, scrim), no: m.i + 1 };
+      if (m.lo) out[id].lo = true;
       if (Number(m.when) > 0) out[id].when = Number(m.when);
     }
     const byRound = [];
@@ -100,7 +101,7 @@
       standings = Object.values(P).sort((x, y) => (y.w - x.w) || ((y.gw - y.gl) - (x.gw - x.gl)) || (cnt[key(x)] === 2 ? (y.beat[x.id] || 0) - (x.beat[y.id] || 0) : 0) || (y.gw - x.gw) || String(x.name).localeCompare(String(y.name), 'ko'));
       standings.forEach((p, i) => { p.rank = i + 1; delete p.beat; });
       if (allDone && standings.length) champ = standings[0].id;
-    } else if (fmt === 'se') { const f = ids.length ? out[ids[ids.length - 1]] : null; if (f && f.state === 'done') champ = f.win; }
+    } else if (fmt === 'se') { const fi = ids.filter(k => !MS[k].lo), f = fi.length ? out[fi[fi.length - 1]] : null; if (f && f.state === 'done') champ = f.win; }
     let teamRec = null;   // 🥊 스크림 = 팀별 전적(판 단위 · 큐컵 팀 번호로 묶음) · 순서 = 이름(순위 아님)
     if (scrim) {
       const P = {}, row = t => t && t.src ? (P[t.src] || (P[t.src] = { id: t.src, name: t.name, tag: t.tag, m: 0, done: 0, g: 0, w: 0, l: 0, met: {} })) : null;
