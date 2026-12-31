@@ -109,9 +109,9 @@ for (const round of cup.rounds)
 <p>평소 내전의 월별 자료입니다. 기록 공개(큐매치 앱과 큐 사이트)에 동의한 사람만 나오며, 대회 경기는 들어 있지 않습니다.</p>
 <div class="tb"><table>
 <tr><th>주소</th><th>내용</th></tr>
-<tr><td><code>/ranking</code></td><td>이번 달 순위</td></tr>
+<tr><td><code>/ranking</code></td><td>이번 달 순위. 500명까지 나옵니다.</td></tr>
 <tr><td><code>/ranking/2026-11</code></td><td>그달 순위. 고를 수 있는 달은 <code>months</code>에 있습니다.</td></tr>
-<tr><td><code>/players/{id}</code></td><td>한 사람의 이번 달 전적. <code>id</code>는 순위 자료에 있습니다. 뒤에 <code>/2026-11</code>처럼 달을 붙일 수 있습니다.</td></tr>
+<tr><td><code>/players/{id}</code></td><td>한 사람의 이번 달 전적. <code>id</code>는 순위 자료의 <code>id</code>, 또는 회원 조회 응답의 <code>playerId</code>입니다(같은 번호). 순위에 없는 회원도 열립니다. 뒤에 <code>/2026-11</code>처럼 달을 붙일 수 있습니다.</td></tr>
 <tr><td><code>/ranking/sample</code></td><td>화면을 만들 때 쓰는 가짜 순위. 개인 전적은 <code>/players/sample/{id}</code></td></tr>
 </table></div>
 <p>앞에 <code>https://todaynaejeon.pages.dev/api/queue</code>를 붙입니다.</p>
@@ -127,7 +127,7 @@ for (const round of cup.rounds)
 </table></div>
 <ul>
 <li>동의한 사람이 없거나 그달에 내전이 없으면 목록이 비어 있습니다. 「아직 공개된 기록이 없습니다」처럼 보여 주세요.</li>
-<li>동의를 철회한 사람의 주소는 404가 됩니다.</li>
+<li>동의를 철회한 사람과 그달에 한 판도 안 한 사람의 주소는 404가 됩니다. 달이 바뀐 직후에는 대부분 404이니 「이번 달 기록이 없습니다」로 보여 주고, 지난달은 뒤에 달을 붙여 불러 주세요.</li>
 </ul>
 
 <h2>협곡 라인별 챔피언 통계</h2>
