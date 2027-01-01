@@ -448,6 +448,22 @@
     for (const t of L) { const G = t.ppl.filter(x => ['ok', 'nopub', 'noapp'].includes(x.st)); G.filter(x => !x.sub).slice(MAIN_MAX).forEach(x => { x.sub = true; }); const c = G.find(x => x.cap && !x.sub) || G.find(x => !x.sub && x.st === 'ok') || G.find(x => !x.sub); for (const x of t.ppl) x.cap = x === c; }
     wait.ppl.forEach(x => { x.cap = x.sub = false; }); return { teams: L, five, wait: wait.ppl };
   }
-  return { need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, isFF, sideLoser, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
+  // 🛡️ 결과 교차 확인(선수들이 본 이긴 팀 chk ↔ 대진표) — 보드와 중계(자동 진행)가 같이 씀
+  function chkInfo(t, m, g) {
+    const C = (((t.chk || {})[m.id] || {})[g.gid]) || {}, keys = Object.keys(C);
+    if (!keys.length) return null;   // 아직 아무도 안 올림(옛 버전 앱)
+    const mem = {};
+    for (const id of [m.ta && m.ta.id, m.tb && m.tb.id]) if (id) for (const p of Object.keys(((t.teams || {})[id] || {}).mem || {})) mem[p] = id;
+    let agree = 0, disagree = 0; const bad = [];
+    for (const p of keys) { if (!mem[p]) continue; const w = C[p] && C[p].w; if (w === g.w) agree++; else { disagree++; bad.push(((t.teams || {})[w] || {}).name || '?'); } }
+    return { agree, disagree, bad, n: agree + disagree };
+  }
+  function chkBad(t, R) {
+    const out = [];
+    for (const m of Object.values((R && R.matches) || {})) for (const g of (m.games || [])) { const info = chkInfo(t, m, g); if (info && info.disagree) out.push({ m, g, info }); }
+    return out;
+  }
+  const badIn = (t, R, m) => chkBad(t, R).some(x => x.m.r < m.r && x.info.disagree * 2 >= x.info.n && [x.m.a, x.m.b].some(q => q && (q === m.a || q === m.b)));   // 앞 경기 결과가 엇갈림 = 다음 경기 방을 저절로 안 엶
+  return { chkInfo, chkBad, badIn, need, BO_KO, MODE_KO, ihHistory, ihPick, roundName, seedOrder, makeSE, makeRR, resolve, isFF, sideLoser, rosterCount, MAIN_MAX, SUB_MAX, CAST_MAX, castMid,
     POS, POS_KO, TIERS, TIER_KO, TIER_LO, PT_DEF, ptCfg, tierPts, basePts, baseWhy, posLv, posPen, LV_KO, evAdj, evBuild, evOf, playerPts, teamPts, autoAssign, suggestCap, pdSeq, pdPicks, pdState, pdLane, csState, dayParse, tagJoin, tagBack, dayOrder };
 });
