@@ -15,9 +15,9 @@
   }
   function draw(v) {
     if (v.gone) { over = true; pic('end'); $('pic').alt = `${game} 모집이 끝났습니다`; $('title').textContent = '끝난 모집입니다'; $('sub').textContent = '방이 닫혔습니다 · 디스코드에서 다른 구인 글을 찾아 주세요'; $('btns').hidden = $('new').hidden = true; hint(''); return; }
-    const n = Math.max(1, Math.min(cap, v.n || 1)), full = v.n >= cap; over = false;
+    const n = Math.max(1, Math.min(cap, v.n || 1)), full = v.n >= cap, shut = v.n >= 14; over = false;   // 14 = 앱 main.js ROOM_MAX(뛰는 10 + 관전 4)
     pic(n); $('pic').alt = `${game} ${n}/${cap}명`; $('title').textContent = v.name; document.title = `${v.name} · ${game}`;
-    $('sub').textContent = [v.priv && '비밀번호가 있는 방입니다. 방장에게 물어봐 주세요.', full && '자리가 없으면 관전으로 들어갑니다.'].filter(Boolean).join(' ');
+    $('sub').textContent = [v.priv && '비밀번호가 있는 방입니다. 방장에게 물어봐 주세요.', shut ? '지금은 방이 꽉 찼습니다. 자리가 나면 들어갈 수 있습니다.' : full && '자리가 없으면 관전으로 들어갑니다.'].filter(Boolean).join(' ');
     if (!pc) { hint('큐매치는 Windows PC에서 롤과 함께 쓰는 앱입니다. PC에서 이 링크를 열어 주세요.', true); return; }
     $('btns').hidden = $('new').hidden = false;
     if (!auto) { auto = true; if (!full && !Q.has('stay')) open(false); else hint('위 버튼을 누르면 이 방으로 들어갑니다'); }
